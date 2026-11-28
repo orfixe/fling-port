@@ -2530,7 +2530,7 @@ EN_PHRASES = [  # longest first is applied automatically
     ("Телевизор не ответил. Убедитесь, что он включён, и попробуйте снова.",
      "The TV did not respond. Make sure it is awake, then try again."),
     ("Телевизор не ответил.", "The TV didn't respond."),
-    ("Телевизор не выбран — нажмите «Выбрать» внизу панели.", "No device selected"), ("Уже отправляю…", "Already sending…"),
+    ("Уже отправляю…", "Already sending…"),
     ("Уже отправляю…", "Already sending…"), ("Телевизор не найден", "No TV found"),
     ("Устройство", "Device"), ("Это не веб-страница", "Not a web page"),
     ("catt не ответил вовремя и был остановлен. Попробуйте ещё раз.", "catt did not finish in time and was stopped. Try again."),
@@ -2757,7 +2757,7 @@ EN_PHRASES += [   # the report for the developer (fling_report)
      "The report is saved in Downloads: %s. Attach it to an issue on GitHub, or send it to whoever asked for it."),
 ]
 EN_PHRASES += [   # plain-words errors
-    ("Телевизор не выбран — нажмите «Выбрать» внизу панели.", "No TV chosen — click “Choose” at the bottom of the panel."),
+    ("Телевизор не выбран — нажмите «Выбрать» внизу панели.", "No TV selected — click “Select” at the bottom of the panel."),
     ("Пульт не связан с телевизором. Нажмите «Связать с ТВ» и введите код с экрана ТВ.",
      "The remote isn't paired with the TV. Click “Pair with TV” and type the code from the TV screen."),
     ("Телевизор забыл этот компьютер — так бывает после сброса или обновления ТВ. Нажмите «Связать с ТВ» и введите код с экрана телевизора.",
@@ -2768,7 +2768,7 @@ EN_PHRASES += [   # plain-words errors
     ("Телевизор не ответил вовремя. Попробуйте ещё раз.", "The TV didn't answer in time. Try again."),
     ("Экран ТВ не открылся: ", "The TV screen didn't open: "),
     ("В буфере обмена нет ссылки.", "There's no link on the clipboard."),
-    ("Включить ТВ", "Turn the TV on"),
+    ("Команда ADB не сработала: ", "The ADB command failed: "), ("ТВ не ответил", "the TV didn't answer"),
 ]
 EN_PHRASES += [   # the TV list by kind, and the switch suggestion
     ("Android TV и Google TV", "Android TV and Google TV"), ("Повтор экрана (Miracast)", "Screen mirroring (Miracast)"),
@@ -2847,12 +2847,12 @@ EN_PHRASES += [   # installing an APK on the TV
     ("этот APK собран для другого процессора — нужна версия для armeabi-v7a / arm64.",
      "this APK is built for another processor — get the armeabi-v7a / arm64 version."),
     ("этот APK требует более новый Android, чем на ТВ.", "this APK needs a newer Android than the TV has."),
-    ("на ТВ не хватает места.", "the TV is out of storage."),
+    ("на ТВ не хватает места.", "the TV is out of space."),
     ("APK не подписан.", "the APK isn't signed."),
     ("файл повреждён или это не APK.", "the file is damaged or isn't an APK."),
     ("приложение состоит из нескольких APK — выберите их все сразу.",
      "the app comes in several APKs — select them all at once."),
-    ("ТВ запретил установку — подтвердите её на экране ТВ.", "the TV blocked the install — confirm it on the TV screen."),
+    ("ТВ запретил установку — подтвердите её на экране ТВ.", "the TV blocked the install — allow it on the TV screen."),
     ("нет ответа", "no answer"),
 ]
 EN_PHRASES += fling_tools.EN_PHRASES   # the Tools window keeps its texts next to its code

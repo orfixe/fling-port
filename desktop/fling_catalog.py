@@ -255,7 +255,7 @@ def _get_strict(url: str, limit: int = 1 << 20) -> bytes:
         with _STRICT.open(req, timeout=20) as r:
             data = r.read(limit + 1)
     except urllib.error.HTTPError as e:
-        raise ToolError(f"сервер ответил {e.code}") from e
+        raise ToolError(f"сервер ответил кодом {e.code}") from e
     except urllib.error.URLError as e:
         raise ToolError("нет связи с сервером загрузки") from e
     if len(data) > limit:
