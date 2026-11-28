@@ -23,9 +23,11 @@ import threading
 import time
 
 from PyQt6.QtCore import QObject, QPointF, QRectF, QSize, Qt, QTimer
-from PyQt6.QtGui import QColor, QFont, QFontMetrics, QGuiApplication, QIcon, QPainter, QPainterPath, QPen, QPixmap
+from PyQt6.QtGui import QAction, QColor, QFont, QFontMetrics, QGuiApplication, QIcon, QPainter, QPainterPath, QPen, QPixmap
 from PyQt6.QtWidgets import (QApplication, QCheckBox, QGridLayout, QHBoxLayout, QInputDialog, QLabel,
-                             QListWidget, QMenu, QPushButton, QStackedWidget, QVBoxLayout, QWidget)
+                             QListWidget, QMenu, QPushButton, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget)
+
+import fling_tvicons as TI        # names and icons of the TV's apps (the helper on the TV)
 
 F = None          # the fling_app module (bind)
 
@@ -55,7 +57,9 @@ KNOWN_APPS = {
 _GENERIC = {"tv", "android", "app", "apps", "atv", "androidtv", "leanback", "livingroom", "ott", "client",
             "mobile", "player", "ninja", "launcher", "com", "org", "net", "ru", "beta", "free", "stream"}
 _HIDDEN = {"com.google.android.tvlauncher", "com.google.android.apps.tv.launcherx",
-           "com.google.android.apps.tv.launcher", "com.google.android.leanbacklauncher"}
+           "com.google.android.apps.tv.launcher", "com.google.android.leanbacklauncher",
+           "com.android.tv.settings", "com.mitv.tvhome.atv",          # as the phone app: no tiles for these
+           "app.fling.keyboard", "app.fling.padtest"}
 
 EN = [
     # modes
@@ -93,6 +97,15 @@ EN = [
     ("%s не установлено на ТВ.", "%s isn't installed on the TV."),
     ("%s открывается через ADB — включите на ТВ «Для разработчиков» → «Отладка по сети».",
      "%s opens over ADB — turn on Developer options → Network debugging on the TV."),
+    # tiles
+    ("Перетащите плитку, чтобы переставить", "Drag a tile to move it"),
+    ("Щелчок — открыть на ТВ, долгое нажатие — изменить", "Click: open on the TV · long press: arrange"),
+    ("По умолчанию", "Default"), ("Изменить плитки", "Arrange tiles"),
+    ("Показывает названия и иконки приложений ТВ.", "Shows the names and icons of the TV's apps."),
+    ("Помощник на ТВ", "TV helper"),
+    ("Поставить", "Install"), ("Без помощника", "Without it"),
+    ("Добавить приложение с ТВ", "Add an app from the TV"),
+    ("Все приложения с ТВ уже на плитках", "Every app on the TV has a tile already"),
     # more menu, power, sleep timer
     ("Ещё: сцены, таймер сна, включение", "More: scenes, sleep timer, power"),
     ("Включить ТВ", "Turn on the TV"), ("Выключить ТВ", "Turn off the TV"),
@@ -755,24 +768,237 @@ class SleepRow(QWidget):
 
 
 # ---------------------------------------------------------------- the favourite-apps grid
+#
+# The tiles above the remote, as on the phone: each TV has its own; with nothing chosen yet they
+# are the apps that TV really has (the well-known ones first); a long press on a tile starts
+# arranging — drag a tile onto another to move it there, ✕ takes it off, "+" adds one from the
+# TV's own list. Names and icons come from Fling's helper on the TV (fling_tvicons), once the
+# person agreed to it.
+
+AUTO_APPS = 8                      # tiles Fling makes by itself
+_ICONS: dict = {}                  # (package, pixels, icons version) → QIcon
+
+
+def saved_apps(s) -> list[dict] | None:
+    """The tiles the person (or Fling, once) chose for this TV; None: nothing chosen yet."""
+    got = ((s.conf.get("tv_prefs") or {}).get(tv_id(s)) or {}).get("apps")
+    return [dict(a) for a in got] if isinstance(got, list) else None
+
+
+def tile_name(a: dict) -> str:
+    pkg = a.get("pkg") or ""
+    made = label_for(pkg) if pkg else ""
+    name = a.get("name") or made
+    own = TI.label(pkg)
+    return own if own and name == made else name     # a name made from the package → the TV's own
+
+
+def tile_icon(pkg: str | None, size: int = 16) -> QIcon | None:
+    """The app's icon from the TV, corners rounded like a launcher icon; None when not read yet."""
+    path = TI.icon_file(pkg)
+    if not path:
+        return None
+    key = (pkg, size, TI.version)
+    if key not in _ICONS:
+        src = QPixmap(path)
+        if src.isNull():
+            return None
+        dpr = _dpr()
+        px = max(1, int(size * dpr))
+        src = src.scaled(px, px, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
+        pm = QPixmap(px, px)
+        pm.fill(Qt.GlobalColor.transparent)
+        p = QPainter(pm)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        clip = QPainterPath()
+        clip.addRoundedRect(QRectF(0, 0, px, px), px * 0.22, px * 0.22)
+        p.setClipPath(clip)
+        p.drawPixmap((px - src.width()) // 2, (px - src.height()) // 2, src)
+        p.end()
+        pm.setDevicePixelRatio(dpr)
+        _ICONS[key] = QIcon(pm)
+    return _ICONS[key]
+
+
+class Tile(QPushButton):
+    """One app: a click opens it on the TV; a long press (or a drag while arranging) moves it."""
+    HOLD_MS = 450
+
+    def __init__(self, grid, index: int, app: dict):
+        super().__init__()
+        self.grid, self.index, self.app = grid, index, app
+        self.pkg = app.get("pkg")
+        self.name = tile_name(app)
+        self.setFixedHeight(24)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        ic = tile_icon(self.pkg)
+        self.has_icon = ic is not None
+        if ic is not None:
+            self.setIcon(ic)
+            self.setIconSize(QSize(16, 16))
+        self._active = self._target = self._lifted = False
+        self._press = None
+        self._moved = False
+        self._hold = QTimer(self, singleShot=True, interval=self.HOLD_MS)
+        self._hold.timeout.connect(self._held)
+        self.badge = QPushButton("✕", self)                 # take the tile off: only while arranging
+        self.badge.setFixedSize(14, 14)
+        self.badge.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.badge.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.badge.setFont(F.font(7.5, QFont.Weight.Bold))
+        self.badge.setStyleSheet(f"QPushButton{{border:none;border-radius:7px;color:white;background:{F.Theme.css(F.T.red)}}}")
+        self.badge.setToolTip(tr("Убрать"))
+        self.badge.clicked.connect(lambda: grid._remove(self.index))
+        self.badge.setVisible(grid.edit)
+        self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.customContextMenuRequested.connect(lambda pos: grid._chip_menu(self.index, self.mapToGlobal(pos)))
+        self.clicked.connect(lambda: controller(grid.s).launch(app))
+        self._paint()
+        self._tip()
+
+    def _tip(self):
+        self.setToolTip(self.name + "\n" + (tr("Перетащите плитку, чтобы переставить") if self.grid.edit
+                                           else tr("Щелчок — открыть на ТВ, долгое нажатие — изменить")))
+
+    def set_active(self, a: bool):
+        if a != self._active:
+            self._active = a
+            self._paint()
+
+    def mark(self, target=False, lifted=False):
+        if (target, lifted) != (self._target, self._lifted):
+            self._target, self._lifted = target, lifted
+            self._paint()
+
+    def _paint(self):
+        T, css = F.T, F.Theme.css
+        on = self._active or self._target
+        self.setFont(F.font(10.5, QFont.Weight.DemiBold if on else QFont.Weight.Normal))
+        bg = T.acc_a(0.32 if self._target else 0.18) if on else T.fg_a(0.06)
+        col = T.accent if on else T.fg_a(0.35) if self._lifted else T.fg
+        pad = "padding:0 4px;text-align:left;" if self.has_icon else ""
+        self.setStyleSheet(
+            f"QPushButton{{border:none;border-radius:5px;{pad}background:{css(bg)};color:{css(col)}}}"
+            f"QPushButton:hover{{background:{css(T.acc_a(0.2))}}}")
+        self._elide()
+
+    def _elide(self):
+        room = self.width() - (30 if self.has_icon else 10) - (10 if self.grid.edit else 0)   # the ✕ badge
+        fm = QFontMetrics(self.font())
+        QPushButton.setText(self, fm.elidedText(self.name, Qt.TextElideMode.ElideRight, max(room, 20)))
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self.badge.move(self.width() - self.badge.width(), 0)
+        self._elide()
+
+    # --- a click, a long press, a drag
+    def _held(self):
+        if self._press is not None:
+            self._moved = True                    # no launch on release
+            self.grid.set_edit(True)
+            self.grid._drag_over(self.index, self.mapToGlobal(self._press))
+
+    def mousePressEvent(self, e):
+        if e.button() == Qt.MouseButton.LeftButton:
+            self._press, self._moved = e.position().toPoint(), False
+            if not self.grid.edit:
+                self._hold.start()
+        super().mousePressEvent(e)
+
+    def mouseMoveEvent(self, e):
+        if self._press is not None:
+            far = (e.position().toPoint() - self._press).manhattanLength() >= QApplication.startDragDistance()
+            if self.grid.edit and (far or self._moved):
+                self._moved = True
+                self.grid._drag_over(self.index, e.globalPosition().toPoint())
+                return
+            if far:
+                self._hold.stop()                 # the pointer left: not a long press
+        super().mouseMoveEvent(e)
+
+    def mouseReleaseEvent(self, e):
+        self._hold.stop()
+        pressed, self._press = self._press is not None, None
+        quiet = pressed and (self._moved or self.grid.edit)      # arranging: nothing opens on the TV
+        if quiet:
+            self.blockSignals(True)
+        super().mouseReleaseEvent(e)
+        if quiet:
+            self.blockSignals(False)
+            if self._moved:
+                self.grid._drop(self.index, e.globalPosition().toPoint())
+        self._moved = False
+
 
 class AppGrid(QWidget):
-    """The app chips of the remote: the TV's favourites (pinned / custom) plus a "+" chip."""
-    COLS = 4
+    """The app tiles of the remote: this TV's own, plus a "+" tile."""
 
     def __init__(self, state, panel):
         super().__init__()
         self.s, self.panel = state, panel
-        self.grid = QGridLayout(self)
-        self.grid.setContentsMargins(12, 0, 12, 8)
+        self.edit = False
+        v = QVBoxLayout(self)
+        v.setContentsMargins(12, 0, 12, 8)
+        v.setSpacing(4)
+        self.grid = QGridLayout()
+        self.grid.setContentsMargins(0, 0, 0, 0)
         self.grid.setSpacing(4)
-        for c in range(self.COLS):
-            self.grid.setColumnStretch(c, 1)
+        v.addLayout(self.grid)
+
+        def link(text, on, accent=False):
+            b = QPushButton(text)
+            b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.setFont(F.font(10.5, QFont.Weight.DemiBold if accent else QFont.Weight.Normal))
+            b.setStyleSheet(f"QPushButton{{border:none;background:transparent;padding:2px 6px;"
+                            f"color:{F.Theme.css(F.T.accent if accent else F.T.fg_a(0.7))}}}"
+                            f"QPushButton:hover{{color:{F.Theme.css(F.T.accent)}}}")
+            b.clicked.connect(on)
+            return b
+
+        # while arranging: what to do, back to Fling's own choice, done
+        self.bar = QWidget()
+        bl = QHBoxLayout(self.bar)
+        bl.setContentsMargins(0, 0, 0, 0)
+        bl.setSpacing(2)
+        hint = QLabel(tr("Перетащите плитку, чтобы переставить"))
+        hint.setFont(F.font(10))
+        hint.setStyleSheet(f"color:{F.Theme.css(F.T.fg_a(0.5))};background:transparent")
+        bl.addWidget(hint, 1)
+        bl.addWidget(link(tr("По умолчанию"), self._reset))
+        bl.addWidget(link(tr("Готово"), lambda: self.set_edit(False), accent=True))
+        self.bar.setVisible(False)
+        v.addWidget(self.bar)
+
+        # the helper on the TV: asked once, nothing goes onto the TV before that
+        self.ask = QWidget()
+        al = QHBoxLayout(self.ask)
+        al.setContentsMargins(0, 0, 0, 0)
+        al.setSpacing(2)
+        q = QLabel(tr("Помощник на ТВ"))
+        q.setToolTip(tr("Показывает названия и иконки приложений ТВ."))
+        q.setFont(F.font(10))
+        q.setStyleSheet(f"color:{F.Theme.css(F.T.fg_a(0.6))};background:transparent")
+        al.addWidget(q, 1)
+        al.addWidget(link(tr("Поставить"), lambda: self._helper("yes"), accent=True))
+        al.addWidget(link(tr("Без помощника"), lambda: self._helper("no")))
+        self.ask.setVisible(False)
+        v.addWidget(self.ask)
+
         self.chips: list = []
+        self.plus = None
+        self._cols = 4
         self._key = None
         self._active = object()
+        self._listed: set = set()         # TVs whose app list was read in this run
+        self._installed: dict = {}        # ip → every package on that TV (for "+")
+        self._icons_asked: set = set()
         self.sync()
 
+    # --- drawing
     def _build(self, apps):
         while self.grid.count():
             w = self.grid.takeAt(0).widget()
@@ -781,55 +1007,176 @@ class AppGrid(QWidget):
                 w.setParent(None)        # gone from the panel now, freed on the next loop turn
                 w.deleteLater()
         self.chips = []
-        fm = QFontMetrics(F.font(10.5, QFont.Weight.DemiBold))
+        cols = 3 if any(TI.icon_file(a.get("pkg")) for a in apps) else 4   # with icons: wider tiles
+        for c in range(4):
+            self.grid.setColumnStretch(c, 1 if c < cols else 0)
+        self._cols = cols
         for i, a in enumerate(apps):
-            name = a.get("name") or label_for(a.get("pkg") or "")
-            ch = F.Chip(fm.elidedText(name, Qt.TextElideMode.ElideRight, 66), lambda _=False, a=a: controller(self.s).launch(a))
-            ch.pkg = a.get("pkg")
-            ch.setToolTip(name + "\n" + tr("Щелчок — открыть на ТВ, правая кнопка — изменить"))
-            ch.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-            ch.customContextMenuRequested.connect(lambda pos, i=i, ch=ch: self._chip_menu(i, ch.mapToGlobal(pos)))
+            ch = Tile(self, i, a)
             self.chips.append(ch)
-            self.grid.addWidget(ch, i // self.COLS, i % self.COLS)
+            self.grid.addWidget(ch, i // cols, i % cols)
         plus = F.Chip("", lambda: None)
         plus.setIcon(icon("plus", 12, F.T.fg_a(0.7)))
         plus.setIconSize(QSize(12, 12))
-        plus.setToolTip("Добавить приложение")
+        plus.setToolTip(tr("Добавить приложение с ТВ"))
         plus.clicked.disconnect()
         plus.clicked.connect(lambda: self._add_menu(plus.mapToGlobal(plus.rect().bottomLeft())))
         self.plus = plus
         n = len(apps)
-        self.grid.addWidget(plus, n // self.COLS, n % self.COLS)
+        if n < MAX_APPS:
+            self.grid.addWidget(plus, n // cols, n % cols)
+        else:
+            plus.setParent(self)
+            plus.hide()
         self._active = object()
 
     def sync(self):
-        apps = fav_apps(self.s)
-        key = (tv_id(self.s), tuple((a.get("name"), a.get("pkg"), a.get("link")) for a in apps))
+        s = self.s
+        if self.edit and not self.panel.isVisible():
+            self.set_edit(False, place=False)                # the panel was closed while arranging
+        apps = fav_apps(s)
+        key = (tv_id(s), TI.version, tuple((a.get("name"), a.get("pkg"), a.get("link")) for a in apps))
         if key != self._key:
             self._key = key
             self._build(apps)
-        if self._active != self.s.tv_app:
-            self._active = self.s.tv_app
+        if self._active != s.tv_app:
+            self._active = s.tv_app
             for ch in self.chips:
-                ch.set_active(bool(ch.pkg) and ch.pkg == self.s.tv_app)
+                ch.set_active(bool(ch.pkg) and ch.pkg == s.tv_app)
+        adb = s.adb_ok()
+        ask = adb and TI.available() and not TI.asked(s.conf)
+        if ask != self.ask.isVisibleTo(self):
+            self.ask.setVisible(ask)
+        if adb and not ask and self.panel.isVisible():
+            self._read_tv()
+            self._want_icons(apps)
 
-    # --- editing
-    def _chip_menu(self, i, at):
+    def set_edit(self, on: bool, place=True):
+        if on == self.edit:
+            return
+        self.edit = on
+        self.bar.setVisible(on)
+        for ch in self.chips:
+            ch.badge.setVisible(on)
+            ch.mark()
+            ch._elide()
+            ch._tip()
+        if place and self.panel.isVisible():
+            QTimer.singleShot(0, self.panel.place)           # the panel grows / shrinks by one line
+
+    # --- what the TV has
+    def _read_tv(self):
+        """Once per TV and run, over ADB: the TV's launcher apps (with names and icons when the
+        helper may run) and every installed package. Nothing chosen yet → Fling's own tiles;
+        tiles of apps the TV no longer has go. A short or failed answer changes nothing."""
+        s, ip = self.s, self.s.ip
+        if not ip or ip in self._listed:
+            return
+        self._listed.add(ip)
+        helper = TI.allowed(s.conf) and TI.available()
+
+        def work():
+            r = F.adb_cmd(ip, ["shell", "pm", "list", "packages"], timeout=15)
+            installed = {l.strip()[8:] for l in (r.stdout or "").splitlines() if l.strip().startswith("package:")}
+            if r.returncode != 0 or len(installed) < 10:
+                raise OSError("no package list")
+            listed = []
+            if helper:
+                try:
+                    listed = TI.all_apps(F.adb_cmd, ip)       # the helper: names and icons too
+                except Exception as e:
+                    print("tv icons:", repr(e), flush=True)
+            q = F.adb_cmd(ip, ["shell", "cmd", "package", "query-activities", "--brief", "-a",
+                               "android.intent.action.MAIN", "-c", "android.intent.category.LEANBACK_LAUNCHER"], timeout=15)
+            tv = parse_launcher_apps(q.stdout) if q.returncode == 0 else []
+            if tv:                                            # the TV launcher's own list: only those become tiles
+                listed = [p for p in listed if p in tv] + [p for p in tv if p not in listed]
+            return installed, [p for p in listed if p in installed and p not in _HIDDEN]
+
+        def done(r, e):
+            if e or not r:
+                self._listed.discard(ip)                     # the TV was asleep: again next time
+                return
+            installed, have = r
+            self._installed[ip] = have
+            if ip != s.ip:
+                return
+            chosen = saved_apps(s)
+            if chosen is not None:
+                kept = [a for a in chosen if not a.get("pkg") or a["pkg"] in installed
+                        or not PKG_RE.fullmatch(a["pkg"])]
+                if len(kept) != len(chosen):
+                    set_fav_apps(s, kept)
+                else:
+                    s.changed.emit()                         # the names and icons that just came
+                return
+            if not have:
+                return
+            links = {p: l for _, l, p in F.TV_APPS}
+            order = [p for _, _, p in F.TV_APPS if p in have]                 # well-known first
+            order += [p for p in KNOWN_APPS if p in have and p not in order]
+            order += sorted((p for p in have if p not in order), key=lambda p: (TI.label(p) or label_for(p)).lower())
+            set_fav_apps(s, [{"name": label_for(p), "pkg": p, "link": links.get(p, "")} for p in order[:AUTO_APPS]])
+        s.bg(work, done)
+
+    def _want_icons(self, apps):
+        """Icons of the tiles the helper hasn't read yet: once per set of missing ones."""
+        s, ip = self.s, self.s.ip
+        if not ip or not TI.allowed(s.conf) or not TI.available():
+            return
+        need = TI.missing(a.get("pkg") for a in apps)
+        mark = (ip, tuple(need))
+        if not need or mark in self._icons_asked:
+            return
+        self._icons_asked.add(mark)
+
+        def done(got, e):
+            if e:
+                self._icons_asked.discard(mark)              # the TV was asleep: try again later
+                print("tv icons:", repr(e), flush=True)
+            elif got:
+                s.changed.emit()
+        s.bg(lambda: TI.fetch(F.adb_cmd, ip, need), done)
+
+    def _helper(self, answer: str):
+        self.s.conf["tv_helper"] = answer
+        F.save_conf(self.s.conf)
+        self._listed.discard(self.s.ip)                      # read the TV again, with the helper this time
+        self.s.changed.emit()
+
+    # --- arranging
+    def _tile_at(self, gpos):
+        for ch in self.chips:
+            if ch.rect().contains(ch.mapFromGlobal(gpos)):
+                return ch.index
+        return None
+
+    def _drag_over(self, i, gpos):
+        at = self._tile_at(gpos)
+        for ch in self.chips:
+            ch.mark(target=ch.index == at and at != i, lifted=ch.index == i)
+
+    def _drop(self, i, gpos):
+        at = self._tile_at(gpos)
+        for ch in self.chips:
+            ch.mark()
         apps = fav_apps(self.s)
+        if at is not None and at != i and 0 <= i < len(apps) and 0 <= at < len(apps):
+            apps.insert(at, apps.pop(i))                     # the dragged tile takes that place
+            set_fav_apps(self.s, apps)
+
+    def _reset(self):
+        set_fav_apps(self.s, None)
+        self._listed.discard(self.s.ip)                      # Fling's own choice, from what the TV has now
+
+    def _chip_menu(self, i, at):
         m = QMenu(self.panel)
-        a = m.addAction(tr("Сдвинуть влево"), lambda: self._move(i, -1)); a.setEnabled(i > 0)
-        a = m.addAction(tr("Сдвинуть вправо"), lambda: self._move(i, 1)); a.setEnabled(i < len(apps) - 1)
+        if not self.edit:
+            m.addAction(tr("Изменить плитки"), lambda: self.set_edit(True))
         m.addAction(tr("Переименовать…"), lambda: self._rename(i))
         m.addSeparator()
         m.addAction(tr("Убрать"), lambda: self._remove(i))
         m.exec(at)
-
-    def _move(self, i, d):
-        apps = fav_apps(self.s)
-        j = i + d
-        if 0 <= i < len(apps) and 0 <= j < len(apps):
-            apps[i], apps[j] = apps[j], apps[i]
-            set_fav_apps(self.s, apps)
 
     def _remove(self, i):
         apps = fav_apps(self.s)
@@ -848,7 +1195,7 @@ class AppGrid(QWidget):
         apps = fav_apps(self.s)
         if not 0 <= i < len(apps):
             return
-        name = self._ask("Название на кнопке:", apps[i].get("name") or "")
+        name = self._ask("Название на кнопке:", tile_name(apps[i]))
         if name:
             apps[i]["name"] = name[:40]
             set_fav_apps(self.s, apps)
@@ -872,6 +1219,7 @@ class AppGrid(QWidget):
         self._add({"name": label_for(pkg), "pkg": pkg})
 
     def _add_menu(self, at):
+        """The TV's apps that have no tile yet, with their icons."""
         s, rx = self.s, controller(self.s)
         apps = fav_apps(s)
         have = {a.get("pkg") for a in apps}
@@ -880,44 +1228,65 @@ class AppGrid(QWidget):
         if full:
             m.addAction(tr("Мест больше нет — уберите какое-нибудь приложение")).setEnabled(False)
             m.addSeparator()
+
         if s.tv_app and s.tv_app not in have and s.tv_app not in _HIDDEN:
-            a = m.addAction(tr("Открытое на ТВ: ") + label_for(s.tv_app),
+            a = m.addAction(tr("Открытое на ТВ: ") + (TI.label(s.tv_app) or label_for(s.tv_app)),
                             lambda p=s.tv_app: self._add({"name": label_for(p), "pkg": p}))
             a.setEnabled(not full)
             m.addSeparator()
-        for c in catalog():
-            if c["pkg"] not in have:
-                m.addAction(c["name"], lambda c=c: self._add(c)).setEnabled(not full)
-        tv = m.addMenu(tr("Приложения на ТВ"))
+        links = {p: l for _, l, p in F.TV_APPS}
+        if s.adb_ok():
+            sep = m.addSeparator()
+            m.addAction(tr("Указать пакет…"), self._add_package).setEnabled(not full)
+            shown: list = []
 
-        def loaded(pkgs, err):
-            try:
-                fill(pkgs, err)              # the menu may still be open: fill it in place
-            except RuntimeError:             # …or already gone
-                pass
+            def line(text):
+                a = QAction(tr(text), m)
+                a.setEnabled(False)
+                return a
 
-        def fill(pkgs=None, err=None):
-            tv.clear()
-            if not s.adb_ok():
-                tv.addAction(tr("Нужен ADB — «Подключение ТВ…»")).setEnabled(False)
-                return
-            if pkgs is None:
-                pkgs = rx.tv_apps(loaded)
-            if pkgs is None:
-                tv.addAction(tr("Загружаю список…")).setEnabled(False)
-                return
-            if err or not pkgs:
-                tv.addAction(tr("Не удалось получить список")).setEnabled(False)
-                return
-            free = [p for p in pkgs if p not in have]
-            if not free:
-                tv.addAction(tr("Все приложения уже добавлены")).setEnabled(False)
-            for p in free:
-                tv.addAction(label_for(p), lambda p=p: self._add({"name": label_for(p), "pkg": p})).setEnabled(not full)
-        tv.aboutToShow.connect(lambda: fill())
-        m.addAction(tr("Указать пакет…"), self._add_package).setEnabled(not full)
-        m.addSeparator()
-        m.addAction(tr("Вернуть стандартный набор"), lambda: set_fav_apps(s, None))
+            def one(p):
+                a = QAction(TI.label(p) or label_for(p), m)
+                ic = tile_icon(p, 18)
+                if ic is not None:
+                    a.setIcon(ic)
+                a.setEnabled(not full)
+                a.triggered.connect(lambda _=False: self._add({"name": label_for(p), "pkg": p, "link": links.get(p, "")}))
+                return a
+
+            def fill(pkgs, err=None):
+                for a in shown:
+                    m.removeAction(a)
+                shown.clear()
+                if pkgs is None:
+                    acts = [line("Загружаю список…")]
+                elif err or not pkgs:
+                    acts = [line("Не удалось получить список")]
+                else:
+                    free = sorted((p for p in pkgs if p not in have and p not in _HIDDEN),
+                                  key=lambda p: (TI.label(p) or label_for(p)).lower())
+                    acts = [one(p) for p in free] or [line("Все приложения с ТВ уже на плитках")]
+                m.insertActions(sep, acts)
+                shown.extend(acts)
+
+            def loaded(pkgs, err):
+                try:
+                    fill(pkgs or [], err)                    # the menu may still be open: fill it in place
+                except RuntimeError:                         # …or already gone
+                    pass
+
+            known = self._installed.get(s.ip)
+            fill(known if known else rx.tv_apps(loaded))
+        else:
+            for c in catalog():                               # no ADB (a Samsung, the remote alone): the usual ones
+                if c["pkg"] not in have:
+                    m.addAction(c["name"], lambda c=c: self._add(c)).setEnabled(not full)
+            if not F.SV.is_sv(s.device):
+                m.addSeparator()
+                m.addAction(tr("Нужен ADB — «Подключение ТВ…»")).setEnabled(False)
+        if not self.edit and apps:
+            m.addSeparator()
+            m.addAction(tr("Изменить плитки"), lambda: self.set_edit(True))
         m.exec(at)
 
 
