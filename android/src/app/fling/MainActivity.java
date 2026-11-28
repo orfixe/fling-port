@@ -303,7 +303,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         resumed = true;
         TvRemoteService.foregroundAtv = atv;                          // the notification's keys go through this session
         maybeSetup();
-        if (prefs.getBoolean("remote_notify", true)) TvRemoteService.show(this, host, devName);
+        TvRemoteService.hide(this);                                   // no remote in the shade any more: only the app
         if (prefs.getBoolean("keepOn", false)) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (!prefs.getBoolean("welcome_done", false) && !prefs.contains("host")) {   // first launch: the language first
@@ -1478,7 +1478,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         prefs.edit().putString("host", h).putString("name", name).apply();
         buildApps();                                                   // this TV's own tiles
         maybeSetup();
-        if (prefs.getBoolean("remote_notify", true)) TvRemoteService.show(this, h, name);
+        // (the remote no longer lives in the shade)
         reachable = null; pathMs = -1;
         connectDevice();
         atv.adopt(h);                                                  // paired at home → paired here too
@@ -2758,7 +2758,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         box.addView(status, ui.margins(Ui.lp(-1, -2), 0, 16, 0, 0));
 
         box.addView(new View(this), new LinearLayout.LayoutParams(-1, 0, 1.4f)); // the buttons at the bottom
-        TextView main1 = ui.text("", 16, 0xFFFFFFFF, true);
+        TextView main1 = ui.text("", 16, ui.onAccent, true);
         main1.setGravity(Gravity.CENTER);
         main1.setMinHeight(ui.dp(54));
         main1.setBackground(ui.rippleRound(ui.accent, 16));
@@ -2952,7 +2952,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             status.setVisibility(line == null || line.isEmpty() ? View.INVISIBLE : View.VISIBLE);
             spin.setVisibility(err == null ? View.VISIBLE : View.GONE);
             statusText.setText(line);
-            statusText.setTextColor(err != null ? 0xFFE5484D : ui.fgA(0.75f));
+            statusText.setTextColor(err != null ? ui.red : ui.fgA(0.75f));
         };
         skip.setOnClickListener(v -> { step[0]++; render[0].run(); });
         setupTick = new Runnable() {

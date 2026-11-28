@@ -54,6 +54,13 @@ final class TvAudio {
 
     boolean knowsVendor(String box) { return prefs.contains("cec_" + box); }
 
+    /** Some box Fling saw says over CEC that its TV is a Samsung (the setting matters only then). */
+    static boolean seenSamsungBox(Context c) {
+        for (Object v : c.getSharedPreferences("tvaudio", Context.MODE_PRIVATE).getAll().values())
+            if (v instanceof Integer && (Integer) v == SAMSUNG_CEC_VENDOR) return true;
+        return false;
+    }
+
     /** Over ADB, once per box (slow: off the main thread). */
     void probe(Adb adb, String box) {
         if (box == null || knowsVendor(box)) return;

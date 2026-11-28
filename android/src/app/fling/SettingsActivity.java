@@ -189,53 +189,9 @@ public class SettingsActivity extends Activity {
             row.addView(swatch(id, id.equals(cur)), Ui.lpW(1));
         }
         for (int i = ids.size(); i % 4 != 0; i++) row.addView(new View(this), Ui.lpW(1));   // keep the last row on the grid
-        // any colour: drag along the rainbow, the dot shows it at once, letting go applies it
-        LinearLayout rr = ui.row();
-        final View dot = new View(this);
-        final int[] live = {Ui.accentColor(this, cur.equals("custom") ? "custom" : cur)};
-        android.graphics.drawable.GradientDrawable dd = ui.oval(live[0]);
-        dot.setBackground(dd);
-        final TextView name = ui.text(accentName(cur), 14, ui.fgA(0.6f), false);
-        View bar = new View(this) {
-            final Paint pt = new Paint(Paint.ANTI_ALIAS_FLAG);
-            float hue = cur.equals("custom") ? prefs.getFloat("accent_hue", 210f) : -1f;
-            @Override protected void onDraw(Canvas cv) {
-                float w = getWidth(), h = getHeight(), r = h / 2f;
-                int[] hues = new int[13];
-                for (int i = 0; i < hues.length; i++) hues[i] = Ui.hueColor(i * 30f, ui.dark);
-                pt.setShader(new android.graphics.LinearGradient(r, 0, w - r, 0, hues, null, android.graphics.Shader.TileMode.CLAMP));
-                cv.drawRoundRect(0, h * 0.3f, w, h * 0.7f, r, r, pt);
-                pt.setShader(null);
-                if (hue >= 0) {                                  // the thumb on the chosen hue
-                    float x = r + (w - 2 * r) * hue / 360f;
-                    pt.setColor(0xFFFFFFFF);
-                    cv.drawCircle(x, h / 2f, r * 0.62f, pt);
-                    pt.setColor(Ui.hueColor(hue, ui.dark));
-                    cv.drawCircle(x, h / 2f, r * 0.45f, pt);
-                }
-            }
-            @Override public boolean onTouchEvent(android.view.MotionEvent e) {
-                float r = getHeight() / 2f;
-                hue = Math.max(0f, Math.min(359.9f, (e.getX() - r) / (getWidth() - 2 * r) * 360f));
-                live[0] = Ui.hueColor(hue, ui.dark);
-                dd.setColor(live[0]);
-                name.setText(L.t("Свой цвет"));
-                invalidate();
-                getParent().requestDisallowInterceptTouchEvent(e.getAction() != android.view.MotionEvent.ACTION_UP);
-                if (e.getAction() == android.view.MotionEvent.ACTION_UP) {
-                    prefs.edit().putString("accent", "custom").putFloat("accent_hue", hue).apply();
-                    restyle();
-                }
-                return true;
-            }
-        };
-        bar.setContentDescription(L.t("Свой цвет"));
-        rr.addView(bar, ui.margins(Ui.lpW(1), 6, 0, 12, 0));
-        rr.addView(dot, Ui.lp(ui.dp(30), ui.dp(30)));
-        bar.setMinimumHeight(ui.dp(36));
-        c.addView(rr, ui.margins(Ui.lp(-1, -2), 10, 14, 10, 0));
+        TextView name = ui.text(accentName(cur), 14, ui.fgA(0.6f), false);
         name.setGravity(Gravity.CENTER);
-        c.addView(name, ui.margins(Ui.lp(-1, -2), 8, 10, 8, 0));
+        c.addView(name, ui.margins(Ui.lp(-1, -2), 8, 12, 8, 0));
         if (!Ui.dynamicAvailable()) {
             TextView n = ui.text(L.t("Monet (цвета обоев) доступен с Android 12."), 12, ui.fgA(0.4f), false);
             n.setGravity(Gravity.CENTER);
@@ -244,7 +200,8 @@ public class SettingsActivity extends Activity {
     }
 
     private View swatch(String id, boolean on) {
-        final int color = Ui.accentColor(this, id);
+        final int[] tones = Ui.tones(this, id, ui.dark);                  // the scheme's primary, secondary, tertiary
+        final int color = tones[0];
         View v = new View(this) {
             final Paint pt = new Paint(Paint.ANTI_ALIAS_FLAG);
             @Override protected void onDraw(Canvas cv) {
@@ -252,12 +209,11 @@ public class SettingsActivity extends Activity {
                 pt.setStyle(Paint.Style.FILL);
                 pt.setColor(color);
                 cv.drawCircle(cx, cy, r, pt);
-                if (id.equals("you") && android.os.Build.VERSION.SDK_INT >= 31) {   // Monet: the wallpaper's three tones
-                    pt.setColor(getColor(android.R.color.system_accent2_300));
-                    cv.drawArc(cx - r, cy - r, cx + r, cy + r, 90, 120, true, pt);
-                    pt.setColor(getColor(android.R.color.system_accent3_300));
-                    cv.drawArc(cx - r, cy - r, cx + r, cy + r, 210, 120, true, pt);
-                }
+                // as Android's own colour picker: top half the main tone, bottom quarters the other two
+                pt.setColor(tones[1]);
+                cv.drawArc(cx - r, cy - r, cx + r, cy + r, 90, 90, true, pt);
+                pt.setColor(tones[2]);
+                cv.drawArc(cx - r, cy - r, cx + r, cy + r, 0, 90, true, pt);
                 if (on) {
                     pt.setStyle(Paint.Style.STROKE);
                     pt.setStrokeWidth(ui.dp(2));
@@ -284,6 +240,7 @@ public class SettingsActivity extends Activity {
             case "purple": return L.t("Фиолетовый");
             case "pink": return L.t("Розовый");
             case "teal": return L.t("Бирюзовый");
+            case "amber": return L.t("Янтарный");
             case "green": return L.t("Зелёный");
             case "graphite": return L.t("Графит");
             case "custom": return L.t("Свой цвет");
@@ -296,18 +253,13 @@ public class SettingsActivity extends Activity {
     private void buildBehaviour() {
         section(L.t("Пульт и трансляция"));
         LinearLayout c = card();
-        c.addView(toggle(L.t("Пульт в уведомлении"), L.t("Показывает, что идёт на телевизоре, и даёт управлять им из шторки и с экрана блокировки."),
-                "remote_notify", true, () -> {
-                    if (!prefs.getBoolean("remote_notify", true)) TvRemoteService.hide(this);
-                    else TvRemoteService.show(this, getSharedPreferences("fling", MODE_PRIVATE).getString("host", null),
-                            getSharedPreferences("fling", MODE_PRIVATE).getString("name", null));
-                }));
-        c.addView(ui.separator());
         c.addView(toggle(L.t("Уведомление с кнопками"), L.t("Пока на телевизоре что-то воспроизводится: пауза, перемотка и громкость на экране блокировки."), "notify", true));
         c.addView(ui.separator());
-        c.addView(toggle(L.t("Громкость — на ТВ за приставкой"), L.t("Приставка на ТВ Samsung: громкость меняет сам ТВ (по HDMI-CEC)."), "tv_behind", true));
-        c.addView(ui.separator());
-        c.addView(toggle(L.t("Чёткий LIVE"), L.t("Больше деталей, меньше кадров."), "live_sharp", false));
+        if (TvAudio.seenSamsungBox(this)) {                             // only where a box sits on a Samsung
+            c.addView(toggle(L.t("Громкость — на ТВ за приставкой"), L.t("Приставка на ТВ Samsung: громкость меняет сам ТВ (по HDMI-CEC)."), "tv_behind", true));
+            c.addView(ui.separator());
+        }
+        c.addView(toggle(L.t("Чёткий LIVE"), L.t("Картинка 1280 точек вместо 800: чётче, но ~17 кадров/с вместо ~45."), "live_sharp", false));
         c.addView(ui.separator());
         c.addView(toggle(L.t("Вибрация"), L.t("Отклик кнопок геймпада."), "haptics", true));
         c.addView(ui.separator());

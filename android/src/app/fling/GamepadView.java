@@ -68,9 +68,12 @@ final class GamepadView extends View {
     private final Runnable[] holdBuzz = new Runnable[16];
     private static final long HOLD_MS = 450;
 
-    GamepadView(Context c, Listener l) {
+    private final Ui ui;
+
+    GamepadView(Context c, Ui ui, Listener l) {
         super(c);
         this.l = l;
+        this.ui = ui;
         dp = c.getResources().getDisplayMetrics().density;
         java.util.Arrays.fill(held, -1);
         setHapticFeedbackEnabled(true);
@@ -220,7 +223,6 @@ final class GamepadView extends View {
     // ------------------------------------------------------------ drawing
 
     @Override protected void onDraw(Canvas c) {
-        c.drawColor(0x66000000);                 // the picture stays visible behind
         p.setTextAlign(Paint.Align.CENTER);
         p.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         for (int i = 0; i < ctls.length; i++) {
@@ -228,9 +230,9 @@ final class GamepadView extends View {
             switch (k.kind) {
                 case C_STICK_L:
                 case C_STICK_R: {
-                    ring(c, k.cx, k.cy, k.r, 0x33FFFFFF);
+                    ring(c, k.cx, k.cy, k.r, ui.primC);
                     float sx = k.kind == C_STICK_L ? lx : rx, sy = k.kind == C_STICK_L ? ly : ry;
-                    disc(c, k.cx + sx * k.r * 0.6f, k.cy + sy * k.r * 0.6f, k.r * 0.45f, 0x88FFFFFF);
+                    disc(c, k.cx + sx * k.r * 0.6f, k.cy + sy * k.r * 0.6f, k.r * 0.45f, ui.accent);
                     break;
                 }
                 case C_DPAD: {
@@ -242,7 +244,7 @@ final class GamepadView extends View {
                         RectF r = new RectF(k.cx + d[0] * k.r * 0.62f - a, k.cy + d[1] * k.r * 0.62f - a,
                                 k.cx + d[0] * k.r * 0.62f + a, k.cy + d[1] * k.r * 0.62f + a);
                         p.setStyle(Paint.Style.FILL);
-                        p.setColor(on ? 0xCCFFFFFF : 0x40FFFFFF);
+                        p.setColor(on ? ui.accent : ui.tonal);
                         c.drawRoundRect(r, a * 0.35f, a * 0.35f, p);
                     }
                     break;
@@ -252,8 +254,7 @@ final class GamepadView extends View {
                 case C_BUTTON:
                 case C_CLOSE: {
                     boolean shoulder = k.label.equals("LB") || k.label.equals("LT") || k.label.equals("RB") || k.label.equals("RT");
-                    int col = ABXY_COLORS.of(k.label);
-                    int fill = pressed[i] ? (col & 0x00FFFFFF) | 0xCC000000 : 0x33FFFFFF;
+                    int fill = pressed[i] ? ui.accent : ui.tonal;      // Monet: tonal, the accent while held
                     if (shoulder) {
                         RectF r = new RectF(k.cx - k.r * 1.25f, k.cy - k.r * 0.7f, k.cx + k.r * 1.25f, k.cy + k.r * 0.7f);
                         p.setStyle(Paint.Style.FILL);
@@ -261,7 +262,7 @@ final class GamepadView extends View {
                         c.drawRoundRect(r, k.r * 0.6f, k.r * 0.6f, p);
                     } else disc(c, k.cx, k.cy, k.r, fill);
                     p.setStyle(Paint.Style.FILL);
-                    p.setColor(pressed[i] ? 0xFF000000 : (col == 0xFFFFFFFF ? 0xDDFFFFFF : col));
+                    p.setColor(pressed[i] ? ui.onAccent : ui.onTonal);
                     p.setTextSize(k.r * (k.label.length() > 1 ? 0.62f : 0.85f));
                     Paint.FontMetrics fm = p.getFontMetrics();
                     c.drawText(k.label, k.cx, k.cy - (fm.ascent + fm.descent) / 2, p);
@@ -281,7 +282,7 @@ final class GamepadView extends View {
 
     private void ring(Canvas c, float x, float y, float r, int color) {
         p.setStyle(Paint.Style.FILL);
-        p.setColor(0x22FFFFFF);
+        p.setColor(ui.tonal);
         c.drawCircle(x, y, r, p);
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeWidth(2 * dp);

@@ -651,8 +651,9 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
 
     /** The mouse key stays lit while mouse mode is on. */
     private void styleMouseKey() {
-        mouseKey.setBackground(new RippleDrawable(ColorStateList.valueOf(0x40FFFFFF),
-                mouseOn ? circle(ui.accent) : null, circle(WHITE)));
+        mouseKey.setBackground(mouseOn ? new RippleDrawable(ColorStateList.valueOf(ui.accA(0.55f)), circle(ui.accent), circle(WHITE))
+                : keyBg(false));
+        mouseKey.setImageTintList(ColorStateList.valueOf(mouseOn ? ui.onAccent : ui.onTonal));
         mouseKey.setSelected(mouseOn);
         root.setContentDescription(mouseOn ? L.t("Мышь")
                 : L.t("Касание — OK, свайп — стрелки, удержание — «Назад»"));

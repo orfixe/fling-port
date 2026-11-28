@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Accent colours on dark: Material 3 tone 80, light enough to read on dark surfaces. -->
 <resources>
-    <color name="acc_blue">#0A84FF</color>
-    <color name="acc_indigo">#7D7AFF</color>
-    <color name="acc_purple">#BF5AF2</color>
-    <color name="acc_pink">#FF375F</color>
-    <color name="acc_teal">#40C8E0</color>
-    <color name="acc_green">#30D158</color>
-    <color name="acc_graphite">#A1A1A6</color>
-    <color name="acc_you">#0A84FF</color>
+    <color name="acc_blue">#9ECAFF</color>
+    <color name="acc_indigo">#BAC3FF</color>
+    <color name="acc_purple">#D0BCFF</color>
+    <color name="acc_pink">#FFB0CD</color>
+    <color name="acc_teal">#4CDADA</color>
+    <color name="acc_green">#78DC77</color>
+    <color name="acc_amber">#FFB951</color>
+    <color name="acc_graphite">#C6C6CA</color>
 </resources>
