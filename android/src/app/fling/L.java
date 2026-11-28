@@ -446,6 +446,7 @@ final class L {
         e("Введите код с экрана YouTube на ТВ.", "Type the code from YouTube on the TV.");
         e("YouTube не ответил, попробуйте ещё раз.", "YouTube didn't answer, try again.");
         e("Быстрые кнопки", "Fast keys");
+        e("Скорость тачпада и мыши", "Touchpad and mouse speed");
         e("Чувствительность", "Sensitivity");
         e("Через отладку: кнопки без задержки.", "Over debugging: keys with no delay.");
         e("Оптимизация ТВ", "Optimise TV");

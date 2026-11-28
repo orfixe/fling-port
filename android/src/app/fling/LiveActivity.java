@@ -69,7 +69,9 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
     private static final int STALL_WINDOW_MS = 20_000, STALLS_TO_LOWER = 3, SETTLE_MS = 5000;
     // the dark-theme colours of Ui: LIVE is always on black, whatever the app theme
     private static final int GREEN = 0xFF30D158, ORANGE = 0xFFFF9F0A, RED = 0xFFFF453A;
-    private static final int PANEL = 0xB3101012, WHITE = 0xFFFFFFFF;
+    private static final int WHITE = 0xFFFFFFFF;
+    /** Panels over the video: the theme's own (Monet) surface, see-through. */
+    private int PANEL = 0xB3101012;
 
     private final Handler h = new Handler(Looper.getMainLooper());
     /** Control messages go out in order on one thread (socket writes never run on the main thread). */
@@ -128,6 +130,7 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         port = getIntent().getIntExtra(EXTRA_PORT, 5555);
         if (host == null || host.isEmpty()) { finish(); return; }
         ui = new Ui(this);
+        PANEL = Ui.alpha(Ui.blend(ui.card, ui.tonal, 0.35f), 0.82f);
         Window w = getWindow();
         w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
@@ -755,7 +758,10 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
     /** Without Fling's keyboard on the TV: the paired remote, else scrcpy's keys. */
     private void fieldChangedDirect(String now) {
         Atv remote = pairedRemote();
-        if (remote != null) {   // sets the TV's focused field to exactly this text
+        // Latin, digits, signs: as keys over LIVE's own channel (the remote's "set the field" ends up
+        // appending on some TVs: "abc" became "aababc"); other alphabets need the remote
+        boolean plain = now.matches("[ -~]*") && sent.matches("[ -~]*");
+        if (remote != null && !plain) {   // sets the TV's focused field to exactly this text
             remote.textLive(host, now);
             sent = now;
             return;
@@ -816,10 +822,8 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         root.addView(overlay, new FrameLayout.LayoutParams(-1, -1));
 
         LinearLayout left = leftKeys = panel(true);
-        left.addView(button(null, R.drawable.ic_n_close, L.t("Закрыть"), v -> finish()));
         left.addView(button("back", 0, L.t("Назад"), v -> press(KeyEvent.KEYCODE_BACK)));
         left.addView(button("home", 0, L.t("Домой"), v -> press(KeyEvent.KEYCODE_HOME)));
-        left.addView(button(null, R.drawable.ic_live_rotate, L.t("Повернуть"), v -> rotate()));
         dpadView = dpad();
 
         LinearLayout bottom = bottomKeys = panel(false);
@@ -854,9 +858,17 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         lpChip.rightMargin = ui.dp(12);
         root.addView(chipRow, lpChip);
 
+        // close: always in the top corner, away from the other keys
+        View close = button(null, R.drawable.ic_n_close, L.t("Закрыть"), v -> finish());
+        close.setBackground(circle(ui.tonal));
+        FrameLayout.LayoutParams lpX = new FrameLayout.LayoutParams(ui.dp(44), ui.dp(44), Gravity.TOP | Gravity.START);
+        lpX.leftMargin = ui.dp(14);
+        lpX.topMargin = ui.dp(12);
+        root.addView(close, lpX);
+
         // the handle that opens the mini remote
         handle = button(null, R.drawable.ic_live_remote, L.t("Пульт"), v -> toggleOverlay());
-        handle.setBackground(circle(PANEL));
+        handle.setBackground(circle(ui.tonal));
         handle.setVisibility(View.GONE);
         FrameLayout.LayoutParams lpH = new FrameLayout.LayoutParams(ui.dp(48), ui.dp(48), Gravity.BOTTOM | Gravity.END);
         lpH.rightMargin = ui.dp(14);
