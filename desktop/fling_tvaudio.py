@@ -62,6 +62,11 @@ def read_volume(ip: str) -> tuple[int, bool]:
     return max(0, min(100, int(m.group(1)))), muted
 
 
+def clean_name(name: str) -> str:
+    """A Samsung calls itself "[TV] Samsung 7 Series (50)": show "Samsung 7 Series (50)"."""
+    return re.sub(r"^\[TV\]\s*", "", name or "").strip()
+
+
 def cec_tv_vendor(dumpsys: str) -> int | None:
     """The TV's CEC vendor id from `dumpsys hdmi_control` on the box (logical address 0)."""
     for line in (dumpsys or "").splitlines():

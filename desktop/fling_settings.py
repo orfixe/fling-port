@@ -22,6 +22,7 @@ from PyQt6.QtWidgets import (QAbstractButton, QApplication, QButtonGroup, QFrame
                              QStackedWidget, QToolButton, QVBoxLayout, QWidget)
 
 import fling_themes as TH
+import fling_tvaudio as TA
 
 F = None          # the fling_app module, set by open_settings()
 
@@ -1131,12 +1132,12 @@ class SettingsWindow(QWidget):
             self.tva_note.setText(F.tr("Выключено: − / + меняют громкость самой приставки."))
         elif t:
             self.tva_note.setText(F.tr("Ползунок и − / + меняют громкость телевизора «%s» (0–100) по сети. "
-                                       "По HDMI-CEC телевизоры Samsung громкость от приставки не принимают.") % t.get("name", ""))
+                                       "По HDMI-CEC телевизоры Samsung громкость от приставки не принимают.") % TA.clean_name(t.get("name", "")))
         else:
             self.tva_note.setText(F.tr("Телевизор не найден: один раз подключите Samsung в "
                                        "«Подключение ТВ…», чтобы управлять его громкостью."))
         self.tva_btn.setText(F.tr("Авто") if pref is None else F.tr("Выкл.") if pref == "off"
-                             else (t or {}).get("name", pref)[:22])
+                             else TA.clean_name((t or {}).get("name", pref))[:22])
         self.tva_btn.setEnabled(bool(tva._box()))
 
     def _tva_menu(self):
@@ -1147,7 +1148,7 @@ class SettingsWindow(QWidget):
         a = m.addAction(F.tr("Авто"), lambda: (tva.set_pref(None), self._sync_remote()))
         a.setCheckable(True); a.setChecked(pref is None)
         for c in tva.candidates():
-            a = m.addAction(c.get("name") or c["ip"], lambda c=c: (tva.set_pref(c["ip"]), self._sync_remote()))
+            a = m.addAction(TA.clean_name(c.get("name") or c["ip"]), lambda c=c: (tva.set_pref(c["ip"]), self._sync_remote()))
             a.setCheckable(True); a.setChecked(pref in (c.get("ip"), c.get("mac")))
         m.addSeparator()
         a = m.addAction(F.tr("Выкл. — громкость приставки"), lambda: (tva.set_pref("off"), self._sync_remote()))
