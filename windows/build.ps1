@@ -90,7 +90,7 @@ Exec $Py -m PyInstaller --noconfirm --clean --windowed --name Fling `
   --add-data "$(Join-Path $Repo 'security\fling-release.pub');security" `
   --add-data "$BuildInfo;." `
   --add-data "$(Join-Path $Repo 'android\assets\tv-keyboard.apk');assets" `
-  --hidden-import fling_tvkeyboard --hidden-import fling_tvaudio `
+  --hidden-import fling_tvkeyboard --hidden-import fling_tvaudio --hidden-import fling_fastkeys `
   (Join-Path $D 'fling_app.py')
 
 Write-Host '==> extensions' -ForegroundColor Cyan

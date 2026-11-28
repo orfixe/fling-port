@@ -417,6 +417,7 @@ desktop/             общий код Windows и Linux (PyQt6)
   fling_tools.py     окно «Инструменты»: найти / установить / обновить adb и scrcpy
   fling_samsung.py   Smart View: пульт Samsung, зеркалирование Miracast / Wi-Fi Direct, DLNA, разрешение ТВ
   fling_tvaudio.py   телевизор Samsung за приставкой Android TV: его собственная громкость
+  fling_fastkeys.py  кнопки пульта по ADB: один открытый сеанс scrcpy (только управление) на ТВ
   fling_welcome.py   приветствие при первом запуске: язык, затем анимированный тур
 guard/               fling-guard и fling-sign (Rust): подписанный список файлов, разрешённые процессы, сторож нагрузки
 security/            открытый ключ релизов (fling-release.pub)
