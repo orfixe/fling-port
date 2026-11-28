@@ -169,7 +169,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
   fields that send themselves, and an **ADB commands** card (TV info, screenshot, install APK,
   home, wake, sleep, settings, apps, developer options, close app, console, reconnect,
   disconnect, reboot with confirmation). The top button says what it does: *Connect “Living room”*.
-- **Typing in any alphabet over ADB** (Windows, Linux, macOS): without the paired network
+- **Typing in any alphabet over ADB** (Windows, Linux; the Mac app gets it with its next build): without the paired network
   remote, Cyrillic and other text goes through Fling's own invisible keyboard on the TV (the
   phone app's `tv-keyboard.apk`), and the TV's keyboard is put back afterwards.
 - Android: **first steps** on full screens with an animation of the TV's menus; **the phone as a
