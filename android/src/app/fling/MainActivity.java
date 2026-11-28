@@ -587,9 +587,14 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     /** A device's name as it calls itself (the TV list, Samsung's list), else its address. */
     private String deviceName(String h) {
         if (h == null) return "";
-        for (Discovery.Device d : devices) if (d.host.equals(h)) return d.name;
-        for (Discovery.Device d : sam.known()) if (d.host.equals(h)) return d.name;
-        return h.equals(host) && devName != null ? devName : h;
+        for (Discovery.Device d : devices) if (d.host.equals(h)) return plainName(d.name);
+        for (Discovery.Device d : sam.known()) if (d.host.equals(h)) return plainName(d.name);
+        return h.equals(host) && devName != null ? plainName(devName) : h;
+    }
+
+    /** A Samsung calls itself "[TV] Samsung 7 Series (50)": show "Samsung 7 Series (50)". */
+    static String plainName(String n) {
+        return n == null ? "" : n.replaceFirst("^\\[TV\\]\\s*", "").trim();
     }
 
     /** Only a changed text: setting it again restarts a running (marquee) line. */
@@ -3313,8 +3318,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 if (boxVol && volPending < 0) { tvVolSlider.set(boxPct); tvVolNum.setText(String.valueOf(tvVol)); }
             }
             ((TextView) hwHint).setText(tvb == null ? L.t("Кнопки громкости телефона тоже управляют ТВ")
-                    : L.f("Громкость — на %s (HDMI-CEC)", deviceName(tvb)) + (tva.fresh(tvb) && tva.muted
-                        ? ": " + L.t("без звука") : ""));
+                    : L.t("Кнопки громкости телефона меняют громкость телевизора") + (tva.fresh(tvb) && tva.muted
+                        ? " · " + L.t("без звука") : ""));
             ((TextView) hwHint).setTextColor(tvb == null ? ui.fgA(0.35f) : ui.accent);
             hwHint.setVisibility(volKeys() || tvb != null ? View.VISIBLE : View.GONE);
             long sleepAt = SleepTimer.endsAt(this);

@@ -242,10 +242,10 @@ final class L {
         e("Старый ключ будет удалён. При следующем подключении ТВ снова спросит «Разрешить отладку?», а для беспроводной отладки понадобится новый код.",
           "The old key is deleted. On the next connection the TV asks “Allow debugging?” again, and Wireless debugging needs a new code.");
         e("Сделать", "Make");
-        e("Забыть разрешения Samsung", "Forget Samsung permissions");
-        e("Забыть разрешения Samsung?", "Forget Samsung permissions?");
-        e("При следующем подключении телевизор Samsung снова спросит «Разрешить?» на своём экране.",
-          "On the next connection a Samsung TV asks “Allow?” on its screen again.");
+        e("Забыть разрешения телевизоров", "Forget TV permissions");
+        e("Забыть разрешения телевизоров?", "Forget TV permissions?");
+        e("При следующем подключении телевизор снова спросит «Разрешить?» на своём экране.",
+          "On the next connection the TV asks “Allow?” on its screen again.");
         e("Забыть", "Forget");
         e("Если ТВ перестал принимать команды. Список ТВ, плитки и настройки сохранятся.",
           "For when a TV stops taking commands. Your TVs, tiles and settings stay.");
@@ -481,11 +481,10 @@ final class L {
         e("Ведите пальцем — курсор, касание — клик", "Slide to move, tap to click");
         e("Два пальца — прокрутка и «Назад»", "Two fingers: scroll and Back");
         e("Приставка", "Box");
-        e("ТВ Samsung", "Samsung TV");
-        e("Громкость — на %s (HDMI-CEC)", "Volume goes to %s (HDMI-CEC)");
+        e("Кнопки громкости телефона меняют громкость телевизора", "The phone's volume keys change the TV's volume");
         e("без звука", "muted");
         e("Громкость — на ТВ за приставкой", "Volume on the TV behind the box");
-        e("Приставка на ТВ Samsung: громкость меняет сам ТВ (по HDMI-CEC).", "A box on a Samsung TV: the TV itself changes the volume (HDMI-CEC).");
+        e("Громкость меняет сам телевизор, в который вставлена приставка.", "The TV the box is plugged into changes the volume itself.");
         e("Выберите телевизор", "Choose the TV");
         e("Телефон и ТВ — в одной сети Wi‑Fi.", "The phone and the TV on the same Wi‑Fi.");
         e("На ТВ появится код из 6 символов.", "The TV will show a 6-character code.");
