@@ -312,8 +312,14 @@ class CastLink:
         self.ip, self.cc, self.next_try = None, None, 0.0
 
     def close(self):
-        with self.lock:
+        # Quit: a refresh may hold the lock while it connects to a TV that doesn't answer
+        # (get_device_info + up to 14 s); don't make the quit wait for it.
+        got = self.lock.acquire(timeout=0.5)
+        try:
             cc, self.cc, self.ip = self.cc, None, None
+        finally:
+            if got:
+                self.lock.release()
         if cc:
             try:
                 cc.disconnect(timeout=1)
