@@ -82,7 +82,8 @@ def save_conf(c: dict) -> None:
         tmp = f"{CONF}.{os.getpid()}.{threading.get_ident()}.tmp"   # unique per writer
         try:
             os.makedirs(os.path.dirname(CONF), exist_ok=True)
-            with open(tmp, "w", encoding="utf-8") as f:
+            # 0600 on Linux / macOS: the TV pairing tokens live here (no-op on Windows)
+            with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
                 json.dump(c, f, indent=1, ensure_ascii=False)
             for attempt in range(5):                  # a locked target frees up within ~1 s
                 try:
@@ -3015,6 +3016,12 @@ def label(text="", px=12.5, color=None, weight=QFont.Weight.Normal, wrap=False):
     l.setWordWrap(wrap)
     return l
 
+def plain(l):
+    """Untrusted text (page / media titles, TV names, TV and network errors): never as rich
+    text, so a title like `<img src=//host/x>` can't make Qt fetch or render markup."""
+    l.setTextFormat(Qt.TextFormat.PlainText)
+    return l
+
 def padded(w, l=14, t=0, r=14, b=0):
     box = QWidget()
     lay = QVBoxLayout(box)
@@ -4598,7 +4605,7 @@ class LiveWindow(QWidget):
         hl = QHBoxLayout(self.head); hl.setContentsMargins(12, 6, 6, 6); hl.setSpacing(6)
         hl.addWidget(SectionSwitch("live", self.back_to_panel, lambda: None))
         hl.addSpacing(4)
-        self.h_name = label("", 11, T.fg_a(0.6))
+        self.h_name = plain(label("", 11, T.fg_a(0.6)))
         hl.addWidget(self.h_name)
         self.h_now = label("", 11, T.fg_a(0.45))
         self.h_now.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
@@ -5742,8 +5749,8 @@ class Panel(QWidget):
         self.c_art = Artwork(120, on_refresh=self._refresh_now, on_click=self._open_screen)
         self.c_art.click_ok = state.adb_ok
         cl.addWidget(padded(self.c_art, 12, 10, 12, 0))
-        self.c_title = label("", 12.5, weight=QFont.Weight.DemiBold, wrap=True)
-        self.c_host = label("", 11, T.fg_a(0.55))
+        self.c_title = plain(label("", 12.5, weight=QFont.Weight.DemiBold, wrap=True))
+        self.c_host = plain(label("", 11, T.fg_a(0.55)))
         box = QWidget(); bl = QVBoxLayout(box); bl.setContentsMargins(14, 10, 14, 0); bl.setSpacing(3)
         bl.addWidget(self.c_title); bl.addWidget(self.c_host)
         cl.addWidget(box)
@@ -5812,8 +5819,8 @@ class Panel(QWidget):
         self.i_art.click_ok = state.adb_ok
         self.i_art_box = padded(self.i_art, 12, 10, 12, 0)
         il.addWidget(self.i_art_box)
-        self.i_title = label("", 12.5, weight=QFont.Weight.DemiBold, wrap=True)
-        self.i_host = label("", 11, T.fg_a(0.55))
+        self.i_title = plain(label("", 12.5, weight=QFont.Weight.DemiBold, wrap=True))
+        self.i_host = plain(label("", 11, T.fg_a(0.55)))
         self.i_kind = label("", 11, T.green)
         box = QWidget(); bl = QVBoxLayout(box); bl.setContentsMargins(14, 10, 14, 6); bl.setSpacing(3)
         th = QHBoxLayout(); th.setContentsMargins(0, 0, 0, 0); th.setSpacing(6)
@@ -6010,7 +6017,7 @@ class Panel(QWidget):
         self.r_fail_box = padded(self.r_fail, 14, 0, 14, 7)
         v.addWidget(self.r_fail_box)
 
-        self.err = label("", 10.5, T.fg_a(0.6), wrap=True)
+        self.err = plain(label("", 10.5, T.fg_a(0.6), wrap=True))
         self.err_box = padded(self.err, 14, 4, 14, 4)
         v.addWidget(self.err_box)
 
@@ -6049,7 +6056,7 @@ class Panel(QWidget):
         # footer: status dot · TV name · ADB android · switcher
         ft = QHBoxLayout(); ft.setContentsMargins(14, 5, 14, 9); ft.setSpacing(7)
         self.dot = QLabel(); self.dot.setFixedSize(6, 6)
-        self.dev_name = label("", 11.5)
+        self.dev_name = plain(label("", 11.5))
         # the TV's name is a quick switcher: every TV with its status, one click away
         self.dev_name.setCursor(Qt.CursorShape.PointingHandCursor)
         self.dev_name.mousePressEvent = lambda e: self._tv_menu()
@@ -8257,6 +8264,9 @@ def main():
     app.aboutToQuit.connect(state.atv.close)             # no half-open remote session left on the TV
     QLocalServer.removeServer(SOCKET)
     server = QLocalServer()
+    # Only this user may talk to it: "send\t<file>" / "play\t<file>" would otherwise let any
+    # local account make this Fling push or serve this user's files (Unix socket / named pipe).
+    server.setSocketOptions(QLocalServer.SocketOption.UserAccessOption)
     server.listen(SOCKET)
     def incoming():
         conn = server.nextPendingConnection()

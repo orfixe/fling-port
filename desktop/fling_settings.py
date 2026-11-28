@@ -1071,7 +1071,7 @@ class SettingsWindow(QWidget):
         tv = QLabel(); tv.setPixmap(F.glyph("tv", 26, F.T.fg_a(0.7)).pixmap(QSize(26, 26)))
         top.addWidget(tv, 0, Qt.AlignmentFlag.AlignTop)
         tl = QVBoxLayout(); tl.setSpacing(1)
-        self.tv_name = F.label("", 13, weight=QFont.Weight.DemiBold)
+        self.tv_name = F.plain(F.label("", 13, weight=QFont.Weight.DemiBold))
         self.tv_info = note("")
         tl.addWidget(self.tv_name); tl.addWidget(self.tv_info)
         top.addLayout(tl, 1)

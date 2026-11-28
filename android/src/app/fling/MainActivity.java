@@ -743,6 +743,10 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 Uri u = i.getClipData().getItemAt(k).getUri();
                 if (u != null) out.add(u);
             }
+        // Another app's content only: a file:// URI or one of Fling's own provider would be read
+        // with Fling's rights (its private files, the reports) and served to the network.
+        out.removeIf(u -> !"content".equals(u.getScheme()) || u.getAuthority() == null
+                || u.getAuthority().equals(BuildConfig.APPLICATION_ID + ".files"));
         return out.isEmpty() ? null : out;
     }
 
