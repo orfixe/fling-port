@@ -366,6 +366,13 @@ public class SettingsActivity extends Activity {
                 L.t("Забыть разрешения Samsung?"),
                 L.t("При следующем подключении телевизор Samsung снова спросит «Разрешить?» на своём экране."),
                 L.t("Забыть"), () -> Samsung.forgetTokens(this))));
+        if (WebOs.anyKnown(this)) {                                     // only where there is an LG TV
+            c.addView(ui.separator());
+            c.addView(ui.row(L.t("Забыть разрешения LG"), "tv_play", null, false, v -> confirmReset(
+                    L.t("Забыть разрешения LG?"),
+                    L.t("При следующем подключении телевизор LG снова спросит разрешение на своём экране."),
+                    L.t("Забыть"), () -> WebOs.forgetKeys(this))));
+        }
         TextView hint = ui.text(L.t("Если ТВ перестал принимать команды. Список ТВ, плитки и настройки сохранятся."), 13, ui.fgA(0.5f), false);
         hint.setLineSpacing(0, 1.15f);
         hint.setPadding(ui.dp(12), ui.dp(4), ui.dp(12), ui.dp(10));

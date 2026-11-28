@@ -48,7 +48,7 @@ public class SleepTimer extends BroadcastReceiver {
         c.getSystemService(AlarmManager.class).cancel(pi(c));
     }
 
-    /** Turns the TV off the way it can be reached: the paired remote, else Samsung's own remote,
+    /** Turns the TV off the way it can be reached: the paired remote, else the TV's own remote (TvLink),
      *  else ADB (KEYCODE_SLEEP) — before, an unpaired TV silently stayed on. */
     @Override public void onReceive(Context c, Intent i) {
         L.init(c);
@@ -66,14 +66,15 @@ public class SleepTimer extends BroadcastReceiver {
             public void onVoice(boolean on) {}
         });
         if (atv.paired(host)) { atv.powerOff(host, () -> { atv.disconnect(); pr.finish(); }); return; }
-        if (samsung) {
-            final Samsung[] sam = new Samsung[1];
-            final boolean[] sent = {false};
-            sam[0] = new Samsung(app, (state, msg) -> {
-                if ("ready".equals(state) && !sent[0]) { sent[0] = true; sam[0].key(host, Atv.POWER); }
-            });
-            sam[0].key(host, Atv.POWER);                           // connects; the key goes once it's ready
-            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(pr::finish, 8000);
+        // a TV with its own remote (Samsung, LG webOS): that remote turns it off
+        final boolean[] sent = {false};
+        final TvLinks links = new TvLinks(app, (link, state, msg) -> {
+            if ("ready".equals(state) && !sent[0]) { sent[0] = true; link.powerOff(host); }
+        });
+        final TvLink own = links.of(host) != null ? links.of(host) : samsung ? links.samsung : null;
+        if (own != null) {
+            own.powerOff(host);                                    // connects; the command goes once it's ready
+            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> { links.disconnect(); pr.finish(); }, 8000);
             return;
         }
         new Thread(() -> {
