@@ -96,6 +96,16 @@ class TvAudio(QObject):
         self._reach: dict[str, bool] = {}     # TV ip → answered UPnP on the last look
         self._reach_at = 0.0
         self._reach_busy = False
+        # the box's own volume (its 15 or so steps), shown under the TV's
+        self.box_level: int | None = None
+        self.box_max: int | None = None
+        self.box_want: int | None = None
+        self._box_at = 0.0
+        self._box_busy = False
+        self._box_timer = QTimer(self)
+        self._box_timer.setSingleShot(True)
+        self._box_timer.setInterval(200)          # wait until the slider stops moving
+        self._box_timer.timeout.connect(self._send_box)
         self._poll = QTimer(self)
         self._poll.setInterval(_POLL_MS)
         self._poll.timeout.connect(self._tick)
@@ -163,6 +173,9 @@ class TvAudio(QObject):
                  and self._reach.get(c["ip"]) is not False]
         if len(alive) > 1:                    # still unsure: the ones that did answer
             alive = [c for c in alive if self._reach.get(c["ip"])] or alive
+        if len(alive) > 1:                    # …then the ones on this network's TV list
+            here = {d.get("ip") for d in self.s.devices}
+            alive = [c for c in alive if c["ip"] in here] or alive
         if self._tv and any(c["ip"] == self._tv["ip"] for c in alive):
             return self._tv                   # keep the one that answered
         return alive[0] if len(alive) == 1 else None
@@ -195,6 +208,67 @@ class TvAudio(QObject):
         visible = getattr(self.s, "panel_visible", None)
         if self._stepping or self.level is None or (visible and visible()):
             self._read(t)
+            if box and self.s.adb_ok() and self.box_want is None:
+                self._read_box(box.get("ip") or "")
+
+    # ---- the box's own volume
+    def box_volume(self) -> dict | None:
+        """{"level", "max"} of the box itself: over ADB (the music stream), else what the box
+        reports over the remote session."""
+        if self.box_level is not None and self.box_max and time.monotonic() - self._box_at < _STALE:
+            return {"level": self.box_level, "max": self.box_max}
+        v = self.s.tv_volume if self.s.tv_paired else None
+        if v and v.get("max"):
+            return {"level": int(v.get("level") or 0), "max": int(v["max"])}
+        return None
+
+    def _read_box(self, ip):
+        if self._box_busy or not ip:
+            return
+        self._box_busy = True
+        F = self._F()
+
+        def work():
+            r = F.adb_cmd(ip, ["shell", "cmd", "media_session", "volume", "--stream", "3", "--get"], timeout=8)
+            m = re.search(r"volume is (\d+) in range \[0\.\.(\d+)\]", r.stdout or "")
+            return (int(m.group(1)), int(m.group(2))) if m else None
+
+        def done(res):
+            self._box_busy = False
+            if isinstance(res, tuple) and self.box_want is None:
+                changed = res != (self.box_level, self.box_max)
+                self.box_level, self.box_max = res
+                self._box_at = time.monotonic()
+                if changed:
+                    self.s.changed.emit()
+        self.bridge.run(work, done)
+
+    def set_box(self, level: int):
+        """Set the box's own volume (debounced while the slider moves)."""
+        self.box_want = max(0, min(int(self.box_max or 15), int(level)))
+        self._box_timer.start()
+
+    def _send_box(self):
+        want, box = self.box_want, self._box()
+        if want is None or not box:
+            self.box_want = None
+            return
+        ip = box.get("ip") or ""
+        if self.s.adb_ok():
+            F = self._F()
+
+            def work():
+                F.adb_cmd(ip, ["shell", "cmd", "media_session", "volume", "--stream", "3", "--set", str(int(want))],
+                          timeout=8)
+
+            def done(_):
+                if self.box_want == want:
+                    self.box_level, self.box_want, self._box_at = want, None, time.monotonic()
+                    self.s.changed.emit()
+            self.bridge.run(work, done)
+        elif self.s.tv_paired:
+            self.s.set_tv_volume(want)            # over the remote session
+            self.box_want = None
 
     def _probe_reach(self):
         """Which known Samsung TVs answer right now (another room / network: no)."""

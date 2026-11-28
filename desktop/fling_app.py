@@ -2699,6 +2699,8 @@ EN_PHRASES += [   # Connect TV window, TV menu, screenshots
 ]
 EN_PHRASES += [   # the TV behind a box (fling_tvaudio), keys and permissions
     ('Громкость телевизора за приставкой', 'Volume of the TV behind the box'),
+    ('Громкость самой приставки (её шаги). Обычно на максимуме, а громкость меняют на телевизоре.',
+     'The box’s own volume (its steps). Usually kept at the top; the volume is changed on the TV.'),
     ('Для приставок Android TV (Mi TV Stick и т. п.), вставленных в телевизор Samsung.',
      'For Android TV boxes (Mi TV Stick and the like) plugged into a Samsung TV.'),
     ('Выключено: − / + меняют громкость самой приставки.', 'Off: − / + change the volume of the box itself.'),
@@ -3921,13 +3923,20 @@ def tv_volume_known(s: "State"):
 
 class VolumeRow(QWidget):
     """Volume slider. With the TV reporting its volume over the remote session it shows and
-    sets the TV's own level on the TV's scale; otherwise the Cast volume (catt)."""
-    def __init__(self, state: State):
+    sets the TV's own level on the TV's scale; otherwise the Cast volume (catt).
+    kind="box": the Android TV box's own volume, shown under the TV's when the box sits on a
+    TV Fling drives directly (fling_tvaudio); `caption()` labels the two rows."""
+    def __init__(self, state: State, kind: str = "main"):
         super().__init__()
         self.state = state
+        self.kind = kind
         lay = QHBoxLayout(self)
         lay.setContentsMargins(14, 3, 14, 3)
         lay.setSpacing(9)
+        self.cap = label("", 10.5, T.fg_a(0.6), QFont.Weight.DemiBold)
+        self.cap.setFixedWidth(96)
+        self.cap.hide()
+        lay.addWidget(self.cap)
         self.ic = QPushButton(); self.ic.setFixedSize(18, 18)
         self.ic.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.ic.setStyleSheet("QPushButton{border:none;background:transparent}")
@@ -3940,6 +3949,8 @@ class VolumeRow(QWidget):
         self.num.setFixedWidth(40)
         self.num.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         lay.addWidget(self.ic); lay.addWidget(self.slider, 1); lay.addWidget(self.num)
+        if kind == "box":
+            self.num.setFixedWidth(48)                   # "15/15"
         self._updating = False
 
     def _pct(self, v) -> int:
@@ -3948,12 +3959,26 @@ class VolumeRow(QWidget):
         return round(100 * v / top)
 
     def _pct_text(self, v) -> str:
+        if self.kind == "box":                           # the box counts steps: 9 / 15
+            return f"{v}/{self.slider.maximum()}"
         return f"{self._pct(v)}%"
+
+    def caption(self, text: str | None):
+        """The device's own name in front of the slider (elided; the full name in the tooltip)."""
+        text = re.sub(r"^\[TV\]\s*", "", text or "").strip()     # Samsung: "[TV] Samsung 7 Series (50)"
+        from PyQt6.QtGui import QFontMetrics
+        fm = QFontMetrics(self.cap.font())
+        self.cap.setText(fm.elidedText(text, Qt.TextElideMode.ElideRight, self.cap.width()))
+        self.cap.setToolTip(text)
+        self.cap.setVisible(bool(text))
 
     def _moved(self, v):
         if self._updating:
             return
-        if self.state.tva.active():
+        if self.kind == "box":
+            self.num.setText(self._pct_text(v))
+            self.state.tva.set_box(v)
+        elif self.state.tva.active():
             self.num.setText(self._pct_text(v))
             self.state.tva.set_level(v)
         elif tv_volume_known(self.state):
@@ -3963,13 +3988,19 @@ class VolumeRow(QWidget):
             self.state.set_volume(v)
 
     def _mute(self):
+        if self.kind == "box":
+            return
         if tv_volume_known(self.state):
             self.state.toggle_tv_mute()
 
     def sync(self):
         s = self.state
-        tv = tv_volume_known(s)
-        if tv:
+        tv = s.tva.box_volume() if self.kind == "box" else tv_volume_known(s)
+        if self.kind == "box" and tv:
+            top = int(tv["max"])
+            v = s.tva.box_want if s.tva.box_want is not None else int(tv["level"])
+            muted = v == 0
+        elif tv:
             top = int(tv["max"])
             want = s.tva.want if s.tva.active() else s._tv_vol_want
             v = want if want is not None else int(tv["level"])
@@ -3987,7 +4018,13 @@ class VolumeRow(QWidget):
         self.ic.setIcon(glyph("spk_slash" if muted else "spk_wave", 13, T.fg_a(0.55)))
         self.ic.setCursor(Qt.CursorShape.PointingHandCursor if tv else Qt.CursorShape.ArrowCursor)
         self.ic.setToolTip("Звук ТВ: щёлкните, чтобы выключить / включить" if tv else "")
-        self.setToolTip("Громкость телевизора" if tv else "Громкость трансляции")
+        if self.kind == "box":
+            self.ic.setCursor(Qt.CursorShape.ArrowCursor)
+            self.ic.setToolTip("")
+            self.setToolTip("Громкость самой приставки (её шаги). Обычно на максимуме, а громкость "
+                            "меняют на телевизоре.")
+        else:
+            self.setToolTip("Громкость телевизора" if tv else "Громкость трансляции")
 
 
 # ---------------------------------------------------------------- the panel (PanelView.swift)
@@ -5923,6 +5960,10 @@ class Panel(QWidget):
         self.r_vol.layout().setContentsMargins(14, 8, 14, 4)
         self.r_vol.hide()
         rl.addWidget(self.r_vol)
+        self.r_vol_box = VolumeRow(state, "box")         # the box's own volume, under the TV's
+        self.r_vol_box.layout().setContentsMargins(14, 0, 14, 4)
+        self.r_vol_box.hide()
+        rl.addWidget(self.r_vol_box)
         self.vol_keys = QWidget()
         vk = QHBoxLayout(self.vol_keys); vk.setContentsMargins(12, 8, 12, 4); vk.setSpacing(5)
         vd = Pill("spk_minus", " Громк −", k("vol_down"), repeat=True)
@@ -6716,6 +6757,13 @@ class Panel(QWidget):
         # the TV's own volume as a slider when it reports one; otherwise the − / mute / + keys
         tv_vol = tv_volume_known(s) is not None
         self.r_vol.setVisible(tv_vol)
+        both = tv_vol and s.tva.active() and s.tva.box_volume() is not None
+        # each slider under its device's real name: the TV's and the box's
+        self.r_vol.caption(s.tva.volume().get("tv") if both else None)
+        self.r_vol_box.caption((s.device or {}).get("name") if both else None)
+        self.r_vol_box.setVisible(both)
+        if both:
+            self.r_vol_box.sync()
         self.vol_keys.setVisible(not tv_vol)
         if tv_vol:
             self.r_vol.sync()
