@@ -1046,6 +1046,8 @@ def adb_now_playing(ip: str) -> dict | None:
                     return None
         r = sh("dumpsys media_session; echo __UP__; cat /proc/uptime")
         if r.returncode != 0 or "__UP__" not in r.stdout:
+            # TV off / debugging switched off: rest a while, or every poll starts four adb.exe
+            _adb_remember(ip, "offline")
             return None
     _ADB_HOST[ip] = ("device", 0.0)
     body, up = r.stdout.split("__UP__", 1)
@@ -1480,7 +1482,7 @@ class State(QObject):
 
     def poll_tvm(self):
         ip = self.ip
-        if not ip or self._tvm_busy:
+        if not ip or self._tvm_busy or SV.is_sv(self.device):     # a Samsung TV has no ADB
             return
         if not P.adb_available() or not _is_ipv4(ip):
             return
@@ -7756,7 +7758,11 @@ class Tray(QObject):
                 st.changed.emit()          # keep the tray tooltip clock moving
             return
         st.poll_bt()
-        st.poll_tvm()
+        # Now-playing over ADB is one adb.exe start (plus its conhost) per read. Not needed while
+        # the YouTube link reports it or the TV says it is off; with the panel open and nothing
+        # playing, every 6 s is enough to notice a video that starts.
+        if not st.yt_live and st.tv_on is not False and (not visible or playing or self._tick % 3 == 0):
+            st.poll_tvm()
         if st.yt_live:
             st.changed.emit()
         if visible:
