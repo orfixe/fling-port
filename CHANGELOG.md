@@ -152,6 +152,22 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - macOS: the app is signed with the **hardened runtime** (microphone and Apple Events allowed).
 - macOS: `Fling --verify-release`, `--guard-check`, `--guard-selfcheck` command-line checks.
 
+## [0.7.6] - 2026-11-28
+
+### Added
+
+- Android: **LG webOS TVs** over the network: found on Wi‑Fi, allowed once on the TV's screen,
+  then the remote, volume, power, the TV's own apps as tiles, typing and links. First steps for
+  LG: choose the TV → allow on the TV → done. Not tested on a real LG TV yet.
+- Android: **infrared remote** on phones with an IR emitter: *TVs → Add TV by IR*, pick the brand
+  (Samsung, LG, Sony, Philips, Panasonic, Xiaomi, TCL, Hisense, Sharp, Toshiba, Haier), press
+  Power to find the working code set. Buttons, hold-to-repeat, digits, channels and input. Phones
+  without an IR emitter don't show it. Not tested on IR hardware yet.
+
+### Changed
+
+- Android: one *Forget TV permissions* in Settings for every TV that asked "Allow?".
+
 ## [0.7.5] - 2026-11-28
 
 ### Added
