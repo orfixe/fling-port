@@ -999,3 +999,579 @@ def rec_prune(conf: dict, key: str) -> None:
     r = b.get(key)
     if isinstance(r, dict) and not r.get("pkgs") and not r.get("anim"):
         b.pop(key, None)
+
+
+# ================================================================ the window (fling_app hands over its look)
+
+_F = None        # fling_app: label(), font(), line_icon(), T / Theme, tr(), LANG, save_conf, adb helpers
+
+
+def bind_ui(app_module) -> None:
+    global _F
+    _F = app_module
+
+
+def _tr(text: str) -> str:
+    return _F.tr(text) if _F else text
+
+
+def _en() -> bool:
+    return bool(_F) and _F.LANG == "en"
+
+
+def _adb(ip: str, args: list, timeout: int = 20):
+    return _F.adb_cmd(ip, args, timeout)
+
+
+def _adb_ready(ip: str) -> str | None:
+    return _F._adb_ready_error(ip, "Оптимизация ТВ")
+
+
+# Tests replace these with fakes (no real TV is touched).
+ADB: Callable = _adb
+ADB_READY: Callable = _adb_ready
+
+ANIM_WORD = {"window_animation_scale": ("окна", "windows"), "transition_animation_scale": ("переходы", "transitions"),
+             "animator_duration_scale": ("анимации", "animator")}
+RISK_WORD = {SAFE: "Безопасно", CAUTION: "Осторожно", EXPERT: "Для опытных"}
+RISK_HINT = {
+    SAFE: "Реклама, промо, телеметрия и демо-режимы: то, чем вы пользуетесь, продолжит работать.",
+    CAUTION: "Пропадёт какая-то функция — в описании сказано, какая.",
+    EXPERT: "Системные части, на которые опираются некоторые ТВ. Только если понимаете, что делаете.",
+}
+WARNING = ("Всё, что вы делаете здесь, — на ваш страх и риск. Fling не проверялся на вашем телевизоре, "
+           "возможны сбои. Любое изменение можно отменить кнопкой «Вернуть всё».")
+
+
+def _risk_color(risk: str):
+    T = _F.T
+    return {SAFE: T.green, CAUTION: T.orange, EXPERT: T.red}.get(risk, T.fg_a(0.5))
+
+
+def _src_html(t: Tweak) -> str:
+    import html
+    T = _F.T
+    links = []
+    for k in t.src:
+        name, url = SOURCES.get(k, (k, ""))
+        if url.startswith("https://"):
+            links.append(f'<a href="{html.escape(url)}" style="color:{_F.Theme.css(T.acc_a(0.9))}">'
+                         f'{html.escape(name)}</a>')
+    return html.escape(_tr("Источник: ")) + ", ".join(links) if links else ""
+
+
+def _make_window_class():
+    from PyQt6.QtCore import Qt, QSize
+    from PyQt6.QtGui import QFont
+    from PyQt6.QtWidgets import (QCheckBox, QFrame, QHBoxLayout, QLabel, QMessageBox, QPushButton,
+                                 QScrollArea, QToolButton, QVBoxLayout, QWidget)
+
+    class TvTweaksWindow(QWidget):
+        """Optimise the TV: what this TV is, a red warning, the offered packages grouped by risk
+        (nothing ticked, the expert group folded), "Disable selected" (asks first) and "Restore all".
+        All ADB work runs on State.bg."""
+
+        def __init__(self, state):
+            super().__init__(None, Qt.WindowType.Window)
+            F, T = _F, _F.T
+            self.state = state
+            self.det: Detection | None = None
+            self.busy = False
+            self._rows: dict[str, tuple] = {}          # pkg → (checkbox, state label)
+            self.anim_box = None
+            self.setWindowTitle(_tr("Fling — оптимизация ТВ"))
+            self.setMinimumWidth(560)
+            self.resize(640, 760)
+            pal = self.palette(); pal.setColor(self.backgroundRole(), T.bg); self.setPalette(pal)
+            self.setAutoFillBackground(True)
+            outer = QVBoxLayout(self); outer.setContentsMargins(0, 0, 0, 0); outer.setSpacing(0)
+            area = QScrollArea(); area.setWidgetResizable(True)
+            area.setFrameShape(QFrame.Shape.NoFrame)
+            area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+            body = QWidget(); body.setObjectName("tweaksBody")
+            area.setStyleSheet(f"QScrollArea,QWidget#tweaksBody{{background:{F.Theme.css(T.bg)}}}"
+                               "QScrollBar:vertical{background:transparent;width:10px;margin:2px}"
+                               f"QScrollBar::handle:vertical{{background:{F.Theme.css(T.fg_a(0.3))};"
+                               "border-radius:3px;min-height:30px}"
+                               "QScrollBar::add-line,QScrollBar::sub-line,QScrollBar::add-page,"
+                               "QScrollBar::sub-page{background:none;height:0}")
+            v = QVBoxLayout(body); v.setContentsMargins(18, 16, 18, 14); v.setSpacing(10)
+
+            head = QHBoxLayout(); head.setSpacing(10)
+            ic = QLabel(); ic.setPixmap(F.line_icon("bolt", 20, T.accent).pixmap(20, 20))
+            head.addWidget(ic)
+            head.addWidget(F.label("Оптимизация ТВ", 18, weight=QFont.Weight.Bold), 1)
+            v.addLayout(head)
+            self.dev = F.plain(F.label("", 12, T.fg_a(0.75), QFont.Weight.DemiBold, wrap=True))
+            v.addWidget(self.dev)
+            self.vend = F.label("", 11, T.fg_a(0.55), wrap=True)
+            v.addWidget(self.vend)
+
+            # the red warning, always on top
+            ban = QFrame(); ban.setObjectName("warn")
+            ban.setStyleSheet(f"QFrame#warn{{background:{F.Theme.css(_alpha(T.red, 0.13))};"
+                              f"border:1.5px solid {F.Theme.css(_alpha(T.red, 0.75))};border-radius:10px}}")
+            bl = QHBoxLayout(ban); bl.setContentsMargins(12, 10, 12, 10); bl.setSpacing(10)
+            wi = QLabel(); wi.setPixmap(F.line_icon("exclaim", 22, T.red).pixmap(22, 22))
+            bl.addWidget(wi, 0, Qt.AlignmentFlag.AlignTop)
+            bt = QVBoxLayout(); bt.setSpacing(3)
+            bt.addWidget(F.label("Внимание", 13, T.red, QFont.Weight.Bold))
+            bt.addWidget(F.label(WARNING, 12, T.red, QFont.Weight.DemiBold, wrap=True))
+            bt.addWidget(F.label("Fling только отключает приложения (pm disable-user) — ничего не удаляет "
+                                 "и не стирает данные. Сам он ничего не меняет: только то, что вы выберете.",
+                                 11, T.fg_a(0.7), wrap=True))
+            bl.addLayout(bt, 1)
+            v.addWidget(ban)
+            self.note = F.label("", 11.5, T.orange, QFont.Weight.DemiBold, wrap=True)
+            self.note.hide()
+            v.addWidget(self.note)
+            self.status = F.plain(F.label("", 11.5, T.fg_a(0.65), wrap=True))
+            v.addWidget(self.status)
+            self.groups = QVBoxLayout(); self.groups.setSpacing(10)
+            v.addLayout(self.groups)
+            v.addStretch(1)
+            area.setWidget(body)
+            outer.addWidget(area, 1)
+
+            # footer: result, then the buttons (outside the scroll)
+            foot = QFrame(); foot.setObjectName("foot")
+            foot.setStyleSheet(f"QFrame#foot{{background:{F.Theme.css(T.fg_a(0.04))};"
+                               f"border-top:1px solid {F.Theme.css(T.fg_a(0.1))}}}")
+            fl = QVBoxLayout(foot); fl.setContentsMargins(18, 10, 18, 12); fl.setSpacing(8)
+            self.summary = F.plain(F.label("", 11.5, T.fg_a(0.8), wrap=True))
+            self.summary.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+            self.summary.hide()
+            fl.addWidget(self.summary)
+            row = QHBoxLayout(); row.setSpacing(8)
+            self.check_btn = self._button("Проверить ТВ", "refresh", lambda: self.refresh(force=True))
+            self.restore_btn = self._button("Вернуть всё", "refresh", self.restore_all)
+            self.apply_btn = self._button("Отключить выбранное", "xmark", self.apply, danger=True)
+            row.addWidget(self.check_btn); row.addStretch(1)
+            row.addWidget(self.restore_btn); row.addWidget(self.apply_btn)
+            fl.addLayout(row)
+            outer.addWidget(foot)
+            self._sync_buttons()
+
+        # ---- pieces
+        def _button(self, text, icon, on, danger=False):
+            F, T = _F, _F.T
+            b = QPushButton(); b.setText(_tr(text))
+            b.setFixedHeight(32); b.setFont(F.font(12, QFont.Weight.DemiBold))
+            b.setIcon(F.line_icon(icon, 14, QColor_white() if danger else T.fg_a(0.8)))
+            b.setIconSize(QSize(14, 14))
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            if danger:
+                b.setStyleSheet(f"QPushButton{{border:none;border-radius:8px;padding:0 16px;"
+                                f"background:{F.Theme.css(T.red)};color:white}}"
+                                f"QPushButton:hover{{background:{F.Theme.css(_alpha(T.red, 0.85))}}}"
+                                f"QPushButton:disabled{{background:{F.Theme.css(_alpha(T.red, 0.3))}}}")
+            else:
+                b.setStyleSheet(F.small_button_css().replace("border-radius:5px", "border-radius:8px")
+                                + "QPushButton{padding:0 14px}")
+            b.clicked.connect(on)
+            return b
+
+        def _badge(self, risk):
+            F = _F
+            c = _risk_color(risk)
+            b = F.label(RISK_WORD[risk], 10.5, c, QFont.Weight.DemiBold)
+            b.setStyleSheet(f"color:{F.Theme.css(c)};background:{F.Theme.css(_alpha(c, 0.14))};"
+                            "border-radius:4px;padding:1px 6px")
+            return b
+
+        def _row(self, o: Offer, mine: bool):
+            F, T = _F, _F.T
+            t = o.tweak
+            fr = QFrame(); fr.setObjectName("row")
+            fr.setStyleSheet(f"QFrame#row{{background:{F.Theme.css(T.fg_a(0.035))};border-radius:8px}}")
+            h = QHBoxLayout(fr); h.setContentsMargins(10, 8, 10, 8); h.setSpacing(10)
+            cb = QCheckBox(); cb.setChecked(False)              # nothing is ever ticked for you
+            cb.setCursor(Qt.CursorShape.PointingHandCursor)
+            cb.setEnabled(not o.disabled)
+            cb.toggled.connect(self._sync_buttons)
+            h.addWidget(cb, 0, Qt.AlignmentFlag.AlignTop)
+            col = QVBoxLayout(); col.setSpacing(2)
+            top = QHBoxLayout(); top.setSpacing(8)
+            top.addWidget(F.plain(F.label(t.name, 12.5, T.fg, QFont.Weight.DemiBold)))
+            top.addWidget(self._badge(t.risk))
+            top.addStretch(1)
+            st = F.plain(F.label("", 11, T.fg_a(0.55), QFont.Weight.DemiBold))
+            if o.disabled:
+                st.setText(_tr("отключено Fling") if mine else _tr("уже отключено"))
+                st.setStyleSheet(f"color:{F.Theme.css(T.green if mine else T.fg_a(0.5))};background:transparent")
+            top.addWidget(st)
+            col.addLayout(top)
+            pk = F.plain(QLabel(o.pkg)); pk.setFont(F.font(10.5, mono=True))
+            pk.setStyleSheet(f"color:{F.Theme.css(T.fg_a(0.5))};background:transparent")
+            pk.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+            col.addWidget(pk)
+            col.addWidget(F.plain(F.label(t.desc(_en()), 11.5, T.fg_a(0.78), wrap=True)))
+            src = F.label(_src_html(t), 10.5, T.fg_a(0.5), wrap=True)
+            src.setTextFormat(Qt.TextFormat.RichText)
+            src.setOpenExternalLinks(True)
+            col.addWidget(src)
+            h.addLayout(col, 1)
+            self._rows[o.pkg] = (cb, st)
+            return fr
+
+        def _group(self, risk, offers, mine):
+            F, T = _F, _F.T
+            box = QWidget(); gl = QVBoxLayout(box); gl.setContentsMargins(0, 4, 0, 0); gl.setSpacing(6)
+            head = QHBoxLayout(); head.setSpacing(8)
+            c = _risk_color(risk)
+            head.addWidget(F.label(f"{_tr(RISK_WORD[risk])} · {len(offers)}", 14, c, QFont.Weight.Bold))
+            head.addStretch(1)
+            content = QWidget(); cl = QVBoxLayout(content); cl.setContentsMargins(0, 0, 0, 0); cl.setSpacing(6)
+            cl.addWidget(F.label(RISK_HINT[risk], 11, c if risk == EXPERT else T.fg_a(0.55), wrap=True))
+            for o in offers:
+                cl.addWidget(self._row(o, o.pkg in mine))
+            if risk == EXPERT:                                   # folded and red
+                tog = QToolButton(); tog.setText(_tr("Показать"))
+                tog.setCursor(Qt.CursorShape.PointingHandCursor)
+                tog.setFont(F.font(11.5, QFont.Weight.DemiBold))
+                tog.setStyleSheet(f"QToolButton{{border:1px solid {F.Theme.css(_alpha(c, 0.6))};border-radius:6px;"
+                                  f"padding:2px 10px;color:{F.Theme.css(c)};background:transparent}}")
+                content.hide()
+
+                def flip(_=False, w=content, b=tog):
+                    w.setVisible(not w.isVisible())
+                    b.setText(_tr("Скрыть") if w.isVisible() else _tr("Показать"))
+                tog.clicked.connect(flip)
+                head.addWidget(tog)
+            gl.addLayout(head)
+            gl.addWidget(content)
+            return box
+
+        def _anim_group(self, det: Detection, saved: dict):
+            F, T = _F, _F.T
+            box = QFrame(); box.setObjectName("anim")
+            box.setStyleSheet(f"QFrame#anim{{background:{F.Theme.css(T.fg_a(0.035))};border-radius:8px}}")
+            h = QHBoxLayout(box); h.setContentsMargins(10, 8, 10, 8); h.setSpacing(10)
+            cb = QCheckBox(); cb.setChecked(False); cb.toggled.connect(self._sync_buttons)
+            fast = all(det.anim.get(k) == ANIM_FAST for k in ANIM_KEYS)
+            cb.setEnabled(not fast)
+            h.addWidget(cb, 0, Qt.AlignmentFlag.AlignTop)
+            col = QVBoxLayout(); col.setSpacing(2)
+            top = QHBoxLayout(); top.setSpacing(8)
+            top.addWidget(F.label("Анимации быстрее (×0,5)", 12.5, T.fg, QFont.Weight.DemiBold))
+            top.addWidget(self._badge(SAFE)); top.addStretch(1)
+            if fast:
+                top.addWidget(F.label("изменено Fling" if saved else "уже 0,5", 11,
+                                      T.green if saved else T.fg_a(0.5), QFont.Weight.DemiBold))
+            col.addLayout(top)
+            now = ", ".join(f"{ANIM_WORD[k][_en()]} {det.anim.get(k) if det.anim.get(k) != 'null' else '1'}"
+                            for k in ANIM_KEYS)
+            col.addWidget(F.label(_tr("Окна, переходы и анимации интерфейса в два раза короче — меню кажутся "
+                                      "быстрее. Сейчас: ") + now + _tr(". Прежние значения Fling запомнит и "
+                                      "вернёт кнопкой «Вернуть всё»."), 11.5, T.fg_a(0.78), wrap=True))
+            src = F.label(_src_html(Tweak("", "android", SAFE, "", "", "", ("devopts", "atvdt"))), 10.5,
+                          T.fg_a(0.5), wrap=True)
+            src.setTextFormat(Qt.TextFormat.RichText); src.setOpenExternalLinks(True)
+            col.addWidget(src)
+            h.addLayout(col, 1)
+            self.anim_box = cb
+            return box
+
+        # ---- state
+        def _mine(self) -> set:
+            return set(rec_pkgs(self.state.conf, self.det.key)) if self.det and self.det.key else set()
+
+        def _selected(self) -> list[str]:
+            return [p for p, (cb, _st) in self._rows.items() if cb.isChecked() and cb.isEnabled()]
+
+        def _sync_buttons(self, *_):
+            n = len(self._selected()) + (1 if self.anim_box is not None and self.anim_box.isChecked() else 0)
+            mine = len(self._mine()) + (1 if self.det and rec_anim(self.state.conf, self.det.key) else 0)
+            self.apply_btn.setText(_tr("Отключить выбранное") + (f" ({n})" if n else ""))
+            self.restore_btn.setText(_tr("Вернуть всё") + (f" ({mine})" if mine else ""))
+            self.apply_btn.setEnabled(bool(n) and not self.busy)
+            self.restore_btn.setEnabled(bool(mine) and not self.busy)
+            self.check_btn.setEnabled(not self.busy)
+
+        def _say(self, text: str, color=None):
+            T = _F.T
+            self.status.setText(_tr(text))
+            self.status.setStyleSheet(f"color:{_F.Theme.css(color or T.fg_a(0.65))};background:transparent")
+
+        def _result(self, text: str, color=None):
+            T = _F.T
+            self.summary.setText(text)
+            self.summary.setStyleSheet(f"color:{_F.Theme.css(color or T.fg_a(0.8))};background:transparent")
+            self.summary.setVisible(bool(text))
+
+        def showEvent(self, e):
+            # Looking is read-only, and only over a link that already works (never a fresh connect)
+            if self.det is None and not self.busy:
+                self.refresh(force=False)
+            super().showEvent(e)
+
+        def refresh(self, force: bool = True):
+            s = self.state
+            ip = s.ip
+            if self.busy:
+                return
+            if not ip:
+                self._say("Телевизор не выбран — выберите его в панели Fling.", _F.T.orange)
+                return
+            if not force and not s.adb_ok():
+                self._say("ADB к этому ТВ не подключён. Подключите его в «Подключение ТВ» → ADB и нажмите "
+                          "«Проверить ТВ».", _F.T.orange)
+                return
+            self.busy = True
+            self._sync_buttons()
+            self._say("Смотрю, что установлено на ТВ…")
+
+            def work():
+                err = ADB_READY(ip)
+                if err:
+                    return err
+                return detect(lambda a, t: ADB(ip, a, t), ip)
+
+            def done(r, e):
+                self.busy = False
+                if e or isinstance(r, str) or r is None:
+                    self._say(str(r or e or "ТВ не ответил"), _F.T.red)
+                elif r.error:
+                    self._say(_tr("ТВ не ответил: ") + r.error, _F.T.red)
+                else:
+                    self.det = r
+                    self._render()
+                self._sync_buttons()
+            s.bg(work, done)
+
+        def _render(self):
+            F, T = _F, _F.T
+            det = self.det
+            while self.groups.count():
+                it = self.groups.takeAt(0)
+                if it.widget():
+                    it.widget().deleteLater()
+            self._rows.clear()
+            self.anim_box = None
+            android = det.props.get("android")
+            self.dev.setText(" · ".join(x for x in (det.title or _tr("Неизвестный ТВ"),
+                                                    f"Android {android}" if android else "",
+                                                    det.props.get("device", "")) if x))
+            self.vend.setText(_tr("Профили: ") + ", ".join(_tr(VENDORS[v]["title"]) for v in det.vendors))
+            notes = []
+            if det.fire_os:
+                notes.append(_tr("Это Fire OS (Amazon), а не Google TV. Часть служб Amazon защищена и не "
+                                 "отключится, а обновление Fire OS может включить отключённое обратно."))
+            notes.append(_tr("После обновления прошивки ТВ иногда включает приложения обратно — тогда просто "
+                             "отключите их снова."))
+            self.note.setText("\n".join(notes))
+            self.note.setVisible(bool(notes))
+            mine = self._mine()
+            by = {r: [o for o in det.offers if o.tweak.risk == r] for r in RISKS}
+            on = sum(1 for o in det.offers if not o.disabled)
+            if det.offers:
+                self._say(_tr("Найдено на ТВ: {n}, из них включено: {on}. Ничего не отмечено — выберите сами.")
+                          .format(n=len(det.offers), on=on))
+            else:
+                self._say("На этом ТВ нет приложений из списков Fling — чистить нечего.")
+            for r in RISKS:
+                if by[r]:
+                    self.groups.addWidget(self._group(r, by[r], mine))
+            head = F.label("Ускорение интерфейса", 14, T.fg, QFont.Weight.Bold)
+            head.setContentsMargins(0, 4, 0, 0)
+            self.groups.addWidget(head)
+            self.groups.addWidget(self._anim_group(det, rec_anim(self.state.conf, det.key)))
+            self._sync_buttons()
+
+        def _same_tv(self) -> bool:
+            if not self.det or self.det.ip != self.state.ip:
+                self._say("Выбран другой телевизор — нажмите «Проверить ТВ».", _F.T.orange)
+                return False
+            return True
+
+        # ---- switching off
+        def apply(self):
+            if self.busy or not self._same_tv():
+                return
+            det = self.det
+            pkgs = self._selected()
+            anim = self.anim_box is not None and self.anim_box.isChecked() and self.anim_box.isEnabled()
+            if not pkgs and not anim:
+                self._say("Ничего не выбрано.")
+                return
+            lines = [f"• {det.offer(p).tweak.name} — {p}" for p in pkgs]
+            if anim:
+                lines.append("• " + _tr("Анимации быстрее (×0,5)"))
+            shown = lines[:25] + ([_tr("…и ещё {n}").format(n=len(lines) - 25)] if len(lines) > 25 else [])
+            box = QMessageBox(self)
+            box.setIcon(QMessageBox.Icon.Warning)
+            box.setWindowTitle("Fling")
+            box.setText(_tr("Отключить на «{tv}»: {n}?").format(tv=det.title, n=len(lines)))
+            box.setInformativeText(_tr(WARNING) + "\n\n" + "\n".join(shown))
+            go = box.addButton(_tr("Да, отключить"), QMessageBox.ButtonRole.DestructiveRole)
+            cancel = box.addButton(_tr("Отмена"), QMessageBox.ButtonRole.RejectRole)
+            box.setDefaultButton(cancel)
+            box.exec()
+            if box.clickedButton() is not go:
+                return
+            conf = self.state.conf
+            rec_add(conf, det, pkgs)                       # noted first: a crash halfway is still undoable
+            if anim:
+                rec_anim_save(conf, det)
+            _F.save_conf(conf)
+            for p in pkgs:
+                self._rows[p][1].setText(_tr("ждёт…"))
+            self.busy = True
+            self._sync_buttons()
+            self._result("")
+            ip, total = det.ip, len(pkgs)
+            run = lambda a, t: ADB(ip, a, t)
+            emit = self.state.bridge.call.emit
+
+            def work():
+                err = ADB_READY(ip)
+                if err:
+                    return {"error": err}
+                res = []
+                for i, p in enumerate(pkgs, 1):
+                    emit(lambda i=i, p=p: self._say(_tr("Отключаю {i} из {n}: {pkg}…").format(i=i, n=total, pkg=p)))
+                    r = disable(run, det, p)
+                    res.append(r)
+                    emit(lambda r=r: self._row_state(r, "✓ отключено", "✗ не вышло"))
+                anim_res = anim_apply(run) if anim else []
+                return {"res": res, "anim": anim_res, "det": detect(run, ip)}
+
+            def done(r, e):
+                self.busy = False
+                if e or not r or r.get("error"):
+                    # nothing ran: forget what was noted
+                    rec_drop(conf, det.key, pkgs)
+                    if anim:
+                        rec_anim_clear(conf, det.key)
+                    _F.save_conf(conf)
+                    self._say(str((r or {}).get("error") or e or "ТВ не ответил"), _F.T.red)
+                    self._sync_buttons()
+                    return
+                new = r["det"]
+                off = new.disabled if not new.error else set()
+                failed = [x for x in r["res"] if not x.ok and x.pkg not in off]
+                rec_drop(conf, det.key, [x.pkg for x in failed])
+                if anim and not any(x.ok for x in r["anim"]):
+                    rec_anim_clear(conf, det.key)
+                _F.save_conf(conf)
+                ok_n = len(r["res"]) - len(failed)
+                text = _tr("Отключено: {ok} из {n}.").format(ok=ok_n, n=len(r["res"]))
+                if anim:
+                    text += " " + (_tr("Анимации: 0,5.") if all(x.ok for x in r["anim"])
+                                   else _tr("Анимации: не вышло."))
+                if failed:
+                    text += "\n" + _tr("Не вышло:") + "\n" + "\n".join(f"✗ {x.pkg} — {x.msg or '?'}" for x in failed)
+                text += "\n" + _tr("Если что-то работает не так — нажмите «Вернуть всё».")
+                self._result(text, _F.T.red if failed else _F.T.green)
+                if not new.error:
+                    self.det = new
+                    self._render()
+                self._say("Готово." if not failed else "Готово, но не всё получилось — смотрите ниже.",
+                          _F.T.orange if failed else None)
+                self._sync_buttons()
+            self.state.bg(work, done)
+
+        def _row_state(self, r: Result, ok_word: str, bad_word: str):
+            row = self._rows.get(r.pkg)
+            if not row:
+                return
+            T = _F.T
+            row[1].setText(_tr(ok_word if r.ok else bad_word))
+            row[1].setStyleSheet(f"color:{_F.Theme.css(T.green if r.ok else T.red)};background:transparent")
+
+        # ---- turning back on
+        def restore_all(self):
+            if self.busy or not self._same_tv():
+                return
+            det, conf = self.det, self.state.conf
+            pkgs = rec_pkgs(conf, det.key)
+            saved = rec_anim(conf, det.key)
+            if not pkgs and not saved:
+                self._say("Fling ничего не менял на этом ТВ.")
+                return
+            n = len(pkgs) + (1 if saved else 0)
+            ok = QMessageBox.question(self, "Fling", _tr("Включить обратно всё, что Fling изменил на «{tv}» ({n})?")
+                                      .format(tv=det.title, n=n))
+            if ok != QMessageBox.StandardButton.Yes:
+                return
+            for p in pkgs:
+                if p in self._rows:
+                    self._rows[p][1].setText(_tr("ждёт…"))
+            self.busy = True
+            self._sync_buttons()
+            self._result("")
+            ip = det.ip
+            run = lambda a, t: ADB(ip, a, t)
+            emit = self.state.bridge.call.emit
+
+            def work():
+                err = ADB_READY(ip)
+                if err:
+                    return {"error": err}
+                res = []
+                for i, p in enumerate(pkgs, 1):
+                    emit(lambda i=i, p=p: self._say(_tr("Включаю {i} из {n}: {pkg}…").format(i=i, n=len(pkgs), pkg=p)))
+                    r = enable(run, p)
+                    res.append(r)
+                    emit(lambda r=r: self._row_state(r, "✓ включено", "✗ не вышло"))
+                anim_res = anim_restore(run, saved) if saved else []
+                return {"res": res, "anim": anim_res, "det": detect(run, ip)}
+
+            def done(r, e):
+                self.busy = False
+                if e or not r or r.get("error"):
+                    self._say(str((r or {}).get("error") or e or "ТВ не ответил"), _F.T.red)
+                    self._sync_buttons()
+                    return
+                failed = [x for x in r["res"] if not x.ok]
+                rec_drop(conf, det.key, [x.pkg for x in r["res"] if x.ok])
+                anim_ok = bool(r["anim"]) and all(x.ok for x in r["anim"])
+                if anim_ok:
+                    rec_anim_clear(conf, det.key)
+                _F.save_conf(conf)
+                text = _tr("Включено обратно: {ok} из {n}.").format(ok=len(r["res"]) - len(failed), n=len(r["res"]))
+                if saved:
+                    text += " " + (_tr("Анимации: как было.") if anim_ok else _tr("Анимации: не вышло."))
+                if failed:
+                    text += "\n" + _tr("Не вышло:") + "\n" + "\n".join(f"✗ {x.pkg} — {x.msg or '?'}" for x in failed)
+                bad = failed or (saved and not anim_ok)
+                self._result(text, _F.T.red if bad else _F.T.green)
+                if not r["det"].error:
+                    self.det = r["det"]
+                    self._render()
+                self._say("Готово.")
+                self._sync_buttons()
+            self.state.bg(work, done)
+
+    return TvTweaksWindow
+
+
+def _alpha(c, a: float):
+    from PyQt6.QtGui import QColor
+    c = QColor(c); c.setAlphaF(a)
+    return c
+
+
+def QColor_white():
+    from PyQt6.QtGui import QColor
+    return QColor("white")
+
+
+_WINDOW: list = []
+_CLASS: list = []
+
+
+def window_class():
+    if not _CLASS:
+        _CLASS.append(_make_window_class())
+    return _CLASS[0]
+
+
+def open_window(state):
+    """Open (or raise) the one "Optimise TV" window. Opening only looks; nothing changes until
+    the user ticks something and confirms."""
+    if not _WINDOW:
+        _WINDOW.append(window_class()(state))
+    w = _WINDOW[0]
+    w.show(); w.raise_(); w.activateWindow()
+    return w
