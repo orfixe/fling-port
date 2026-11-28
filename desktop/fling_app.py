@@ -51,6 +51,7 @@ import fling_tailscale as TS           # remote access over Tailscale: tailnet T
 TS.F = sys.modules[__name__]
 import fling_samsung as SV           # Smart View for Samsung TVs: mirroring, remote, apps, DLNA
 import fling_tvaudio as TA           # the TV behind an Android TV box: its volume, not the box's
+import fling_tvtweaks                # Optimise TV: switch off the maker's ad / telemetry preinstalls
 import fling_welcome                 # first run: language, then an animated tour (skippable)
 SV.F = sys.modules[__name__]
 
@@ -3059,6 +3060,63 @@ EN_PHRASES += [   # Connect TV: the steps, their states and the ADB commands
     ("Узнаю у ТВ…", "Asking the TV…"), ("ТВ не ответил на запрос сведений.", "The TV didn't answer the details request."),
     ("Модель", "Model"), ("Экран", "Screen"), ("Хранилище", "Storage"), ("Адрес", "Address"),
     ("свободно {free} из {total}", "{free} free of {total}"),
+    # Optimise TV (fling_tvtweaks.py)
+    ("Fling — оптимизация ТВ", "Fling — optimise TV"), ("Оптимизация ТВ…", "Optimise TV…"),
+    ("Оптимизация ТВ", "Optimise TV"), ("Внимание", "Warning"),
+    ("Всё, что вы делаете здесь, — на ваш страх и риск. Fling не проверялся на вашем телевизоре, "
+     "возможны сбои. Любое изменение можно отменить кнопкой «Вернуть всё».",
+     "Everything you do here is at your own risk. Fling has not been tested on your TV, and things may "
+     "go wrong. Any change can be undone with “Restore all”."),
+    ("Fling только отключает приложения (pm disable-user) — ничего не удаляет и не стирает данные. "
+     "Сам он ничего не меняет: только то, что вы выберете.",
+     "Fling only disables apps (pm disable-user) — it uninstalls nothing and wipes no data. It changes "
+     "nothing by itself: only what you choose."),
+    ("Проверить ТВ", "Check TV"), ("Вернуть всё", "Restore all"), ("Отключить выбранное", "Disable selected"),
+    ("Да, отключить", "Yes, disable"), ("Показать", "Show"),
+    ("Безопасно", "Safe"), ("Осторожно", "Caution"), ("Для опытных", "Expert"),
+    ("Реклама, промо, телеметрия и демо-режимы: то, чем вы пользуетесь, продолжит работать.",
+     "Ads, promos, telemetry and demo modes: what you use keeps working."),
+    ("Пропадёт какая-то функция — в описании сказано, какая.",
+     "Some feature goes away — the description says which."),
+    ("Системные части, на которые опираются некоторые ТВ. Только если понимаете, что делаете.",
+     "System parts some TVs rely on. Only if you know what you are doing."),
+    ("Источник: ", "Source: "), ("отключено Fling", "disabled by Fling"), ("уже отключено", "already off"),
+    ("изменено Fling", "changed by Fling"), ("уже 0,5", "already 0.5"),
+    ("Анимации быстрее (×0,5)", "Faster animations (×0.5)"),
+    ("Окна, переходы и анимации интерфейса в два раза короче — меню кажутся быстрее. Сейчас: ",
+     "Window, transition and UI animations take half as long — menus feel faster. Now: "),
+    (". Прежние значения Fling запомнит и вернёт кнопкой «Вернуть всё».",
+     ". Fling keeps the old values and puts them back with “Restore all”."),
+    ("Телевизор не выбран — выберите его в панели Fling.", "No TV chosen — choose one in Fling's panel."),
+    ("ADB к этому ТВ не подключён. Подключите его в «Подключение ТВ» → ADB и нажмите «Проверить ТВ».",
+     "ADB to this TV isn't connected. Connect it in “Connect TV” → ADB, then press “Check TV”."),
+    ("Смотрю, что установлено на ТВ…", "Looking at what's installed on the TV…"),
+    ("ТВ не ответил: ", "The TV didn't answer: "), ("Неизвестный ТВ", "Unknown TV"), ("Профили: ", "Profiles: "),
+    ("Это Fire OS (Amazon), а не Google TV. Часть служб Amazon защищена и не отключится, а обновление "
+     "Fire OS может включить отключённое обратно.",
+     "This is Fire OS (Amazon), not Google TV. Some Amazon services are protected and won't disable, and a "
+     "Fire OS update may turn disabled apps back on."),
+    ("После обновления прошивки ТВ иногда включает приложения обратно — тогда просто отключите их снова.",
+     "After a firmware update the TV sometimes turns apps back on — just disable them again."),
+    ("Найдено на ТВ: {n}, из них включено: {on}. Ничего не отмечено — выберите сами.",
+     "Found on the TV: {n}, still on: {on}. Nothing is ticked — choose yourself."),
+    ("На этом ТВ нет приложений из списков Fling — чистить нечего.",
+     "This TV has none of the apps on Fling's lists — nothing to clean up."),
+    ("Ускорение интерфейса", "Faster interface"),
+    ("Выбран другой телевизор — нажмите «Проверить ТВ».", "Another TV is chosen — press “Check TV”."),
+    ("Ничего не выбрано.", "Nothing selected."), ("…и ещё {n}", "…and {n} more"),
+    ("Отключить на «{tv}»: {n}?", "Disable on “{tv}”: {n}?"), ("ждёт…", "waiting…"),
+    ("Отключаю {i} из {n}: {pkg}…", "Disabling {i} of {n}: {pkg}…"),
+    ("✓ отключено", "✓ disabled"), ("✓ включено", "✓ enabled"), ("✗ не вышло", "✗ failed"),
+    ("Отключено: {ok} из {n}.", "Disabled: {ok} of {n}."), ("Анимации: 0,5.", "Animations: 0.5."),
+    ("Анимации: не вышло.", "Animations: failed."), ("Анимации: как было.", "Animations: as before."),
+    ("Если что-то работает не так — нажмите «Вернуть всё».", "If something misbehaves, press “Restore all”."),
+    ("Готово, но не всё получилось — смотрите ниже.", "Done, but not everything worked — see below."),
+    ("Готово.", "Done."), ("Fling ничего не менял на этом ТВ.", "Fling hasn't changed anything on this TV."),
+    ("Включить обратно всё, что Fling изменил на «{tv}» ({n})?",
+     "Turn back on everything Fling changed on “{tv}” ({n})?"),
+    ("Включаю {i} из {n}: {pkg}…", "Enabling {i} of {n}: {pkg}…"),
+    ("Включено обратно: {ok} из {n}.", "Turned back on: {ok} of {n}."),
 ]
 EN_PHRASES += fling_tools.EN_PHRASES   # the Tools window keeps its texts next to its code
 EN_PHRASES += fling_catalog.EN_PHRASES
@@ -7649,7 +7707,8 @@ class SetupWindow(QWidget):
         ("devopts", "code", "Для разработчиков"),
         ("force_stop", "app_x", "Закрыть приложение"), ("console", "terminal", "ADB-консоль…"),
         ("reconnect", "refresh", "Переподключить"),
-        ("disconnect", "unlink", "Отключить ADB"), ("reboot", "power", "Перезагрузить ТВ…"),
+        ("disconnect", "unlink", "Отключить ADB"), ("tvtweaks", "bolt", "Оптимизация ТВ…"),
+        ("reboot", "power", "Перезагрузить ТВ…"),
     )
 
     def __init__(self, state: State):
@@ -8312,6 +8371,8 @@ class SetupWindow(QWidget):
             self._fetch_info(self.state.ip, force=True)
         elif action == "reconnect":
             self.adb_connect(fresh=True)
+        elif action == "tvtweaks":
+            fling_tvtweaks.open_window(self.state)       # only looks; changes need a tick and a confirm
         else:
             adb_tool(self.state, action, self)
 
@@ -8791,6 +8852,7 @@ def catt_main(args):
 
 
 fling_tools.bind_ui(sys.modules[__name__])   # the Tools window uses label(), glyph(), T …
+fling_tvtweaks.bind_ui(sys.modules[__name__])  # so does the Optimise TV window
 
 
 def main():
