@@ -152,6 +152,14 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - macOS: the app is signed with the **hardened runtime** (microphone and Apple Events allowed).
 - macOS: `Fling --verify-release`, `--guard-check`, `--guard-selfcheck` command-line checks.
 
+## [0.7.5] - 2026-11-28
+
+### Added
+
+- Android: **TV optimisation**, as on the PC (*TV apps → Optimise TV*): the same lists, risk
+  levels and rules — only switching off, nothing pre-ticked, a warning first, **Restore all**
+  turns back on exactly what Fling switched off; faster animations (×0.5) with the old values kept.
+
 ## [0.7.4] - 2026-11-28
 
 ### Added
