@@ -10,7 +10,15 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
-### Security- **The installed Fling no longer runs without its guard.** A release build refused to start  only when fling-guard.exe was changed; deleting it, or setting FLING_NO_GUARD, simply turned  the protection off. Now a release build (signed file list or the official build flag) won't  start without a working guard, ignores FLING_NO_GUARD, and if the guard is stopped while  Fling runs, starts it again once — then stops its helpers and closes with a plain message.  Updates and theme / language restarts are not affected.
+### Security
+
+- **The installed Fling no longer runs without its guard.** A release build refused to start
+  only when fling-guard.exe was changed; deleting it, or setting FLING_NO_GUARD, simply turned
+  the protection off. Now a release build (signed file list or the official build flag) won't
+  start without a working guard, ignores FLING_NO_GUARD, and if the guard is stopped while
+  Fling runs, starts it again once — then stops its helpers and closes with a plain message.
+  Updates and theme / language restarts are not affected.
+
 ### Added
 
 - macOS: **remote access over Tailscale.** *TVs on Tailscale…* in the footer's TV menu (and
