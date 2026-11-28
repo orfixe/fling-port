@@ -22,6 +22,7 @@ from PyQt6.QtWidgets import (QAbstractButton, QApplication, QButtonGroup, QFrame
                              QStackedWidget, QToolButton, QVBoxLayout, QWidget)
 
 import fling_themes as TH
+import fling_tvaudio as TA
 
 F = None          # the fling_app module, set by open_settings()
 
@@ -52,7 +53,7 @@ PHRASES = [
     ("Оформление", "Appearance"), ("Основные", "General"), ("Пульт", "Remote"),
     ("Трансляция", "Casting"), ("О программе", "About"),
     # Appearance
-    ("Тема", "Theme"), ("Тёмные", "Dark"), ("Светлые", "Light"), ("Как в системе", "As the system"),
+    ("Тема", "Theme"), ("Тёмные", "Dark"), ("Светлые", "Light"), ("Как в системе", "Match system"),
     ("Светлая или тёмная — как в Windows, и меняется вместе с ней.",
      "Light or dark to match Windows, and switches along with it."),
     ("Светлая или тёмная — как в системе, и меняется вместе с ней.",
@@ -75,7 +76,7 @@ PHRASES = [
      "Fling restarts to apply the theme; it takes a couple of seconds."),
     # the preview's sample content
     ("Лоу-фай для работы и учёбы", "Lo-fi beats to work and study to"),
-    ("YouTube · Гостиная", "YouTube · Living room"), ("Гостиная", "Living room"),
+    ("YouTube · Гостиная", "YouTube · Living room"),   # the TV name alone is not a phrase: real TV names stay as they are
     # General
     ("Язык", "Language"),
     ("Fling перезапустится на выбранном языке.", "Fling restarts in the chosen language."),
@@ -86,7 +87,7 @@ PHRASES = [
     ("Компактная панель", "Compact panel"),
     ("Отправка вкладок браузера", "Casting browser tabs"),
     ("Кнопка «Отправить эту вкладку» и подсказка про расширение для Chrome и Edge.",
-     "The Cast this tab button and the hint about the Chrome and Edge extension."),
+     "The “Cast this tab” button and the hint about the Chrome and Edge extension."),
     ("Сборка ", "Build "), ("из исходников", "from source"), ("есть несохранённые изменения", "uncommitted changes"),
     ("Показать вводный тур", "Show the welcome tour"),
     ("Только то, что играет, громкость и выбор ТВ.", "Only what's playing, the volume and the TV switcher."),
@@ -108,7 +109,7 @@ PHRASES = [
     ("Уведомлять о смене видео", "Notify when the video changes"),
     ("Когда на ТВ начинается другое видео или трек, а панель закрыта.",
      "When the TV moves on to another video or track while the panel is closed."),
-    ("Связь с расширением браузера", "Browser extension link"),
+    ("Связь с расширением браузера", "Browser extension connection"),
     ("Расширение сообщает Fling, какая вкладка открыта, и добавляет кнопку Fling на панель браузера. "
      "Изменение вступит в силу после перезапуска Fling.",
      "The extension tells Fling which tab is open and adds a Fling button to the browser toolbar. "
@@ -126,7 +127,7 @@ PHRASES = [
     ("Это неофициальный порт: авторы Fling его не проверяли и не одобряли.",
      "This is an unofficial port, not reviewed or endorsed by the authors of Fling."),
     ("Лицензия MIT — для кода этого порта.", "MIT License, for the code of this port."),
-    ("Лицензия", "Licence"), ("Сторонние компоненты", "Third-party notices"), ("Благодарности", "Credits"),
+    ("Лицензия", "License"), ("Сторонние компоненты", "Third-party notices"), ("Благодарности", "Credits"),
     ("Ссылки", "Links"), ("Исходный код", "Source code"), ("Сообщить о проблеме", "Report a problem"),
     ("Выпуски", "Releases"), ("Что нового", "What's new"),
     ("Проверить обновления", "Check for updates"), ("Проверяю…", "Checking…"),
@@ -525,8 +526,8 @@ class PreviewPanel(QWidget):
         # footer: status dot · TV name · switcher
         p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor("#30d158") if dark else QColor("#28c840"))
         p.drawEllipse(QPointF(L + 3, y + 9), 3, 3)
-        text(L + 12, y, 130, 18, "Гостиная", 11, fg)
-        text(R - 90, y, 90, 18, "Сменить", 10.5, acc, align=Qt.AlignmentFlag.AlignRight)
+        text(L + 12, y, 130, 18, "Living room" if F.LANG == "en" else "Гостиная", 11, fg)
+        text(R - 90, y, 90, 18, "Выбрать", 10.5, acc, align=Qt.AlignmentFlag.AlignRight)
         p.end()
 
 
@@ -1071,7 +1072,7 @@ class SettingsWindow(QWidget):
         tv = QLabel(); tv.setPixmap(F.glyph("tv", 26, F.T.fg_a(0.7)).pixmap(QSize(26, 26)))
         top.addWidget(tv, 0, Qt.AlignmentFlag.AlignTop)
         tl = QVBoxLayout(); tl.setSpacing(1)
-        self.tv_name = F.label("", 13, weight=QFont.Weight.DemiBold)
+        self.tv_name = F.plain(F.label("", 13, weight=QFont.Weight.DemiBold))
         self.tv_info = note("")
         tl.addWidget(self.tv_name); tl.addWidget(self.tv_info)
         top.addLayout(tl, 1)
@@ -1086,8 +1087,22 @@ class SettingsWindow(QWidget):
             "Esc закрывает панель.",
             self.state.conf.get("kb_capture", True), self._set_kb))
         v.addWidget(box)
+        # an Android TV box on a Samsung TV: the TV's own volume (fling_tvaudio)
+        box, lay = card()
+        h = QHBoxLayout(); h.setSpacing(12)
+        tv_col = QVBoxLayout(); tv_col.setSpacing(2)
+        tv_col.addWidget(F.label("Громкость телевизора за приставкой", 12.5, weight=QFont.Weight.DemiBold))
+        self.tva_note = note("")
+        tv_col.addWidget(self.tva_note)
+        h.addLayout(tv_col, 1)
+        self.tva_btn = button("", lambda: self._tva_menu())
+        h.addWidget(self.tva_btn, 0, Qt.AlignmentFlag.AlignTop)
+        lay.addLayout(h)
+        v.addWidget(box)
         row = QHBoxLayout(); row.setSpacing(8)
         row.addWidget(button("ADB-консоль…", lambda: F.open_adb_console(self.holder or self, self.state)))
+        self.keys_btn = button("Ключи и разрешения…", lambda: self._keys_menu())
+        row.addWidget(self.keys_btn)
         row.addStretch(1)
         v.addLayout(row)
         v.addStretch(1)
@@ -1108,6 +1123,66 @@ class SettingsWindow(QWidget):
                 pass
         self.tv_info.setText(" · ".join(b for b in bits if b))
         self.tv_info.setVisible(bool(bits))
+        tva = s.tva
+        pref = tva._pref()
+        t = tva.tv()
+        if not tva._box():
+            self.tva_note.setText(F.tr("Для приставок Android TV (Mi TV Stick и т. п.), вставленных в телевизор Samsung."))
+        elif pref == "off":
+            self.tva_note.setText(F.tr("Выключено: − / + меняют громкость самой приставки."))
+        elif t:
+            self.tva_note.setText(F.tr("Ползунок и − / + меняют громкость телевизора «%s» (0–100) по сети. "
+                                       "По HDMI-CEC телевизоры Samsung громкость от приставки не принимают.") % TA.clean_name(t.get("name", "")))
+        else:
+            self.tva_note.setText(F.tr("Телевизор не найден: один раз подключите Samsung в "
+                                       "«Подключение ТВ…», чтобы управлять его громкостью."))
+        self.tva_btn.setText(F.tr("Авто") if pref is None else F.tr("Выкл.") if pref == "off"
+                             else TA.clean_name((t or {}).get("name", pref))[:22])
+        self.tva_btn.setEnabled(bool(tva._box()))
+
+    def _tva_menu(self):
+        from PyQt6.QtWidgets import QMenu
+        tva = self.state.tva
+        pref = tva._pref()
+        m = QMenu(self)
+        a = m.addAction(F.tr("Авто"), lambda: (tva.set_pref(None), self._sync_remote()))
+        a.setCheckable(True); a.setChecked(pref is None)
+        for c in tva.candidates():
+            a = m.addAction(TA.clean_name(c.get("name") or c["ip"]), lambda c=c: (tva.set_pref(c["ip"]), self._sync_remote()))
+            a.setCheckable(True); a.setChecked(pref in (c.get("ip"), c.get("mac")))
+        m.addSeparator()
+        a = m.addAction(F.tr("Выкл. — громкость приставки"), lambda: (tva.set_pref("off"), self._sync_remote()))
+        a.setCheckable(True); a.setChecked(pref == "off")
+        m.exec(self.tva_btn.mapToGlobal(self.tva_btn.rect().bottomLeft()))
+
+    def _keys_menu(self):
+        """Forget pairing keys without resetting Fling."""
+        from PyQt6.QtWidgets import QMenu, QMessageBox
+        s = self.state
+        items = []
+        if s.device and not F.SV.is_sv(s.device):
+            items.append(("atv", F.tr("Забыть связь пульта с «%s»") % s.device.get("name", s.ip),
+                          F.tr("Fling забудет ключ пульта для этого ТВ. Чтобы снова управлять, "
+                               "нажмите «Связать с ТВ» и введите код с экрана.")))
+        items.append(("atv_all", F.tr("Забыть связи пульта со всеми ТВ (Android TV)"),
+                      F.tr("Fling забудет ключи пульта для всех телевизоров Android TV / Google TV.")))
+        items.append(("samsung", F.tr("Забыть разрешения телевизоров Samsung"),
+                      F.tr("При следующем подключении телевизор Samsung снова спросит «Разрешить?».")))
+        items.append(("adb", F.tr("Новый ключ ADB для этого компьютера"),
+                      F.tr("Ключ ADB этого компьютера будет удалён и создан заново. Каждый ТВ снова спросит "
+                           "«Разрешить отладку?» — отметьте «Всегда разрешать». Ключ общий для всех "
+                           "программ с adb на этом компьютере.")))
+        m = QMenu(self)
+        for what, title, warn in items:
+            def go(_=False, what=what, title=title, warn=warn):
+                r = QMessageBox.question(self, "Fling", f"{title}?\n\n{warn}",
+                                         QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
+                                         QMessageBox.StandardButton.Cancel)
+                if r == QMessageBox.StandardButton.Yes:
+                    s.forget_keys(what)
+                    self._sync_remote()
+            m.addAction(title, go)
+        m.exec(self.keys_btn.mapToGlobal(self.keys_btn.rect().bottomLeft()))
 
     def _open_setup(self):
         h = self.holder

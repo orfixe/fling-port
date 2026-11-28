@@ -123,6 +123,8 @@ def fetch_verified(rel: dict) -> str:
     """Downloads the setup and the signed checksum list; returns the setup's path only when the
     list is signed by the Fling release key for this version and the setup matches it."""
     v = rel["version"]
+    if not re.fullmatch(r"\d+(\.\d+){0,3}", v or ""):   # it becomes a file name in DIR
+        raise OSError(f"odd release version {v!r}")
     setup_name = f"Fling-Setup-{v}.exe"
     urls = rel["assets"]
     for n in (setup_name, "SHA256SUMS.txt", "SHA256SUMS.txt.minisig"):
@@ -146,7 +148,8 @@ def fetch_verified(rel: dict) -> str:
         raise OSError("fling-guard is missing: can't check the signature")
     r = subprocess.run([guard, "verify", sums, sig], capture_output=True, text=True, timeout=30, **P.NOWIN)
     out = (r.stdout or "") + (r.stderr or "")
-    if r.returncode != 0 or f"version={v}" not in out:
+    # exactly this release's comment: "version=1.2" is also a substring of "version=1.2.3"
+    if r.returncode != 0 or not re.search(rf"^trusted comment: fling-release version={re.escape(v)}\s*$", out, re.M):
         raise OSError("the release signature doesn't check out: " + out.strip()[-200:])
     want = None
     for line in open(sums, encoding="utf-8"):

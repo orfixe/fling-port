@@ -79,7 +79,7 @@ A Fling button in the toolbar (cast, pause, seek, volume, remote), "Cast … to 
 right-click menu on links and videos, and **Alt+Shift+C**. If the page's video is already
 playing, the TV resumes at the same spot.
 
-Files: the `extension` folder of the ready-made build, `%LOCALAPPDATA%\Fling\extension` after a
+Files: `%LOCALAPPDATA%\Programs\Fling\extension` after the setup, `%LOCALAPPDATA%\Fling\extension` after a
 source install, or `fling-chrome-…zip` / `fling-firefox-…zip` on the Releases page.
 
 ### Chrome, Edge, Brave, Opera, Vivaldi, Yandex
@@ -107,10 +107,11 @@ Fling in Safari → Settings → Extensions.
 
 ### Extension settings
 
-- **Tell the Fling app which tab is open** — the address goes only to Fling on this computer
+- **Let Fling see which tab is open** — the address goes only to Fling on this computer
   (127.0.0.1). Private windows are never shared.
 - **Pause the video here after casting.**
-- **Notify when the TV moves to another video** — same switch as in the panel.
+- **Notify when the video changes** — same switch as in the panel.
+- **Remember recent casts** — the list under the Fling button; kept only in this browser.
 
 ## Everyday use
 
@@ -130,7 +131,7 @@ Fling in Safari → Settings → Extensions.
 | Settings, themes | the gear in the panel's corner or *Settings…* in the tray menu: 11 themes, accent colour, "As the system", remote and casting options, About |
 | Next-video notifications | on by default (green bell); click "Notify when the video changes" to turn off (red bell) |
 | Guide, compact view | the **?** and ⤡ buttons in the panel's top-right corner. Compact view keeps the artwork and ⏪ ⏯ ⏩ ⏹ keys — labels show on hover |
-| Language | the small flag at the bottom right: click it to switch |
+| Language, light / dark | the globe (RU \| EN) and the moon (Auto \| Light \| Dark) at the bottom of the panel |
 | Start with Windows | "Start at login" |
 | Commands | `fling`, `fling setup`, `fling settings`, `fling about`, `fling tools`, `fling catalog`, `fling cast-tab`, `fling clip`, `fling screenshot`, `fling install-apk app.apk`, `fling send file…`, `fling play file/folder/playlist…`, `fling slideshow folder`, `fling next` / `fling prev`, `fling scene "Name"`, `fling sleep-timer 30`, `fling tv-on` / `fling tv-off`, `fling help`, `fling quit` |
 
@@ -156,7 +157,7 @@ Log: `%LOCALAPPDATA%\Fling\logs\app.log` — attach the last lines when you repo
 
 - **Setup:** run the new `Fling-Setup-….exe` over the old one; it closes Fling, updates it and
   keeps pairing and settings. To remove: *Settings → Apps → Fling → Uninstall*; to also forget
-  pairing and settings, delete `%APPDATA%\Fling`.
+  pairing and settings, delete `%APPDATA%\Fling` and `%LOCALAPPDATA%\Fling`.
 - **From source:** update with `git pull` and `windows\install.cmd`; remove with `windows\uninstall.cmd`.
 - Remove the extension on the browser's extensions page.
 - The TV keeps "Fling (Windows)" in its list of remotes; you can remove it in the TV's settings.

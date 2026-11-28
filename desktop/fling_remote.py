@@ -60,8 +60,8 @@ _HIDDEN = {"com.google.android.tvlauncher", "com.google.android.apps.tv.launcher
 EN = [
     # modes
     ("Стрелки", "Arrows"), ("Тачпад", "Touchpad"), ("Цифры", "Numbers"), ("Медиа", "Media"),
-    ("Ведите по панели — стрелки\nЩелчок — OK, правая кнопка — Назад",
-     "Drag on the pad for arrows\nClick for OK, right-click for Back"),
+    ("Ведите по панели — стрелки\nЩелчок — OK\nПравая кнопка — Назад",
+     "Drag on the pad for arrows\nClick for OK\nRight-click for Back"),
     ("Тачпад: ведите — стрелки, щелчок — OK, правая кнопка — Назад, средняя — Домой",
      "Touchpad: drag for arrows, click for OK, right-click for Back, middle-click for Home"),
     ("Канал +", "Channel +"), ("Канал −", "Channel −"), ("Источник", "Input"), ("Телегид", "Guide"),
@@ -306,10 +306,10 @@ class Remote(QObject):
                 return "missing"
 
             def done(err, e):
-                if not (e or err):
+                if not (e or err) or s.ip != ip:             # opened, or another TV chosen meanwhile
                     return
                 if s.tv_paired and own_link:                  # ADB couldn't: the remote may still
-                    s.atv.launch(s.ip, link)
+                    s.atv.launch(ip, link)
                 elif err == "missing":
                     s._set(last_error=tr("%s не установлено на ТВ.") % name)
                 else:
@@ -1013,7 +1013,7 @@ class TouchPad(QWidget):
             p.setPen(T.fg_a(0.4))
             p.setFont(F.font(10.5))
             p.drawText(r.adjusted(10, 10, -10, -10), Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap,
-                       tr("Ведите по панели — стрелки\nЩелчок — OK, правая кнопка — Назад"))
+                       tr("Ведите по панели — стрелки\nЩелчок — OK\nПравая кнопка — Назад"))
         elif self._last is not None:
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(T.acc_a(0.5))

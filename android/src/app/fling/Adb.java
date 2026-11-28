@@ -59,8 +59,8 @@ final class Adb {
     // ------------------------------------------------------------ keys
 
     private synchronized void keys() throws Exception {
-        if (priv != null) return;
         File kf = new File(ctx.getFilesDir(), "adbkey"), pf = new File(ctx.getFilesDir(), "adbkey.pub.der");
+        if (priv != null && kf.exists()) return;                   // gone: Settings made a new key (resetKey)
         KeyFactory f = KeyFactory.getInstance("RSA");
         if (kf.exists() && pf.exists()) {
             priv = f.generatePrivate(new PKCS8EncodedKeySpec(Files.readAllBytes(kf.toPath())));
@@ -74,6 +74,16 @@ final class Adb {
         Files.write(pf.toPath(), kp.getPublic().getEncoded());
         priv = kp.getPrivate();
         pub = (RSAPublicKey) kp.getPublic();
+    }
+
+    /** Settings → Keys: forget this phone's ADB key; the next connection makes a new one and the
+     *  TV asks "Allow debugging?" again (or Wireless debugging needs its code again). */
+    static void resetKey(Context ctx) {
+        //noinspection ResultOfMethodCallIgnored
+        new File(ctx.getFilesDir(), "adbkey").delete();
+        //noinspection ResultOfMethodCallIgnored
+        new File(ctx.getFilesDir(), "adbkey.pub.der").delete();
+        lastState = "?";
     }
 
     /** Pairs with the TV's "Pair device with pairing code" window (Wireless debugging). */

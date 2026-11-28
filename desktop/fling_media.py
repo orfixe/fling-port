@@ -1032,13 +1032,16 @@ class Media(QObject):
         mime = "audio/*" if e in AUDIO | {"wma", "ape", "ac3", "dts"} else \
             "image/*" if e in IMAGE | IMAGE_CONVERT else "video/*"
         path = "/sdcard/Download/" + name
+        # `adb shell` joins its args into one command line for the TV's shell: quote the
+        # file name, or `a $(cmd).mkv` / `x;reboot.mp4` would run on the TV.
+        uri = "'" + ("file://" + path).replace("'", "'\\''") + "'"
 
         def work():
             # make the media store see it, then hand it to whatever player the TV has
             F.adb_cmd(ip, ["shell", "am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE",
-                           "-d", "file://" + path], timeout=15)
+                           "-d", uri], timeout=15)
             r = F.adb_cmd(ip, ["shell", "am", "start", "-a", "android.intent.action.VIEW",
-                               "-d", "file://" + path, "-t", mime], timeout=15)
+                               "-d", uri, "-t", f"'{mime}'"], timeout=15)
             out = (r.stdout or "") + (r.stderr or "")
             return r.returncode == 0 and "Error" not in out and "Exception" not in out
 

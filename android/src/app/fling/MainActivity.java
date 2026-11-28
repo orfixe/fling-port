@@ -91,8 +91,6 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             {"com.google.android.play.games", "Play Игры"},
             {"com.android.vending", "Google Play"},
             {"gpm.tnt_premier", "Premier"},
-            {"ru.ivi.client", "ivi"},
-            {"ru.more.play", "Okko"},
             {"ru.rt.video.app.tv", "Wink"},
             {"com.zaneschepke.wireguardautotunnel", "WG Tunnel"},
     };
@@ -217,6 +215,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private ImageView playIcon;
     private Ui.Slider castVol;
     private TextView castVolNum;
+    private View volRow, volSpk;                 // the now-playing card's slider row; gone while the remote's − / + show
     private TextView linkTitleView, linkHost, linkKind, linkEmpty;
     private Ui.Row linkCastRow;
     private LinearLayout recentBox;
@@ -255,7 +254,10 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     @Override protected void attachBaseContext(Context base) { super.attachBaseContext(base); Ui.applyNight(this, base); }
 
-    private String lookNow() { return Ui.theme(this) + "|" + Ui.amoled(this) + "|" + Ui.accentId(this) + "|" + L.lang(this); }
+    private String lookNow() {   // + Settings → Keys: a reset key rebuilds the screen, its sessions reconnect
+        return Ui.theme(this) + "|" + Ui.amoled(this) + "|" + Ui.accentId(this) + "|" + L.lang(this)
+                + "|" + getSharedPreferences("fling", MODE_PRIVATE).getInt("keys_epoch", 0);
+    }
 
     @Override protected void onCreate(Bundle b) {
         L.init(this);
@@ -486,6 +488,9 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     private long adbNext;
 
+    /** "topResumedActivity=ActivityRecord{… u0 com.netflix.ninja/.MainActivity …}" → the package. */
+    private static final Pattern TOP_APP = Pattern.compile("u0 ([A-Za-z][\\w.]*)/");
+
     private void pollAdb() {
         final String h = host;
         long now = SystemClock.elapsedRealtime();
@@ -497,8 +502,14 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         adbNext = now + 3000;
         bg(() -> {
             Cast.Status r = null;
+            String top = null;
             try {
                 r = adb.nowPlaying(h);
+                {   // the app in front, as the TV's activity manager says: the remote's IME report can be stale
+                    java.util.regex.Matcher tm = TOP_APP.matcher(adb.shell(h,
+                            "dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'"));
+                    if (tm.find()) top = tm.group(1);
+                }
                 {
                     java.util.regex.Matcher vm = java.util.regex.Pattern.compile("volume is (\\d+) in range \\[0\\.\\.(\\d+)\\]")
                             .matcher(adb.shell(h, "cmd media_session volume --stream 3 --get"));
@@ -517,10 +528,15 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 r.subtitle = r.subtitle != null ? (app != null ? r.subtitle + " · " + app : r.subtitle) : app;
             }
             final Cast.Status res = r;
+            final String front = top;
             main.post(() -> {
                 adbBusy = false;
                 if (!h.equals(host)) return;
                 if (res != null || !"ok".equals(Adb.lastState)) adbSt = res;
+                if (front != null && !front.equals(tvApp)) {
+                    tvApp = front;
+                    TvRemoteService.now(this, tvApp, tvOn);
+                }
                 if ("ok".equals(Adb.lastState)) fetchTileIcons(apps());   // ADB is up: the tiles' icons, once
                 sync();
             });
@@ -863,6 +879,10 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 Uri u = i.getClipData().getItemAt(k).getUri();
                 if (u != null) out.add(u);
             }
+        // Another app's content only: a file:// URI or one of Fling's own provider would be read
+        // with Fling's rights (its private files, the reports) and served to the network.
+        out.removeIf(u -> !"content".equals(u.getScheme()) || u.getAuthority() == null
+                || u.getAuthority().equals(BuildConfig.APPLICATION_ID + ".files"));
         return out.isEmpty() ? null : out;
     }
 
@@ -1257,7 +1277,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 } catch (Exception ignored) {}
                 final boolean ok = opened;
                 main.post(() -> {
-                    if (ok) return;
+                    if (ok) { adbNext = 0; main.postDelayed(this::pollAdb, 1500); return; }   // the tile lights up when it's in front
                     if (paired() && ownLink) atv.launch(h, link);          // ADB couldn't: the remote may still
                     else if ("ok".equals(Adb.lastState)) showError(L.f("%s не установлено на ТВ.", name));
                     else showError(L.f("%s открывается через ADB — включите на ТВ «Для разработчиков» → «Отладка по сети».", name));
@@ -1354,7 +1374,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     private static String labelFor(String pkg) {
         for (String[] a : TV_APPS) if (a[2].equals(pkg)) return a[0];
-        for (String[] a : KNOWN_APPS) if (a[0].equals(pkg)) return a[1];
+        for (String[] a : KNOWN_APPS) if (a[0].equals(pkg)) return L.t(a[1]);
         String tail = null;
         String[] parts = pkg.split("\\.");
         for (int i = parts.length - 1; i >= 0; i--) if (!GENERIC.contains(parts[i].toLowerCase(Locale.ROOT))) { tail = parts[i]; break; }
@@ -2099,7 +2119,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         ccKey = ui.key(null, "CC", 36, false, v -> tvKey(Atv.CAPTIONS));   // subtitles on / off in the TV app
         ccKey.setContentDescription(L.t("Субтитры"));
         vol.addView(ccKey, ui.margins(Ui.lp(ui.dp(36), ui.dp(36)), 0, 0, 10, 0));
-        vol.addView(ui.icon("spk_wave", ui.fgA(0.5f), 18));
+        volSpk = ui.icon("spk_wave", ui.fgA(0.5f), 18);
+        vol.addView(volSpk);
         castVol = ui.new Slider();
         castVol.listener = (v, user) -> {
             castVolNum.setText(String.valueOf(v));
@@ -2115,6 +2136,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         castVolNum.setMinWidth(ui.dp(24));
         castVolNum.setGravity(Gravity.END);
         vol.addView(castVolNum);
+        volRow = vol;
         nowCard.addView(vol);
 
         nowCard.addView(ui.separator());
@@ -2899,7 +2921,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 String[][] rows = {
                         {L.t("Модель"), nz(info.get("manufacturer"), "") + " " + nz(info.get("model"), "")},
                         {"Android", nz(info.get("android"), "?") + (info.get("security") != null ? " · " + L.f("патч %s", info.get("security")) : "")},
-                        {L.t("Экран"), nz(info.get("screen"), "?").replace("x", " × ") + (info.get("refresh") != null ? " · " + info.get("refresh") + " Гц" : "")},
+                        {L.t("Экран"), nz(info.get("screen"), "?").replace("x", " × ") + (info.get("refresh") != null ? " · " + L.f("%s Гц", info.get("refresh")) : "")},
                         {L.t("Память"), L.f("свободно %s из %s", gb(info.get("ram_free")), gb(info.get("ram_total")))},
                         {L.t("Хранилище"), L.f("свободно %s из %s", gb(info.get("disk_free")), gb(info.get("disk_total")))},
                         {L.t("Работает"), uptime(info.get("uptime"))},
@@ -3029,7 +3051,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         String tv = TvIcons.peek(pkg);                              // as the TV itself calls it
         if (tv != null) return tv;
         for (String[] a : TV_APPS) if (a[2].equals(pkg)) return a[0];
-        for (String[] a : KNOWN_APPS) if (a[0].equals(pkg)) return a[1];
+        for (String[] a : KNOWN_APPS) if (a[0].equals(pkg)) return L.t(a[1]);
         String tail = pkg.substring(pkg.lastIndexOf('.') + 1);
         return tail.isEmpty() ? pkg : Character.toUpperCase(tail.charAt(0)) + tail.substring(1);
     }
@@ -3167,6 +3189,12 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         pinOk.setAlpha(pinEdit.getText().length() == 6 ? 1f : 0.4f);
         setupBox.setVisibility(idleLike && !paired ? View.VISIBLE : View.GONE);
         ctlBox.setVisibility(idleLike && (paired || (adbOk() && !isSamsung())) ? View.VISIBLE : View.GONE);
+        // one volume control: with the remote's − / + on screen the now-playing card shows no slider
+        boolean remoteVol = ctlBox.getVisibility() == View.VISIBLE;
+        volSpk.setVisibility(remoteVol ? View.GONE : View.VISIBLE);
+        castVol.setVisibility(remoteVol ? View.GONE : View.VISIBLE);
+        castVolNum.setVisibility(remoteVol ? View.GONE : View.VISIBLE);
+        volRow.setVisibility(remoteVol && ccKey.getVisibility() != View.VISIBLE ? View.GONE : View.VISIBLE);
         samBox.setVisibility(isSamsung() ? View.VISIBLE : View.GONE);
         pinFail.setText(pairMsg);
         pinFail.setVisibility(pairState.equals("failed") && !pairMsg.isEmpty() ? View.VISIBLE : View.GONE);

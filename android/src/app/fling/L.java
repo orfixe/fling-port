@@ -54,7 +54,6 @@ final class L {
         e("Проверяю связь с ТВ…", "Checking the connection to the TV…");
         // updates (Updater)
         e("Обновление не скачалось", "The update didn't download");
-        e("Повторить", "Try again");
         e("Скачать в браузере", "Download in the browser");
         e("Обновление уже скачивается — ход загрузки в уведомлении.", "The update is already downloading — see the notification.");
         e("У вас %s. Обновление скачается в фоне — ход загрузки будет в уведомлении, Fling можно закрыть. Связь с ТВ и настройки сохранятся.",
@@ -211,7 +210,6 @@ final class L {
         e("Указать IP вручную…", "Enter IP manually…");
         e("Искать заново", "Search again");
         e("Ищу ТВ…", "Looking for TVs…");
-        e("Подключить", "Connect");
         e("Отмена", "Cancel");
         e("Телевизор игнорирует паузу по Chromecast (так ведёт себя YouTube на ТВ). Нажмите «Связать с ТВ» ниже — пауза будет работать как кнопка пульта.",
           "The TV ignores pause over Chromecast (YouTube on the TV does that). Tap “Pair with TV” below — pause is sent as a remote button.");
@@ -232,6 +230,25 @@ final class L {
         e("Один раз свяжите телефон с ТВ, чтобы открыть приложения, стрелки, ввод текста, голосовой поиск и отправку YouTube-ссылок.",
           "Pair once with the TV to unlock apps, the d-pad, typing, voice search and sending YouTube links.");
         e("Связать с ТВ", "Pair with TV");
+        // Settings → Keys and permissions
+        e("Ключи и разрешения", "Keys and permissions");
+        e("Сбросить связь пульта", "Reset the remote pairing");
+        e("Сбросить связь пульта?", "Reset the remote pairing?");
+        e("Fling сделает новый ключ пульта и забудет связанные ТВ. Чтобы снова управлять телевизором, нажмите «Связать с ТВ» и введите код с его экрана.",
+          "Fling makes a new remote key and forgets the paired TVs. To control a TV again, tap “Pair with TV” and enter the code from its screen.");
+        e("Сбросить", "Reset");
+        e("Новый ключ ADB", "New ADB key");
+        e("Сделать новый ключ ADB?", "Make a new ADB key?");
+        e("Старый ключ будет удалён. При следующем подключении ТВ снова спросит «Разрешить отладку?», а для беспроводной отладки понадобится новый код.",
+          "The old key is deleted. On the next connection the TV asks “Allow debugging?” again, and Wireless debugging needs a new code.");
+        e("Сделать", "Make");
+        e("Забыть разрешения Samsung", "Forget Samsung permissions");
+        e("Забыть разрешения Samsung?", "Forget Samsung permissions?");
+        e("При следующем подключении телевизор Samsung снова спросит «Разрешить?» на своём экране.",
+          "On the next connection a Samsung TV asks “Allow?” on its screen again.");
+        e("Забыть", "Forget");
+        e("Если ТВ перестал принимать команды. Список ТВ, плитки и настройки сохранятся.",
+          "For when a TV stops taking commands. Your TVs, tiles and settings stay.");
         // Updater
         e("Версия %s · Проверить обновления", "Version %s · Check for updates");
         e("Версия %s", "Version %s");
@@ -325,6 +342,8 @@ final class L {
         e("в %s", "at %s");
         e("выкл.", "off");
         e("Настройки", "Settings");
+        e("Play Игры", "Play Games");                       // TV app names (MainActivity.KNOWN_APPS)
+        e("%s Гц", "%s Hz");
         e("Тема, цвет акцента, язык, уведомление с кнопками и кнопки громкости.", "Theme, accent colour, language, the playback notification and the volume keys.");
         e("Назад", "Back");
         e("Оформление", "Appearance");

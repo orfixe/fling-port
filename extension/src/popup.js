@@ -90,30 +90,40 @@ function render(s) {
   // this tab
   renderTab();
 
-  // volume
+  // volume: the Cast slider, or (paired TV, Samsung) the TV's own keys below, as in the panel
+  const r = s.remote || {};
+  const ready = r.ready ?? r.paired;          // older apps send only "paired"
+  $("volRow").hidden = s.cast_volume != null ? !s.cast_volume : !!r.paired;
   if (!volDragging) {
     $("volume").value = s.volume ?? 50;
     $("volVal").textContent = s.volume ?? "";
   }
 
   // remote
-  const r = s.remote || {};
-  $("remote").hidden = !r.paired;
-  $("remoteSetup").hidden = r.paired || !s.device;
-  if (r.paired) {
+  $("remote").hidden = !ready;
+  $("remoteSetup").hidden = ready || !s.device || !!r.samsung;
+  if (ready) {
     $("tvNow").textContent = r.on === false ? t("tvOff") : r.app ? t("nowApp", r.app) : (s.device ? s.device.name : "");
+    // the same app chips as the panel's remote (this TV's favourites); older apps send names only
+    const list = Array.isArray(s.tv_apps) ? s.tv_apps : (s.apps || []).map((name) => ({ name, pkg: "" }));
     const apps = $("apps");
-    if (apps.childElementCount !== (s.apps || []).length) {
+    const sig = JSON.stringify(list);
+    if (apps.dataset.sig !== sig) {
+      apps.dataset.sig = sig;
       apps.textContent = "";
-      for (const name of s.apps || []) {
+      for (const a of list) {
         const b = document.createElement("button");
-        b.textContent = name;
-        b.title = name;
-        b.addEventListener("click", () => act({ action: "launch", app: name }));
+        b.textContent = a.name;
+        b.title = a.name;
+        b.dataset.pkg = a.pkg || "";
+        b.addEventListener("click", () => act({ action: "launch", app: a.name, pkg: a.pkg || "" }));
         apps.appendChild(b);
       }
     }
-    for (const b of apps.children) b.classList.toggle("on", b.textContent === r.app);
+    // lit only for the exact package on screen (an older Fling sends no package: the name then)
+    for (const b of apps.children) {
+      b.classList.toggle("on", r.pkg !== undefined ? !!r.pkg && b.dataset.pkg === r.pkg : b.textContent === r.app);
+    }
   }
 
   showError(s.error);

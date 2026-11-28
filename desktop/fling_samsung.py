@@ -97,9 +97,9 @@ PHRASES = [
      "Opening gnome-network-displays — choose {name} there."),
     ("Подключаюсь к {name}…", "Connecting to {name}…"),
     ("Зеркалирование на {name} запущено.", "Mirroring to {name} started."),
-    ("Включить ТВ", "Turn TV on"),
-    ("Выключить ТВ", "Turn TV off"),
-    ("Источник", "Source"),
+    ("Включить ТВ", "Turn on the TV"),
+    ("Выключить ТВ", "Turn off the TV"),
+    ("Источник", "Input"),
     ("Пульт", "Remote"),
     ("Приложения", "Apps"),
     ("На ТВ", "To the TV"),
@@ -736,7 +736,15 @@ _DLNA_FEATURES = "DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=017000000000000000
 
 def avtransport_url(ip: str, location: str | None) -> str | None:
     """The AVTransport control URL from the renderer's description."""
+    def on_tv(u: str) -> bool:
+        # LOCATION comes from any SSDP answer on the LAN: http(s) on the TV itself only —
+        # file:////host/share would make Windows send the NTLM hash, other hosts are SSRF.
+        p = urllib.parse.urlparse(u)
+        return p.scheme in ("http", "https") and p.hostname == ip
+
     for loc in filter(None, (location, f"http://{ip}:{DLNA_PORT}/dmr")):
+        if not on_tv(loc):
+            continue
         try:
             with urllib.request.urlopen(loc, timeout=3) as r:
                 root = ET.fromstring(r.read())
@@ -747,7 +755,8 @@ def avtransport_url(ip: str, location: str | None) -> str | None:
                 continue
             kids = {c.tag.split("}")[-1]: (c.text or "").strip() for c in svc}
             if "AVTransport" in kids.get("serviceType", ""):
-                return urllib.parse.urljoin(loc, kids.get("controlURL", ""))
+                control = urllib.parse.urljoin(loc, kids.get("controlURL", ""))
+                return control if on_tv(control) else None
     return None
 
 

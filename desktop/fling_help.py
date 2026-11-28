@@ -99,9 +99,9 @@ HELP = {
    "Экран ТВ, мышь и ADB-консоль",
    "• LIVE — раздел вверху панели: «Пульт | ● LIVE». Нажмите LIVE — окно плавно вырастет в экран ТВ с панелью кнопок под ним; «Пульт» вернёт обратно.\n"
    "• Всё это также — в меню зелёного значка Android внизу панели (или в меню значка в трее → ADB). Нужен включённый ADB.\n"
-   "• «Экран ТВ с мышью» открывает окно с картинкой ТВ. Щёлкните в нём — мышь станет курсором на ТВ. Alt возвращает мышь компьютеру.\n"
+   "• «Экран ТВ в отдельном окне» открывает окно с картинкой ТВ. Щёлкните в нём — мышь станет курсором на ТВ. Alt возвращает мышь компьютеру.\n"
    "• Щелчок по обложке в панели открывает то же окно.\n"
-   "• «Курсор на ТВ (без картинки)» — только курсор, без видео: маленькое окно, щёлкните в нём, мышь и клавиатура управляют ТВ.\n"
+   "• «Мышь на ТВ без картинки» — только курсор, без видео: маленькое окно, щёлкните в нём, мышь и клавиатура управляют ТВ.\n"
    "• Работает на scrcpy. Fling скачивает его сам при первом запуске (~12 МБ).\n"
    "• Видео YouTube и Netflix в окне может быть чёрным — это защита от записи, меню видно нормально.\n"
    "• «ADB-консоль…» — команды для ТВ. Пишите как в `adb shell`: `getprop`, `pm list packages`. `logcat`, `install`, `pull` — как есть. Есть «Быстрые команды», ↑/↓ — история, «Стоп» прерывает.\n"
@@ -109,7 +109,7 @@ HELP = {
   ],
   [
    "Команды и прочее",
-   "• Язык — маленький флажок внизу справа.\n"
+   "• Тема и язык — переключатели «Авто / Светлая / Тёмная» и «RU / EN» внизу панели.\n"
    "• Настройки: шестерёнка вверху панели или «Настройки…» в меню значка. Там темы "
    "с предпросмотром (или как в системе), цвет акцента, язык, «Удалённый доступ» через Tailscale "
    "(пульт и экран ТВ вдали от дома) и «О программе».\n"
@@ -235,9 +235,9 @@ HELP = {
    "TV screen, mouse and ADB console",
    "• LIVE is a section at the top of the panel: “Remote | ● LIVE”. Click LIVE and the window grows into the TV screen with a row of buttons under it; “Remote” goes back.\n"
    "• Also in the menu of the green Android icon at the bottom of the panel (or the tray icon menu → ADB). ADB has to be on.\n"
-   "• “TV screen with mouse” opens a window with the TV picture. Click in it and the mouse becomes a pointer on the TV. Alt gives the mouse back.\n"
+   "• “TV screen in its own window” opens a window with the TV picture. Click in it and the mouse becomes a pointer on the TV. Alt gives the mouse back.\n"
    "• A click on the artwork in the panel opens the same window.\n"
-   "• “Cursor on the TV (no picture)” is just the pointer, no video: a small window, click in it, the mouse and keyboard control the TV.\n"
+   "• “Mouse on the TV, no picture” is just the pointer, no video: a small window, click in it, the mouse and keyboard control the TV.\n"
    "• It runs on scrcpy. Fling downloads it by itself the first time (~12 MB).\n"
    "• YouTube and Netflix video may be black in the window — that’s copy protection; menus show fine.\n"
    "• “ADB console…” runs commands on the TV. Type them as in `adb shell`: `getprop`, `pm list packages`. `logcat`, `install`, `pull` as they are. There are “Quick commands”, ↑/↓ for history, “Stop” ends a command.\n"
@@ -245,7 +245,7 @@ HELP = {
   ],
   [
    "Commands and the rest",
-   "• Language is the small flag at the bottom right.\n"
+   "• Theme and language: the “Auto / Light / Dark” and “RU / EN” switches at the bottom of the panel.\n"
    "• Settings: the gear at the top of the panel or “Settings…” in the icon menu. Themes with a "
    "preview (or as the system), the accent colour, the language, Remote access over Tailscale "
    "(the remote and the TV screen away from home) and About.\n"
@@ -309,7 +309,7 @@ WINDOWS = {
    "• Без ADB снимка не будет. Включите его в «Подключение ТВ…».",
   "Bluetooth-пульт": None,
   "Команды и прочее":
-   "• Язык — маленький флажок внизу справа.\n"
+   "• Тема и язык — переключатели «Авто / Светлая / Тёмная» и «RU / EN» внизу панели.\n"
    "• Настройки: шестерёнка вверху панели или «Настройки…» в меню значка. Там темы "
    "с предпросмотром (или как в системе), цвет акцента, язык, «Удалённый доступ» через Tailscale "
    "(пульт и экран ТВ вдали от дома) и «О программе».\n"
@@ -366,7 +366,7 @@ WINDOWS = {
    "• No ADB, no screenshot. Turn it on in “Connect TV…”.",
   "Bluetooth remote": None,
   "Commands and the rest":
-   "• Language is the small flag at the bottom right.\n"
+   "• Theme and language: the “Auto / Light / Dark” and “RU / EN” switches at the bottom of the panel.\n"
    "• Settings: the gear at the top of the panel or “Settings…” in the icon menu. Themes with a "
    "preview (or as the system), the accent colour, the language, Remote access over Tailscale "
    "(the remote and the TV screen away from home) and About.\n"

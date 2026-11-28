@@ -119,6 +119,14 @@ final class Samsung {
         } catch (Exception ignored) {}
     }
 
+    /** Settings → Keys: forget every TV's permission token; each TV asks "Allow?" again. */
+    static void forgetTokens(Context ctx) {
+        SharedPreferences p = ctx.getSharedPreferences("samsung", Context.MODE_PRIVATE);
+        SharedPreferences.Editor e = p.edit();
+        for (String k : p.getAll().keySet()) if (k.startsWith("token_")) e.remove(k);
+        e.apply();
+    }
+
     void forget(String h) {
         Tls.forget(h);
         try {

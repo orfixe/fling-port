@@ -65,19 +65,19 @@ try {
   New-Item -ItemType Directory -Force -Path $Rel | Out-Null
   Copy-Item (Join-Path $Repo "dist\Fling-Setup-$Ver.exe") $Rel
   Copy-Item (Join-Path $Repo 'android\Fling.apk') $Rel
-  Get-ChildItem (Join-Path $Repo 'dist') -Filter "*-$Ver.zip" | Copy-Item -Destination $Rel   # this version only
-  # macOS: built by CI; macos/install.sh downloads them from the latest release
+  # the browser extensions people install: Chrome-family and Firefox (Safari needs an Xcode build on a Mac)
+  foreach ($b in 'chrome', 'firefox') { Copy-Item (Join-Path $Repo "dist\fling-$b-$Ver.zip") $Rel }
+  # macOS: built by CI, shipped as Fling.app.zip only (macos/install.sh, taken from main, unpacks it)
   if (-not $MacFrom) { $MacFrom = (gh release view --repo orfixe/fling-port --json tagName -q .tagName) }
   # GitHub's file storage drops connections in bursts on some networks: try a few times
   for ($try = 1; ; $try++) {
     gh release download $MacFrom --repo orfixe/fling-port --dir $Rel `
-      --pattern Fling --pattern Info.plist --pattern Fling.app.zip --clobber
+      --pattern Fling.app.zip --clobber
     if ($LASTEXITCODE -eq 0) { break }
     if ($try -ge 5) { throw "could not fetch the macOS files of $MacFrom" }
     Write-Host "    download failed, retry $try of 4..." -ForegroundColor Yellow
     Start-Sleep -Seconds (4 * $try)
   }
-  Copy-Item (Join-Path $Repo 'macos\install.sh') $Rel -Force   # the installer from this commit, not the last release's
   # Linux: Fling-Setup-<v>-linux.run, built by linux/make-run.sh with Git for Windows' bash
   # (igncr: the script itself may have CRLF in a Windows checkout; the payload is made LF)
   $GitDir = Split-Path (Split-Path (Get-Command git).Source)          # ...\Git\cmd\git.exe → ...\Git

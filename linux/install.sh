@@ -124,6 +124,7 @@ VPY="$DATA/venv/bin/python"
 req=(-r "$HERE/requirements.txt")
 "$VPY" -c 'import PyQt6.QtWidgets' 2>/dev/null || { note "PyQt6 from PyPI"; req+=("PyQt6>=6.6"); }
 "$VPY" -c 'import lz4.block'       2>/dev/null || { note "lz4 from PyPI";   req+=("lz4>=4"); }
+req+=(catt)    # catt in Fling's own venv too: found next to its Python even if the uv tool goes away
 "$UV" pip install -q --python "$VPY" "${req[@]}"
 
 # ---------------------------------------------------------------- files
