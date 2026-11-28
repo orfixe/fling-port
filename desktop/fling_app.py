@@ -2464,7 +2464,7 @@ EN_PHRASES = [  # longest first is applied automatically
     ("в релизе scrcpy нет сборки для этого компьютера", "the scrcpy release has no build for this computer"),
     ("нет контрольной суммы scrcpy", "no scrcpy checksum"),
     ("в архиве scrcpy нет программы scrcpy", "the scrcpy download has no scrcpy program"),
-    ("Выполнить", "Run"), ("Стоп", "Stop"), ("Быстрые команды ▾", "Quick commands ▾"),
+    ("Выполнить", "Run"), ("Стоп", "Stop"), ("Быстрые команды", "Quick commands"),
     ("Скопировать вывод", "Copy output"), ("Очистить", "Clear"),
     ("ТВ не выбран   ·   ", "No TV selected   ·   "), ("ТВ не выбран.", "No TV selected."), ("ТВ: ", "TV: "),
     ("Команда выполняется в оболочке ТВ (adb shell). adb-команды вроде logcat, install, pull пишите как есть. "
@@ -5297,7 +5297,7 @@ class AdbConsole(QWidget):
         row.addWidget(self.stop_btn)
         v.addLayout(row)
         row2 = QHBoxLayout(); row2.setSpacing(6)
-        quick = small_button("Быстрые команды ▾", lambda: None)
+        quick = small_button("Быстрые команды", lambda: None)   # the menu adds its own ▾
         qm = QMenu(quick)
         for title, c in ADB_QUICK:
             qm.addAction(title, lambda c=c: (self.cmd.setText(c), self.run()))
