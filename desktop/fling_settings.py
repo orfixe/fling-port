@@ -1086,8 +1086,22 @@ class SettingsWindow(QWidget):
             "Esc закрывает панель.",
             self.state.conf.get("kb_capture", True), self._set_kb))
         v.addWidget(box)
+        # an Android TV box on a Samsung TV: the TV's own volume (fling_tvaudio)
+        box, lay = card()
+        h = QHBoxLayout(); h.setSpacing(12)
+        tv_col = QVBoxLayout(); tv_col.setSpacing(2)
+        tv_col.addWidget(F.label("Громкость телевизора за приставкой", 12.5, weight=QFont.Weight.DemiBold))
+        self.tva_note = note("")
+        tv_col.addWidget(self.tva_note)
+        h.addLayout(tv_col, 1)
+        self.tva_btn = button("", lambda: self._tva_menu())
+        h.addWidget(self.tva_btn, 0, Qt.AlignmentFlag.AlignTop)
+        lay.addLayout(h)
+        v.addWidget(box)
         row = QHBoxLayout(); row.setSpacing(8)
         row.addWidget(button("ADB-консоль…", lambda: F.open_adb_console(self.holder or self, self.state)))
+        self.keys_btn = button("Ключи и разрешения…", lambda: self._keys_menu())
+        row.addWidget(self.keys_btn)
         row.addStretch(1)
         v.addLayout(row)
         v.addStretch(1)
@@ -1108,6 +1122,66 @@ class SettingsWindow(QWidget):
                 pass
         self.tv_info.setText(" · ".join(b for b in bits if b))
         self.tv_info.setVisible(bool(bits))
+        tva = s.tva
+        pref = tva._pref()
+        t = tva.tv()
+        if not tva._box():
+            self.tva_note.setText(F.tr("Для приставок Android TV (Mi TV Stick и т. п.), вставленных в телевизор Samsung."))
+        elif pref == "off":
+            self.tva_note.setText(F.tr("Выключено: − / + меняют громкость самой приставки."))
+        elif t:
+            self.tva_note.setText(F.tr("Ползунок и − / + меняют громкость телевизора «%s» (0–100) по сети. "
+                                       "По HDMI-CEC телевизоры Samsung громкость от приставки не принимают.") % t.get("name", ""))
+        else:
+            self.tva_note.setText(F.tr("Телевизор не найден: подключите Samsung в Fling один раз "
+                                       "(Подключение ТВ…), чтобы управлять его громкостью."))
+        self.tva_btn.setText(F.tr("Авто") if pref is None else F.tr("Выкл.") if pref == "off"
+                             else (t or {}).get("name", pref)[:22])
+        self.tva_btn.setEnabled(bool(tva._box()))
+
+    def _tva_menu(self):
+        from PyQt6.QtWidgets import QMenu
+        tva = self.state.tva
+        pref = tva._pref()
+        m = QMenu(self)
+        a = m.addAction(F.tr("Авто"), lambda: (tva.set_pref(None), self._sync_remote()))
+        a.setCheckable(True); a.setChecked(pref is None)
+        for c in tva.candidates():
+            a = m.addAction(c.get("name") or c["ip"], lambda c=c: (tva.set_pref(c["ip"]), self._sync_remote()))
+            a.setCheckable(True); a.setChecked(pref in (c.get("ip"), c.get("mac")))
+        m.addSeparator()
+        a = m.addAction(F.tr("Выкл. — громкость приставки"), lambda: (tva.set_pref("off"), self._sync_remote()))
+        a.setCheckable(True); a.setChecked(pref == "off")
+        m.exec(self.tva_btn.mapToGlobal(self.tva_btn.rect().bottomLeft()))
+
+    def _keys_menu(self):
+        """Forget pairing keys without resetting Fling."""
+        from PyQt6.QtWidgets import QMenu, QMessageBox
+        s = self.state
+        items = []
+        if s.device and not F.SV.is_sv(s.device):
+            items.append(("atv", F.tr("Забыть связь пульта с «%s»") % s.device.get("name", s.ip),
+                          F.tr("Fling забудет ключ пульта для этого ТВ. Чтобы снова управлять, "
+                               "нажмите «Связать с ТВ» и введите код с экрана.")))
+        items.append(("atv_all", F.tr("Забыть связи пульта со всеми ТВ (Android TV)"),
+                      F.tr("Fling забудет ключи пульта для всех телевизоров Android TV / Google TV.")))
+        items.append(("samsung", F.tr("Забыть разрешения телевизоров Samsung"),
+                      F.tr("При следующем подключении телевизор Samsung снова спросит «Разрешить?».")))
+        items.append(("adb", F.tr("Новый ключ ADB для этого компьютера"),
+                      F.tr("Ключ ADB этого компьютера будет удалён и создан заново. Каждый ТВ снова спросит "
+                           "«Разрешить отладку?» — отметьте «Всегда разрешать». Ключ общий для всех "
+                           "программ с adb на этом компьютере.")))
+        m = QMenu(self)
+        for what, title, warn in items:
+            def go(_=False, what=what, title=title, warn=warn):
+                r = QMessageBox.question(self, "Fling", f"{title}?\n\n{warn}",
+                                         QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
+                                         QMessageBox.StandardButton.Cancel)
+                if r == QMessageBox.StandardButton.Yes:
+                    s.forget_keys(what)
+                    self._sync_remote()
+            m.addAction(title, go)
+        m.exec(self.keys_btn.mapToGlobal(self.keys_btn.rect().bottomLeft()))
 
     def _open_setup(self):
         h = self.holder

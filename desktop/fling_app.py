@@ -50,6 +50,7 @@ import fling_devices as D              # the TV chooser window (search animation
 import fling_tailscale as TS           # remote access over Tailscale: tailnet TVs, keep-alive, settings page
 TS.F = sys.modules[__name__]
 import fling_samsung as SV           # Smart View for Samsung TVs: mirroring, remote, apps, DLNA
+import fling_tvaudio as TA           # the TV behind an Android TV box: its volume, not the box's
 import fling_welcome                 # first run: language, then an animated tour (skippable)
 SV.F = sys.modules[__name__]
 
@@ -1179,6 +1180,7 @@ class State(QObject):
         self.media = M.Media(self)       # queue / slideshow / resume / recent (fling_media.py)
         self.tailnet = TS.KeepAlive(self)
         self.sv = SV.Hub(self)               # Samsung / Miracast TVs: remote, apps, DLNA, mirroring
+        self.tva = TA.TvAudio(self)          # the TV behind an Android TV box: its own volume 0–100
         self.online: dict[str, bool | None] = {}   # ip → answers right now (the green / red dots)
         self._online_at = 0.0
         self._online_busy = False  # a TV on the tailnet: ping, reconnect, footer latency
@@ -1902,6 +1904,45 @@ class State(QObject):
             self.select_device(d)                      # switch to the TV that was just added
         self.bg(work, done)                            # network checks run off the UI thread
 
+    def forget_keys(self, what: str) -> None:
+        """Drop pairing keys without resetting Fling: "atv" (this TV's Android TV remote
+        pairing), "atv_all", "samsung" (Samsung permission tokens), "adb" (this PC's ADB key:
+        every TV asks "Allow USB debugging?" again)."""
+        import shutil
+        if what in ("atv", "atv_all"):
+            hosts = [self.ip] if what == "atv" and self.ip else None
+            try:
+                self.atv.close(timeout=1.5)
+            except Exception:
+                pass
+            base = os.path.join(DATA, "atv")
+            for h in (hosts if hosts is not None else (os.listdir(base) if os.path.isdir(base) else [])):
+                shutil.rmtree(os.path.join(base, h), ignore_errors=True)
+                self.atv._auth_fail.pop(h, None)
+            self.tv_volume = None
+            self.tv_pairing = "idle"                 # the panel offers "Pair with TV" again
+        elif what == "samsung":
+            self.conf.setdefault("samsung", {}).setdefault("tokens", {}).clear()   # same dict the remotes hold
+            self.sv.remote.close()
+            self.tva.remote.close()
+            save_conf(self.conf)
+            if SV.is_sv(self.device):
+                self.sv.select(self.device)          # the TV asks "Allow?" again
+        elif what == "adb":
+            def work():
+                if P.adb_available():
+                    P.run([_ADB, "disconnect"], capture_output=True, timeout=6)
+                    P.run([_ADB, "kill-server"], capture_output=True, timeout=8)
+                home = os.environ.get("ANDROID_USER_HOME") or os.path.join(os.path.expanduser("~"), ".android")
+                for n in ("adbkey", "adbkey.pub"):
+                    try:
+                        os.remove(os.path.join(home, n))
+                    except OSError:
+                        pass
+                _ADB_HOST.clear()                    # forget "unauthorized" & co: ask the TV afresh
+            self.bg(work, lambda r, e: QTimer.singleShot(500, lambda: self.refresh(with_tab=False)))
+        self.changed.emit()
+
     def forget_device(self, d):
         """Remove a TV that was added by IP (discovered TVs come back on the next search)."""
         self.conf["manual"] = [x for x in self.conf.get("manual", []) if x["ip"] != d["ip"]]
@@ -2165,6 +2206,8 @@ class State(QObject):
     def tv_key(self, code):
         if SV.is_sv(self.device):                 # Samsung: its own network remote
             self.sv.key(code)
+            return
+        if code in (24, 25, 164) and self.tva.key(code):   # a box on a Samsung: the TV's volume
             return
         # Same path as upstream Fling: Android TV Remote / BT — not ADB keyevents
         if self.tv_paired and self.ip:
@@ -2653,6 +2696,37 @@ EN_PHRASES += [   # Connect TV window, TV menu, screenshots
     ('нет данных', 'no data'),
     ('Снимок чёрный: видео защищено от снимков (DRM у YouTube/Netflix). Меню и главный экран ТВ снимаются нормально.', 'The screenshot is black: the video is copy-protected (DRM on YouTube/Netflix). Menus and the home screen capture fine.'),
     ('ТВ', 'TV'),
+]
+EN_PHRASES += [   # the TV behind a box (fling_tvaudio), keys and permissions
+    ('Громкость телевизора за приставкой', 'Volume of the TV behind the box'),
+    ('Для приставок Android TV (Mi TV Stick и т. п.), вставленных в телевизор Samsung.',
+     'For Android TV boxes (Mi TV Stick and the like) plugged into a Samsung TV.'),
+    ('Выключено: − / + меняют громкость самой приставки.', 'Off: − / + change the volume of the box itself.'),
+    ('Ползунок и − / + меняют громкость телевизора «%s» (0–100) по сети. '
+     'По HDMI-CEC телевизоры Samsung громкость от приставки не принимают.',
+     'The slider and − / + change the volume of the TV “%s” (0–100) over the network. '
+     'Samsung TVs ignore volume from a box over HDMI-CEC.'),
+    ('Телевизор не найден: подключите Samsung в Fling один раз (Подключение ТВ…), чтобы управлять его громкостью.',
+     'No TV found: connect the Samsung in Fling once (Connect TV…) to control its volume.'),
+    ('Выкл. — громкость приставки', 'Off — the box’s volume'),
+    ('Выкл.', 'Off'),
+    ('Авто', 'Auto'),
+    ('Ключи и разрешения…', 'Keys and permissions…'),
+    ('Забыть связь пульта с «%s»', 'Forget the remote pairing with “%s”'),
+    ('Fling забудет ключ пульта для этого ТВ. Чтобы снова управлять, нажмите «Связать с ТВ» и введите код с экрана.',
+     'Fling forgets the remote key for this TV. To control it again, press “Pair with TV” and enter the code from the screen.'),
+    ('Забыть связи пульта со всеми ТВ (Android TV)', 'Forget remote pairings with all TVs (Android TV)'),
+    ('Fling забудет ключи пульта для всех телевизоров Android TV / Google TV.',
+     'Fling forgets the remote keys for all Android TV / Google TV sets.'),
+    ('Забыть разрешения телевизоров Samsung', 'Forget Samsung TV permissions'),
+    ('При следующем подключении телевизор Samsung снова спросит «Разрешить?».',
+     'On the next connection the Samsung TV asks “Allow?” again.'),
+    ('Новый ключ ADB для этого компьютера', 'New ADB key for this computer'),
+    ('Ключ ADB этого компьютера будет удалён и создан заново. Каждый ТВ снова спросит «Разрешить отладку?» — '
+     'отметьте «Всегда разрешать». Ключ общий для всех программ с adb на этом компьютере.',
+     'This computer’s ADB key is deleted and made anew. Every TV asks “Allow debugging?” again — tick '
+     '“Always allow”. The key is shared by all programs that use adb on this computer.'),
+    ('Громкость телевизора: ТВ Samsung не ответил по сети.', 'TV volume: the Samsung TV did not answer over the network.'),
 ]
 EN_PHRASES += [   # guard
     ("Файлы Fling изменены после установки, поэтому Fling не запущен. "
@@ -3836,7 +3910,11 @@ def small_button(text, on):
 
 def tv_volume_known(s: "State"):
     """The TV's own volume, if the paired TV reports one ({"level", "max", "muted"}).
-    Not every TV does (sound through a soundbar / receiver, some makers) — then None."""
+    Not every TV does (sound through a soundbar / receiver, some makers) — then None.
+    An Android TV box plugged into a Samsung: that TV's own 0–100 (fling_tvaudio)."""
+    tva = getattr(s, "tva", None)
+    if tva is not None and tva.active():
+        return tva.volume()
     v = s.tv_volume
     return v if (s.tv_paired and v and v.get("max")) else None
 
@@ -3875,7 +3953,10 @@ class VolumeRow(QWidget):
     def _moved(self, v):
         if self._updating:
             return
-        if tv_volume_known(self.state):
+        if self.state.tva.active():
+            self.num.setText(self._pct_text(v))
+            self.state.tva.set_level(v)
+        elif tv_volume_known(self.state):
             self.num.setText(self._pct_text(v))
             self.state.set_tv_volume(v)
         else:
@@ -3890,7 +3971,8 @@ class VolumeRow(QWidget):
         tv = tv_volume_known(s)
         if tv:
             top = int(tv["max"])
-            v = s._tv_vol_want if s._tv_vol_want is not None else int(tv["level"])
+            want = s.tva.want if s.tva.active() else s._tv_vol_want
+            v = want if want is not None else int(tv["level"])
             muted = bool(tv.get("muted")) or v == 0
         else:
             top, v = 100, s.volume
@@ -6419,18 +6501,25 @@ class Panel(QWidget):
         w.show_from(self)
 
     def _set_theme(self, i):
-        c = load_conf()
-        want = ("auto", "light", "dark")[i]
-        if (want == "dark" and c.get("theme") in fling_themes.DARK_IDS) or                 (want == "light" and c.get("theme") in fling_themes.LIGHT_IDS):
-            return                                   # already such a theme (Graphite, OLED…): keep it
-        if c.get("theme", "auto") == want:
+        # Write through the State's own settings (as Settings does): a fresh load_conf() copy was
+        # overwritten by State's next save_conf(self.conf) while Fling was closing, so the switch
+        # came back unchanged.
+        c = self.state.conf
+        cur = c.get("theme", "auto")
+        if i == 0:
+            want = "auto"
+        elif i == 1:                                 # Light: the light theme picked in Settings
+            want = cur if cur in fling_themes.LIGHT_IDS else c.get("theme_light", "light")
+        else:                                        # Dark: the dark one (Forest, Graphite, OLED…)
+            want = cur if cur in fling_themes.DARK_IDS else c.get("theme_dark", "dark")
+        if want == cur:
             return
         c["theme"] = want
         save_conf(c)
         restart_ui()
 
     def _toggle_lang(self):
-        c = load_conf()
+        c = self.state.conf
         c["lang"] = "en" if LANG == "ru" else "ru"
         save_conf(c)
         restart_ui()
@@ -6610,6 +6699,13 @@ class Panel(QWidget):
         else:
             self.r_bt_state.setText("Окно сопряжения закрылось — нажмите «Подключить как Bluetooth-пульт» ещё раз.")
         self.r_ctl.setVisible(show_remote and idle_like and ready)
+        # one volume control: with the remote's own (slider or − / +) on screen, the casting card
+        # and the idle card show no second one for the same TV (YouTube started, ADB-only remote…)
+        one_vol = show_remote and idle_like and ready
+        self.c_vol.setVisible(not one_vol)
+        if one_vol:
+            self.i_vol.hide()
+            self.i_vol_sep.hide()
         bt_only = ready and not s.tv_paired and not s.adb_ok() and not sv
         self.grid_box.setVisible(not bt_only)      # apps open over the network remote or ADB
         self.grid_box.sync()
@@ -7791,6 +7887,9 @@ def restart_ui():
         return
     _restarting = True
     P.restart_app()
+    # Closing can hang on a TV that doesn't answer (the Cast link, the remote session): the new
+    # Fling waits for this one, so don't let it wait forever — leave in 4 s whatever happens.
+    threading.Timer(4.0, lambda: P.hard_exit(0)).start()
     QApplication.quit()
 
 
@@ -7992,7 +8091,7 @@ def main():
         i = sys.argv.index("--after-restart")
         sys.argv.pop(i)
         old = sys.argv.pop(i) if i < len(sys.argv) and sys.argv[i].isdigit() else None
-        if not (old and P.wait_pid_exit(int(old), 15)):
+        if not (old and P.wait_pid_exit(int(old), 30)):
             time.sleep(1.2)
     cmd = sys.argv[1] if len(sys.argv) > 1 else "show"
     if cmd.lower().endswith(".apk") and os.path.isfile(cmd):     # "Open with Fling" on an .apk
