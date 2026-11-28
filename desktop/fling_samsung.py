@@ -627,7 +627,10 @@ class SamsungRemote(QObject):
         self.ws = ws
         self._set("connecting")
         ws.open(QUrl(url))
-        self._wait_timer.start(4000)       # no answer in 4 s: the TV is asking "Allow?" or is off
+        # No answer in 4 s: the TV is asking "Allow?" or is off. A TV that already allowed Fling
+        # (a token) asks nothing — it is only slow (seen > 4 s while a video plays): wait longer
+        # instead of telling the user to press Allow.
+        self._wait_timer.start(15000 if tok else 4000)
 
     def close(self):
         self._wait_timer.stop()

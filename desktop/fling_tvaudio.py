@@ -271,6 +271,17 @@ class TvAudio(QObject):
             self._read(t)
             if box and self.s.adb_ok() and self.box_want is None:
                 self._read_box(box.get("ip") or "")
+        # The panel is open: have the TV's remote channel ready before the first press (the
+        # TV can take seconds to answer). Only for a TV that already allowed Fling — never a
+        # new "Allow?" on its screen — and not more often than every 30 s.
+        if visible and visible() and self.level is not None and self.remote.state in ("off", "error") \
+                and self._has_token(t) and time.monotonic() - getattr(self, "_warm_at", -1e9) > 30:
+            self._warm_at = time.monotonic()
+            self._ensure_remote(t)
+
+    def _has_token(self, t) -> bool:
+        tokens = (self.s.conf.get("samsung") or {}).get("tokens") or {}
+        return bool(tokens.get(t.get("mac") or "") or tokens.get(t.get("ip") or ""))
 
     # ---- the box's own volume
     def box_volume(self) -> dict | None:
@@ -471,7 +482,9 @@ class TvAudio(QObject):
         return False
 
     def _on_remote(self, st):
+        print(f"tv audio: samsung remote {st}", flush=True)
         if st == "ready":
+            self._retried = False
             keys, self._pending = self._pending, []
             for k in keys:
                 self.remote.key(k)
@@ -479,8 +492,15 @@ class TvAudio(QObject):
                 QTimer.singleShot(500, lambda: self._tv and self._read(self._tv))
         elif st == "waiting":
             self.s._set(last_error="Нажмите «Разрешить» на экране ТВ")
+        elif st == "error" and self._pending and not getattr(self, "_retried", False) and self._tv:
+            # The TV's remote channel times out now and then (several clients on it, a busy
+            # TV while a video plays): try once more and keep the presses.
+            self._retried = True
+            t = self._tv
+            QTimer.singleShot(700, lambda: self.remote.connect_to(t))
         elif st in ("denied", "error") and self._pending:
             self._pending = []
+            self._retried = False
             self.s._set(last_error="Громкость телевизора: ТВ Samsung не ответил по сети.")
 
     def key(self, code: int) -> bool:
@@ -492,8 +512,19 @@ class TvAudio(QObject):
         self.want = None
         self._stepping = False
         if self._ensure_remote(t):
+            before = self.level
             self.remote.key(name)
-            QTimer.singleShot(450, lambda: self._read(t))
+
+            def check(level):
+                # The channel can look open while the TV has dropped it (seen while a video
+                # plays): nothing moved → connect again and repeat this press once.
+                if (name != "KEY_MUTE" and level is not None and before is not None and level == before
+                        and not (name == "KEY_VOLUP" and level >= 100) and not (name == "KEY_VOLDOWN" and level <= 0)
+                        and not self._pending):
+                    print("tv audio: a press did nothing, reconnecting", flush=True)
+                    self._pending.append(name)
+                    self.remote.connect_to(t)
+            QTimer.singleShot(600, lambda: self._read(t, check))
         elif len(self._pending) < 10:
             self._pending.append(name)
         return True
