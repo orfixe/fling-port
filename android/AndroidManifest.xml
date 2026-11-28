@@ -8,6 +8,8 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- "Download APK" in the TV's app list: Android 8-9 need it to write to Downloads (10+ use MediaStore) -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <!-- self-update (REQUEST_INSTALL_PACKAGES + Updater$Result): GitHub build only, flavors/github -->
     <!-- media notification while something plays on the TV (CastService) -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -90,6 +92,13 @@
             android:exported="false"
             android:screenOrientation="sensorLandscape"
             android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize" />
+
+        <!-- the TV's apps over ADB: list, stop, clear, disable, uninstall, permissions, APK download -->
+        <activity
+            android:name=".AppsActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustNothing|stateAlwaysHidden"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize" />
 
         <service

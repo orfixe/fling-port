@@ -2917,6 +2917,11 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 acts.add(() -> ui.ask(this, L.t("Перезагрузить ТВ?"), L.t("Телевизор выключится и включится снова — около минуты."), null,
                         new String[]{L.t("Перезагрузить"), L.t("Отмена")},
                         new Runnable[]{() -> tvShell(h, "reboot", L.t("ТВ перезагружается…")), null}));
+                labels.add(L.t("Приложения ТВ"));
+                acts.add(() -> {
+                    try { startActivity(new Intent().setClassName(this, "app.fling.AppsActivity").putExtra("host", h).putExtra("port", 5555)); }
+                    catch (Exception e) { showError(e.getMessage()); }
+                });
                 labels.add(L.t("Закрыть"));
                 acts.add(null);
                 ui.ask(this, nz(devName, L.t("Телевизор")), null, col, labels.toArray(new String[0]), acts.toArray(new Runnable[0]));
