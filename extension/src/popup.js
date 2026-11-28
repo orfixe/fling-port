@@ -120,8 +120,9 @@ function render(s) {
         apps.appendChild(b);
       }
     }
+    // lit only for the exact package on screen (an older Fling sends no package: the name then)
     for (const b of apps.children) {
-      b.classList.toggle("on", r.pkg ? b.dataset.pkg === r.pkg : b.textContent === r.app);
+      b.classList.toggle("on", r.pkg !== undefined ? !!r.pkg && b.dataset.pkg === r.pkg : b.textContent === r.app);
     }
   }
 

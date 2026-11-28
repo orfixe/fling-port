@@ -100,6 +100,16 @@ def save_conf(c: dict) -> None:
             except OSError:
                 pass
 
+_LIVE_CONF: dict | None = None  # State.conf once the app runs (see State.__init__)
+
+
+def live_conf() -> dict:
+    """The settings Fling runs with. Code that changes settings writes into this dict and saves
+    it: a fresh load_conf() copy saved on its own was overwritten by the next save of State.conf
+    (the ADB port that worked was forgotten that way), or overwrote what State had changed."""
+    return _LIVE_CONF if _LIVE_CONF is not None else load_conf()
+
+
 # ---------------------------------------------------------------- URL classifier (URLClassifier.swift)
 
 MEDIA_EXT = {"mp4", "m4v", "webm", "ts", "mp3", "m4a", "aac", "ogg", "oga", "wav",
@@ -303,8 +313,14 @@ class CastLink:
         self.ip, self.cc, self.next_try = None, None, 0.0
 
     def close(self):
-        with self.lock:
+        # Quit: a refresh may hold the lock while it connects to a TV that doesn't answer
+        # (get_device_info + up to 14 s); don't make the quit wait for it.
+        got = self.lock.acquire(timeout=0.5)
+        try:
             cc, self.cc, self.ip = self.cc, None, None
+        finally:
+            if got:
+                self.lock.release()
         if cc:
             try:
                 cc.disconnect(timeout=1)
@@ -513,6 +529,11 @@ class ATV(QObject):
         return AndroidTVRemote(P.CLIENT_NAME, os.path.join(d, "cert.pem"), os.path.join(d, "key.pem"), host,
                                loop=self.loop, enable_voice=True)
 
+    def forgotten(self, host) -> bool:
+        """This PC has a key for the TV but no pairing mark: the TV refused it (forgot us)."""
+        return (bool(host) and os.path.exists(os.path.join(DATA, "atv", host, "cert.pem"))
+                and not self.paired(host))
+
     def recently_refused(self, host) -> bool:
         return time.monotonic() - self._auth_fail.get(host, -1e9) < AUTH_FAIL_MEMORY
 
@@ -615,6 +636,10 @@ class ATV(QObject):
         async with self._lock:
             if self.connected and self.host == host and self.remote:
                 return
+            if self.recently_refused(host):
+                # refused a moment ago (the startup connect and the scan's both knock): the user was
+                # told already and the mark is gone; a new pairing clears this
+                raise _Closed()
             gen = self._gen
             if self.remote:
                 self.remote.disconnect()
@@ -703,6 +728,9 @@ class ATV(QObject):
             asyncio.run_coroutine_threadsafe(run(), self.loop).result(timeout)
         except Exception as e:
             print("remote: close:", e, flush=True)
+
+    def retrying(self, host) -> bool:
+        return bool(host) and self._retrying == host
 
     def _send(self, host, fn):
         if self._retrying == host:
@@ -971,7 +999,7 @@ def _adb_cached(ip: str) -> str | None:
 
 def adb_port_for(ip: str, conf: dict | None = None) -> int:
     """The ADB port that last worked for this TV (each TV its own), else the old global one, else 5555."""
-    c = conf if conf is not None else load_conf()
+    c = conf if conf is not None else live_conf()
     try:
         return int((c.get("adb_ports") or {}).get(ip) or c.get("adb_port") or 5555)
     except (TypeError, ValueError):
@@ -1047,6 +1075,8 @@ def adb_now_playing(ip: str) -> dict | None:
                     return None
         r = sh("dumpsys media_session; echo __UP__; cat /proc/uptime")
         if r.returncode != 0 or "__UP__" not in r.stdout:
+            # TV off / debugging switched off: rest a while, or every poll starts four adb.exe
+            _adb_remember(ip, "offline")
             return None
     _ADB_HOST[ip] = ("device", 0.0)
     body, up = r.stdout.split("__UP__", 1)
@@ -1074,9 +1104,13 @@ def adb_now_playing(ip: str) -> dict | None:
                 cur["artist"] = None if parts[-2] == "null" else parts[-2]
             else:
                 cur["title"] = parts[0]
-    # playing (3) beats buffering (6) beats paused (2); skip Cast's stale mediashell when another app is live
+    # playing (3) beats buffering (6) beats paused (2); skip Cast's stale mediashell when another app is live.
+    # A paused / buffering session the app has made inactive is left over from earlier (Netflix
+    # watched an hour ago): showing it as "now playing" turned Space / Play into a media key that
+    # Android hands to that app, and Netflix came up over YouTube. Only a playing one counts then.
     rank = {3: 0, 6: 1, 2: 2}
-    live = [x for x in sessions if x.get("st") in rank and x.get("title") and x["title"] != "null"]
+    live = [x for x in sessions if x.get("st") in rank and x.get("title") and x["title"] != "null"
+            and (x.get("active") is not False or x["st"] == 3)]
     if not live:
         return {"state": "IDLE"}
     live.sort(key=lambda x: (rank[x["st"]], x["package"] == "com.google.android.apps.mediashell"))
@@ -1127,7 +1161,8 @@ class State(QObject):
 
     def __init__(self):
         super().__init__()
-        self.conf = load_conf()
+        global _LIVE_CONF
+        self.conf = _LIVE_CONF = load_conf()
         self.pool = ThreadPoolExecutor(max_workers=4)
         self.bridge = Bridge()
         self.bridge.call.connect(lambda f: f())
@@ -1481,7 +1516,7 @@ class State(QObject):
 
     def poll_tvm(self):
         ip = self.ip
-        if not ip or self._tvm_busy:
+        if not ip or self._tvm_busy or SV.is_sv(self.device):     # a Samsung TV has no ADB
             return
         if not P.adb_available() or not _is_ipv4(ip):
             return
@@ -1496,7 +1531,7 @@ class State(QObject):
             return d
         def done(d, e):
             self._tvm_busy = False
-            if d is not None:
+            if d is not None and ip == self.ip:      # not the old TV's video on the one chosen since
                 d["at"] = time.monotonic()
                 self.tvm = d
                 self.changed.emit()
@@ -2211,7 +2246,9 @@ class State(QObject):
         if code in (24, 25, 164) and self.tva.key(code):   # a box on a Samsung: the TV's volume
             return
         # Same path as upstream Fling: Android TV Remote / BT — not ADB keyevents
-        if self.tv_paired and self.ip:
+        if self.tv_paired and self.ip and self.atv.retrying(self.ip) and self.adb_ok():
+            self._adb_key(code)           # the remote waits to reconnect (up to 12 s): ADB meanwhile
+        elif self.tv_paired and self.ip:
             self.atv.key(self.ip, code)
         elif self.bt_connected and code in BT_NAMES:
             self._bt(f"key {BT_NAMES[code]}")
@@ -5919,9 +5956,11 @@ class Panel(QWidget):
 
         self.r_setup = QWidget()
         sl = QVBoxLayout(self.r_setup); sl.setContentsMargins(0, 0, 0, 4); sl.setSpacing(0)
-        sl.addWidget(padded(label("Один раз свяжите Fling с ТВ, чтобы открыть приложения, стрелки и ввод текста.",
-                                  11, T.fg_a(0.55), wrap=True), 14, 10, 14, 6))
-        sl.addWidget(MenuRow("Включить ТВ", icon="power", on=state.wake))
+        self.r_setup_hint = padded(label("Один раз свяжите Fling с ТВ, чтобы открыть приложения, стрелки и ввод текста.",
+                                         11, T.fg_a(0.55), wrap=True), 14, 10, 14, 6)
+        sl.addWidget(self.r_setup_hint)
+        self.r_setup_wake = MenuRow("Включить ТВ", icon="power", on=state.wake)
+        sl.addWidget(self.r_setup_wake)
         pair = MenuRow("Связать с ТВ", icon="tv_plus", accented=True, on=state.start_pairing)
         pair.set_icon_color(T.green)
         sl.addWidget(pair)
@@ -6741,7 +6780,13 @@ class Panel(QWidget):
         ready = s.remote_ready
         sv = SV.is_sv(s.device)                       # Samsung / Miracast: no Google TV pairing
         self.sv_box.setVisible(sv)
-        self.r_setup.setVisible(show_remote and idle_like and not ready and not s.bt_setup and not sv)
+        # The TV forgot this PC (reset / update) while ADB still sends the keys: the remote looks
+        # fine, but apps' names, the TV's volume and voice are gone — keep "Pair with TV" on
+        # screen (the error says to press it), without the first-time hint around it.
+        forgot = bool(ready and not s.tv_paired and not sv and s.atv.forgotten(s.ip))
+        self.r_setup.setVisible(show_remote and idle_like and (not ready or forgot) and not s.bt_setup and not sv)
+        self.r_setup_hint.setVisible(not ready)
+        self.r_setup_wake.setVisible(not ready)
         self.r_bt.setVisible(show_remote and idle_like and not s.tv_paired and s.bt_setup)
         if s.bt.get("connected"):
             self.r_bt_state.setText(f"✓ Подключено: {s.bt.get('peer') or 'ТВ'}")
@@ -7004,7 +7049,7 @@ def adb_state(ip: str, force: bool = False, port: int | None = None) -> str:
         _ADB_HOST.pop(ip, None)           # user retry — drop stale closed/unauthorized
     elif (cached := _adb_cached(ip)):
         return cached
-    conf = load_conf()
+    conf = live_conf()
     ports = []
     if port:
         ports.append(int(port))
@@ -7046,8 +7091,9 @@ def adb_state(ip: str, force: bool = False, port: int | None = None) -> str:
                 continue
             st = line.split()[1] if len(line.split()) > 1 else "offline"
             if st == "device":
-                conf["adb_port"] = p
-                conf.setdefault("adb_ports", {})[ip] = p          # this TV's own port
+                with _CONF_LOCK:                                 # a worker thread: not mid-save
+                    conf["adb_port"] = p
+                    conf.setdefault("adb_ports", {})[ip] = p      # this TV's own port
                 save_conf(conf)
                 if p != saved:
                     print(f"adb: {ip} answers on port {p}", flush=True)
@@ -7433,7 +7479,7 @@ class SetupWindow(QWidget):
                 self.wconn.setText(str(port))
                 break
         ip, port, _ = self._adb_endpoint()
-        c = load_conf()
+        c = self.state.conf             # not a fresh copy: State.conf is shared (Lounge, Samsung tokens)
         changed = False
         if port:
             c["adb_port"] = port
@@ -7443,7 +7489,6 @@ class SetupWindow(QWidget):
             changed = True
         if changed:
             save_conf(c)
-            self.state.conf = c
 
     def _use_adb_ip(self, ip: str):
         """Prefer the typed IP as the current TV for ADB (and the rest of the panel)."""
@@ -7568,7 +7613,7 @@ class SetupWindow(QWidget):
             kind, val, serial = r
             if kind == "state" and val == "device":
                 p = serial.rpartition(":")[2]
-                c = load_conf()
+                c = self.state.conf
                 if p.isdigit():
                     c.setdefault("adb_ports", {})[ip] = int(p); c["adb_port"] = int(p); save_conf(c)
                 _ADB_HOST[ip] = ("device", 0.0)
@@ -7823,7 +7868,11 @@ class Tray(QObject):
                 st.changed.emit()          # keep the tray tooltip clock moving
             return
         st.poll_bt()
-        st.poll_tvm()
+        # Now-playing over ADB is one adb.exe start (plus its conhost) per read. Not needed while
+        # the YouTube link reports it or the TV says it is off; with the panel open and nothing
+        # playing, every 6 s is enough to notice a video that starts.
+        if not st.yt_live and st.tv_on is not False and (not visible or playing or self._tick % 3 == 0):
+            st.poll_tvm()
         if st.yt_live:
             st.changed.emit()
         if visible:
