@@ -2713,8 +2713,6 @@ EN_PHRASES += [   # Connect TV window, TV menu, screenshots
     ('Набирайте мышкой или с клавиатуры — русская раскладка тоже подойдёт.', 'Click the keys or type — a Russian keyboard layout works too.'),
     ('Fling — подключение ТВ', 'Fling — Connect TV'),
     ('Подключение ТВ', 'Connect TV'),
-    ('Одна кнопка находит ТВ в сети и подключает всё, что можно. Шаги, где нужно ваше действие на ТВ, подскажут, что нажать.', 'One button finds the TV on your network and connects everything it can. Steps that need you on the TV say what to press.'),
-    ('Одна кнопка находит ТВ в сети и подключает пульт и ADB. Шаги, где нужно ваше действие на ТВ, подскажут, что нажать.', 'One button finds the TV on your network and connects the remote and ADB. Steps that need you on the TV say what to press.'),
     ('Не проверено — нажмите «Подключить», когда будете у ТВ.', 'Not checked yet — press “Connect” when you are at the TV.'),
     ('На экране ТВ появился запрос — нажмите «Разрешить» (лучше с галочкой «Всегда»). Пока не нажмёте — Fling больше не будет спрашивать сам.',
      'The TV is asking for permission — choose “Allow” (ideally with “Always”). Until you do, Fling will not ask again on its own.'),
@@ -2763,7 +2761,13 @@ EN_PHRASES += [   # Connect TV window, TV menu, screenshots
     ('): панель видит, что играет на ТВ.', '): the panel sees what the TV is playing.'),
     ('Подключаюсь к ТВ по ADB (', 'Connecting to the TV over ADB ('),
 
-    ('Найти и подключить всё', 'Find and connect everything'),
+    ('Подключить «%s»', 'Connect “%s”'),
+    ('Найти телевизор', 'Find a TV'),
+    ('Ищет телевизоры в этой сети.', 'Looks for TVs on this network.'),
+    ('Свяжет пульт и включит ADB для этого ТВ. Что нажать на самом ТВ, подскажут шаги ниже.',
+     'Pairs the remote and turns on ADB for this TV. The steps below say what to press on the TV.'),
+    ('Fling подключает выбранный телевизор по шагам ниже. Где нужно нажать что-то на ТВ, шаг подскажет.',
+     'Fling connects the chosen TV in the steps below. Where something has to be pressed on the TV, the step says so.'),
     ('Поиск ТВ в локальной сети', 'Find the TV on the local network'),
     ('Пульт ТВ (по сети)', 'TV remote (network)'),
     ('ADB: что играет, название и обложка', "ADB: what's playing, title and artwork"),
@@ -7690,15 +7694,20 @@ class SetupWindow(QWidget):
         v.addLayout(head)
         self.bar = StepsBar()
         v.addWidget(self.bar)
-        v.addWidget(label("Одна кнопка находит ТВ в сети и подключает пульт и ADB. "
-                          "Шаги, где нужно ваше действие на ТВ, подскажут, что нажать.", 11.5, T.fg_a(0.6), wrap=True))
-        self.go = QPushButton(tr("Найти и подключить всё"))
-        self.go.setFixedHeight(36); self.go.setFont(font(13, QFont.Weight.DemiBold))
-        self.go.setIcon(line_icon("bolt", 16, QColor("white"))); self.go.setIconSize(QSize(16, 16))
+        v.addWidget(label("Fling подключает выбранный телевизор по шагам ниже. "
+                          "Где нужно нажать что-то на ТВ, шаг подскажет.", 11.5, T.fg_a(0.6), wrap=True))
+        # one button that says what it does: "Find a TV" or "Connect “Living room”" (sync)
+        self.go = QPushButton()
+        self.go.setFixedHeight(32); self.go.setFont(font(12, QFont.Weight.DemiBold))
+        self.go.setIconSize(QSize(15, 15))
         self.go.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.go.setStyleSheet(_primary_css().replace("border-radius:6px", "border-radius:9px"))
+        self.go.setStyleSheet(_primary_css().replace("border-radius:6px", "border-radius:8px")
+                              + "QPushButton{padding:0 16px}")
         self.go.clicked.connect(self.run_all)
-        v.addWidget(self.go)
+        go_row = QHBoxLayout(); go_row.setContentsMargins(0, 0, 0, 0)
+        go_row.addWidget(self.go); go_row.addStretch(1)
+        v.addLayout(go_row)
+        self._go_key = None
 
         self.find_card = StepCard("tv", "1. Телевизор в сети")
         self.remote_card = StepCard("remote", "2. Пульт по сети")
@@ -7880,6 +7889,33 @@ class SetupWindow(QWidget):
             changed = True
         if ok:
             self._tools_sync()
+        # the top button names what it will do; gone once everything is connected
+        all_ok = bool(s.device) and all(vw["st"] in ("ok", "skip") for c, vw in views if c.isVisibleTo(self))
+        name = TA.clean_name((s.device or {}).get("name") or s.ip or "")
+        key = (all_ok, name if s.device else None)
+        if key != self._go_key:
+            self._go_key = key
+            if s.device:
+                # a quiet button: the step below that needs you has the blue one
+                short = name if len(name) <= 24 else name[:23] + "…"
+                self.go.setText(tr("Подключить «%s»") % short)
+                self.go.setIcon(line_icon("bolt", 15, T.accent))
+                self.go.setStyleSheet(
+                    f"QPushButton{{border:1px solid {Theme.css(T.fg_a(0.2))};border-radius:8px;padding:0 14px;"
+                    f"background:{Theme.css(T.fg_a(0.05))};color:{Theme.css(T.fg)}}}"
+                    f"QPushButton:hover{{background:{Theme.css(T.acc_a(0.14))};"
+                    f"border-color:{Theme.css(T.acc_a(0.5))}}}")
+                self.go.setToolTip(tr("Свяжет пульт и включит ADB для этого ТВ. Что нажать на самом ТВ, "
+                                      "подскажут шаги ниже."))
+            else:
+                self.go.setText(tr("Найти телевизор"))   # the only thing to do: the blue button
+                self.go.setIcon(line_icon("search", 15, QColor("white")))
+                self.go.setStyleSheet(_primary_css().replace("border-radius:6px", "border-radius:8px")
+                                      + "QPushButton{padding:0 16px}")
+                self.go.setToolTip(tr("Ищет телевизоры в этой сети."))
+            # no TV yet: step 1's own "Find TV" is the one button; all done: nothing to press
+            self.go.setVisible(bool(s.device) and not all_ok)
+            changed = True
         if changed:                                      # sync runs on every state change: only then
             states = [vw["st"] for c, vw in views if c.isVisibleTo(self) and vw["st"] != "skip"]
             self.bar.set_states(states)

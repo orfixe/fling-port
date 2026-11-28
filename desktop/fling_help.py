@@ -21,7 +21,7 @@ HELP = {
   [
    "Первое подключение",
    "• «Подключение ТВ…» — в панели, в меню значка или командой `fling setup`.\n"
-   "• Нажмите «Найти и подключить всё».\n"
+   "• Нажмите кнопку «Подключить …» с именем вашего ТВ (или «Найти телевизор», если ТВ ещё не выбран).\n"
    "• Три шага: телевизор в сети → пульт по сети → ADB. У каждого значок и подпись: «Готово», «Идёт…», "
    "«Ждёт вас» (в шаге написано, что нажать на ТВ) или «Не вышло» (кнопка повторит).\n"
    "• Когда ADB подключён, ниже появляются команды: сведения о ТВ, снимок экрана, установка APK, "
@@ -160,7 +160,7 @@ HELP = {
   [
    "First connection",
    "• Open “Connect TV…” from the panel, the tray menu, or `fling setup`.\n"
-   "• Press “Find and connect everything”.\n"
+   "• Press the “Connect …” button with your TV's name (or “Find a TV” if no TV is chosen yet).\n"
    "• Three steps: TV on the network → network remote → ADB. Each shows its state: “Done”, “Working…”, "
    "“Needs you” (the step says what to press on the TV) or “Failed” (its button tries again).\n"
    "• Once ADB is connected, commands appear below: TV details, screenshot, APK install, "
