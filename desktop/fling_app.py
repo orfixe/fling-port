@@ -7318,6 +7318,35 @@ class Panel(QWidget):
 
 # ---------------------------------------------------------------- "Connect TV" window: find / pair remote / ADB / YouTube / BT
 
+_ADB_WON: dict[str, int] = {}       # ip → the port adb_state last got in through (for the log)
+
+
+def _adb_wifi_once(ip: str, serial: str, conf: dict):
+    """Once per TV, over a working 5555: Android 11+'s Wireless debugging on, if it is off.
+    The TV accepts the same key on that TLS port without a pairing code, so Fling still gets in
+    after a reboot closes 5555 (adb_state finds the new port over mDNS). Only this one setting,
+    only from 0, and only once: a TV where the user switches it off again stays that way."""
+    try:
+        r = P.run([_ADB, "-s", serial, "shell", "getprop ro.build.version.sdk; settings get global adb_wifi_enabled"],
+                  capture_output=True, text=True, timeout=8, encoding="utf-8", errors="replace")
+        words = (r.stdout or "").split()
+        if r.returncode != 0 or len(words) < 2 or not words[0].isdigit():
+            return                                    # ask again next time
+        if int(words[0]) >= 30 and words[1] == "0":
+            w = P.run([_ADB, "-s", serial, "shell", "settings put global adb_wifi_enabled 1"],
+                      capture_output=True, text=True, timeout=8, encoding="utf-8", errors="replace")
+            if w.returncode != 0:
+                return
+            print(f"adb: {ip} Wireless debugging switched on (a second way in after a reboot)", flush=True)
+        with _CONF_LOCK:
+            done = conf.setdefault("adb_wifi_checked", [])
+            if ip not in done:
+                done.append(ip)
+        save_conf(conf)
+    except Exception as e:
+        print("adb wifi:", e, flush=True)
+
+
 def adb_state(ip: str, force: bool = False, port: int | None = None) -> str:
     """device | unauthorized | closed | offline | missing
 
@@ -7380,9 +7409,15 @@ def adb_state(ip: str, force: bool = False, port: int | None = None) -> str:
                     conf["adb_port"] = p
                     conf.setdefault("adb_ports", {})[ip] = p      # this TV's own port
                 save_conf(conf)
-                if p != saved:
-                    print(f"adb: {ip} answers on port {p}", flush=True)
+                kind = ("wireless debugging, announced over mDNS" if p == ann.get("connect")
+                        else "the plain ADB port" if p == 5555 else "the saved port")
+                if _ADB_WON.get(ip) != p:                         # which way in won: once per change
+                    _ADB_WON[ip] = p
+                    print(f"adb: {ip} answers on port {p} ({kind})", flush=True)
                 _adb_good(ip)
+                if p == 5555 and ip not in (conf.get("adb_wifi_checked") or []):
+                    threading.Thread(target=_adb_wifi_once, args=(ip, serial, conf), daemon=True,
+                                     name="fling-adb-wifi").start()
                 return "device"
             last = st if st in _ADB_BACKOFF else "offline"
             _adb_remember(ip, last)
