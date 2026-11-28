@@ -10,6 +10,21 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Added (Windows, Linux)
+
+- **App tiles above the remote, as on the phone**, with the TV's own app icons and names, read
+  by the same small helper on the TV as the Android app (only after you allow it: "Helper on
+  the TV — Install / Without helper"; it only reads). Long press to arrange: drag a tile, ✕ to
+  remove, "+" to add, "Default" to start over.
+
+### Changed
+
+- **The Mac app in a release is the one built for it.** Releases used to re-ship the Mac app of
+  an older release, so Mac changes never reached anyone; now the release takes the CI build of
+  its own code (macOS typing through Fling's keyboard on the TV comes with it).
+- Sending a folder to the TV no longer holds the panel while the files are listed (a slow or
+  network disk); Settings opens faster when Fling runs from source.
+
 ### Added
 
 - macOS: **remote access over Tailscale.** *TVs on Tailscale…* in the footer's TV menu (and
