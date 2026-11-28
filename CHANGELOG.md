@@ -186,6 +186,13 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - The box's own volume on Android 14 steps with the volume keys (the shell's `--set` is ignored).
 - A Samsung TV's name shows without the "[TV]" prefix in the TV chooser, the panel and Settings.
 - The Connect TV window's search no longer wipes Samsung / Miracast TVs and TVs added by IP.
+- **The TV behind a box (PC) finds its Samsung again** when Fling had lost the TV's address
+  (only its permission was left): it looks for Samsung TVs that already allowed Fling — SSDP,
+  the computer's ARP table, then the Samsung port nearby — at most every 5 minutes.
+- Android: app tiles are never removed because the TV didn't send icons (they're checked
+  against the TV's full app list); the first run asks before putting the helper on the TV and
+  doesn't pick a TV by itself; "Allow debugging?" appears only when you ask for it; a Samsung
+  isn't asked "Allow?" again and again; Settings without brand names, a clean globe icon.
 - Releases are 8 files instead of 12 (the Mac app only as Fling.app.zip).
 
 ## [0.7.3] - 2026-11-28
