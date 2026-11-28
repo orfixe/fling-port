@@ -264,6 +264,9 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
             try {
                 boolean ts = Tailnet.isTailnetHost(host) || Tailnet.routedViaTailnet(host);
                 Scrcpy.Options o = Scrcpy.Options.forNetwork(ts);
+                // the TV's screen capture keeps ~30 fps at 800 px, ~17 at 1280 (measured on a 4K box)
+                if (!getSharedPreferences("fling", MODE_PRIVATE).getBoolean("live_sharp", false))
+                    o.maxSize = Math.min(o.maxSize == 0 ? 800 : o.maxSize, 800);
                 for (int i = 0; i < steps; i++) {
                     Scrcpy.Options l = o.lower();
                     if (l != null) o = l;
@@ -815,6 +818,7 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         left.addView(button(null, R.drawable.ic_n_close, L.t("Закрыть"), v -> finish()));
         left.addView(button("back", 0, L.t("Назад"), v -> press(KeyEvent.KEYCODE_BACK)));
         left.addView(button("home", 0, L.t("Домой"), v -> press(KeyEvent.KEYCODE_HOME)));
+        left.addView(button(null, R.drawable.ic_live_rotate, L.t("Повернуть"), v -> rotate()));
         dpadView = dpad();
 
         LinearLayout bottom = bottomKeys = panel(false);
@@ -919,12 +923,9 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         d.addView(holdButton("left", 0, L.t("Влево"), KeyEvent.KEYCODE_DPAD_LEFT), new FrameLayout.LayoutParams(s, s, Gravity.START | Gravity.CENTER_VERTICAL));
         d.addView(holdButton("right", 0, L.t("Вправо"), KeyEvent.KEYCODE_DPAD_RIGHT), new FrameLayout.LayoutParams(s, s, Gravity.END | Gravity.CENTER_VERTICAL));
         ImageView ok = button(null, 0, "OK", v -> press(KeyEvent.KEYCODE_DPAD_CENTER));
-        GradientDrawable ring = new GradientDrawable();
-        ring.setShape(GradientDrawable.OVAL);
-        ring.setStroke(ui.dp(2), WHITE);
-        ring.setSize(ui.dp(26), ui.dp(26));
-        ok.setImageDrawable(ring);
-        ok.setPadding(ui.dp(13), ui.dp(13), ui.dp(13), ui.dp(13));
+        ok.setImageDrawable(new android.graphics.drawable.BitmapDrawable(getResources(), okLabel()));
+        ok.setPadding(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(8));
+        ok.setBackground(keyBg(true));
         d.addView(ok, new FrameLayout.LayoutParams(s, s, Gravity.CENTER));
         return d;
     }
@@ -945,10 +946,15 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         b.setScaleType(ImageView.ScaleType.FIT_CENTER);
         int pad = ui.dp(12);
         b.setPadding(pad, pad, pad, pad);
-        if (glyph != null) b.setImageDrawable(new Ui.Glyph(glyph, WHITE, 2.0f));
-        else if (res != 0) b.setImageResource(res);
+        if (glyph != null) {                                        // the remote's own glyphs and weights
+            boolean bold = glyph.equals("up") || glyph.equals("down") || glyph.equals("left") || glyph.equals("right") || glyph.equals("back");
+            b.setImageDrawable(new Ui.Glyph(glyph, ui.onTonal, bold ? 2.0f : 1.3f));
+        } else if (res != 0) {
+            b.setImageResource(res);
+            b.setImageTintList(ColorStateList.valueOf(ui.onTonal));
+        }
         b.setContentDescription(desc);
-        b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x40FFFFFF), null, circle(WHITE)));
+        b.setBackground(keyBg(false));
         b.setClickable(true);
         b.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
@@ -980,6 +986,32 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
             return true;
         });
         return b;
+    }
+
+    /** A key's disc in the remote's colours; the accent shows while it is held. */
+    private Drawable keyBg(boolean accented) {
+        return new RippleDrawable(ColorStateList.valueOf(ui.accA(0.55f)), circle(accented ? ui.primC : ui.tonal), circle(WHITE));
+    }
+
+    /** "OK" drawn in the accent's text colour (as on the remote). */
+    private android.graphics.Bitmap okLabel() {
+        int s = ui.dp(32);
+        android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(s, s, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas c = new android.graphics.Canvas(bm);
+        android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        p.setColor(ui.onPrimC);
+        p.setTextAlign(android.graphics.Paint.Align.CENTER);
+        p.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+        p.setTextSize(s * 0.5f);
+        android.graphics.Paint.FontMetrics fm = p.getFontMetrics();
+        c.drawText("OK", s / 2f, s / 2f - (fm.ascent + fm.descent) / 2, p);
+        return bm;
+    }
+
+    /** One tap: sideways if upright, upright if sideways (then it stays so). */
+    private void rotate() {
+        setRequestedOrientation(portrait ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
     }
 
     private TextView pill(String s) {
