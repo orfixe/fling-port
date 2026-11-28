@@ -592,6 +592,7 @@ PHRASES = [
     ("Не удалось прочитать субтитры: {why}", "Couldn't read the subtitles: {why}"),
     ("Не удалось открыть изображение: {name}", "Couldn't open the image: {name}"),
     ("Нечего воспроизвести", "Nothing to play"), ("В папке нет фото", "The folder has no photos"),
+    ("Не удалось прочитать файлы: {why}", "Couldn't read the files: {why}"),
     ("обычная", "normal"), ("папка", "folder"), ("плейлист", "playlist"), ("слайд-шоу", "slideshow"),
     ("Перемешивать", "Shuffle"), ("Выключен", "Off"), ("Вся очередь", "All"), ("Один файл", "One"),
     ("Не получилось показать {name} — копирую файл на ТВ",
@@ -728,9 +729,40 @@ class Media(QObject):
 
     # --- entry points
     def send(self, paths: list[str], slideshow: bool = False):
-        """Dropped files, `fling send`, `fling play`: install / play / copy."""
+        """Dropped files, `fling send`, `fling play`: install / play / copy.
+        Looking through the folders and playlists (up to 1000 files, three levels deep) happens
+        off the UI thread: on a slow or sleeping disk it used to hold the panel."""
+        paths = list(paths)
+        self._off_ui(lambda: route(paths), lambda r: self._routed(r, slideshow))
+
+    def _off_ui(self, work, then):
+        """work() on a worker thread, then(result) on the UI thread; one at a time and in the
+        order asked, so two drops in a row still land in that order."""
+        q = self.__dict__.setdefault("_ui_jobs", [])
+        q.append((work, then))
+        if len(q) == 1:
+            self._off_ui_next()
+
+    def _off_ui_next(self):
+        q = self._ui_jobs
+        if not q:
+            return
+        work, then = q[0]
+
+        def done(r, e):
+            q.pop(0)
+            try:
+                if e is not None:
+                    print("media: reading the files failed:", repr(e), flush=True)
+                    self.state._set(last_error=_t("Не удалось прочитать файлы: {why}", why=str(e)))
+                else:
+                    then(r)
+            finally:
+                self._off_ui_next()
+        self.state.bg(work, done)
+
+    def _routed(self, r: dict, slideshow: bool = False):
         s = self.state
-        r = route(paths)
         for f, why in r["skip"]:
             F.notify_send(f"{F.tr('Не отправлю ')}{os.path.basename(f.rstrip(chr(92) + '/')) or f}: {F.tr(why)}")
         if r["subs"] and not r["items"] and self.owns_playback and self._local_video():
@@ -804,13 +836,17 @@ class Media(QObject):
         if is_unc(folder):
             self.state._set(last_error=UNC_ERROR)
             return
-        imgs = [p for p in scan_folder(folder) if media_kind(p) == "image"] if os.path.isdir(folder) else []
-        if not imgs:
-            self.state._set(last_error=_t("В папке нет фото"))
-            return
-        name = os.path.basename(folder.rstrip("\\/")) or folder
-        self.play([{"src": p, "title": None} for p in imgs], slideshow=True,
-                  origin={"src": folder, "title": name, "kind": "slideshow"})
+        def look():                                   # off the UI thread, like send()
+            return [p for p in scan_folder(folder) if media_kind(p) == "image"] if os.path.isdir(folder) else []
+
+        def show(imgs):
+            if not imgs:
+                self.state._set(last_error=_t("В папке нет фото"))
+                return
+            name = os.path.basename(folder.rstrip("\\/")) or folder
+            self.play([{"src": p, "title": None} for p in imgs], slideshow=True,
+                      origin={"src": folder, "title": name, "kind": "slideshow"})
+        self._off_ui(look, show)
 
     # --- web links cast by State.cast (no queue): track them for resume and history
     def start_for(self, url: str, start: float | None) -> float | None:
