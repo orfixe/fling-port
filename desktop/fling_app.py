@@ -1061,6 +1061,15 @@ def adb_mdns(max_age: float = 4.0) -> dict:
     return out
 
 
+# Settings screens `State.adb_action` opens on the TV: action → (intent, what to say). Fixed
+# strings only — `adb shell` joins its arguments into one command line for the TV's sh.
+_ADB_SCREENS = {
+    "settings": ("android.settings.SETTINGS", "Открыл настройки ТВ"),
+    "apps": ("android.settings.APPLICATION_SETTINGS", "Открыл список приложений"),
+    "devopts": ("android.settings.APPLICATION_DEVELOPMENT_SETTINGS", "Открыл «Для разработчиков» на ТВ"),
+}
+
+
 def _adb_serial(ip: str, port: int | None = None) -> str:
     """`ip:port` for adb -s / connect. Wireless debugging often uses a non-5555 port."""
     return f"{ip}:{int(port or adb_port_for(ip))}"
@@ -1481,12 +1490,13 @@ class State(QObject):
                 if r.returncode != 0:
                     r = adb_cmd(ip, ["shell", "input", "keyevent", "KEYCODE_POWER"])
                 return {"ok": r.returncode == 0, "msg": "Экран выключен" if r.returncode == 0 else (r.stderr or "не вышло")}
-            if action == "settings":
-                r = adb_cmd(ip, ["shell", "am", "start", "-a", "android.settings.SETTINGS"])
-                return {"ok": r.returncode == 0, "msg": "Открыл настройки ТВ" if r.returncode == 0 else (r.stderr or "не вышло")}
-            if action == "apps":
-                r = adb_cmd(ip, ["shell", "am", "start", "-a", "android.settings.APPLICATION_SETTINGS"])
-                return {"ok": r.returncode == 0, "msg": "Открыл список приложений" if r.returncode == 0 else (r.stderr or "не вышло")}
+            if action in _ADB_SCREENS:
+                # `am start` exits 0 even when no screen answers the intent: read what it says
+                intent, said = _ADB_SCREENS[action]
+                r = adb_cmd(ip, ["shell", "am", "start", "-a", intent])
+                out = (r.stdout or "") + (r.stderr or "")
+                ok = r.returncode == 0 and "Error" not in out
+                return {"ok": ok, "msg": said if ok else (out.strip()[:200] or "не вышло")}
             if action == "force_stop":
                 # Stop whatever currently has window focus (YouTube, Netflix, …)
                 dump = adb_cmd(ip, ["shell", "dumpsys", "window", "windows"], timeout=12)
@@ -2966,6 +2976,12 @@ EN_PHRASES += [   # installing an APK on the TV
     ("ТВ запретил установку — подтвердите её на экране ТВ.", "the TV blocked the install — allow it on the TV screen."),
     ("нет ответа", "no answer"),
 ]
+EN_PHRASES += [   # ADB commands
+    ("Для разработчиков", "Developer options"), ("Перезагрузить ТВ…", "Reboot TV…"),
+    ("Открыл «Для разработчиков» на ТВ", "Opened Developer options on the TV"),
+    ("Перезагрузить телевизор? Он выключится примерно на минуту, а то, что сейчас играет, остановится.",
+     "Reboot the TV? It goes dark for about a minute, and whatever is playing stops."),
+]
 EN_PHRASES += fling_tools.EN_PHRASES   # the Tools window keeps its texts next to its code
 EN_PHRASES += fling_catalog.EN_PHRASES
 EN_PHRASES += M.PHRASES          # formats, queues, slideshows (fling_media.py)
@@ -4010,17 +4026,20 @@ def field(placeholder, mono=False):
     return e
 
 
+def small_button_css() -> str:
+    return (f"QPushButton{{border:1px solid {Theme.css(T.fg_a(0.16))};border-radius:5px;padding:0 10px;"
+            f"background:{Theme.css(T.fg_a(0.05))};color:{Theme.css(T.fg)}}}"
+            f"QPushButton:hover{{background:{Theme.css(T.acc_a(0.2))}}}"
+            f"QPushButton:disabled{{color:{Theme.css(T.fg_a(0.3))}}}")
+
+
 def small_button(text, on):
     b = QPushButton()
     b.setText(text)
     b.setFont(font(11.5))
     b.setFixedHeight(24)
     b.setCursor(Qt.CursorShape.PointingHandCursor)
-    b.setStyleSheet(
-        f"QPushButton{{border:1px solid {Theme.css(T.fg_a(0.16))};border-radius:5px;padding:0 10px;"
-        f"background:{Theme.css(T.fg_a(0.05))};color:{Theme.css(T.fg)}}}"
-        f"QPushButton:hover{{background:{Theme.css(T.acc_a(0.2))}}}"
-        f"QPushButton:disabled{{color:{Theme.css(T.fg_a(0.3))}}}")
+    b.setStyleSheet(small_button_css())
     b.clicked.connect(on)
     return b
 
@@ -5588,6 +5607,25 @@ def open_adb_console(holder, state: "State"):
     w.show(); w.raise_(); w.activateWindow()
 
 
+def adb_tool(state: "State", action: str, parent=None):
+    """One ADB command from a button or a menu. The screenshot, APK install and console have
+    their own paths; rebooting the TV asks first; the rest are State.adb_action."""
+    if action == "screenshot":
+        state.tv_screenshot()
+    elif action == "apk":
+        pick_apk(state)
+    elif action == "console":
+        open_adb_console(getattr(state, "_panel_ref", None) or parent or state, state)   # one console
+    elif action == "reboot":
+        from PyQt6.QtWidgets import QMessageBox
+        ok = QMessageBox.question(parent, "Fling", tr("Перезагрузить телевизор? Он выключится примерно на "
+                                                      "минуту, а то, что сейчас играет, остановится."))
+        if ok == QMessageBox.StandardButton.Yes:
+            state.adb_action("reboot")
+    else:
+        state.adb_action(action)
+
+
 class DropHint(QWidget):
     """Shown over a window while files are dragged onto it."""
     def __init__(self, parent):
@@ -6722,9 +6760,10 @@ class Panel(QWidget):
                 (None, None),
                 ("Настройки", "settings"),
                 ("Приложения", "apps"),
+                ("Для разработчиков", "devopts"),
                 ("Закрыть приложение", "force_stop"),
                 ("Установить APK…", "apk"),
-                ("Перезагрузить", "reboot"),
+                ("Перезагрузить…", "reboot"),
                 ("Отключить ADB", "disconnect"),
                 (None, None),
                 ("Подключение ТВ…", "setup"),
@@ -6736,18 +6775,14 @@ class Panel(QWidget):
                     m.addAction(title, lambda: (self.hide(), self.open_setup()))
                 elif act == "tools":
                     m.addAction(title, lambda: (self.hide(), fling_tools.open_window()))
-                elif act == "screenshot":
-                    m.addAction(title, self.state.tv_screenshot)
                 elif act in ("screen", "mouse"):
                     a = m.addAction(title, lambda a=act: self.state.screen.toggle(a))
                     a.setCheckable(True); a.setChecked(self.state.screen.running(act))
-                elif act == "console":
-                    m.addAction(title, lambda: (self.hide(), open_adb_console(self, self.state)))
-                elif act == "apk":
-                    # the popup would close under the file dialog anyway
-                    m.addAction(title, lambda: (self.hide(), pick_apk(self.state)))
+                elif act in ("console", "apk", "reboot"):
+                    # a window or a question of its own: the popup would close under it anyway
+                    m.addAction(title, lambda a=act: (self.hide(), adb_tool(self.state, a)))
                 else:
-                    m.addAction(title, lambda a=act: self.state.adb_action(a))
+                    m.addAction(title, lambda a=act: adb_tool(self.state, a))
             m.exec(self.adb_badge.mapToGlobal(self.adb_badge.rect().bottomLeft()))
         elif not P.adb_available():                 # nothing to connect with: install adb first
             self.hide()
