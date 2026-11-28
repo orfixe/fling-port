@@ -268,6 +268,26 @@ public class SettingsActivity extends Activity {
         }
         c.addView(toggle(L.t("Чёткий LIVE"), L.t("1280 точек вместо 800: чётче, но менее плавно."), "live_sharp", false));
         c.addView(ui.separator());
+        {   // one speed for the touchpad and the mouse: 0.5x to 2x, the middle is 1x
+            LinearLayout r = ui.col();
+            r.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(8));
+            LinearLayout top = ui.row();
+            top.addView(ui.text(L.t("Скорость тачпада и мыши"), 16, ui.fg, false), Ui.lpW(1));
+            TextView num = ui.text("", 14, ui.fgA(0.55f), false);
+            top.addView(num);
+            r.addView(top);
+            Ui.Slider s = ui.new Slider();
+            int v0 = prefs.getInt("pointer_sens", 50);
+            num.setText(String.format(java.util.Locale.ROOT, "%.1f×", MainActivity.sensOf(v0)));
+            s.set(v0);
+            s.listener = (v, user) -> {
+                num.setText(String.format(java.util.Locale.ROOT, "%.1f×", MainActivity.sensOf(v)));
+                if (user) prefs.edit().putInt("pointer_sens", v).apply();
+            };
+            r.addView(s, ui.margins(Ui.lp(-1, ui.dp(36)), 0, 4, 0, 0));
+            c.addView(r);
+            c.addView(ui.separator());
+        }
         c.addView(toggle(L.t("Быстрые кнопки"), L.t("Через отладку: кнопки без задержки."), "fast_keys", true));
         c.addView(ui.separator());
         c.addView(toggle(L.t("Вибрация"), L.t("Отклик кнопок геймпада."), "haptics", true));

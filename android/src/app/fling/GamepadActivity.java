@@ -38,6 +38,7 @@ public class GamepadActivity extends Activity {
             @Override public void report(byte[] r) { send(ScrcpyProto.uhidInput(PAD_ID, r)); }
             @Override public void close() { finish(); }
             @Override public void haptic(boolean hold) { buzz(hold ? 45 : 18, hold ? 255 : 150); }
+            @Override public void settings() { startActivity(new android.content.Intent(GamepadActivity.this, SettingsActivity.class)); }
         });
         root.addView(pad, new FrameLayout.LayoutParams(-1, -1));
         status = new TextView(this);
