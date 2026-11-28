@@ -512,6 +512,11 @@ class ATV(QObject):
         return AndroidTVRemote(P.CLIENT_NAME, os.path.join(d, "cert.pem"), os.path.join(d, "key.pem"), host,
                                loop=self.loop, enable_voice=True)
 
+    def forgotten(self, host) -> bool:
+        """This PC has a key for the TV but no pairing mark: the TV refused it (forgot us)."""
+        return (bool(host) and os.path.exists(os.path.join(DATA, "atv", host, "cert.pem"))
+                and not self.paired(host))
+
     def recently_refused(self, host) -> bool:
         return time.monotonic() - self._auth_fail.get(host, -1e9) < AUTH_FAIL_MEMORY
 
@@ -5885,9 +5890,11 @@ class Panel(QWidget):
 
         self.r_setup = QWidget()
         sl = QVBoxLayout(self.r_setup); sl.setContentsMargins(0, 0, 0, 4); sl.setSpacing(0)
-        sl.addWidget(padded(label("Один раз свяжите Fling с ТВ, чтобы открыть приложения, стрелки и ввод текста.",
-                                  11, T.fg_a(0.55), wrap=True), 14, 10, 14, 6))
-        sl.addWidget(MenuRow("Включить ТВ", icon="power", on=state.wake))
+        self.r_setup_hint = padded(label("Один раз свяжите Fling с ТВ, чтобы открыть приложения, стрелки и ввод текста.",
+                                         11, T.fg_a(0.55), wrap=True), 14, 10, 14, 6)
+        sl.addWidget(self.r_setup_hint)
+        self.r_setup_wake = MenuRow("Включить ТВ", icon="power", on=state.wake)
+        sl.addWidget(self.r_setup_wake)
         pair = MenuRow("Связать с ТВ", icon="tv_plus", accented=True, on=state.start_pairing)
         pair.set_icon_color(T.green)
         sl.addWidget(pair)
@@ -6703,7 +6710,13 @@ class Panel(QWidget):
         ready = s.remote_ready
         sv = SV.is_sv(s.device)                       # Samsung / Miracast: no Google TV pairing
         self.sv_box.setVisible(sv)
-        self.r_setup.setVisible(show_remote and idle_like and not ready and not s.bt_setup and not sv)
+        # The TV forgot this PC (reset / update) while ADB still sends the keys: the remote looks
+        # fine, but apps' names, the TV's volume and voice are gone — keep "Pair with TV" on
+        # screen (the error says to press it), without the first-time hint around it.
+        forgot = bool(ready and not s.tv_paired and not sv and s.atv.forgotten(s.ip))
+        self.r_setup.setVisible(show_remote and idle_like and (not ready or forgot) and not s.bt_setup and not sv)
+        self.r_setup_hint.setVisible(not ready)
+        self.r_setup_wake.setVisible(not ready)
         self.r_bt.setVisible(show_remote and idle_like and not s.tv_paired and s.bt_setup)
         if s.bt.get("connected"):
             self.r_bt_state.setText(f"✓ Подключено: {s.bt.get('peer') or 'ТВ'}")
