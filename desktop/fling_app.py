@@ -51,6 +51,7 @@ import fling_tailscale as TS           # remote access over Tailscale: tailnet T
 TS.F = sys.modules[__name__]
 import fling_samsung as SV           # Smart View for Samsung TVs: mirroring, remote, apps, DLNA
 import fling_tvaudio as TA           # the TV behind an Android TV box: its volume, not the box's
+import fling_fastkeys as FK          # ADB keys over one open scrcpy control session
 import fling_tvtweaks                # Optimise TV: switch off the maker's ad / telemetry preinstalls
 import fling_welcome                 # first run: language, then an animated tour (skippable)
 SV.F = sys.modules[__name__]
@@ -1922,6 +1923,7 @@ class State(QObject):
             return
         QTimer.singleShot(0, lambda: self.check_online(force=True))
         self.media.stop(quiet=True)       # the old TV's file server and queue end here
+        self.fastkeys_stop()              # the old TV's key session too
         self.device = d
         self.status = {}
         self.tvm = {}                      # now-playing, remote state and screenshots belong to the old TV
@@ -2016,6 +2018,7 @@ class State(QObject):
             if SV.is_sv(self.device):
                 self.sv.select(self.device)          # the TV asks "Allow?" again
         elif what == "adb":
+            self.fastkeys_stop()
             def work():
                 if P.adb_available():
                     P.run([_ADB, "disconnect"], capture_output=True, timeout=6)
@@ -2317,9 +2320,41 @@ class State(QObject):
                 self._set(last_error=msg)
 
     def _adb_key(self, code):
-        """Fallback remote: `adb shell input keyevent` (KEY codes are Android key codes).
-        One worker thread keeps the presses in order; held arrows don't pile up."""
+        """Fallback remote over ADB (KEY codes are Android key codes). First the fast way: one
+        open control-only scrcpy session per TV (fling_fastkeys), a press is two small messages.
+        Until it is up (it starts on the first ADB key) the press goes as `input keyevent`."""
         ip = self.ip
+        fk = self._fastkeys_for(ip)
+        if fk is not None and fk.press(code):
+            return
+        self._adb_key_slow(ip, code)
+
+    def _fastkeys_for(self, ip):
+        if not ip:
+            return None
+        fk = getattr(self, "_fk", None)
+        if fk is not None and fk.ip == ip:
+            return fk
+        if fk is not None:
+            fk.stop()
+        if not hasattr(self, "_adb_keys"):        # made here, so the session's fallback never races it
+            self._adb_keys = ThreadPoolExecutor(max_workers=1)
+            self._adb_queued = 0
+        self._fk = FK.FastKeys(ip, adb=lambda: _ADB, serial=lambda: _adb_serial(ip),
+                               server=lambda: FK.find_server(P.find_scrcpy(), P.run),
+                               run=P.run, popen=P.popen,
+                               fallback=lambda c: self._adb_key_slow(ip, c))
+        return self._fk
+
+    def fastkeys_stop(self, wait: float = 0.0):
+        """Another TV, ADB keys reset, or quit: the TV's scrcpy session ends, its forward goes."""
+        fk, self._fk = getattr(self, "_fk", None), None
+        if fk is not None:
+            fk.stop(wait)
+
+    def _adb_key_slow(self, ip, code):
+        """`adb shell input keyevent`: a new adb + Java on the TV per press (~120 ms+).
+        One worker thread keeps the presses in order; held arrows don't pile up."""
         if not hasattr(self, "_adb_keys"):
             self._adb_keys = ThreadPoolExecutor(max_workers=1)
             self._adb_queued = 0
@@ -9030,6 +9065,7 @@ def main():
     app.aboutToQuit.connect(CAST.close)
     app.aboutToQuit.connect(state.screen.stop)
     app.aboutToQuit.connect(state.atv.close)             # no half-open remote session left on the TV
+    app.aboutToQuit.connect(lambda: state.fastkeys_stop(2.0))   # the TV's scrcpy session + forward
     QLocalServer.removeServer(SOCKET)
     server = QLocalServer()
     # Only this user may talk to it: "send\t<file>" / "play\t<file>" would otherwise let any
