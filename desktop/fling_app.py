@@ -4016,7 +4016,7 @@ def fill_device_menu(menu: QMenu, s: "State", parent=None):
             a = menu.addAction(status_dot_icon(on), s.device_label(d))
             a.setCheckable(True)
             a.setChecked(bool(s.device) and d["ip"] == s.device["ip"])
-            a.setToolTip({True: "В сети", False: "Не в сети"}.get(on, "Проверяю связь…"))
+            a.setToolTip(tr({True: "В сети", False: "Не в сети"}.get(on, "Проверяю связь…")))
             a.triggered.connect(lambda _=False, d=d: s.select_device(d))
     if not s.devices:
         a = menu.addAction("ТВ не найдены"); a.setEnabled(False)
