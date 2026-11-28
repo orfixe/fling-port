@@ -161,7 +161,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private String link, linkTitle;
     private boolean pendingAutoCast;
     private boolean resumed;
-    private int padMode;   // 0 buttons, 1 touchpad
+    private int padMode;   // 0 buttons, 1 touchpad, 2 mouse
     private String look;   // theme + accent + language this screen was built with (Settings may change them)
     private ArrayList<Uri> pendingLocal;   // phone files waiting for a TV to be found
     private String pendingLocalType;
@@ -225,6 +225,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private TextView pinOk, pinFail, tvNow;
     private final List<TextView> chips = new ArrayList<>();
     private View dpadBox, padBox;
+    private MouseView mouseBox;
     private FrameLayout micKey;
     private ImageView micIcon;
     private TextView listening;
@@ -337,6 +338,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         watchNetwork(false);
         discovery.stop();
         if (voice) stopVoice();
+        if (mouseBox != null) mouseBox.show(false, null, adbOk());   // unplug the mouse from the TV
     }
 
     @Override protected void onDestroy() {
@@ -2269,11 +2271,15 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
         LinearLayout segRow = ui.row();
         segRow.setGravity(Gravity.CENTER);
-        segRow.addView(ui.segmented(new String[]{L.t("Кнопки"), L.t("Тачпад")}, padMode, idx -> {
+        segRow.addView(ui.segmented(new String[]{L.t("Кнопки"), L.t("Тачпад"), L.t("Мышь")}, padMode, idx -> {
             padMode = idx;
             prefs.edit().putInt("padMode", idx).apply();
+            if (idx == 2 && host != null && !adbOk()) {
+                showError(L.t("Мышь работает через отладку по Wi‑Fi — Настройки → «Первые шаги»."));
+                adbNext = 0; pollAdb();
+            }
             sync();
-        }), Ui.lp(ui.dp(220), -2));
+        }), Ui.lp(ui.dp(Math.min(300, getResources().getConfiguration().screenWidthDp - 40)), -2));
         ctlBox.addView(segRow, ui.margins(Ui.lp(-1, -2), 0, 4, 0, 8));
 
         // d-pad: the full size from about 390 dp wide; narrower (a big display size) scales down
@@ -2300,6 +2306,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         ctlBox.addView(dp);
         padBox = ui.new Touchpad(code -> tvKey(code));
         ctlBox.addView(padBox);
+        mouseBox = new MouseView(ui, kf, this::showError);
+        ctlBox.addView(mouseBox);
 
         // volume: round keys with just the symbol, like a remote's
         LinearLayout vk = ui.row();
@@ -3166,6 +3174,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             for (TextView c : chips) ui.setChipActive(c, c.getTag().equals(tvApp));
             dpadBox.setVisibility(padMode == 0 ? View.VISIBLE : View.GONE);
             padBox.setVisibility(padMode == 1 ? View.VISIBLE : View.GONE);
+            mouseBox.setVisibility(padMode == 2 ? View.VISIBLE : View.GONE);
+            mouseBox.show(padMode == 2 && resumed, host, adbOk());
             micIcon.setImageDrawable(new Ui.Glyph(voice ? "mic_fill" : "mic", voice ? ui.red : ui.onTonal, 1.3f));
             micKey.setBackground(ui.rippleOval(voice ? Ui.alpha(ui.red, 0.15f) : ui.tonal));
             listening.setVisibility(voice ? View.VISIBLE : View.GONE);
