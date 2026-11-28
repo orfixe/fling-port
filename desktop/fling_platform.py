@@ -99,6 +99,10 @@ def _exe(name: str) -> str:
 def find_catt() -> str:
     if FROZEN:                                   # the bundled build runs catt in-process: Fling.exe --catt …
         return sys.executable
+    # catt installed next to this Python (a venv started without its Scripts / bin on PATH)
+    here = os.path.join(os.path.dirname(sys.executable), _exe("catt"))
+    if os.path.exists(here):
+        return here
     found = shutil.which("catt")
     if found:
         return found
