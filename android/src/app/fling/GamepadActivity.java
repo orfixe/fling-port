@@ -6,16 +6,11 @@ package app.fling;
 import android.app.Activity;
 import android.graphics.Color;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.TextView;
-
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /** The phone as a gamepad for games on the TV. Over ADB, scrcpy-server runs on the TV with
  *  control only (no video, no audio: the TV captures and encodes nothing) and plugs in a wired
@@ -23,16 +18,10 @@ import java.util.concurrent.Executors;
 public class GamepadActivity extends Activity {
     private static final int PAD_ID = 1;
 
-    private final Handler h = new Handler(Looper.getMainLooper());
-    private final ExecutorService io = Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "gamepad");
-        t.setDaemon(true);
-        return t;
-    });
-    private volatile Scrcpy.Session session;
+    private ControlSession cs;
+    private boolean held;
     private String host;
     private int port;
-    private int gen;
     private TextView status;
     private GamepadView pad;
 
@@ -67,7 +56,7 @@ public class GamepadActivity extends Activity {
 
     @Override protected void onPause() { disconnect(); super.onPause(); }
 
-    @Override protected void onDestroy() { disconnect(); io.shutdown(); super.onDestroy(); }
+    @Override protected void onDestroy() { disconnect(); if (cs != null) cs.unlisten(csl); super.onDestroy(); }
 
     private void immersive() {
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
@@ -76,52 +65,32 @@ public class GamepadActivity extends Activity {
                 | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
     }
 
-    /** Starts the control-only server and plugs the gamepad into the TV. */
+    /** Plugs the gamepad into the TV over the app's one control channel (already up when the
+     *  remote had it: no new server, the pad is there at once). */
     private void connect() {
-        if (session != null || host == null) return;
-        final int g = ++gen;
-        status.setText(L.t("Подключаю геймпад…"));
-        status.setVisibility(View.VISIBLE);
-        io.execute(() -> {
-            Scrcpy.Session s = null;
-            String err = null;
-            try {
-                Scrcpy.Options o = new Scrcpy.Options();
-                o.video = false;
-                s = Scrcpy.open(this, host, port, o);
-                s.control(ScrcpyProto.uhidCreate(PAD_ID, 0x045E, 0x028E, "Fling Gamepad", ScrcpyProto.HID_GAMEPAD));
-                s.control(ScrcpyProto.uhidInput(PAD_ID, GamepadView.neutral()));
-            } catch (Exception e) {
-                err = Scrcpy.message(e);
-                if (s != null) s.close();
-                s = null;
-            }
-            final Scrcpy.Session ok = s;
-            final String why = err;
-            h.post(() -> {
-                if (g != gen || isFinishing()) { if (ok != null) closeQuietly(ok); return; }
-                if (ok == null) {
-                    status.setText(why + "\n\n" + L.t("Ещё раз"));
-                    return;
-                }
-                session = ok;
-                status.setVisibility(View.GONE);
-            });
-        });
+        if (host == null) return;
+        if (cs == null) { cs = ControlSession.shared(this); cs.listen(csl); }
+        held = true;
+        cs.hold(this, host, port);
+        cs.plug(this, new byte[][]{ScrcpyProto.uhidCreate(PAD_ID, 0x045E, 0x028E, "Fling Gamepad", ScrcpyProto.HID_GAMEPAD),
+                        ScrcpyProto.uhidInput(PAD_ID, GamepadView.neutral())},
+                new byte[][]{ScrcpyProto.uhidInput(PAD_ID, GamepadView.neutral()),   // nothing stays held
+                        ScrcpyProto.uhidDestroy(PAD_ID)});
+        if (!cs.ready(host) && cs.error() != null) cs.retry();
+        state(cs.ready(host), cs.error());
     }
 
+    private void state(boolean ready, String err) {
+        if (ready) { status.setVisibility(View.GONE); return; }
+        status.setText(err != null ? err + "\n\n" + L.t("Ещё раз") : L.t("Подключаю геймпад…"));
+        status.setVisibility(View.VISIBLE);
+    }
+
+    private final ControlSession.Listener csl = (ready, err) -> { if (held) state(ready, err); };
+
     private void disconnect() {
-        gen++;
-        Scrcpy.Session s = session;
-        session = null;
-        if (s == null) return;
-        io.execute(() -> {
-            try {
-                s.control(ScrcpyProto.uhidInput(PAD_ID, GamepadView.neutral()));   // nothing stays held
-                s.control(ScrcpyProto.uhidDestroy(PAD_ID));
-            } catch (Exception ignored) {}
-            s.close();                                              // the server exits; the pad is gone
-        });
+        held = false;
+        if (cs != null) cs.release(this);                      // the pad is unplugged; the channel stays a moment
     }
 
     private android.os.Vibrator vibrator;
@@ -140,18 +109,5 @@ public class GamepadActivity extends Activity {
                 vibrator.hasAmplitudeControl() ? amplitude : android.os.VibrationEffect.DEFAULT_AMPLITUDE));
     }
 
-    private void send(byte[] msg) {
-        Scrcpy.Session s = session;
-        if (s == null) return;
-        io.execute(() -> {
-            try { s.control(msg); }
-            catch (Exception e) { h.post(() -> { if (session == s) { session = null; closeQuietly(s); connect(); } }); }
-        });
-    }
-
-    private static void closeQuietly(Scrcpy.Session s) {
-        Thread t = new Thread(() -> { try { s.close(); } catch (Exception ignored) {} }, "gamepad-close");
-        t.setDaemon(true);
-        t.start();
-    }
+    private void send(byte[] msg) { if (cs != null && held) cs.send(msg); }
 }

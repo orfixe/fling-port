@@ -33,7 +33,7 @@ final class ScrcpyProto {
 
     // control message types (ControlMessage.java)
     static final int TYPE_INJECT_KEYCODE = 0, TYPE_INJECT_TEXT = 1, TYPE_INJECT_TOUCH_EVENT = 2,
-            TYPE_BACK_OR_SCREEN_ON = 4, TYPE_RESET_VIDEO = 17;
+            TYPE_BACK_OR_SCREEN_ON = 4, TYPE_START_APP = 16, TYPE_RESET_VIDEO = 17;
     static final int KEY_DOWN = 0, KEY_UP = 1;
     static final int MOTION_DOWN = 0, MOTION_UP = 1, MOTION_MOVE = 2;
     /** SC_POINTER_ID_GENERIC_FINGER: a touch, not a mouse. */
@@ -182,6 +182,15 @@ final class ScrcpyProto {
         return ByteBuffer.allocate(32).put((byte) TYPE_INJECT_TOUCH_EVENT).put((byte) action)
                 .putLong(pointerId).putInt(x).putInt(y).putShort((short) w).putShort((short) h)
                 .putShort((short) u16fp(pressure)).putInt(actionButton).putInt(buttons).array();
+    }
+
+    /** Starts an app by package (v5.0.1: name as u8 length + UTF-8; a leading '+' would force-stop
+     *  it first, '?' search by label — neither is used). The server logs "Starting app" or
+     *  "No app found"; nothing comes back on the socket. */
+    static byte[] startApp(String pkg) {
+        byte[] n = pkg.getBytes(StandardCharsets.UTF_8);
+        int len = Math.min(n.length, 255);
+        return ByteBuffer.allocate(2 + len).put((byte) TYPE_START_APP).put((byte) len).put(n, 0, len).array();
     }
 
     /** Asks the encoder for a fresh key frame (after a decoder error). */
