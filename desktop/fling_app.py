@@ -64,7 +64,7 @@ SOCKET = "fling-panel"
 SEEK = 30
 GLOBAL_SHORTCUT = P.GLOBAL_SHORTCUT
 SHORTCUT_LABEL = P.SHORTCUT_LABEL
-VERSION = "0.7.6"
+VERSION = "0.7.7"
 
 # ---------------------------------------------------------------- config
 

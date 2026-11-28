@@ -10,18 +10,6 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
-### Fixed (Windows, Linux)
-
-- **Samsung stops asking "Allow?" again and again.** On a slow answer (a video playing) the
-  remote fell back to the plain port 8001, which carries no token; a TLS TV now stays on TLS.
-  With a token Fling waits for a slow TV instead of saying "press Allow", keeps the presses,
-  retries a dropped channel and keeps it ready while the panel is open.
-- **The TV behind a box: volume works while YouTube plays** on the box, and the box's own
-  volume is read every 8 s instead of every 2.5 s (fewer adb runs).
-- **Faster:** the TV search finds Cast TVs in-process (~2 s instead of ~5.7 s), Cast loads on
-  first use (quicker start), the Firefox tab check no longer runs tasklist.exe (275 → 4 ms),
-  LIVE finds the scrcpy window sooner, "what's playing" is read every 4 s while a video plays.
-
 ### Added
 
 - macOS: **remote access over Tailscale.** *TVs on Tailscale…* in the footer's TV menu (and
@@ -78,27 +66,9 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
   ADB block, or Finder "Open With → Fling Port".
 - macOS: Fling runs its own adb server on its own port and stops only that one on quit —
   Android Studio's adb is left alone.
-- Windows / Linux: **remote keys over ADB land at once.** When a key goes over ADB (no paired
-  remote, or while the remote reconnects), Fling keeps one control-only scrcpy session open on
-  the TV (no picture, no sound — scrcpy-server of the scrcpy Fling uses for LIVE) and sends each
-  press as a key down + up on it: about half a millisecond on this computer instead of a new
-  `adb shell input keyevent` (~120 ms on a box, much more on a slow TV) per press, and held keys
-  no longer queue up. It starts on the first ADB key (that press goes the old way), ends after
-  10 minutes without keys, on another TV and on quit; if it can't start, keys go the old way.
-- Windows / Linux: **Wireless debugging as a second way in.** Once per TV, over a working
-  port 5555, Fling switches the TV's own Wireless debugging on if it is off (Android 11+ only,
-  `adb_wifi_enabled` from 0 to 1, never again for that TV). The TV accepts the same key on that
-  port without a pairing code, so after a reboot closes 5555 Fling still gets in on the port the
-  TV announces over mDNS; the log says which port won (wireless debugging, 5555 or the saved one).
 
 ### Fixed
 
-- Browser extension: **the popup's app buttons are the TV's own**, the same favourites as the
-  panel's remote (renamed and added apps included), and the app open on the TV is lit by its
-  package, not by name; they open the app the way the panel does (ADB first). With the remote
-  paired (or on a Samsung) the popup shows one volume control, the TV's keys, instead of a Cast
-  slider next to them, and its remote appears whenever the panel's does (Bluetooth, ADB, Samsung),
-  not only with the network remote paired.
 - macOS (PC and Android since 0.7.0): **"what's playing" over ADB never showed anything on Android 14 TVs.**
   Android 14 writes the playback state by name (`state=PLAYING(3)`), and Fling only read the
   old form (`state=3`), so it always saw "nothing playing". Both forms are read now (found on a
@@ -175,6 +145,58 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
   source only report.
 - macOS: the app is signed with the **hardened runtime** (microphone and Apple Events allowed).
 - macOS: `Fling --verify-release`, `--guard-check`, `--guard-selfcheck` command-line checks.
+
+
+## [0.7.7] - 2026-11-29
+
+### Added
+
+- Android: **fast keys** — once debugging is allowed, every remote key, the touchpad and the
+  box's volume go over one open channel to the TV (no connection per press; held keys repeat
+  like a real remote). The mouse and the gamepad share it; app tiles open over it.
+- Android: **Wireless debugging as a second way in**: over port 5555 Fling switches it on once;
+  the TV takes the same key on its own port without a code, so Fling gets in after a reboot.
+- Android: **the gamepad** has a new layout: shoulders on top, two sticks, ABXY,
+  SELECT / HOME / START, stick clicks, Material You colours.
+- Android: one **touchpad and mouse speed** setting (0.5x-2x).
+- Windows / Linux: **remote keys over ADB land at once.** When a key goes over ADB (no paired
+  remote, or while the remote reconnects), Fling keeps one control-only scrcpy session open on
+  the TV (no picture, no sound — scrcpy-server of the scrcpy Fling uses for LIVE) and sends each
+  press as a key down + up on it: about half a millisecond on this computer instead of a new
+  `adb shell input keyevent` (~120 ms on a box, much more on a slow TV) per press, and held keys
+  no longer queue up. It starts on the first ADB key (that press goes the old way), ends after
+  10 minutes without keys, on another TV and on quit; if it can't start, keys go the old way.
+- Windows / Linux: **Wireless debugging as a second way in.** Once per TV, over a working
+  port 5555, Fling switches the TV's own Wireless debugging on if it is off (Android 11+ only,
+  `adb_wifi_enabled` from 0 to 1, never again for that TV). The TV accepts the same key on that
+  port without a pairing code, so after a reboot closes 5555 Fling still gets in on the port the
+  TV announces over mDNS; the log says which port won (wireless debugging, 5555 or the saved one).
+
+### Changed
+
+- Android: **LIVE is always landscape**, Close in the top corner, panels in the theme's colours.
+
+### Fixed
+
+- Android: **the Samsung behind a box keeps working**: a link the TV closed or that ran out no
+  longer stays "open"; presses wait in order while it reconnects; a TV with a token is never
+  asked "Allow?" again; volume lands in ~0.1 s, also while YouTube plays.
+- Android: **typing in LIVE**: "abc" no longer arrives as "aababc".
+- Windows / Linux: **Samsung stops asking "Allow?" again and again.** On a slow answer (a video playing) the
+  remote fell back to the plain port 8001, which carries no token; a TLS TV now stays on TLS.
+  With a token Fling waits for a slow TV instead of saying "press Allow", keeps the presses,
+  retries a dropped channel and keeps it ready while the panel is open.
+- Windows / Linux: **The TV behind a box: volume works while YouTube plays** on the box, and the box's own
+  volume is read every 8 s instead of every 2.5 s (fewer adb runs).
+- Windows / Linux: **Faster:** the TV search finds Cast TVs in-process (~2 s instead of ~5.7 s), Cast loads on
+  first use (quicker start), the Firefox tab check no longer runs tasklist.exe (275 → 4 ms),
+  LIVE finds the scrcpy window sooner, "what's playing" is read every 4 s while a video plays.
+- Browser extension: **the popup's app buttons are the TV's own**, the same favourites as the
+  panel's remote (renamed and added apps included), and the app open on the TV is lit by its
+  package, not by name; they open the app the way the panel does (ADB first). With the remote
+  paired (or on a Samsung) the popup shows one volume control, the TV's keys, instead of a Cast
+  slider next to them, and its remote appears whenever the panel's does (Bluetooth, ADB, Samsung),
+  not only with the network remote paired.
 
 ## [0.7.6] - 2026-11-28
 
