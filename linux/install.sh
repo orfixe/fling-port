@@ -132,6 +132,10 @@ say "Files"
 running=0
 pgrep -u "$USER" -f "$DATA/fling_app.py" >/dev/null 2>&1 && running=1
 install -m 644 "$SRC"/desktop/*.py "$HERE/bt_remote.py" "$DATA/"
+# Fling's keyboard for the TV (typing in any alphabet over ADB): in the .run, or in a checkout
+for kb in "$SRC/desktop/tv-keyboard.apk" "$SRC/android/assets/tv-keyboard.apk"; do
+    [[ -f $kb ]] && { install -m 644 "$kb" "$DATA/"; break; }
+done
 install -m 755 "$HERE/fling" "$HERE/fling-tui" "$BIN/"
 icon=video-display
 for f in "$HERE/fling.png" "$SRC/docs/screenshots/logo.png"; do

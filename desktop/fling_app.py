@@ -2351,15 +2351,17 @@ class State(QObject):
             self.atv.text(self.ip, s)
 
     def _adb_text(self, s):
-        """Type over ADB (`input text`) while the network remote isn't paired. Android's
-        `input text` knows only Latin letters, digits and signs; other text needs the remote."""
-        if any(ord(ch) > 126 for ch in s):
-            self._set(last_error="Без пульта по сети ТВ принимает с компьютера только латиницу и цифры. "
-                                 "Для кириллицы нажмите «Связать с ТВ» и введите код с экрана.")
-            s = "".join(ch for ch in s if ord(ch) <= 126)
-            if not s.strip():
-                return
+        """Type over ADB while the network remote isn't paired. Latin letters, digits and signs
+        go as `input text`; other alphabets through Fling's own keyboard on the TV
+        (fling_tvkeyboard: switched on for a moment, then the TV's keyboard is back)."""
         ip = self.ip
+        if any(ord(ch) > 126 for ch in s):
+            import fling_tvkeyboard as KB
+
+            def kb():
+                KB.type_text(lambda args, t: adb_cmd(ip, args, timeout=int(t)), s)
+            self.bg(kb, lambda r, e: e and self._set(last_error=tr("Текст не ушёл на ТВ: ") + str(e)))
+            return
         # `adb shell` joins its arguments into one line for the TV's sh: quote it; a space is %s
         arg = "'" + s.replace(" ", "%s").replace("'", "'\\''") + "'"
 
@@ -2816,10 +2818,6 @@ EN_PHRASES += [   # the TV behind a box (fling_tvaudio), keys and permissions
      'No TV found: connect the Samsung once in “Connect TV…” to control its volume.'),
     ('Выкл. — громкость приставки', 'Off — the box’s volume'),
     ('Выкл.', 'Off'),
-    ('Без пульта по сети ТВ принимает с компьютера только латиницу и цифры. '
-     'Для кириллицы нажмите «Связать с ТВ» и введите код с экрана.',
-     'Without the network remote the TV takes only Latin letters and digits from the computer. '
-     'For other alphabets press “Pair with TV” and enter the code from the screen.'),
     ('Текст не ушёл на ТВ: ', 'The text did not reach the TV: '),
     ('Авто', 'Auto'),
     ('Ключи и разрешения…', 'Keys and permissions…'),
