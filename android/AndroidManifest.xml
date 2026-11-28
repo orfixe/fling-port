@@ -17,6 +17,9 @@
     <!-- the TV remote in the notification (TvRemoteService): a connected device, over the LAN -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- the IR remote (IrRemote): phones with an infrared emitter; others never see it -->
+    <uses-permission android:name="android.permission.TRANSMIT_IR" />
+    <uses-feature android:name="android.hardware.consumerir" android:required="false" />
     <!-- sleep timer: turns the TV off on time (SleepTimer) -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />

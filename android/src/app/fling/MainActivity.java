@@ -146,6 +146,9 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private View tvVolRow, boxVolRow;
     private int behindWant = -1, behindSteps;                       // walking the TV behind the box to a level
     private TvAudio tva;                                           // the TV behind a box (HDMI-CEC): its own volume
+    private IrRemote ir;                                           // the phone's IR emitter: TVs "ir:<id>", no network
+    private IrUi.Pad irPad;                                        // digits, channels, source: IR TVs only
+    private final List<View> irHide = new ArrayList<>();          // what an IR TV can't do (tiles, text, LIVE …)
     private String samState = "";                                  // waiting | ready | denied | error
     private LinearLayout samBox;
     private final List<View> samOnly = new ArrayList<>();          // in samBox: what only a Samsung has
@@ -286,6 +289,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         links = new TvLinks(this, this);
         sam = links.samsung.sam;
         tva = new TvAudio(this, sam);
+        ir = new IrRemote(this);
+        if (ir.handles(host) && (!ir.available() || ir.set(host) == null)) { host = null; devName = null; }   // gone: pick again
         atv.links = links;                               // their addresses: the remote goes over the TV's own
         discovery = new Discovery(this, this);
         updater = new Updater(this, ui, prefs);
@@ -367,7 +372,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private final Runnable poll = new Runnable() {
         @Override public void run() {
             if (!resumed) return;
-            if (host != null && links.of(host) == null) cast.refresh();
+            if (host != null && links.of(host) == null && !ir.handles(host)) cast.refresh();
             pollAdb();
             pollBehind();
             main.postDelayed(this, 1500);
@@ -393,7 +398,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             main.removeCallbacks(this);
             if (!resumed) return;
             final String h = host;
-            if (h == null) { reachable = null; main.postDelayed(this, PROBE_OK); return; }
+            if (h == null || ir.handles(h)) { reachable = null; main.postDelayed(this, PROBE_OK); return; }   // IR: no path to measure
             bg(() -> {
                 boolean tn = Tailnet.routedViaTailnet(h);
                 long ms = Tailnet.connectMs(h, 6466, 3000);
@@ -444,6 +449,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     /** The connection in words, for a tap on the TV's name and for screen readers; on screen it
      *  is only the dot: green — the TV answers, red — it doesn't, grey — checking. */
     private String pathLabel() {
+        if (ir.handles(host)) return L.t("ИК");
         if (reachable == null) return L.t("Проверяю связь с ТВ…");
         if (!reachable) return offlineCause();
         if (viaTailnet) return pathMs > 0 ? L.f("Связь с ТВ через Tailscale · %d мс", pathMs) : L.t("Связь с ТВ через Tailscale");
@@ -507,7 +513,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private void pollAdb() {
         final String h = host;
         long now = SystemClock.elapsedRealtime();
-        if (h == null || adbBusy || now < adbNext) return;
+        if (h == null || ir.handles(h) || adbBusy || now < adbNext) return;
         // Skip IPv6 hosts — ADB/Cast on the TV are used over IPv4 here
         if (h.indexOf(':') >= 0) return;
         adbBusy = true;
@@ -566,7 +572,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     }
 
     private void connectDevice() {
-        if (host == null) return;
+        if (host == null || ir.handles(host)) return;                 // IR: nothing to connect to
         if (links.of(host) == null) cast.connect(host);   // a TV with its own remote has no Cast receiver
         atv.connect(host);
     }
@@ -602,7 +608,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private boolean paired() { return atv.paired(host); }
 
     /** The Samsung TV the chosen box is plugged into (its CEC says so), or null. */
-    private String behind() { return tva.tv(host, prefs.getBoolean("tv_behind", true)); }
+    private String behind() { return ir.handles(host) ? null : tva.tv(host, prefs.getBoolean("tv_behind", true)); }
 
     private long behindNext, behindConn = -60000;
 
@@ -672,7 +678,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private void pollBehind() {
         final String box = host;
         long now = SystemClock.elapsedRealtime();
-        if (box == null || now < behindNext || sam.handles(box)) return;
+        if (box == null || now < behindNext || sam.handles(box) || ir.handles(box)) return;
         behindNext = now + 3000;
         final boolean probe = adbOk() && !tva.knowsVendor(box);
         if (!probe && behind() == null) return;
@@ -695,6 +701,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private void tvKey(int code) {
         final String h = host;
         if (h == null) return;
+        if (ir.handles(h)) { ir.key(h, code); return; }            // an IR TV: the phone's emitter
         if (code == Atv.VOL_UP || code == Atv.VOL_DOWN || code == Atv.MUTE) {
             String tv = behind();                                   // a box on a Samsung: the TV's own volume
             if (tv != null) { sam.key(tv, code); behindNext = 0; main.postDelayed(this::pollBehind, 450); return; }
@@ -963,6 +970,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private void castLocal(ArrayList<Uri> uris, String type) {
         if (host == null) { pendingLocal = uris; pendingLocalType = type; say(L.t("Ищу телевизор…")); return; }
         pendingLocal = null;
+        if (ir.handles(host)) { say(L.t("По ИК трансляции нет")); return; }
         final TvLink own = own();
         if (own != null) {                                 // a Samsung (DLNA) or LG plays phone files itself (the first one)
             final String h = host;
@@ -1073,6 +1081,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     /** Where a link goes: Cast for streams, the TV's own apps for everything else. */
     private void castLink(String url, String title) {
         if (host == null) { pendingAutoCast = true; say(L.t("Ищу телевизор…")); return; }
+        if (ir.handles(host)) { say(L.t("По ИК трансляции нет")); return; }
         String id = youtubeId(url);
         final TvLink k = own();
         if (k != null) {
@@ -1203,7 +1212,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
      *  answer prunes nothing. Nothing chosen yet: the TV's launcher apps (well-known ones first),
      *  with icons when the helper may run, names only when not. Blocking: off the main thread. */
     private void checkTiles(String h) {
-        if (h == null || links.of(h) != null || !tilesChecked.add(h)) return;
+        if (h == null || links.of(h) != null || ir.handles(h) || !tilesChecked.add(h)) return;
         final java.util.Set<String> installed = new java.util.HashSet<>();
         try {
             for (String l : adb.shell(h, "pm list packages").split("\n")) {
@@ -1598,7 +1607,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         // (the remote no longer lives in the shade)
         reachable = null; pathMs = -1;
         connectDevice();
-        atv.adopt(h);                                                  // paired at home → paired here too
+        if (!ir.handles(h)) atv.adopt(h);                              // paired at home → paired here too
         probeDelay = PROBE_MIN; main.removeCallbacks(probe); main.post(probe);
         if (pendingAutoCast && link != null) { pendingAutoCast = false; castLink(link, linkTitle); }
         if (pendingLocal != null) castLocal(pendingLocal, pendingLocalType);
@@ -1633,6 +1642,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         List<Discovery.Device> out = new ArrayList<>(found);
         List<Discovery.Device> extra = new ArrayList<>(links.known());   // Samsung / LG TVs seen before
         extra.addAll(manualDevices());
+        extra.addAll(ir.devices());                                    // IR TVs (phones with an emitter)
         for (Discovery.Device m : extra) {
             boolean seen = false;
             for (Discovery.Device d : out) if (d.host.equals(m.host)) seen = true;
@@ -1641,7 +1651,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         return out;
     }
 
-    private boolean isManual(Discovery.Device d) { return "manual".equals(d.model); }
+    private boolean isManual(Discovery.Device d) { return "manual".equals(d.model) || IrRemote.MODEL.equals(d.model); }
 
     /** IPv4 check: exactly 4 numbers separated by dots, each 0..255. */
     private static boolean validIp(String ip) {
@@ -1669,7 +1679,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     /** Name shown in the header/footer: adds the address when two TVs share a name. */
     private String displayName(Discovery.Device d) {
-        return nameClash(d) ? d.name + " (" + d.host + ")" : d.name;
+        return !nameClash(d) ? d.name : ir.handles(d.host) ? d.name + " (" + L.t("ИК") + ")" : d.name + " (" + d.host + ")";
     }
 
     /** Menu line: name + hints (address on a name clash, remote paired, added by IP). */
@@ -1708,6 +1718,16 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 links.discover(() -> main.post(() -> onDevices(lastFound)));
             }
             public void tailscaleHelp() { remoteAccess(); }
+            public IrRemote ir() { return ir; }
+            public void irChanged(Discovery.Device d) {
+                devices = withManual(lastFound);
+                if (d != null) { tvPicked = true; selectDevice(d); return; }
+                for (Discovery.Device x : devices) if (x.host.equals(host)) {   // renamed: the header too
+                    devName = displayName(x);
+                    prefs.edit().putString("name", devName).apply();
+                }
+                sync();
+            }
         });
     }
 
@@ -1769,6 +1789,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     }
 
     private void forgetManual(Discovery.Device d) {
+        if (ir.handles(d.host)) ir.forget(d.host);
         List<Discovery.Device> manual = manualDevices();
         manual.removeIf(x -> x.host.equals(d.host));
         saveManual(manual);
@@ -1967,6 +1988,10 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     };
 
     @Override public boolean onKeyDown(int code, KeyEvent e) {
+        if ((code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN) && ir.handles(host) && volKeys()) {
+            if (e.getRepeatCount() == 0) ir.down(host, code == KeyEvent.KEYCODE_VOLUME_UP ? Atv.VOL_UP : Atv.VOL_DOWN);   // held: IR repeats
+            return true;
+        }
         if ((code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN) && host != null && volKeys()) {
             boolean up = code == KeyEvent.KEYCODE_VOLUME_UP;
             if (paired() || adbOk() || behind() != null) tvKey(up ? Atv.VOL_UP : Atv.VOL_DOWN);
@@ -1984,6 +2009,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     }
 
     @Override public boolean onKeyUp(int code, KeyEvent e) {
+        if ((code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN) && ir.handles(host) && volKeys()) { ir.up(); return true; }
         if ((code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN) && host != null && volKeys()
                 && (paired() || adbOk() || behind() != null || (st != null && st.volume >= 0))) return true;
         return super.onKeyUp(code, e);
@@ -2203,6 +2229,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         liveKey.setContentDescription(L.t("Экран ТВ на телефоне"));
         liveKey.setOnClickListener(v -> openLive());
         header.addView(liveKey, ui.margins(Ui.lp(-2, ui.dp(36)), 0, 0, 8, 0));
+        irHide.add(liveKey);
         TextView help = ui.text("?", 20, ui.onTonal, true);          // opens the "How to use" guide
         help.setGravity(Gravity.CENTER);
         help.setBackground(ui.rippleOval(ui.tonal));
@@ -2478,7 +2505,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         View more = ui.key("more", null, 40, false, v -> showTvInfo());
         more.setContentDescription(L.t("О телевизоре"));
         hdr.addView(more, ui.margins(Ui.lp(ui.dp(40), ui.dp(40)), 0, 0, 8, 0));
-        hdr.addView(ui.key("power", null, 40, false, v -> tvKey(Atv.POWER)));
+        hdr.addView(ir.hold(ui.key("power", null, 40, false, v -> tvKey(Atv.POWER)), Atv.POWER, () -> host));
+        irHide.add(more);
         ctlBox.addView(hdr);
 
         // app grid, 4 per row: the user's own per TV (long press a tile, "+" adds one)
@@ -2486,6 +2514,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         appGrid.setPadding(ui.dp(6), 0, ui.dp(6), ui.dp(10));
         buildApps();
         ctlBox.addView(appGrid);
+        irHide.add(appGrid);
 
         LinearLayout segRow = ui.row();
         segRow.setGravity(Gravity.CENTER);
@@ -2507,27 +2536,28 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         pad.setOnClickListener(v -> openGamepad());
         segRow.addView(pad, ui.margins(Ui.lp(ui.dp(40), ui.dp(40)), 10, 0, 0, 0));
         ctlBox.addView(segRow, ui.margins(Ui.lp(-1, -2), 0, 4, 0, 8));
+        irHide.add(segRow);
 
         // d-pad: the full size from about 390 dp wide; narrower (a big display size) scales down
         final float kf = padScale();
         LinearLayout dp = ui.col();
         dp.setGravity(Gravity.CENTER_HORIZONTAL);
         dp.setPadding(0, ui.dp(6), 0, ui.dp(6));
-        dp.addView(ui.key("up", null, 52 * kf, false, v -> tvKey(Atv.UP)));
+        dp.addView(ir.hold(ui.key("up", null, 52 * kf, false, v -> tvKey(Atv.UP)), Atv.UP, () -> host));
         LinearLayout mid = ui.row();
         mid.setGravity(Gravity.CENTER);
         mid.setPadding(0, ui.dp(8), 0, ui.dp(8));
-        mid.addView(ui.key("back", null, 46 * kf, false, v -> tvKey(Atv.BACK)));
+        mid.addView(ir.hold(ui.key("back", null, 46 * kf, false, v -> tvKey(Atv.BACK)), Atv.BACK, () -> host));
         mid.addView(new View(this), Ui.lp(ui.dp(14 * kf), 1));
-        mid.addView(ui.key("left", null, 52 * kf, false, v -> tvKey(Atv.LEFT)));
+        mid.addView(ir.hold(ui.key("left", null, 52 * kf, false, v -> tvKey(Atv.LEFT)), Atv.LEFT, () -> host));
         mid.addView(new View(this), Ui.lp(ui.dp(10 * kf), 1));
-        mid.addView(ui.key(null, "OK", 70 * kf, true, v -> tvKey(Atv.OK)));
+        mid.addView(ir.hold(ui.key(null, "OK", 70 * kf, true, v -> tvKey(Atv.OK)), Atv.OK, () -> host));
         mid.addView(new View(this), Ui.lp(ui.dp(10 * kf), 1));
-        mid.addView(ui.key("right", null, 52 * kf, false, v -> tvKey(Atv.RIGHT)));
+        mid.addView(ir.hold(ui.key("right", null, 52 * kf, false, v -> tvKey(Atv.RIGHT)), Atv.RIGHT, () -> host));
         mid.addView(new View(this), Ui.lp(ui.dp(14 * kf), 1));
-        mid.addView(ui.key("home", null, 46 * kf, false, v -> tvKey(Atv.HOME)));
+        mid.addView(ir.hold(ui.key("home", null, 46 * kf, false, v -> tvKey(Atv.HOME)), Atv.HOME, () -> host));
         dp.addView(mid);
-        dp.addView(ui.key("down", null, 52 * kf, false, v -> tvKey(Atv.DOWN)));
+        dp.addView(ir.hold(ui.key("down", null, 52 * kf, false, v -> tvKey(Atv.DOWN)), Atv.DOWN, () -> host));
         dpadBox = dp;
         ctlBox.addView(dp);
         padBox = ui.new Touchpad(code -> tvKey(code));
@@ -2545,11 +2575,15 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             final int code = codes[i];
             View k = ui.key(vol[i][0], null, 56 * kf, false, v -> { v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP); tvKey(code); });
             k.setContentDescription(L.t(vol[i][1]));
+            ir.hold(k, code, () -> host);
             LinearLayout.LayoutParams kp = Ui.lp(ui.dp(56 * kf), ui.dp(56 * kf));
             kp.setMargins(ui.dp(i == 0 ? 0 : 14), 0, ui.dp(i == 2 ? 0 : 14), 0);
             vk.addView(k, kp);
         }
         ctlBox.addView(vk);
+        irPad = new IrUi.Pad(this, ui, ir, kf, () -> host);         // IR TVs: digits, channels, source
+        irPad.setVisibility(View.GONE);
+        ctlBox.addView(irPad);
         // the volume as sliders (like the PC panel): the TV, and under it the box when they differ
         tvVolLabel = ui.text("", 13, ui.fgA(0.6f), false);
         tvVolSlider = ui.new Slider();
@@ -2579,6 +2613,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         ctlBox.addView(hwHint, ui.margins(Ui.lp(-1, -2), 0, 2, 0, 6));
         sleepRow = ui.row(L.t("Таймер сна"), "moon", "", false, this::showSleepMenu);
         ctlBox.addView(sleepRow);
+        irHide.add(sleepRow);
 
         // type + mic
         LinearLayout ty = ui.row();
@@ -2596,6 +2631,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         micIcon = (ImageView) micKey.getChildAt(0);
         ty.addView(micKey, ui.margins(Ui.lp(ui.dp(44), ui.dp(44)), 8, 0, 0, 0));
         ctlBox.addView(ty);
+        irHide.add(ty);
+        irHide.add(linkCard);
         listening = ui.text(L.t("Слушаю — нажмите микрофон ещё раз, когда закончите."), 13, ui.red, false);
         ctlBox.addView(listening, ui.margins(Ui.lp(-1, -2), 10, 8, 10, 0));
         tvCard.addView(ctlBox);
@@ -2702,6 +2739,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     /** "First steps": on the first start, and again from Settings. */
     private void maybeSetup() {
+        if (ir.handles(host)) return;                                 // IR: nothing to set up on the TV
         if (prefs.getBoolean("setup_shown", false) || setupDlg != null || welcomeShowing) return;
         main.postDelayed(() -> {                                      // re-checked when it fires: the welcome may be up
             if (isFinishing() || isDestroyed() || welcomeShowing || setupDlg != null || prefs.getBoolean("setup_shown", false)) return;
@@ -3507,6 +3545,25 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 : reachable ? ui.green : ui.red);
         devDot.setBackground(g);
         devNameView.setText(host == null ? L.t("Устройство не найдено") : nz(devName, host));
+        irSync();
+    }
+
+    /** An IR TV: the remote's keys, digits and channels; nothing that needs the network. */
+    private void irSync() {
+        boolean on = ir.handles(host);
+        for (View v : irHide) v.setVisibility(on ? View.GONE : View.VISIBLE);
+        irPad.setVisibility(on ? View.VISIBLE : View.GONE);
+        if (!on) return;
+        irPad.bind(host);
+        for (View v : new View[]{startingBox, pinBox, setupBox, pinFail, samBox, nowCard, padBox, mouseBox, tvVolRow, boxVolRow, listening})
+            v.setVisibility(View.GONE);
+        ctlBox.setVisibility(View.VISIBLE);
+        dpadBox.setVisibility(View.VISIBLE);
+        mouseBox.show(false, null, false);
+        tvNow.setText(L.t("ИК") + " · " + ir.label(host));
+        ((TextView) hwHint).setText(L.t("Кнопки громкости телефона тоже управляют ТВ"));
+        ((TextView) hwHint).setTextColor(ui.fgA(0.35f));
+        hwHint.setVisibility(volKeys() ? View.VISIBLE : View.GONE);
     }
 
     private static String nz(String a, String b) { return a == null || a.isEmpty() ? b : a; }

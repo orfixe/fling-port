@@ -646,6 +646,20 @@ final class L {
         e("Убрать этот ТВ из списка", "Remove this TV from the list");
         e("Установить", "Install");
         e("Устройство с ADB", "ADB device");
+        // infrared remote (IrRemote, IrUi)
+        e("ИК", "IR");
+        e("ИК-пульт", "IR remote");
+        e("Добавить ТВ по ИК", "Add a TV by IR");
+        e("Наведите телефон на ТВ и нажмите «Питание»", "Point the phone at the TV and tap “Power”");
+        e("Вариант %d из %d", "Option %d of %d");
+        e("Сработало", "It worked");
+        e("Следующий вариант", "Next option");
+        e("Название", "Name");
+        e("Канал −", "Channel −");
+        e("Канал +", "Channel +");
+        e("Источник", "Source");
+        e("Меню", "Menu");
+        e("По ИК трансляции нет", "No casting over IR");
         e("добавлен по IP", "added by IP");
         e("пульт", "remote");
 
