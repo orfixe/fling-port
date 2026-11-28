@@ -67,16 +67,46 @@ try {
   Copy-Item (Join-Path $Repo 'android\Fling.apk') $Rel
   # the browser extensions people install: Chrome-family and Firefox (Safari needs an Xcode build on a Mac)
   foreach ($b in 'chrome', 'firefox') { Copy-Item (Join-Path $Repo "dist\fling-$b-$Ver.zip") $Rel }
-  # macOS: built by CI, shipped as Fling.app.zip only (macos/install.sh, taken from main, unpacks it)
-  if (-not $MacFrom) { $MacFrom = (gh release view --repo orfixe/fling-port --json tagName -q .tagName) }
-  # GitHub's file storage drops connections in bursts on some networks: try a few times
-  for ($try = 1; ; $try++) {
-    gh release download $MacFrom --repo orfixe/fling-port --dir $Rel `
-      --pattern Fling.app.zip --clobber
-    if ($LASTEXITCODE -eq 0) { break }
-    if ($try -ge 5) { throw "could not fetch the macOS files of $MacFrom" }
-    Write-Host "    download failed, retry $try of 4..." -ForegroundColor Yellow
-    Start-Sleep -Seconds (4 * $try)
+  # macOS: built by CI (macos-fling.yml, artifact Fling-macOS-private), shipped as Fling.app.zip
+  # only (macos/install.sh, taken from main, unpacks it). Take the newest successful CI build
+  # of a commit in this release whose macos/ is unchanged up to HEAD — so new Mac features ship;
+  # else (or with -MacFrom <tag>) the previous release's zip, as before.
+  $macDone = $false
+  if (-not $MacFrom) {
+    $runs = gh run list --repo orfixe/fling-port --workflow macos-fling.yml --status success --limit 20 `
+      --json databaseId,headSha | ConvertFrom-Json
+    foreach ($r in $runs) {
+      git -C $Repo merge-base --is-ancestor $r.headSha HEAD 2>$null
+      if ($LASTEXITCODE -ne 0) { continue }                         # not in this release
+      git -C $Repo diff --quiet $r.headSha HEAD -- macos
+      if ($LASTEXITCODE -ne 0) { break }                            # macos/ changed since: too old
+      $tmp = Join-Path $env:TEMP "fling-mac-$($r.databaseId)"
+      Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
+      gh run download $r.databaseId --repo orfixe/fling-port -n Fling-macOS-private -D $tmp
+      $zip = Join-Path $tmp 'Fling.app.zip'
+      if ($LASTEXITCODE -eq 0 -and (Test-Path $zip)) {
+        Copy-Item $zip $Rel -Force
+        Write-Host "    macOS: CI build of $($r.headSha.Substring(0,7)) (run $($r.databaseId))" -ForegroundColor Cyan
+        $macDone = $true
+      }
+      Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
+      break
+    }
+  }
+  if (-not $macDone) {
+    if (-not $MacFrom) {
+      $MacFrom = (gh release view --repo orfixe/fling-port --json tagName -q .tagName)
+      Write-Host "    macOS: no CI build matches this release's macos/ - the Mac app of $MacFrom" -ForegroundColor Yellow
+    }
+    # GitHub's file storage drops connections in bursts on some networks: try a few times
+    for ($try = 1; ; $try++) {
+      gh release download $MacFrom --repo orfixe/fling-port --dir $Rel `
+        --pattern Fling.app.zip --clobber
+      if ($LASTEXITCODE -eq 0) { break }
+      if ($try -ge 5) { throw "could not fetch the macOS files of $MacFrom" }
+      Write-Host "    download failed, retry $try of 4..." -ForegroundColor Yellow
+      Start-Sleep -Seconds (4 * $try)
+    }
   }
   # Linux: Fling-Setup-<v>-linux.run, built by linux/make-run.sh with Git for Windows' bash
   # (igncr: the script itself may have CRLF in a Windows checkout; the payload is made LF)
