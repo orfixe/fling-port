@@ -66,6 +66,18 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
   ADB block, or Finder "Open With → Fling Port".
 - macOS: Fling runs its own adb server on its own port and stops only that one on quit —
   Android Studio's adb is left alone.
+- Windows / Linux: **remote keys over ADB land at once.** When a key goes over ADB (no paired
+  remote, or while the remote reconnects), Fling keeps one control-only scrcpy session open on
+  the TV (no picture, no sound — scrcpy-server of the scrcpy Fling uses for LIVE) and sends each
+  press as a key down + up on it: about half a millisecond on this computer instead of a new
+  `adb shell input keyevent` (~120 ms on a box, much more on a slow TV) per press, and held keys
+  no longer queue up. It starts on the first ADB key (that press goes the old way), ends after
+  10 minutes without keys, on another TV and on quit; if it can't start, keys go the old way.
+- Windows / Linux: **Wireless debugging as a second way in.** Once per TV, over a working
+  port 5555, Fling switches the TV's own Wireless debugging on if it is off (Android 11+ only,
+  `adb_wifi_enabled` from 0 to 1, never again for that TV). The TV accepts the same key on that
+  port without a pairing code, so after a reboot closes 5555 Fling still gets in on the port the
+  TV announces over mDNS; the log says which port won (wireless debugging, 5555 or the saved one).
 
 ### Fixed
 
