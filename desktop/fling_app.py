@@ -414,7 +414,7 @@ def youtube_meta(vid: str) -> dict:
 # ---------------------------------------------------------------- Android TV Remote (androidtvremote2)
 
 KEY = dict(power=26, home=3, back=4, up=19, down=20, left=21, right=22, ok=23,
-           vol_up=24, vol_down=25, mute=164, play_pause=85, rewind=89, ffwd=90)
+           vol_up=24, vol_down=25, mute=164, play_pause=85, rewind=89, ffwd=90, settings=176)
 
 # Laptop / desktop keyboard → TV remote. Several aliases per action so EN, RU,
 # numpad, media keys and common laptop layouts all work the same.
@@ -1061,6 +1061,15 @@ def adb_mdns(max_age: float = 4.0) -> dict:
     return out
 
 
+# Settings screens `State.adb_action` opens on the TV: action → (intent, what to say). Fixed
+# strings only — `adb shell` joins its arguments into one command line for the TV's sh.
+_ADB_SCREENS = {
+    "settings": ("android.settings.SETTINGS", "Открыл настройки ТВ"),
+    "apps": ("android.settings.APPLICATION_SETTINGS", "Открыл список приложений"),
+    "devopts": ("android.settings.APPLICATION_DEVELOPMENT_SETTINGS", "Открыл «Для разработчиков» на ТВ"),
+}
+
+
 def _adb_serial(ip: str, port: int | None = None) -> str:
     """`ip:port` for adb -s / connect. Wireless debugging often uses a non-5555 port."""
     return f"{ip}:{int(port or adb_port_for(ip))}"
@@ -1071,6 +1080,26 @@ def adb_cmd(ip: str, args: list[str], timeout: int = 20) -> subprocess.Completed
     return P.run([_ADB, "-s", _adb_serial(ip), *args],
                  capture_output=True, text=True, timeout=timeout,
                  encoding="utf-8", errors="replace")
+
+
+# One fixed command line for the TV's sh (nothing from the user goes into it): key=value lines
+_TV_INFO_CMD = ("echo maker=$(getprop ro.product.manufacturer); echo model=$(getprop ro.product.model); "
+                "echo android=$(getprop ro.build.version.release); echo sdk=$(getprop ro.build.version.sdk); "
+                "echo screen=$(wm size | tail -n 1 | cut -d: -f2); echo data=$(df -h /data | tail -n 1)")
+
+
+def adb_tv_info(ip: str) -> dict:
+    """The TV's maker, model, Android version and API level, screen size and free storage."""
+    r = adb_cmd(ip, ["shell", _TV_INFO_CMD], timeout=12)
+    out = {}
+    for line in (r.stdout or "").splitlines():
+        k, _, v = line.partition("=")
+        if k in ("maker", "model", "android", "sdk", "screen", "data") and v.strip():
+            out[k] = v.strip()
+    df = out.pop("data", "").split()          # filesystem size used available use% mount
+    if len(df) >= 4:
+        out["total"], out["free"] = df[1], df[3]
+    return out
 
 
 def adb_now_playing(ip: str) -> dict | None:
@@ -1481,12 +1510,13 @@ class State(QObject):
                 if r.returncode != 0:
                     r = adb_cmd(ip, ["shell", "input", "keyevent", "KEYCODE_POWER"])
                 return {"ok": r.returncode == 0, "msg": "Экран выключен" if r.returncode == 0 else (r.stderr or "не вышло")}
-            if action == "settings":
-                r = adb_cmd(ip, ["shell", "am", "start", "-a", "android.settings.SETTINGS"])
-                return {"ok": r.returncode == 0, "msg": "Открыл настройки ТВ" if r.returncode == 0 else (r.stderr or "не вышло")}
-            if action == "apps":
-                r = adb_cmd(ip, ["shell", "am", "start", "-a", "android.settings.APPLICATION_SETTINGS"])
-                return {"ok": r.returncode == 0, "msg": "Открыл список приложений" if r.returncode == 0 else (r.stderr or "не вышло")}
+            if action in _ADB_SCREENS:
+                # `am start` exits 0 even when no screen answers the intent: read what it says
+                intent, said = _ADB_SCREENS[action]
+                r = adb_cmd(ip, ["shell", "am", "start", "-a", intent])
+                out = (r.stdout or "") + (r.stderr or "")
+                ok = r.returncode == 0 and "Error" not in out
+                return {"ok": ok, "msg": said if ok else (out.strip()[:200] or "не вышло")}
             if action == "force_stop":
                 # Stop whatever currently has window focus (YouTube, Netflix, …)
                 dump = adb_cmd(ip, ["shell", "dumpsys", "window", "windows"], timeout=12)
@@ -1525,23 +1555,14 @@ class State(QObject):
         self.bg(work, done)
 
     def _set_adb_ui(self, st: str, err: str = ""):
-        """Push ADB badge state to the panel and Connect TV window, if open."""
+        """Push the ADB state (off | run | ok | err) to the panel's Android badge and the
+        Connect TV window, if open."""
         panel = getattr(self, "_panel_ref", None)
-        targets = []
         if panel and getattr(panel, "adb_badge", None):
-            targets.append(panel)
-        if panel and getattr(panel, "_setup", None):
-            targets.append(panel._setup)
+            panel.adb_badge.set_state(st, err)
         setup = getattr(self, "_setup_ref", None)
-        if setup:
-            targets.append(setup)
-        for w in targets:
-            if getattr(w, "adb_badge", None):
-                w.adb_badge.set_state(st, err)
-            if hasattr(w, "adb_actions"):
-                w.adb_actions.setVisible(st == "ok")
-            if hasattr(w, "adb"):
-                w.adb = "device" if st == "ok" else ("?" if st == "off" else w.adb)
+        if setup is not None:
+            setup.adb_ui(st, err)
 
     def poll_tvm(self):
         ip = self.ip
@@ -2964,6 +2985,77 @@ EN_PHRASES += [   # installing an APK on the TV
     ("ТВ запретил установку — подтвердите её на экране ТВ.", "the TV blocked the install — allow it on the TV screen."),
     ("нет ответа", "no answer"),
 ]
+EN_PHRASES += [   # Connect TV: the steps, their states and the ADB commands
+    ("Идёт…", "Working…"), ("Ждёт вас", "Needs you"), ("Не вышло", "Failed"),
+    ("Не сделано", "Not done"), ("Не нужно", "Not needed"),
+    ("Всё подключено", "All connected"), ("Готово {0} из {1}", "{0} of {1} done"),
+    ("1. Телевизор в сети", "1. TV on the network"), ("2. Пульт по сети", "2. Network remote"),
+    ("3. ADB: что играет, снимки, команды", "3. ADB: what's playing, screenshots, commands"),
+    ("Ищу Chromecast, Google TV и Samsung в сети… (до 10 с)",
+     "Looking for Chromecast, Google TV and Samsung on the network… (up to 10 s)"),
+    ("Выбрать другой ТВ…", "Choose another TV…"), ("Выбрать из списка…", "Choose from the list…"),
+    ("Найти ТВ", "Find the TV"), ("Добавить по IP…", "Add by IP…"),
+    ("ТВ ещё не выбран. Fling найдёт его в вашей сети.", "No TV chosen yet. Fling finds it on your network."),
+    ("Ничего не нашлось.", "Nothing found."),
+    ("Компьютер и ТВ должны быть в одной сети Wi‑Fi (или по кабелю в том же роутере).",
+     "The computer and the TV must be on the same Wi‑Fi (or cabled to the same router)."),
+    ("ТВ включён, а не в глубоком сне.", "The TV is on, not in deep sleep."),
+    ("Не находится — добавьте ТВ по IP: Настройки → Сеть на ТВ.",
+     "Still nothing — add the TV by IP: Settings → Network on the TV."),
+    ("Сначала выберите телевизор.", "Choose a TV first."),
+    ("Miracast — только повтор экрана, пульт и ADB здесь не нужны.",
+     "Miracast is screen mirroring only: no remote or ADB needed."),
+    ("Samsung: пульт по сети работает — кнопки, стрелки, ввод текста.",
+     "Samsung: the network remote works — buttons, arrows, typing."),
+    ("Телевизор спрашивает, пустить ли Fling.", "The TV is asking whether to let Fling in."),
+    ("Нажмите «Разрешить» на экране ТВ пультом от телевизора.", "Press “Allow” on the TV screen with the TV's own remote."),
+    ("ТВ не разрешил подключение.", "The TV refused the connection."),
+    ("На ТВ: Настройки → Общие → Диспетчер внешних устройств → Диспетчер подключения устройств.",
+     "On the TV: Settings → General → External Device Manager → Device Connection Manager."),
+    ("Найдите Fling в списке и разрешите.", "Find Fling in the list and allow it."),
+    ("Нажмите «Попробовать снова».", "Press “Try again”."),
+    ("Проверяю код…", "Checking the code…"),
+    ("Телевизор показал код из 6 символов — впишите его сюда:", "The TV shows a 6-character code — type it here:"),
+    ("Буквы A–F и цифры; русская раскладка тоже подойдёт.", "Letters A–F and digits; a Russian layout works too."),
+    ("Показать код заново", "Show the code again"),
+    ("Телевизор включён и в той же сети, что и компьютер?", "Is the TV on, and on the same network as the computer?"),
+    ("Нажмите «Попробовать снова» — на ТВ появится новый код.", "Press “Try again” — the TV shows a new code."),
+    ("Не связан. Пульт по сети — это стрелки, кнопки приложений и ввод текста с компьютера.",
+     "Not paired. The network remote gives you arrows, app buttons and typing from the computer."),
+    ("Нажмите «Связать» — на экране ТВ появится код, впишите его здесь.",
+     "Press “Pair” — a code appears on the TV screen; type it here."),
+    ("У Samsung нет ADB — он и не нужен: пульт, приложения и повтор экрана работают по сети.",
+     "Samsung has no ADB, and needs none: the remote, apps and mirroring work over the network."),
+    ("Установить ADB", "Install ADB"),
+    ("На экране ТВ появился вопрос «Разрешить отладку по сети?».", "The TV screen asks “Allow network debugging?”."),
+    ("Отметьте «Всегда разрешать с этого компьютера» и нажмите «Разрешить».",
+     "Tick “Always allow from this computer” and press “Allow”."),
+    ("Fling подключится сам, как только вы нажмёте.", "Fling connects by itself as soon as you do."),
+    ("Проверить снова", "Check again"),
+    ("На ТВ открыто «Подключить по коду» — впишите 6 цифр с экрана:",
+     "The TV shows “Pair with code” — type the 6 digits from the screen:"),
+    ("ТВ пока не пускает по ADB. Включите отладку — Fling заметит это сам.",
+     "The TV doesn't let ADB in yet. Turn on debugging — Fling notices by itself."),
+    ("Настройки → Система → Об устройстве → 7 раз нажмите «Сборка».",
+     "Settings → System → About → press “Build” 7 times."),
+    ("Настройки → Система → Для разработчиков → включите «Отладка по USB» (или «Отладка по сети»).",
+     "Settings → System → Developer options → turn on “USB debugging” (or “Network debugging”)."),
+    ("Android 11+: «Беспроводная отладка» → «Подключить по коду» — Fling увидит код на ТВ и попросит его ввести.",
+     "Android 11+: “Wireless debugging” → “Pair device with pairing code” — Fling sees it and asks for the code."),
+    ("Открыть настройки на ТВ", "Open settings on the TV"),
+    ("Связь по ADB пропала — Fling переподключится сам, или нажмите «Подключить».",
+     "The ADB link dropped — Fling reconnects by itself, or press “Connect”."),
+    ("Не подключён. ADB показывает, что играет на ТВ, с названием и обложкой, и открывает команды ниже.",
+     "Not connected. ADB shows what the TV is playing, with title and artwork, and opens the commands below."),
+    ("Сведения о ТВ", "TV details"), ("Переподключить", "Reconnect"),
+    ("Для разработчиков", "Developer options"), ("Перезагрузить ТВ…", "Reboot TV…"),
+    ("Открыл «Для разработчиков» на ТВ", "Opened Developer options on the TV"),
+    ("Перезагрузить телевизор? Он выключится примерно на минуту, а то, что сейчас играет, остановится.",
+     "Reboot the TV? It goes dark for about a minute, and whatever is playing stops."),
+    ("Узнаю у ТВ…", "Asking the TV…"), ("ТВ не ответил на запрос сведений.", "The TV didn't answer the details request."),
+    ("Модель", "Model"), ("Экран", "Screen"), ("Хранилище", "Storage"), ("Адрес", "Address"),
+    ("свободно {free} из {total}", "{free} free of {total}"),
+]
 EN_PHRASES += fling_tools.EN_PHRASES   # the Tools window keeps its texts next to its code
 EN_PHRASES += fling_catalog.EN_PHRASES
 EN_PHRASES += M.PHRASES          # formats, queues, slideshows (fling_media.py)
@@ -4008,17 +4100,20 @@ def field(placeholder, mono=False):
     return e
 
 
+def small_button_css() -> str:
+    return (f"QPushButton{{border:1px solid {Theme.css(T.fg_a(0.16))};border-radius:5px;padding:0 10px;"
+            f"background:{Theme.css(T.fg_a(0.05))};color:{Theme.css(T.fg)}}}"
+            f"QPushButton:hover{{background:{Theme.css(T.acc_a(0.2))}}}"
+            f"QPushButton:disabled{{color:{Theme.css(T.fg_a(0.3))}}}")
+
+
 def small_button(text, on):
     b = QPushButton()
     b.setText(text)
     b.setFont(font(11.5))
     b.setFixedHeight(24)
     b.setCursor(Qt.CursorShape.PointingHandCursor)
-    b.setStyleSheet(
-        f"QPushButton{{border:1px solid {Theme.css(T.fg_a(0.16))};border-radius:5px;padding:0 10px;"
-        f"background:{Theme.css(T.fg_a(0.05))};color:{Theme.css(T.fg)}}}"
-        f"QPushButton:hover{{background:{Theme.css(T.acc_a(0.2))}}}"
-        f"QPushButton:disabled{{color:{Theme.css(T.fg_a(0.3))}}}")
+    b.setStyleSheet(small_button_css())
     b.clicked.connect(on)
     return b
 
@@ -5586,6 +5681,25 @@ def open_adb_console(holder, state: "State"):
     w.show(); w.raise_(); w.activateWindow()
 
 
+def adb_tool(state: "State", action: str, parent=None):
+    """One ADB command from a button or a menu. The screenshot, APK install and console have
+    their own paths; rebooting the TV asks first; the rest are State.adb_action."""
+    if action == "screenshot":
+        state.tv_screenshot()
+    elif action == "apk":
+        pick_apk(state)
+    elif action == "console":
+        open_adb_console(getattr(state, "_panel_ref", None) or parent or state, state)   # one console
+    elif action == "reboot":
+        from PyQt6.QtWidgets import QMessageBox
+        ok = QMessageBox.question(parent, "Fling", tr("Перезагрузить телевизор? Он выключится примерно на "
+                                                      "минуту, а то, что сейчас играет, остановится."))
+        if ok == QMessageBox.StandardButton.Yes:
+            state.adb_action("reboot")
+    else:
+        state.adb_action(action)
+
+
 class DropHint(QWidget):
     """Shown over a window while files are dragged onto it."""
     def __init__(self, parent):
@@ -6720,9 +6834,10 @@ class Panel(QWidget):
                 (None, None),
                 ("Настройки", "settings"),
                 ("Приложения", "apps"),
+                ("Для разработчиков", "devopts"),
                 ("Закрыть приложение", "force_stop"),
                 ("Установить APK…", "apk"),
-                ("Перезагрузить", "reboot"),
+                ("Перезагрузить…", "reboot"),
                 ("Отключить ADB", "disconnect"),
                 (None, None),
                 ("Подключение ТВ…", "setup"),
@@ -6734,18 +6849,14 @@ class Panel(QWidget):
                     m.addAction(title, lambda: (self.hide(), self.open_setup()))
                 elif act == "tools":
                     m.addAction(title, lambda: (self.hide(), fling_tools.open_window()))
-                elif act == "screenshot":
-                    m.addAction(title, self.state.tv_screenshot)
                 elif act in ("screen", "mouse"):
                     a = m.addAction(title, lambda a=act: self.state.screen.toggle(a))
                     a.setCheckable(True); a.setChecked(self.state.screen.running(act))
-                elif act == "console":
-                    m.addAction(title, lambda: (self.hide(), open_adb_console(self, self.state)))
-                elif act == "apk":
-                    # the popup would close under the file dialog anyway
-                    m.addAction(title, lambda: (self.hide(), pick_apk(self.state)))
+                elif act in ("console", "apk", "reboot"):
+                    # a window or a question of its own: the popup would close under it anyway
+                    m.addAction(title, lambda a=act: (self.hide(), adb_tool(self.state, a)))
                 else:
-                    m.addAction(title, lambda a=act: self.state.adb_action(a))
+                    m.addAction(title, lambda a=act: adb_tool(self.state, a))
             m.exec(self.adb_badge.mapToGlobal(self.adb_badge.rect().bottomLeft()))
         elif not P.adb_available():                 # nothing to connect with: install adb first
             self.hide()
@@ -7277,220 +7388,662 @@ class AdbBadge(QWidget):
         seq.start()
 
 
+def paint_line_icon(p: QPainter, name: str, r: QRectF, color: QColor, weight: float = 1.6):
+    """The app's line icons by name: the Settings set (vector), else glyph()."""
+    import fling_settings
+    if name in fling_settings.ICONS:
+        fling_settings.paint_icon(p, name, r, color, weight)
+    else:
+        glyph(name, int(r.width()), color).paint(p, r.toRect())
+
+
+def line_icon(name: str, size: int = 15, color: QColor | None = None) -> QIcon:
+    import fling_settings
+    return fling_settings.icon(name, size, color) if name in fling_settings.ICONS else glyph(name, size, color)
+
+
+def _step_color(st: str) -> QColor:
+    return {"ok": T.green, "run": T.accent, "need": T.orange, "fail": T.red}.get(st, T.fg_a(0.45))
+
+
+# a step's state → the word on its pill
+_STEP_WORD = {"ok": "Готово", "run": "Идёт…", "need": "Ждёт вас", "fail": "Не вышло",
+              "off": "Не сделано", "skip": "Не нужно"}
+
+
+class StepIcon(QWidget):
+    """A step's round icon tinted by its state, with a small mark (✓ ! ✗) or a turning ring."""
+    D = 36
+
+    def __init__(self, name: str):
+        super().__init__()
+        from PyQt6.QtCore import QVariantAnimation
+        self.name, self.st, self._angle = name, "off", 0.0
+        self.setFixedSize(self.D + 4, self.D + 4)
+        self._spin = QVariantAnimation(self)
+        self._spin.setStartValue(0.0); self._spin.setEndValue(360.0)
+        self._spin.setDuration(1100); self._spin.setLoopCount(-1)
+        self._spin.valueChanged.connect(self._turn)
+
+    def _turn(self, v):
+        self._angle = float(v)
+        self.update()
+
+    def set_state(self, st: str):
+        if st != self.st:
+            self.st = st
+            self._animate()
+            self.update()
+
+    def _animate(self):
+        if self.st == "run" and self.isVisible():
+            self._spin.start()
+        else:
+            self._spin.stop()
+
+    def showEvent(self, e):
+        self._animate()
+        super().showEvent(e)
+
+    def hideEvent(self, e):
+        self._spin.stop()                               # no animation for a hidden window
+        super().hideEvent(e)
+
+    def paintEvent(self, e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        d, st = self.D, self.st
+        col = _step_color(st)
+        disc = QRectF(1, 1, d, d)
+        tint = QColor(col); tint.setAlphaF(0.08 if st in ("off", "skip") else 0.17)
+        p.setPen(Qt.PenStyle.NoPen); p.setBrush(tint); p.drawEllipse(disc)
+        k = d * 0.5
+        paint_line_icon(p, self.name, QRectF(1 + (d - k) / 2, 1 + (d - k) / 2, k, k),
+                        col if st not in ("off", "skip") else T.fg_a(0.62), 1.7)
+        if st == "run":
+            pen = QPen(col, 2.2); pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+            p.setPen(pen); p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawArc(disc.adjusted(1.2, 1.2, -1.2, -1.2), int(-self._angle * 16), 110 * 16)
+        elif st in ("ok", "need", "fail"):
+            b = 15.0
+            dot = QRectF(d + 3 - b, d + 3 - b, b, b)
+            p.setPen(QPen(T.bg, 2)); p.setBrush(col); p.drawEllipse(dot)
+            mark = {"ok": "check", "need": "exclaim", "fail": "xmark"}[st]
+            paint_line_icon(p, mark, dot.adjusted(2.6, 2.6, -2.6, -2.6), QColor("white"), 2.6)
+        p.end()
+
+
+class StepsBar(QWidget):
+    """The steps as short coloured segments under the title: progress at a glance."""
+    def __init__(self):
+        super().__init__()
+        self.states: list[str] = []
+        self.setFixedHeight(5)
+
+    def set_states(self, states: list[str]):
+        if states != self.states:
+            self.states = list(states)
+            self.update()
+
+    def paintEvent(self, e):
+        n = len(self.states)
+        if not n:
+            return
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setPen(Qt.PenStyle.NoPen)
+        gap = 6.0
+        w = (self.width() - gap * (n - 1)) / n
+        for i, st in enumerate(self.states):
+            c = _step_color(st) if st in ("ok", "run", "need", "fail") else T.fg_a(0.12)
+            p.setBrush(c)
+            p.drawRoundedRect(QRectF(i * (w + gap), 0, w, self.height()), 2.5, 2.5)
+        p.end()
+
+
+def _primary_css() -> str:
+    return (f"QPushButton{{border:none;border-radius:6px;padding:0 14px;background:{Theme.css(T.accent)};"
+            f"color:white}}QPushButton:hover{{background:{Theme.css(T.acc_a(0.85))}}}"
+            f"QPushButton:disabled{{background:{Theme.css(T.acc_a(0.35))}}}")
+
+
+def _link_css() -> str:
+    return (f"QPushButton{{border:none;background:transparent;padding:0 4px;color:{Theme.css(T.accent)}}}"
+            f"QPushButton:hover{{text-decoration:underline}}")
+
+
+def code_field(placeholder: str, digits_only: bool, submit) -> QLineEdit:
+    """A 6-character code from the TV screen: big monospace letters; sends itself when full.
+    `digits_only` — ADB's code; else the remote's code (0–9, A–F; a Russian layout works too)."""
+    e = field(placeholder, mono=True)
+    e.setFixedHeight(32)
+    e.setFont(font(17, QFont.Weight.DemiBold, mono=True))
+    e.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    e.setMinimumWidth(150)
+    allowed = "0123456789" if digits_only else "0123456789ABCDEF"
+
+    def clean(t):
+        c = "".join(ch for ch in t.translate(Panel._RU_KEYS).upper() if ch in allowed)[:6]
+        if c != t:
+            e.blockSignals(True); e.setText(c); e.blockSignals(False)
+        if len(c) == 6:
+            QTimer.singleShot(150, lambda: len(e.text()) == 6 and submit())
+    e.textChanged.connect(clean)
+    e.returnPressed.connect(submit)
+    return e
+
+
+class StepCard(QFrame):
+    """One step of Connect TV: icon, title and state, what is going on, what to press on the TV
+    (numbered), an optional input, and one main action plus quiet extras."""
+    MAX_EXTRAS = 3
+
+    def __init__(self, icon: str, title: str):
+        super().__init__()
+        self.setObjectName("step")
+        self._key = None
+        self._fns: list = [None] * (1 + self.MAX_EXTRAS)
+        row = QHBoxLayout(self); row.setContentsMargins(12, 12, 14, 12); row.setSpacing(12)
+        self.icon = StepIcon(icon)
+        row.addWidget(self.icon, 0, Qt.AlignmentFlag.AlignTop)
+        col = QVBoxLayout(); col.setSpacing(5); col.setContentsMargins(0, 2, 0, 0)
+        row.addLayout(col, 1)
+        head = QHBoxLayout(); head.setSpacing(8)
+        self.title = label(title, 13.5, weight=QFont.Weight.DemiBold)
+        head.addWidget(self.title, 1)
+        self.pill = QLabel()
+        self.pill.setFont(font(10.5, QFont.Weight.DemiBold))
+        self.pill.setFixedHeight(19)
+        head.addWidget(self.pill, 0, Qt.AlignmentFlag.AlignTop)
+        col.addLayout(head)
+        self.info = label("", 11.5, T.fg_a(0.68), wrap=True)
+        self.info.setTextInteractionFlags(Qt.TextInteractionFlag.TextBrowserInteraction)
+        self.info.linkActivated.connect(fling_tools.link)          # "install adb" and web links
+        col.addWidget(self.info)
+        self.help = label("", 11.5, T.fg_a(0.82), wrap=True)
+        self.help.setStyleSheet(f"color:{Theme.css(T.fg_a(0.82))};background:{Theme.css(T.acc_a(0.09))};"
+                                "border-radius:8px;padding:8px 10px")
+        self.help.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        col.addWidget(self.help)
+        self.slot = QVBoxLayout(); self.slot.setContentsMargins(0, 2, 0, 0); self.slot.setSpacing(6)
+        col.addLayout(self.slot)
+        acts = QHBoxLayout(); acts.setContentsMargins(0, 3, 0, 0); acts.setSpacing(6)
+        self.buttons = []
+        for i in range(1 + self.MAX_EXTRAS):
+            b = QPushButton()
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.setFixedHeight(28 if i == 0 else 26)
+            b.setFont(font(12 if i == 0 else 11.5, QFont.Weight.DemiBold if i == 0 else QFont.Weight.Normal))
+            b.setIconSize(QSize(14, 14))
+            b.clicked.connect(lambda _=False, i=i: self._fns[i] and self._fns[i]())
+            b.hide()
+            acts.addWidget(b)
+            self.buttons.append(b)
+        acts.addStretch(1)
+        col.addLayout(acts)
+        self.acts = acts
+
+    def show_view(self, st: str, info: str = "", help_lines=(), primary=None, extras=(),
+                  rich: bool = False, lead: bool = True) -> bool:
+        """Show one state. primary / extras: (text, fn[, icon]) — an extra with "link" as its
+        icon is drawn as a link. lead=False: another step comes first, so this step's main
+        action is drawn quietly (one accent button in the window). True when anything changed."""
+        extras = [x for x in extras if x][:self.MAX_EXTRAS]
+        acts = [primary] + list(extras)
+        self._fns = [a[1] if a else None for a in acts] + [None] * (1 + self.MAX_EXTRAS - len(acts))
+        key = (st, info, tuple(help_lines), rich, lead,
+               tuple((a[0], a[2] if len(a) > 2 else None) if a else None for a in acts))
+        if key == self._key:
+            return False
+        self._key = key
+        col = _step_color(st)
+        self.icon.set_state(st)
+        tint = QColor(col); tint.setAlphaF(0.14 if st not in ("off", "skip") else 0.08)
+        self.pill.setStyleSheet(f"color:{Theme.css(col)};background:{Theme.css(tint)};"
+                                "border-radius:9px;padding:0 9px")
+        self.pill.setText(tr(_STEP_WORD.get(st, "")))
+        edge = {"need": T.orange, "fail": T.red}.get(st)
+        if edge is not None:
+            edge = QColor(edge); edge.setAlphaF(0.45)
+        self.setStyleSheet(f"QFrame#step{{background:{Theme.css(T.fg_a(0.045))};border-radius:12px;"
+                           f"border:1px solid {Theme.css(edge) if edge is not None else 'transparent'}}}")
+        self.title.setStyleSheet(f"color:{Theme.css(T.fg_a(0.55) if st == 'skip' else T.fg)};background:transparent")
+        self.info.setTextFormat(Qt.TextFormat.RichText if rich else Qt.TextFormat.PlainText)
+        self.info.setText(info if rich else typo_ru(tr(info)))
+        self.info.setVisible(bool(info))
+        steps = [typo_ru(tr(x)) for x in help_lines]
+        self.help.setText("\n".join(f"{n}. {x}" for n, x in enumerate(steps, 1)) if len(steps) > 1
+                          else "".join(steps))
+        self.help.setVisible(bool(steps))
+        for i, b in enumerate(self.buttons):
+            a = acts[i] if i < len(acts) else None
+            if not a:
+                b.hide()
+                continue
+            ic = a[2] if len(a) > 2 else None
+            b.setText(a[0])
+            if i:
+                b.setStyleSheet(_link_css() if ic == "link" else small_button_css())
+                b.setIcon(line_icon(ic, 14, T.fg_a(0.75)) if ic and ic != "link" else QIcon())
+            else:
+                b.setStyleSheet(_primary_css() if lead else small_button_css())
+                b.setIcon(line_icon(ic, 14, QColor("white") if lead else T.fg_a(0.75)) if ic else QIcon())
+            b.show()
+        return True
+
+
 class SetupWindow(QWidget):
+    """Connect TV: find the TV → pair the network remote (the code on the TV) → ADB (allow on
+    the TV, or pair by code on Android 11+), each a card with its state and the next action;
+    then everyday ADB commands for that TV. Everything that blocks (adb, sockets, catt) runs in
+    State.bg; the only timer is the short watch while the user is at the TV."""
+    TOOLS = (   # (action, icon, title): State.adb_action / adb_tool, "info" is this window's own
+        ("info", "info", "Сведения о ТВ"), ("screenshot", "camera", "Снимок экрана"),
+        ("apk", "install", "Установить APK…"),
+        ("home", "home", "Домой"), ("wake", "sun", "Разбудить"), ("sleep", "moon", "Усыпить"),
+        ("settings", "gear", "Настройки ТВ"), ("apps", "apps", "Приложения"),
+        ("devopts", "code", "Для разработчиков"),
+        ("force_stop", "app_x", "Закрыть приложение"), ("console", "terminal", "ADB-консоль…"),
+        ("reconnect", "refresh", "Переподключить"),
+        ("disconnect", "unlink", "Отключить ADB"), ("reboot", "power", "Перезагрузить ТВ…"),
+    )
+
     def __init__(self, state: State):
         super().__init__(None, Qt.WindowType.Window)
         from PyQt6.QtWidgets import QScrollArea
         self.state = state
         self.setWindowTitle(tr("Fling — подключение ТВ"))
-        self.setMinimumWidth(480)
-        self.resize(500, 760)
-        self.adb = "?"
-        self.found = []
-        self.auto = False
+        self.setMinimumWidth(540)
+        self.resize(570, 640)
+        self.auto = False                 # "Find and connect everything" is running
+        self._searched = False            # a search ran since the window opened
+        self._was_scanning = False
+        self._adb_phase, self._adb_msg = "idle", ""   # idle run allow code enable fail ok
+        self._adb_ip = None               # the TV the ADB step works with
+        self._seen_ip = state.ip
+        self._adb_mode, self._adb_until, self._adb_busy = None, 0.0, False
+        self._info: dict[str, dict] = {}  # ip → model, Android, screen, storage (one adb call)
+        self._fit_h = None                # the height the window last fitted itself to
+        self._fit_due = False
         pal = self.palette(); pal.setColor(self.backgroundRole(), T.bg); self.setPalette(pal)
         self.setAutoFillBackground(True)
         outer = QVBoxLayout(self); outer.setContentsMargins(0, 0, 0, 0); outer.setSpacing(0)
-        area = QScrollArea(); area.setWidgetResizable(True)
+        self.area = area = QScrollArea(); area.setWidgetResizable(True)
         area.setFrameShape(QFrame.Shape.NoFrame)
-        area.setStyleSheet("QScrollArea{background:transparent}")
-        body = QWidget()
-        v = QVBoxLayout(body); v.setContentsMargins(18, 16, 18, 16); v.setSpacing(10)
-        v.addWidget(label("Подключение ТВ", 17, weight=QFont.Weight.Bold))
+        area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        body = QWidget(); body.setObjectName("setupBody")
+        # the theme's own background, also where Qt's palette stays light (Linux, offscreen)
+        area.setStyleSheet(f"QScrollArea,QWidget#setupBody{{background:{Theme.css(T.bg)}}}"
+                           "QScrollBar:vertical{background:transparent;width:10px;margin:2px}"
+                           f"QScrollBar::handle:vertical{{background:{Theme.css(T.fg_a(0.3))};border-radius:3px;"
+                           "min-height:30px}QScrollBar::handle:vertical:hover{"
+                           f"background:{Theme.css(T.fg_a(0.38))}}}"
+                           "QScrollBar::add-line,QScrollBar::sub-line,QScrollBar::add-page,QScrollBar::sub-page"
+                           "{background:none;height:0}")
+        self.body = body
+        v = QVBoxLayout(body); v.setContentsMargins(18, 16, 18, 14); v.setSpacing(10)
+
+        head = QHBoxLayout(); head.setSpacing(10)
+        head.addWidget(label("Подключение ТВ", 18, weight=QFont.Weight.Bold), 1)
+        self.progress = label("", 11.5, T.fg_a(0.55), QFont.Weight.DemiBold)
+        head.addWidget(self.progress, 0, Qt.AlignmentFlag.AlignBottom)
+        v.addLayout(head)
+        self.bar = StepsBar()
+        v.addWidget(self.bar)
         v.addWidget(label("Одна кнопка находит ТВ в сети и подключает пульт и ADB. "
                           "Шаги, где нужно ваше действие на ТВ, подскажут, что нажать.", 11.5, T.fg_a(0.6), wrap=True))
         self.go = QPushButton(tr("Найти и подключить всё"))
-        self.go.setFixedHeight(34); self.go.setFont(font(13, QFont.Weight.DemiBold))
+        self.go.setFixedHeight(36); self.go.setFont(font(13, QFont.Weight.DemiBold))
+        self.go.setIcon(line_icon("bolt", 16, QColor("white"))); self.go.setIconSize(QSize(16, 16))
         self.go.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.go.setStyleSheet(f"QPushButton{{border:none;border-radius:8px;background:{Theme.css(T.accent)};color:white}}"
-                              f"QPushButton:hover{{background:{Theme.css(T.acc_a(0.85))}}}")
+        self.go.setStyleSheet(_primary_css().replace("border-radius:6px", "border-radius:9px"))
         self.go.clicked.connect(self.run_all)
         v.addWidget(self.go)
-        self.rows = {}
-        # Only the essentials: find TV, network remote, ADB (no YouTube-code / BT clutter)
-        for key, title in (("find", "Поиск ТВ в локальной сети"), ("remote", "Пульт ТВ (по сети)"),
-                           ("adb", "ADB: что играет, название и обложка")):
-            v.addWidget(self._row(key, title))
-        v.addStretch(1)
-        c2 = label(f'<a href="https://github.com/tatianathevisionary/fling" style="color:{Theme.css(T.fg_a(0.55))}">'
+
+        self.find_card = StepCard("tv", "1. Телевизор в сети")
+        self.remote_card = StepCard("remote", "2. Пульт по сети")
+        self.adb_card = StepCard("android", "3. ADB: что играет, снимки, команды")
+        for c in (self.find_card, self.remote_card, self.adb_card):
+            v.addWidget(c)
+        # the remote's code, while the TV shows it
+        self.pin = code_field("A1B2C3", False, self._pin)
+        self.remote_card.slot.addWidget(self.pin, 0, Qt.AlignmentFlag.AlignLeft)
+        # ADB pairing code (Android 11+ "Pair with code"; Fling sees the window by mDNS)
+        self.wcode = code_field("123456", True, self.adb_pair)
+        self.adb_card.slot.addWidget(self.wcode, 0, Qt.AlignmentFlag.AlignLeft)
+        self.adb_card.slot.addWidget(self._manual_box())
+        v.addWidget(self._tools_card())
+
+        c2 = label(f'<a href="https://github.com/tatianathevisionary/fling" style="color:{Theme.css(T.fg_a(0.5))}">'
                    'Оригинальный Fling создали Damion Rashford и Tatiana · неофициальный порт — orfixe</a>', 10.5, T.fg_a(0.45))
         c2.setOpenExternalLinks(True)
-        v.addWidget(c2)
+        c2.setContentsMargins(0, 4, 0, 0)
+        v.addWidget(c2, 0, Qt.AlignmentFlag.AlignHCenter)
+        v.addStretch(1)
         area.setWidget(body)
         outer.addWidget(area)
-        state.changed.connect(self.sync)
 
-    def _row(self, key, title):
-        box = QFrame()
-        box.setObjectName("card")
-        box.setStyleSheet(f"QFrame#card{{background:{Theme.css(T.fg_a(0.045))};border-radius:10px}}")
-        lay = QVBoxLayout(box); lay.setContentsMargins(12, 10, 12, 10); lay.setSpacing(6)
-        top = QHBoxLayout(); top.setSpacing(8)
-        mark = label("•", 15, T.fg_a(0.4), QFont.Weight.Bold); mark.setFixedWidth(18)
-        top.addWidget(mark)
-        top.addWidget(label(title, 12.5, weight=QFont.Weight.DemiBold), 1)
-        btn = small_button("…", lambda: None)
-        top.addWidget(btn)
-        lay.addLayout(top)
-        info = label("", 11, T.fg_a(0.6), wrap=True)
-        info.setOpenExternalLinks(True)
-        info.setTextInteractionFlags(Qt.TextInteractionFlag.TextBrowserInteraction)
-        lay.addWidget(info)
-        extra = QWidget(); el = QHBoxLayout(extra); el.setContentsMargins(0, 0, 0, 0); el.setSpacing(6)
-        lay.addWidget(extra)
-        extra.hide()
-        self.rows[key] = {"mark": mark, "btn": btn, "info": info, "extra": extra, "el": el}
-        if key == "find":
-            btn.clicked.connect(self.find)
-            choose = small_button("Выбрать ТВ…", lambda: D.open_picker(
-                sys.modules[__name__], getattr(self.state, "_panel_ref", None) or self))
-            top.insertWidget(top.count() - 1, choose)
-        elif key == "remote":
-            btn.clicked.connect(self.state.start_pairing)
-            self.pin = field("Код с экрана ТВ, 6 символов", mono=True)
-            self.pin.returnPressed.connect(self._pin)
-            el.addWidget(self.pin, 1); el.addWidget(small_button("Связать", self._pin))
-        elif key == "adb":
-            btn.hide()                                   # connect is the Android badge
-            # Logical order: status → IP → port → pairing
-            self.adb_badge = AdbBadge(22)
-            self.adb_badge.clicked.connect(self.adb_connect)
-            lay.addWidget(self.adb_badge)
-            # what to do next, in plain words (the watchers below keep it current)
-            self.adb_hint = label("", 11, T.fg_a(0.75), wrap=True)
-            self.adb_hint.hide()
-            lay.addWidget(self.adb_hint)
-            # the 6-digit code: only while the TV shows "Pair with code" (Fling sees it by mDNS)
-            self.adb_pairbox = QWidget()
-            pb = QHBoxLayout(self.adb_pairbox); pb.setContentsMargins(0, 2, 0, 0); pb.setSpacing(6)
-            self.wcode = field("код из 6 цифр с экрана ТВ", mono=True)
-            self.wcode.returnPressed.connect(self.adb_pair)
-            pb.addWidget(self.wcode, 1)
-            pb.addWidget(small_button("Связать", self.adb_pair))
-            self.adb_pairbox.hide()
-            lay.addWidget(self.adb_pairbox)
-            # by hand — IP and ports, only if the TV can't be seen on the network
-            self.adb_more = small_button("Вручную: IP и порт…", self._adb_toggle_manual)
-            mr = QHBoxLayout(); mr.setContentsMargins(0, 0, 0, 0); mr.addWidget(self.adb_more); mr.addStretch(1)
-            lay.addLayout(mr)
-            self.adb_manual = QWidget()
-            lay_m = QVBoxLayout(self.adb_manual); lay_m.setContentsMargins(0, 0, 0, 0); lay_m.setSpacing(4)
-            self.adb_manual.hide()
-            lay.addWidget(self.adb_manual)
-            self._adb_watch = QTimer(self)
-            self._adb_watch.setInterval(2500)
-            self._adb_watch.timeout.connect(self._adb_tick)
-            self._adb_mode, self._adb_until = None, 0.0
-            self.wip = field("192.168.1.50", mono=True)
-            self.wconn = field("порт, напр. 5555", mono=True)
-            if self.state.ip:
-                self.wip.setText(self.state.ip)
-            saved_port = adb_port_for(self.state.ip) if self.state.ip else None
-            if saved_port and saved_port != 5555:
-                self.wconn.setText(str(saved_port))
-            self.wip.setClearButtonEnabled(True)
-            self.wconn.setClearButtonEnabled(True)
-            self.wip.editingFinished.connect(self._on_adb_endpoint_edited)
-            self.wconn.editingFinished.connect(self._on_adb_endpoint_edited)
-            self.wip.returnPressed.connect(self.adb_connect)
-            self.wconn.returnPressed.connect(self.adb_connect)
-            ip_row = QHBoxLayout(); ip_row.setContentsMargins(0, 2, 0, 0); ip_row.setSpacing(6)
-            ip_row.addWidget(label("IP:", 11, T.fg_a(0.6)))
-            ip_row.addWidget(self.wip, 1)
-            lay_m.addLayout(ip_row)
-            port_row = QHBoxLayout(); port_row.setContentsMargins(0, 2, 0, 0); port_row.setSpacing(6)
-            port_row.addWidget(label("Порт:", 11, T.fg_a(0.6)))
-            port_row.addWidget(self.wconn, 1)
-            port_row.addWidget(label("сопряжения:", 11, T.fg_a(0.6)))
-            self.wport = field("порт", mono=True); self.wport.setFixedWidth(80)
-            port_row.addWidget(self.wport)
-            lay_m.addLayout(port_row)
-            lay_m.addWidget(label("Обычно не нужно: Fling находит порты сам. С ТВ: Беспроводная отладка → "
-                                  "«IP-адрес и порт».", 10.5, T.fg_a(0.45), wrap=True))
-            # Everyday ADB tools — only visible while authorised
-            self.adb_actions = QWidget()
-            al = QVBoxLayout(self.adb_actions); al.setContentsMargins(0, 6, 0, 0); al.setSpacing(4)
-            al.addWidget(label("Команды ADB", 11, T.fg_a(0.55), QFont.Weight.DemiBold))
-            grid = QGridLayout(); grid.setSpacing(5)
-            actions = [
-                ("Разбудить", "wake"),
-                ("Усыпить", "sleep"),
-                ("Домой", "home"),
-                ("Снимок", "screenshot"),
-                ("Настройки", "settings"),
-                ("Приложения", "apps"),
-                ("Закрыть приложение", "force_stop"),
-                ("Перезагрузить", "reboot"),
-                ("Отключить ADB", "disconnect"),
-                ("Установить APK…", "apk"),
-            ]
-            for i, (title, act) in enumerate(actions):
-                b = small_button(title, lambda _=False, a=act: self._adb_tool(a))
-                grid.addWidget(b, i // 3, i % 3)
-            al.addLayout(grid)
-            self.adb_actions.hide()
-            lay.addWidget(self.adb_actions)
-            # hide the unused legacy info line under the badge
-            info.hide()
+        self._adb_watch = QTimer(self)
+        self._adb_watch.setInterval(2500)
+        self._adb_watch.timeout.connect(self._adb_tick)
+        state.changed.connect(self.sync)
+        # adb installed / removed / chosen in the Tools window (any thread) → redraw here
+        fling_tools.on_change(lambda: state.bridge.call.emit(self.sync))
+
+    # ---- building blocks
+    def _manual_box(self) -> QWidget:
+        """IP and ports by hand — only when the TV can't be seen on the network."""
+        self.adb_manual = box = QWidget()
+        lay = QGridLayout(box); lay.setContentsMargins(0, 2, 0, 0); lay.setHorizontalSpacing(6); lay.setVerticalSpacing(5)
+        self.wip = field("192.168.1.50", mono=True)
+        self.wconn = field("порт, напр. 5555", mono=True)
+        self.wport = field("порт", mono=True)
+        self.wport.setFixedWidth(80)
+        for w in (self.wip, self.wconn):
+            w.setClearButtonEnabled(True)
+            w.editingFinished.connect(self._on_adb_endpoint_edited)
+            w.returnPressed.connect(self.adb_connect)
+        if self.state.ip:
+            self.wip.setText(self.state.ip)
+            saved = adb_port_for(self.state.ip)
+            if saved != 5555:
+                self.wconn.setText(str(saved))
+        lay.addWidget(label("IP ТВ:", 11, T.fg_a(0.6)), 0, 0)
+        lay.addWidget(self.wip, 0, 1, 1, 3)
+        lay.addWidget(label("Порт:", 11, T.fg_a(0.6)), 1, 0)
+        lay.addWidget(self.wconn, 1, 1)
+        lay.addWidget(label("Сопряжение:", 11, T.fg_a(0.6)), 1, 2)
+        lay.addWidget(self.wport, 1, 3)
+        lay.setColumnStretch(1, 1)
+        lay.addWidget(label("Обычно не нужно: Fling находит порты сам. С ТВ: Беспроводная отладка → "
+                            "«IP-адрес и порт».", 10.5, T.fg_a(0.45), wrap=True), 2, 0, 1, 4)
+        box.hide()
         return box
 
-    def _set(self, key, mark, info, btn=None, extra=None):
-        r = self.rows.get(key)
-        if r is None:
-            return
-        sym, col = {"ok": ("✓", T.green), "run": ("⏳", T.accent), "need": ("!", T.orange),
-                    "fail": ("✗", T.red), "off": ("•", T.fg_a(0.4))}[mark]
-        r["mark"].setText(sym); r["mark"].setStyleSheet(f"color:{Theme.css(col)}")
-        r["info"].setText(info)
-        if btn is None:
-            r["btn"].hide()
-        else:
-            r["btn"].setText(btn); r["btn"].show()
-        if extra is not None:
-            r["extra"].setVisible(extra)
+    def _tools_card(self) -> QWidget:
+        """Everyday ADB commands for the selected TV — shown while ADB works."""
+        self.tools = card = QFrame(); card.setObjectName("tools")
+        card.setStyleSheet(f"QFrame#tools{{background:{Theme.css(T.fg_a(0.045))};border-radius:12px}}")
+        v = QVBoxLayout(card); v.setContentsMargins(14, 12, 14, 14); v.setSpacing(8)
+        head = QHBoxLayout(); head.setSpacing(8)
+        ic = QLabel(); ic.setPixmap(line_icon("terminal", 16, T.accent).pixmap(16, 16))
+        head.addWidget(ic)
+        head.addWidget(label("Команды ADB", 13.5, weight=QFont.Weight.DemiBold))
+        self.tools_for = plain(label("", 11.5, T.fg_a(0.5)))
+        head.addWidget(self.tools_for, 1)
+        v.addLayout(head)
+        # what the TV says about itself: two columns, names dim, values as the TV gave them
+        self.tv_info = QFrame(); self.tv_info.setObjectName("tvinfo")
+        self.tv_info.setStyleSheet(f"QFrame#tvinfo{{background:{Theme.css(T.fg_a(0.05))};border-radius:8px}}")
+        self._info_grid = QGridLayout(self.tv_info)
+        self._info_grid.setContentsMargins(10, 7, 10, 7)
+        self._info_grid.setHorizontalSpacing(14); self._info_grid.setVerticalSpacing(2)
+        self._info_grid.setColumnStretch(1, 1)
+        v.addWidget(self.tv_info)
+        grid = QGridLayout(); grid.setHorizontalSpacing(6); grid.setVerticalSpacing(6)
+        for i, (act, icon, title) in enumerate(self.TOOLS):
+            b = QToolButton()
+            b.setText(tr(title))
+            danger = act == "reboot"
+            b.setIcon(line_icon(icon, 15, T.red if danger else T.fg_a(0.8)))
+            b.setIconSize(QSize(15, 15))
+            b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+            b.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)   # three equal columns
+            b.setToolTip(tr(title))
+            b.setFixedHeight(32)
+            b.setFont(font(11.5))
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.setStyleSheet(
+                f"QToolButton{{border:1px solid {Theme.css(T.fg_a(0.1))};border-radius:8px;padding:0 8px;"
+                f"background:{Theme.css(T.fg_a(0.04))};color:{Theme.css(T.red if danger else T.fg)};text-align:left}}"
+                f"QToolButton:hover{{background:{Theme.css(T.acc_a(0.16))};border-color:{Theme.css(T.acc_a(0.4))}}}")
+            b.clicked.connect(lambda _=False, a=act: self._adb_tool(a))
+            grid.addWidget(b, i // 3, i % 3)
+        for c in range(3):
+            grid.setColumnStretch(c, 1)
+        v.addLayout(grid)
+        card.hide()
+        return card
 
     def showEvent(self, e):
         self.sync()
         # Do NOT auto-run adb_connect on open — that re-prompts the TV every time
         super().showEvent(e)
 
-    # ---- actions
+    # ---- the whole flow
     def run_all(self):
         self.auto = True
         self.find()
 
     def find(self):
-        self._set("find", "run", "Ищу Chromecast / Google TV в сети… (до 10 с)", None)
-        def done(found, e):
-            if e or not found:
-                self._set("find", "fail", f"Ничего не нашлось. Компьютер и ТВ в одной сети Wi-Fi? {e or ''}", "Искать снова")
-                self.auto = False
-                return
-            self.found = found
-            s = self.state
-            s.devices = found
-            if not s.device or s.device["ip"] not in [d["ip"] for d in found]:
-                s.select_device(found[0])
-            s.conf.update(devices=s.devices); save_conf(s.conf)
-            s.changed.emit()
-            if self.auto:
-                QTimer.singleShot(200, self.auto_next)
-        self.state.bg(catt_scan, done)
+        self._searched = True
+        if not self.state.scanning:
+            self.state.scan()            # Cast + Samsung / Miracast; keeps the chosen TV and TVs added by IP
+        self.sync()
 
     def auto_next(self):
-        s = self.state
-        if s.ip and not s.tv_paired and s.tv_pairing in ("idle", "failed"):
-            s.start_pairing()
-        # Only try ADB once from "Find all", and only if we don't already know it's refused
-        if self.adb in ("?", "closed", "offline", "missing") or _adb_cached(s.ip or "") != "unauthorized":
-            self.adb_connect()
+        """After the search of "Find and connect everything": the remote, then ADB."""
         self.auto = False
+        s = self.state
+        if not s.device:
+            return
+        if SV.is_sv(s.device):
+            if s.device.get("kind") == "samsung" and s.sv.remote.state in ("off", "error", "denied"):
+                s.sv.remote.connect_to(s.device)
+            return
+        if not s.tv_paired and s.tv_pairing in ("idle", "failed"):
+            s.start_pairing()
+        # ADB once, and not while the TV is known to refuse (each try re-asks on its screen)
+        if not s.adb_ok() and _adb_cached(s.ip or "") != "unauthorized":
+            self.adb_connect()
 
     def _pin(self):
-        code = self.pin.text().translate(Panel._RU_KEYS).upper().strip()
-        if len(code) == 6:
+        code = self.pin.text().strip().upper()
+        if len(code) == 6 and self.state.tv_pairing == "pin":
             self.pin.clear()
             self.state.atv.finish_pairing(code)
+
+    # ---- state → cards
+    def sync(self):
+        if not self.isVisible():
+            return
+        s = self.state
+        if s.ip != self._seen_ip:                       # another TV: its ADB starts from scratch
+            self._seen_ip = s.ip
+            self._adb_stop_watch()
+            self._adb_phase, self._adb_msg = "idle", ""
+            if not (self.wip.hasFocus() or self.wconn.hasFocus()):   # the manual fields follow the TV
+                port = adb_port_for(s.ip) if s.ip else 5555
+                self.wip.setText(s.ip or "")
+                self.wconn.setText(str(port) if port != 5555 else "")
+        if self._was_scanning and not s.scanning and self.auto:
+            QTimer.singleShot(200, self.auto_next)
+        self._was_scanning = s.scanning
+        if self._adb_mode and s.adb_ok():               # connected meanwhile (the panel, a command)
+            self._adb_stop_watch()
+        self.adb_card.setVisible(not SV.is_miracast(s.device))
+        adb = self._adb_view()
+        views = [(self.find_card, self._find_view()), (self.remote_card, self._remote_view()),
+                 (self.adb_card, adb)]
+        # one accent button in the window: the first step that still needs something leads
+        lead = next((c for c, vw in views if c.isVisibleTo(self) and vw["st"] not in ("ok", "skip")), None)
+        changed = False
+        for c, vw in views:
+            changed |= c.show_view(**vw, lead=c is lead)
+        sv = SV.is_sv(s.device)
+        self.pin.setVisible(not sv and s.tv_pairing in ("pin", "verifying"))
+        self.pin.setEnabled(s.tv_pairing == "pin")
+        self.wcode.setVisible(adb["st"] == "need" and self._adb_phase == "code")
+        ok = adb["st"] == "ok"
+        if ok != self.tools.isVisible():
+            self.tools.setVisible(ok)
+            changed = True
+        if ok:
+            self._tools_sync()
+        if changed:                                      # sync runs on every state change: only then
+            states = [vw["st"] for c, vw in views if c.isVisibleTo(self) and vw["st"] != "skip"]
+            self.bar.set_states(states)
+            done = sum(x == "ok" for x in states)
+            self.progress.setText(tr("Всё подключено") if done == len(states) else
+                                  tr("Готово {0} из {1}").format(done, len(states)))
+            self.progress.setStyleSheet(f"color:{Theme.css(T.green if done == len(states) else T.fg_a(0.55))};"
+                                        "background:transparent")
+            self._fit_later()
+
+    def _find_view(self) -> dict:
+        s = self.state
+        picker = ("Выбрать другой ТВ…", self._picker, "tv")
+        if s.scanning:
+            return dict(st="run", info="Ищу Chromecast, Google TV и Samsung в сети… (до 10 с)")
+        if s.device:
+            d, n = s.device, len(s.devices)
+            what = " · ".join(x for x in (d.get("model"), d["ip"] if _is_ipv4(d.get("ip", "")) else None) if x)
+            return dict(st="ok", info=f"{d['name']}" + (f" — {what}" if what else "") +
+                        (f" · найдено {n}" if n > 1 else ""),
+                        extras=(picker, ("Искать снова", self.find, "search")))
+        if self._searched:
+            return dict(st="fail", info="Ничего не нашлось.",
+                        help_lines=("Компьютер и ТВ должны быть в одной сети Wi‑Fi (или по кабелю в том же роутере).",
+                                    "ТВ включён, а не в глубоком сне.",
+                                    "Не находится — добавьте ТВ по IP: Настройки → Сеть на ТВ."),
+                        primary=("Искать снова", self.find, "search"),
+                        extras=(("Добавить по IP…", self._picker, "tv_plus"),))
+        return dict(st="off", info="ТВ ещё не выбран. Fling найдёт его в вашей сети.",
+                    primary=("Найти ТВ", self.find, "search"), extras=(("Выбрать из списка…", self._picker, "tv"),))
+
+    def _remote_view(self) -> dict:
+        s = self.state
+        if not s.device:
+            return dict(st="off", info="Сначала выберите телевизор.")
+        if SV.is_miracast(s.device):
+            return dict(st="skip", info="Miracast — только повтор экрана, пульт и ADB здесь не нужны.")
+        if SV.is_sv(s.device):                          # Samsung: its own remote, "Allow" on the TV
+            again = ("Попробовать снова", lambda: s.sv.remote.connect_to(s.device), "refresh")
+            st = s.sv.remote.state
+            if st == "ready":
+                return dict(st="ok", info="Samsung: пульт по сети работает — кнопки, стрелки, ввод текста.")
+            if st == "connecting":
+                return dict(st="run", info="Подключаюсь к ТВ…")
+            if st == "waiting":
+                return dict(st="need", info="Телевизор спрашивает, пустить ли Fling.",
+                            help_lines=("Нажмите «Разрешить» на экране ТВ пультом от телевизора.",))
+            if st == "denied":
+                return dict(st="fail", info="ТВ не разрешил подключение.",
+                            help_lines=("На ТВ: Настройки → Общие → Диспетчер внешних устройств → "
+                                        "Диспетчер подключения устройств.",
+                                        "Найдите Fling в списке и разрешите.", "Нажмите «Попробовать снова»."),
+                            primary=again)
+            return dict(st="fail", info="ТВ не отвечает — он выключен или в другой сети.", primary=again)
+        p = s.tv_pairing
+        if s.tv_paired:
+            return dict(st="ok", info="Связан: кнопки приложений, стрелки, пауза, ввод текста.",
+                        extras=(("Связать заново", s.start_pairing, "link"),))
+        if p == "starting":
+            return dict(st="run", info="Связываюсь с ТВ…")
+        if p == "verifying":
+            return dict(st="run", info="Проверяю код…")
+        if p == "pin":
+            return dict(st="need", info="Телевизор показал код из 6 символов — впишите его сюда:",
+                        help_lines=("Буквы A–F и цифры; русская раскладка тоже подойдёт.",),
+                        primary=("Связать", self._pin, "chain"),
+                        extras=(("Показать код заново", s.start_pairing, "link"),))
+        if p == "failed":
+            return dict(st="fail", info=s.tv_pairing_msg or "Не вышло.",
+                        help_lines=("Телевизор включён и в той же сети, что и компьютер?",
+                                    "Нажмите «Попробовать снова» — на ТВ появится новый код."),
+                        primary=("Попробовать снова", s.start_pairing, "refresh"))
+        return dict(st="off", info="Не связан. Пульт по сети — это стрелки, кнопки приложений и ввод текста с компьютера.",
+                    help_lines=("Нажмите «Связать» — на экране ТВ появится код, впишите его здесь.",),
+                    primary=("Связать", s.start_pairing, "chain"))
+
+    def _adb_view(self) -> dict:
+        s = self.state
+        manual = ("Скрыть ручные поля" if self.adb_manual.isVisible() else "Вручную: IP и порт…",
+                  self._adb_toggle_manual, "link")
+        if not s.device:
+            return dict(st="off", info="Сначала выберите телевизор.")
+        if SV.is_sv(s.device):
+            return dict(st="skip", info="У Samsung нет ADB — он и не нужен: пульт, приложения и повтор экрана "
+                                        "работают по сети.")
+        if not P.adb_available():
+            return dict(st="need", info=_adb_missing_html(), rich=True,
+                        primary=("Установить ADB", lambda: fling_tools.open_window(install="adb"), "install"))
+        ph, msg = self._adb_phase, self._adb_msg
+        connect = ("Подключить", self.adb_connect, "android")
+        if ph == "run":
+            return dict(st="run", info="Подключаюсь к ТВ по ADB…")
+        if s.adb_ok():
+            return dict(st="ok", info=f"Подключено ({_adb_serial(s.ip)}): панель видит, что играет на ТВ.")
+        if ph == "allow":
+            return dict(st="need", info="Ждём «Разрешить» на экране ТВ…",
+                        help_lines=("На экране ТВ появился вопрос «Разрешить отладку по сети?».",
+                                    "Отметьте «Всегда разрешать с этого компьютера» и нажмите «Разрешить».",
+                                    "Fling подключится сам, как только вы нажмёте."),
+                        extras=(("Проверить снова", self.adb_connect, "refresh"),))
+        if ph == "code":
+            return dict(st="need", info="На ТВ открыто «Подключить по коду» — впишите 6 цифр с экрана:",
+                        primary=("Связать", self.adb_pair, "chain"), extras=(manual,))
+        if ph == "enable":
+            on_tv = (("Открыть настройки на ТВ", lambda: s.tv_key(KEY["settings"]), "gear")
+                     if s.tv_paired else None)
+            return dict(st="need", info="ТВ пока не пускает по ADB. Включите отладку — Fling заметит это сам.",
+                        help_lines=("Настройки → Система → Об устройстве → 7 раз нажмите «Сборка».",
+                                    "Настройки → Система → Для разработчиков → включите «Отладка по USB» "
+                                    "(или «Отладка по сети»).",
+                                    "Android 11+: «Беспроводная отладка» → «Подключить по коду» — Fling увидит "
+                                    "код на ТВ и попросит его ввести."),
+                        primary=connect, extras=(on_tv, manual))
+        if ph == "fail":
+            return dict(st="fail", info=msg or "ТВ пока не пускает по ADB.",
+                        primary=("Попробовать снова", self.adb_connect, "refresh"), extras=(manual,))
+        if ph == "ok":                                  # it worked, then the link dropped
+            return dict(st="off", info="Связь по ADB пропала — Fling переподключится сам, или нажмите «Подключить».",
+                        primary=connect, extras=(manual,))
+        return dict(st="off", info="Не подключён. ADB показывает, что играет на ТВ, с названием и обложкой, "
+                                   "и открывает команды ниже.",
+                    primary=connect, extras=(manual,))
+
+    def _fit_later(self):
+        if not self._fit_due:
+            self._fit_due = True
+            QTimer.singleShot(0, self._fit)
+
+    def _fit(self):
+        """Height to the content (no empty space, no scroll for the usual states) — until the
+        user resizes the window by hand."""
+        self._fit_due = False
+        if self._fit_h is not None and self.height() != self._fit_h:
+            return                                       # resized by hand: leave it
+        scr = self.screen().availableGeometry() if self.screen() else None
+        lay, w = self.body.layout(), self.area.viewport().width()
+        want = (lay.heightForWidth(w) if lay.hasHeightForWidth() else self.body.sizeHint().height()) + 2
+        if scr is not None:
+            want = min(want, int(scr.height() * 0.88))
+        want = max(want, 320)
+        if want != self.height():
+            self.resize(self.width(), want)
+        self._fit_h = self.height()
+
+    def _picker(self):
+        D.open_picker(sys.modules[__name__], getattr(self.state, "_panel_ref", None) or self)
+
+    # ---- ADB: connect, allow on the TV, pair by code
+    def _adb_go(self, phase: str, msg: str = ""):
+        self._adb_phase, self._adb_msg = phase, msg
+        if phase in ("ok", "fail", "idle", "run"):
+            self._adb_stop_watch()
+        if phase != "code":
+            self.wcode.clear()
+        self.sync()
+
+    def adb_ui(self, st: str, err: str = ""):
+        """State._set_adb_ui: ADB went on / off / failed elsewhere (the panel, a command)."""
+        if st == "ok":
+            self._adb_go("ok")
+        elif st == "off":
+            self._adb_go("idle")
+        elif st == "err" and self._adb_phase not in ("allow", "code", "enable"):
+            self._adb_go("fail", err)
 
     def _parse_ip_port(self, text: str) -> tuple[str | None, int | None]:
         """Accept `192.168.1.50`, `192.168.1.50:37123`, or a bare port."""
@@ -7514,22 +8067,19 @@ class SetupWindow(QWidget):
 
     def _adb_endpoint(self) -> tuple[str | None, int | None, str | None]:
         """IP + port from the manual fields (and optional IP:port paste). Error string if invalid."""
-        ip_a, port_a = self._parse_ip_port(self.wip.text() if hasattr(self, "wip") else "")
-        ip_b, port_b = self._parse_ip_port(self.wconn.text() if hasattr(self, "wconn") else "")
-        # If user pasted IP:port into the port box, split it across both fields
-        if ip_b and port_b and hasattr(self, "wip") and hasattr(self, "wconn"):
-            if not (self.wip.text() or "").strip():
+        raw_ip, raw_port = self.wip.text().strip(), self.wconn.text().strip()
+        ip_a, port_a = self._parse_ip_port(raw_ip)
+        ip_b, port_b = self._parse_ip_port(raw_port)
+        if ip_b and port_b:                              # IP:port pasted into the port box: split it
+            if not raw_ip:
                 self.wip.setText(ip_b)
-            if self.wconn.text().strip() == f"{ip_b}:{port_b}":
+            if raw_port == f"{ip_b}:{port_b}":
                 self.wconn.setText(str(port_b))
         ip = ip_a or ip_b or self.state.ip
         port = port_a or port_b
-        if (self.wip.text() if hasattr(self, "wip") else "").strip() and not ip_a and not ip_b:
-            # typed something in IP box that isn't a valid IPv4 / IP:port
-            raw = self.wip.text().strip()
-            if ":" not in raw and not _is_ipv4(raw):
-                return None, None, "IP ТВ — четыре числа через точку (пример: 192.168.1.50) или «IP:порт»."
-        if (self.wconn.text() if hasattr(self, "wconn") else "").strip() and port_b is None and ip_b is None:
+        if raw_ip and not ip_a and not ip_b and ":" not in raw_ip and not _is_ipv4(raw_ip):
+            return None, None, "IP ТВ — четыре числа через точку (пример: 192.168.1.50) или «IP:порт»."
+        if raw_port and port_b is None and ip_b is None:
             return None, None, "Порт ADB — только цифры (или вставьте «IP:порт» с экрана ТВ)."
         if not ip:
             return None, None, "Впишите IP телевизора вручную или найдите ТВ выше."
@@ -7539,9 +8089,7 @@ class SetupWindow(QWidget):
 
     def _on_adb_endpoint_edited(self):
         # Split a pasted "IP:port" into the two boxes and remember the port
-        for box in (getattr(self, "wip", None), getattr(self, "wconn", None)):
-            if box is None:
-                continue
+        for box in (self.wip, self.wconn):
             ip, port = self._parse_ip_port(box.text())
             if ip and port and ":" in box.text():
                 self.wip.setText(ip)
@@ -7549,14 +8097,11 @@ class SetupWindow(QWidget):
                 break
         ip, port, _ = self._adb_endpoint()
         c = self.state.conf             # not a fresh copy: State.conf is shared (Lounge, Samsung tokens)
-        changed = False
         if port:
             c["adb_port"] = port
-            changed = True
         if ip:
             c["adb_ip"] = ip
-            changed = True
-        if changed:
+        if ip or port:
             save_conf(c)
 
     def _use_adb_ip(self, ip: str):
@@ -7570,8 +8115,7 @@ class SetupWindow(QWidget):
             return
         d = {"ip": ip, "name": ip, "model": "", "manual": True}
         s.devices = [x for x in s.devices if x.get("ip") != ip] + [d]
-        manual = [x for x in s.conf.get("manual", []) if x.get("ip") != ip] + [d]
-        s.conf["manual"] = manual
+        s.conf["manual"] = [x for x in s.conf.get("manual", []) if x.get("ip") != ip] + [d]
         s.device = d
         s.conf["device"] = d
         save_conf(s.conf)
@@ -7579,72 +8123,69 @@ class SetupWindow(QWidget):
         s.changed.emit()
 
     def _adb_toggle_manual(self):
-        on = not self.adb_manual.isVisible()
-        self.adb_manual.setVisible(on)
-        self.adb_more.setText(tr("Скрыть ручные поля") if on else tr("Вручную: IP и порт…"))
+        self.adb_manual.setVisible(not self.adb_manual.isVisible())
+        self.sync()
 
-    def _adb_hint(self, text: str):
-        self.adb_hint.setText(tr(text) if text else "")
-        self.adb_hint.setVisible(bool(text))
-
-    def adb_connect(self):
-        """One button: the selected TV, the port it announces (or the one that worked), and then
-        whatever the TV needs — "Allow" on its screen, a pairing code, or debugging switched on."""
-        if hasattr(self, "adb_badge"):
-            self.adb_badge.set_state("run")
-        if not P.adb_available():
-            self._adb_result("missing")
-            return
+    def _adb_target(self) -> tuple[str | None, int | None]:
+        """The TV and port for ADB: the manual fields when open, else the selected TV."""
         if self.adb_manual.isVisible():
             ip, port, err = self._adb_endpoint()
             if err:
-                self._adb_result("err", err)
-                return
+                self._adb_go("fail", err)
+                return None, None
             self._on_adb_endpoint_edited()
         else:
             ip, port = self.state.ip, None
             if not ip or not _is_ipv4(ip):
-                self._adb_result("err", "Сначала выберите телевизор выше (или впишите IP вручную).")
-                return
+                self._adb_go("fail", "Сначала выберите телевизор выше (или впишите IP вручную).")
+                return None, None
+        self._seen_ip = ip                               # typed by hand: not "another TV"
         self._use_adb_ip(ip)
         self._adb_ip = ip
-        self._set("adb", "run", "", None)
+        return ip, port
+
+    def adb_connect(self, fresh: bool = False):
+        """One button: the selected TV, the port it announces (or the one that worked), and then
+        whatever the TV needs — "Allow" on its screen, a pairing code, or debugging switched on.
+        fresh=True drops this TV's adb link first (Reconnect) — only this one, never the server."""
+        if not P.adb_available():
+            self.sync()
+            return
+        ip, port = self._adb_target()
+        if not ip:
+            return
+        self._adb_go("run")
 
         def work():
+            if fresh:
+                P.run([_ADB, "disconnect", _adb_serial(ip, port)], capture_output=True, timeout=8)
             return adb_state(ip, force=True, port=port), adb_mdns(0).get(ip, {})
         self.state.bg(work, lambda r, e: self._adb_after(ip, *(r or ("offline", {}))))
 
     def _adb_after(self, ip, st, ann):
         print(f"adb: {ip} -> {st}, announces {ann}", flush=True)
         if st == "device":
-            self._adb_stop_watch()
-            self._adb_result("device")
+            self._adb_go("ok")
+            self.state.poll_tvm()
+            self.state._set_adb_ui("ok")
+            self._fetch_info(ip)
         elif st == "unauthorized":
-            self._adb_result("unauthorized")
-            self._adb_hint("Посмотрите на экран ТВ: нажмите «Разрешить» и отметьте «Всегда разрешать с этого "
-                           "компьютера». Fling подключится сам, как только вы нажмёте.")
+            self._adb_go("allow")
             self._adb_start_watch("allow", 120)
+            self.state._set_adb_ui("err", "Ждём «Разрешить» на экране ТВ…")
         elif st == "missing":
-            self._adb_result("missing")
+            self.sync()
         elif ann.get("pairing"):
             self._adb_ask_code()
         else:
-            self._adb_result("err", "ТВ пока не пускает по ADB.")
-            self._adb_hint("Включите на ТВ отладку — Fling заметит это сам:\n"
-                           "1. Настройки → Об устройстве → 7 раз нажмите «Сборка».\n"
-                           "2. Настройки → Для разработчиков → «Отладка по сети» (или «Отладка по USB»).\n"
-                           "На Android 11+: «Беспроводная отладка» → «Подключить по коду» — код появится "
-                           "на ТВ, впишите его здесь.")
+            self._adb_go("enable")
             self._adb_start_watch("enable", 300)
+            self.state._set_adb_ui("err", "ТВ пока не пускает по ADB.")
 
     def _adb_ask_code(self):
-        self._set("adb", "need", "", None)
-        if hasattr(self, "adb_badge"):
-            self.adb_badge.set_state("run")                 # not an error: the TV waits for the code
-        self._adb_hint("На экране ТВ открыто сопряжение — впишите 6 цифр с экрана и нажмите «Связать».")
-        self.adb_pairbox.show()
-        self.wcode.setFocus()
         self._adb_stop_watch()
+        self._adb_go("code")
+        self.wcode.setFocus()
 
     def _adb_start_watch(self, mode: str, seconds: int):
         self._adb_mode, self._adb_until = mode, time.monotonic() + seconds
@@ -7658,11 +8199,11 @@ class SetupWindow(QWidget):
     def _adb_tick(self):
         """While waiting for the user at the TV: "allow" — has the TV accepted this computer?
         "enable" — has debugging appeared on the network (then connect, or ask for the code)?"""
-        ip, mode = getattr(self, "_adb_ip", None), self._adb_mode
+        ip, mode = self._adb_ip, self._adb_mode
         if not ip or not mode or time.monotonic() > self._adb_until or not self.isVisible():
             self._adb_stop_watch()
             return
-        if getattr(self, "_adb_busy", False):
+        if self._adb_busy:
             return
         self._adb_busy = True
 
@@ -7686,158 +8227,102 @@ class SetupWindow(QWidget):
                 if p.isdigit():
                     c.setdefault("adb_ports", {})[ip] = int(p); c["adb_port"] = int(p); save_conf(c)
                 _adb_good(ip)
-                self._adb_stop_watch()
-                self._adb_hint("")
-                self._adb_result("device")
+                self._adb_after(ip, "device", {})
             elif kind == "mdns" and val.get("pairing"):
                 self._adb_ask_code()
             elif kind == "mdns" and (val.get("connect") or val.get("adb")):
                 self._adb_stop_watch()
-                self._adb_hint("")
                 self.adb_connect()
         self.state.bg(work, done)
 
     def adb_pair(self):
-        if hasattr(self, "adb_badge"):
-            self.adb_badge.set_state("run")
+        """Android 11+: `adb pair` with the code from "Pair with code", then connect."""
         if not P.adb_available():
-            self._adb_result("missing")
+            self.sync()
             return
+        code = re.sub(r"\D", "", self.wcode.text())
+        if len(code) != 6:
+            return
+        typed = self.wport.text().strip() if self.adb_manual.isVisible() else ""
         if self.adb_manual.isVisible():
-            ip, _, err = self._adb_endpoint()
-            if err:
-                self._adb_result("err", err)
+            ip = self._adb_target()[0]
+            if not ip:
                 return
         else:
-            ip = getattr(self, "_adb_ip", None) or self.state.ip
-        self._use_adb_ip(ip)
-        typed, code = self.wport.text().strip(), re.sub(r"\D", "", self.wcode.text())
-        if len(code) != 6:
-            self._adb_result("err", "Код сопряжения — 6 цифр с экрана ТВ.")
-            return
+            ip = self._adb_ip or self.state.ip
+        self._adb_go("run")
+
         def work():
             port = typed if typed.isdigit() else adb_mdns(0).get(ip, {}).get("pairing")
             if not port:
                 return "no-pairing-port"
             r = P.run([_ADB, "pair", f"{ip}:{port}", code], capture_output=True, text=True, timeout=20)
             return (r.stdout + r.stderr).strip()
+
         def done(out, e):
-            ok = out and "Successfully paired" in out
-            if ok:
-                self.adb_pairbox.hide(); self.wcode.clear()
-                self._adb_hint("")
-                if hasattr(self, "adb_badge"):
-                    self.adb_badge.set_state("run")
+            if out and "Successfully paired" in out:
                 _MDNS["at"] = -99.0                      # the connect port appears right after pairing
                 QTimer.singleShot(1200, self.adb_connect)
             elif out == "no-pairing-port":
-                self._adb_result("err", "Окно с кодом на ТВ уже закрыто. На ТВ: Беспроводная отладка → "
-                                        "«Подключить по коду» — и впишите новый код.")
+                self._adb_go("fail", "Окно с кодом на ТВ уже закрыто. На ТВ: Беспроводная отладка → "
+                                     "«Подключить по коду» — и впишите новый код.")
             else:
-                self._adb_result("err", f"Не вышло: {out or e}")
+                self._adb_go("fail", tr("Не вышло: ") + str(out or e or ""))
         self.state.bg(work, done)
 
-    def _adb_result(self, st, err: str = ""):
-        self.adb = st if st != "err" else "fail"
-        badge = getattr(self, "adb_badge", None)
-        # Keep the card mark in sync; detail lives on the Android badge
-        if st == "device":
-            p = adb_port_for(getattr(self, "_adb_ip", None) or self.state.ip or "")
-            self._set("adb", "ok", "", None)
-            if hasattr(self, "adb_hint"):
-                self._adb_hint("")
-                self.adb_pairbox.hide()
-            if hasattr(self, "wconn"):
-                self.wconn.setText(str(p))
-            if badge:
-                badge.set_state("ok")
-            if hasattr(self, "adb_actions"):
-                self.adb_actions.setVisible(True)
-            self.state.poll_tvm()
-            self.state._set_adb_ui("ok")
-        elif st == "unauthorized":
-            msg = ("Ждём «Разрешить» на экране ТВ…")
-            self._set("adb", "need", "", None)
-            if badge:
-                badge.set_state("err", msg)
-            if hasattr(self, "adb_actions"):
-                self.adb_actions.hide()
-            self.state._set_adb_ui("err", msg)
-        elif st == "missing":
-            self._set("adb", "need", "", None)
-            if badge:
-                badge.set_state("err", _adb_missing_html())
-            if hasattr(self, "adb_actions"):
-                self.adb_actions.hide()
-        else:
-            msg = err or "ТВ пока не пускает по ADB."
-            self._set("adb", "need", "", None)
-            if badge:
-                badge.set_state("err", msg)
-            if hasattr(self, "adb_actions"):
-                self.adb_actions.hide()
-            self.state._set_adb_ui("err", msg)
-
+    # ---- ADB commands
     def _adb_tool(self, action: str):
-        if action == "screenshot":
-            self.state.tv_screenshot()
-            return
-        if action == "apk":
-            pick_apk(self.state)
-            return
-        self.state.adb_action(action)
+        if action == "info":
+            self._fetch_info(self.state.ip, force=True)
+        elif action == "reconnect":
+            self.adb_connect(fresh=True)
+        else:
+            adb_tool(self.state, action, self)
 
-    # ---- state → rows
-    def sync(self):
-        if not self.isVisible():
+    def _fetch_info(self, ip, force: bool = False):
+        """Model, Android version, screen and storage — one adb call, once per TV (or on request)."""
+        if not ip or (ip in self._info and not force) or self._info.get(ip, 0) is None:
             return
+        self._info[ip] = None                            # asking
+
+        def done(r, e):
+            self._info[ip] = r if r and r.get("model") else {}
+            self._tools_sync()
+        self.state.bg(lambda: adb_tv_info(ip), done)
+        self._tools_sync()
+
+    def _tools_sync(self):
         s = self.state
-        if s.device and not self.rows["find"]["mark"].text() == "⏳":
-            n = len(s.devices)
-            self._set("find", "ok", f"Выбран: {s.device['name']} ({s.device['ip']})" + (f" · найдено {n}" if n > 1 else ""),
-                      "Искать снова")
-        elif not s.device:
-            self._set("find", "off", "ТВ ещё не найден.", "Искать")
-        p = s.tv_pairing
-        if s.tv_paired:
-            self._set("remote", "ok", "Связан: кнопки приложений, стрелки, пауза, ввод текста.", "Связать заново", False)
-        elif p == "starting":
-            self._set("remote", "run", "Связываюсь с ТВ…", None, False)
-        elif p in ("pin", "verifying"):
-            self._set("remote", "need", "Введите код, который показал ТВ (A–F и цифры; русская раскладка подойдёт).", None, True)
-        elif p == "failed":
-            self._set("remote", "fail", s.tv_pairing_msg or "Не вышло.", "Попробовать снова", False)
+        ip = s.ip or ""
+        if ip not in self._info:
+            QTimer.singleShot(0, lambda: self._fetch_info(ip))
+        i = self._info.get(ip)
+        name = s.device["name"] if s.device else ""
+        key = (name, ip, None if i is None else tuple(sorted(i.items())))
+        if key == getattr(self, "_tools_key", None):     # sync runs on every state change: cheap
+            return
+        self._tools_key = key
+        self.tools_for.setText(f"· {name}" if name else "")
+        if i is None:
+            rows = [("", tr("Узнаю у ТВ…"))]
+        elif not i:
+            rows = [("", tr("ТВ не ответил на запрос сведений."))]
         else:
-            self._set("remote", "off", "Не связан.", "Связать", False)
-        if self.adb == "missing" and P.adb_available():    # installed meanwhile (Tools window)
-            self.adb = "?"
-        # Prefer live authorize state so the tools appear without re-clicking Android
-        if s.adb_ok() or self.adb == "device":
-            self.adb = "device"
-            self._set("adb", "ok", "", None)
-            if hasattr(self, "adb_badge") and self.adb_badge._state not in ("ok", "run"):
-                self.adb_badge.set_state("ok")
-            if hasattr(self, "adb_actions"):
-                self.adb_actions.setVisible(True)
-        elif self.adb == "?":
-            if not P.adb_available():
-                self._adb_result("missing")
-            else:
-                self._set("adb", "off", "", None)
-                if hasattr(self, "adb_badge"):
-                    self.adb_badge.set_state("off")
-                if hasattr(self, "adb_actions"):
-                    self.adb_actions.hide()
-        else:
-            if hasattr(self, "adb_actions"):
-                self.adb_actions.hide()
-        # Prefill empty fields from the selected TV / saved conf — never overwrite what the user is typing
-        if hasattr(self, "wip") and not self.wip.hasFocus() and not self.wip.text().strip():
-            self.wip.setText(s.ip or str(load_conf().get("adb_ip") or ""))
-        if hasattr(self, "wconn") and not self.wconn.hasFocus() and not self.wconn.text().strip() and s.ip:
-            saved = adb_port_for(s.ip)
-            if saved and saved != 5555:
-                self.wconn.setText(str(saved))
+            rows = [(tr("Модель"), " ".join(x for x in (i.get("maker"), i.get("model")) if x)),
+                    ("Android", f"{i['android']} (API {i['sdk']})" if i.get("sdk") else i.get("android")),
+                    (tr("Экран"), i.get("screen")),
+                    (tr("Хранилище"), tr("свободно {free} из {total}").format(**i) if i.get("free") else None),
+                    (tr("Адрес"), _adb_serial(ip))]
+        rows = [(k, v) for k, v in rows if v]
+        g = self._info_grid
+        while g.count():
+            g.takeAt(0).widget().deleteLater()
+        for r, (k, v) in enumerate(rows):
+            g.addWidget(label(k, 11, T.fg_a(0.5)), r, 0)
+            val = plain(label("", 11, T.fg_a(0.85)))
+            val.setText(v)
+            val.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+            g.addWidget(val, r, 1)
 
 
 # ---------------------------------------------------------------- "How to use" window
