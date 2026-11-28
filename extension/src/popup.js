@@ -90,7 +90,8 @@ function render(s) {
   // this tab
   renderTab();
 
-  // volume
+  // volume: with the TV paired its own volume keys (below), like the panel; else the Cast volume
+  $("volRow").hidden = !!(s.remote && s.remote.paired);
   if (!volDragging) {
     $("volume").value = s.volume ?? 50;
     $("volVal").textContent = s.volume ?? "";
@@ -102,18 +103,25 @@ function render(s) {
   $("remoteSetup").hidden = r.paired || !s.device;
   if (r.paired) {
     $("tvNow").textContent = r.on === false ? t("tvOff") : r.app ? t("nowApp", r.app) : (s.device ? s.device.name : "");
+    // the same app chips as the panel's remote (this TV's favourites); older apps send names only
+    const list = Array.isArray(s.tv_apps) ? s.tv_apps : (s.apps || []).map((name) => ({ name, pkg: "" }));
     const apps = $("apps");
-    if (apps.childElementCount !== (s.apps || []).length) {
+    const sig = JSON.stringify(list);
+    if (apps.dataset.sig !== sig) {
+      apps.dataset.sig = sig;
       apps.textContent = "";
-      for (const name of s.apps || []) {
+      for (const a of list) {
         const b = document.createElement("button");
-        b.textContent = name;
-        b.title = name;
-        b.addEventListener("click", () => act({ action: "launch", app: name }));
+        b.textContent = a.name;
+        b.title = a.name;
+        b.dataset.pkg = a.pkg || "";
+        b.addEventListener("click", () => act({ action: "launch", app: a.name, pkg: a.pkg || "" }));
         apps.appendChild(b);
       }
     }
-    for (const b of apps.children) b.classList.toggle("on", b.textContent === r.app);
+    for (const b of apps.children) {
+      b.classList.toggle("on", r.pkg ? b.dataset.pkg === r.pkg : b.textContent === r.app);
+    }
   }
 
   showError(s.error);

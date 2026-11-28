@@ -7932,10 +7932,14 @@ class _UiCall(QObject):
 
 def bridge_handler(state: "State", panel: "Panel"):
     """Requests from the browser extensions (fling_bridge.py) → State actions. Runs on the Qt thread."""
-    apps = {name.lower(): link for name, link, _ in TV_APPS}
+    def tv_apps():
+        """The app chips of the panel's remote (this TV's favourites, the catalog by default)."""
+        return [{"name": a.get("name") or R.label_for(a.get("pkg") or ""), "pkg": a.get("pkg") or ""}
+                for a in R.fav_apps(state)]
 
     def snapshot():
         st = state.status or {}
+        apps = tv_apps()
         return {
             "ok": True, "app": "fling", "version": VERSION, "os": P.OS_NAME, "lang": LANG,
             "catt": state.catt_ok,
@@ -7946,11 +7950,12 @@ def bridge_handler(state: "State", panel: "Panel"):
             "media": {k: st.get(k) for k in ("state", "title", "subtitle", "image", "elapsed", "duration", "app")},
             "volume": state.volume,
             "remote": {"paired": state.tv_paired, "on": state.tv_on, "app": app_name(state.tv_app),
-                       "pairing": state.tv_pairing, "voice": state.tv_voice},
+                       "pkg": state.tv_app or "", "pairing": state.tv_pairing, "voice": state.tv_voice},
             "youtube_linked": state.lounge.is_linked,
             "yt_live": state.yt_live,              # YouTube via the TV link: previous / next work
             "notify_track": state.conf.get("notify_track", True),
-            "apps": [name for name, _, _ in TV_APPS],
+            "apps": [a["name"] for a in apps],     # names only: for older popups
+            "tv_apps": apps,                       # [{"name", "pkg"}], highlight by remote.pkg
             "error": tr(state.last_error) if state.last_error else None,
         }
 
@@ -8006,11 +8011,14 @@ def bridge_handler(state: "State", panel: "Panel"):
             if name not in KEY:
                 raise ValueError(f"unknown key {name!r}")
             state.tv_key(KEY[name])
-        elif a == "launch":
-            link = apps.get(str(body.get("app") or "").lower())
-            if not link:
+        elif a == "launch":                        # one of the panel's app chips, by package or name
+            pkg, name = str(body.get("pkg") or ""), str(body.get("app") or "").lower()
+            apps = R.fav_apps(state) + R.catalog()
+            app = (next((x for x in apps if pkg and x.get("pkg") == pkg), None)
+                   or next((x for x in apps if name and (x.get("name") or R.label_for(x.get("pkg") or "")).lower() == name), None))
+            if not app:
                 raise ValueError("unknown app")
-            state.tv_launch(link)
+            R.controller(state).launch(app)
         elif a == "text":
             state.tv_text(str(body.get("text") or "")[:500])
         elif a == "wake":
