@@ -721,6 +721,18 @@ final class Ui {
                     c.drawLine(m - half, m + dy, m + half, m + dy, p);
                     break;
                 }
+                case "pin":                         // a push pin: outline (page scrolls) / filled (pinned)
+                case "pin_fill": {
+                    Path a = new Path();
+                    float u = s / 24f;
+                    a.moveTo(8 * u, 3 * u); a.lineTo(16 * u, 3 * u); a.lineTo(16 * u, 5 * u); a.lineTo(15 * u, 5 * u);
+                    a.lineTo(15 * u, 10 * u); a.lineTo(18 * u, 13 * u); a.lineTo(18 * u, 15 * u); a.lineTo(13 * u, 15 * u);
+                    a.lineTo(12 * u, 21.5f * u); a.lineTo(11 * u, 15 * u); a.lineTo(6 * u, 15 * u); a.lineTo(6 * u, 13 * u);
+                    a.lineTo(9 * u, 10 * u); a.lineTo(9 * u, 5 * u); a.lineTo(8 * u, 5 * u); a.close();
+                    if (name.equals("pin_fill")) { p.setStyle(Paint.Style.FILL); c.drawPath(a, p); p.setStyle(Paint.Style.STROKE); }
+                    else c.drawPath(a, p);
+                    break;
+                }
                 case "moon": {                      // sleep timer
                     Path a = new Path();
                     a.addCircle(m, m, s * .32f, Path.Direction.CW);

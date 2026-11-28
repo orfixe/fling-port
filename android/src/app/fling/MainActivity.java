@@ -27,6 +27,7 @@ import android.text.InputType;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
@@ -178,6 +179,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     // views
     private LinearLayout root;
     private ScrollView scroll;
+    /** The page doesn't scroll: the remote stays where it is (the pin by the remote's header). */
+    private boolean pinned;
     private View helpView, gearView;
     private View prevKey, nextKey, seekBack, seekFwd, gap1, gap2, hwHint;
     private Ui.Row sleepRow;
@@ -2226,7 +2229,10 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         }
 
         getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(ui.page));
-        scroll = new ScrollView(this);
+        scroll = new ScrollView(this) {                              // the pin under the remote's header stops it
+            @Override public boolean onInterceptTouchEvent(MotionEvent e) { return !pinned && super.onInterceptTouchEvent(e); }
+            @Override public boolean onTouchEvent(MotionEvent e) { return !pinned && super.onTouchEvent(e); }
+        };
         scroll.setBackgroundColor(ui.page);
         scroll.setFillViewport(true);
         scroll.setClipToPadding(false);
@@ -2580,6 +2586,17 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         tvNow.setPadding(0, ui.dp(4), 0, 0);
         hv.addView(tvNow);
         hdr.addView(hv, Ui.lpW(1));
+        pinned = prefs.getBoolean("pin_remote", false);
+        final FrameLayout pin = (FrameLayout) ui.key(pinned ? "pin_fill" : "pin", null, 40, false, null);
+        pin.setContentDescription(L.t("Закрепить пульт"));
+        pin.setOnClickListener(v -> {
+            pinned = !pinned;
+            prefs.edit().putBoolean("pin_remote", pinned).apply();
+            ((ImageView) pin.getChildAt(0)).setImageDrawable(new Ui.Glyph(pinned ? "pin_fill" : "pin", ui.onTonal, 1.3f));
+            v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
+            toast(pinned ? L.t("Пульт закреплён") : L.t("Пульт откреплён"));
+        });
+        hdr.addView(pin, ui.margins(Ui.lp(ui.dp(40), ui.dp(40)), 0, 0, 8, 0));
         View more = ui.key("more", null, 40, false, v -> showTvInfo());
         more.setContentDescription(L.t("О телевизоре"));
         hdr.addView(more, ui.margins(Ui.lp(ui.dp(40), ui.dp(40)), 0, 0, 8, 0));
