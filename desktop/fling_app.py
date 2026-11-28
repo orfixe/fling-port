@@ -4747,7 +4747,11 @@ class LiveWindow(QWidget):
         self._hint()
 
     def _hint(self):
-        self.hint.setText(self.status_text or self.mode_text)
+        # one line under the keys: elide a long hint with … (full text in the tooltip), not cut mid-word
+        full = self.status_text or self.mode_text
+        w = self.hint.width()
+        self.hint.setText(self.hint.fontMetrics().elidedText(full, Qt.TextElideMode.ElideRight, w) if w > 40 else full)
+        self.hint.setToolTip(full if self.hint.text() != full else "")
 
     def _set_input(self, name, value):
         self._input_labels()                      # undo the button's own toggle until saved
@@ -5136,6 +5140,7 @@ class LiveWindow(QWidget):
     def resizeEvent(self, e):
         super().resizeEvent(e)
         QTimer.singleShot(0, self._place)
+        QTimer.singleShot(0, self._hint)          # re-elide the hint for the new width
 
     def moveEvent(self, e):
         super().moveEvent(e)
