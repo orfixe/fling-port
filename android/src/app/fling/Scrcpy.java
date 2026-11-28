@@ -87,6 +87,11 @@ final class Scrcpy {
         InputStream video();
         void key(int action, int androidKeycode, int repeat, int metaState) throws IOException;
         void text(String s) throws IOException;
+        /** A shell command on the TV over this session's ADB link (small outputs). */
+        String run(String command, long timeoutMs) throws IOException;
+        /** Another ADB service on the same link (e.g. "localabstract:name"). */
+        AdbLink.Stream open(String service, long timeoutMs) throws IOException;
+        void push(byte[] file, String remotePath) throws IOException;
         void touch(int action, long pointerId, int x, int y, int screenW, int screenH, float pressure,
                    int actionButton, int buttons) throws IOException;
         /** Asks the encoder for a new key frame (after a decoder error). */
@@ -252,6 +257,18 @@ final class Scrcpy {
         }
 
         @Override public void text(String s) throws IOException { if (!s.isEmpty()) send(ScrcpyProto.text(s)); }
+
+        @Override public String run(String command, long timeoutMs) throws IOException { return link().shell(command, timeoutMs); }
+
+        @Override public AdbLink.Stream open(String service, long timeoutMs) throws IOException { return link().open(service, timeoutMs); }
+
+        @Override public void push(byte[] file, String remotePath) throws IOException { link().push(file, remotePath, 0100644); }
+
+        private AdbLink link() throws IOException {
+            AdbLink l = link;
+            if (l == null || closed) throw new IOException(L.t("Нет соединения с ТВ"));
+            return l;
+        }
 
         @Override public void touch(int action, long pointerId, int x, int y, int w, int h, float pressure,
                                     int actionButton, int buttons) throws IOException {

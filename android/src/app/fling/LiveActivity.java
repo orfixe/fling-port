@@ -280,6 +280,8 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
 
     private void started(Scrcpy.Session s, boolean ts) {
         session = s;
+        tvKb = new TvKeyboard(this, s);                            // Fling's keyboard on the TV, once the phone types
+        tvKb.fallback = t -> h.post(() -> { sent = ""; fieldChangedDirect(t); });
         tailscale = ts;
         retries = 0;
         lastError = null;
@@ -320,6 +322,9 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         Scrcpy.Session s = session;
         dec = null;
         session = null;
+        TvKeyboard k = tvKb;
+        tvKb = null;
+        if (k != null) k.close();                                  // the TV's own keyboard again
         if (s != null) closeQuietly(s);   // unblocks the decoder's read
         if (d != null) d.stop();
         releaseKey();
@@ -638,6 +643,13 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
 
     private String sent = "";
     private boolean muteWatcher;
+    private volatile TvKeyboard tvKb;
+
+    /** Enter: the field's own action through Fling's keyboard, else the Enter key. */
+    private void enterKey() {
+        TvKeyboard k = tvKb;
+        if (k != null && k.ready()) k.enter(); else press(KeyEvent.KEYCODE_ENTER);
+    }
     /** Text goes through the Android TV Remote protocol when the phone is paired with this TV:
      *  scrcpy's text injection maps characters to key events and drops what the TV's key map
      *  lacks (Cyrillic, emoji). Created on first use, closed in onDestroy. */
@@ -656,6 +668,7 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
 
     private void showKeyboard() {
         clearField();
+        if (tvKb != null) tvKb.activate();
         kb.requestFocus();
         InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
         if (imm != null) imm.showSoftInput(kb, 0);
@@ -681,6 +694,17 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
      *  what the IME changed since last time, as TV keys: Del for each removed character, then the
      *  new text. Works with composing keyboards (Gboard rewrites the word as you type). */
     private void fieldChanged(String now) {
+        TvKeyboard k = tvKb;
+        if (k != null && k.usable()) {
+            k.set(now);                                            // Fling's keyboard: the whole field, any language
+            sent = now;
+            return;
+        }
+        fieldChangedDirect(now);
+    }
+
+    /** Without Fling's keyboard on the TV: the paired remote, else scrcpy's keys. */
+    private void fieldChangedDirect(String now) {
         Atv remote = pairedRemote();
         if (remote != null) {   // sets the TV's focused field to exactly this text
             remote.textLive(host, now);
@@ -724,7 +748,7 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
             @Override public void afterTextChanged(Editable s) { if (!muteWatcher) fieldChanged(s.toString()); }
         });
         kb.setOnEditorActionListener((v, id, ev) -> {
-            press(KeyEvent.KEYCODE_ENTER);
+            enterKey();
             clearField();
             hideKeyboard();
             return true;
@@ -732,7 +756,7 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         kb.setOnKeyListener((v, code, ev) -> {
             if (ev.getAction() != KeyEvent.ACTION_DOWN) return false;
             if (code == KeyEvent.KEYCODE_DEL && kb.length() == 0) { press(KeyEvent.KEYCODE_DEL); return true; }
-            if (code == KeyEvent.KEYCODE_ENTER) { press(KeyEvent.KEYCODE_ENTER); clearField(); return true; }
+            if (code == KeyEvent.KEYCODE_ENTER) { enterKey(); clearField(); return true; }
             return false;
         });
         root.addView(kb, new FrameLayout.LayoutParams(1, 1, Gravity.TOP | Gravity.START));
