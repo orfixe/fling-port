@@ -452,6 +452,9 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     private long adbNext;
 
+    /** "topResumedActivity=ActivityRecord{… u0 com.netflix.ninja/.MainActivity …}" → the package. */
+    private static final Pattern TOP_APP = Pattern.compile("u0 ([A-Za-z][\\w.]*)/");
+
     private void pollAdb() {
         final String h = host;
         long now = SystemClock.elapsedRealtime();
@@ -463,8 +466,14 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         adbNext = now + 3000;
         bg(() -> {
             Cast.Status r = null;
+            String top = null;
             try {
                 r = adb.nowPlaying(h);
+                {   // the app in front, as the TV's activity manager says: the remote's IME report can be stale
+                    java.util.regex.Matcher tm = TOP_APP.matcher(adb.shell(h,
+                            "dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'"));
+                    if (tm.find()) top = tm.group(1);
+                }
                 {
                     java.util.regex.Matcher vm = java.util.regex.Pattern.compile("volume is (\\d+) in range \\[0\\.\\.(\\d+)\\]")
                             .matcher(adb.shell(h, "cmd media_session volume --stream 3 --get"));
@@ -483,10 +492,15 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 r.subtitle = r.subtitle != null ? (app != null ? r.subtitle + " · " + app : r.subtitle) : app;
             }
             final Cast.Status res = r;
+            final String front = top;
             main.post(() -> {
                 adbBusy = false;
                 if (!h.equals(host)) return;
                 if (res != null || !"ok".equals(Adb.lastState)) adbSt = res;
+                if (front != null && !front.equals(tvApp)) {
+                    tvApp = front;
+                    TvRemoteService.now(this, tvApp, tvOn);
+                }
                 if ("ok".equals(Adb.lastState)) fetchTileIcons(apps());   // ADB is up: the tiles' icons, once
                 sync();
             });
@@ -1138,7 +1152,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 } catch (Exception ignored) {}
                 final boolean ok = opened;
                 main.post(() -> {
-                    if (ok) return;
+                    if (ok) { adbNext = 0; main.postDelayed(this::pollAdb, 1500); return; }   // the tile lights up when it's in front
                     if (paired() && ownLink) atv.launch(h, link);          // ADB couldn't: the remote may still
                     else if ("ok".equals(Adb.lastState)) showError(L.f("%s не установлено на ТВ.", name));
                     else showError(L.f("%s открывается через ADB — включите на ТВ «Для разработчиков» → «Отладка по сети».", name));
