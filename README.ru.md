@@ -99,7 +99,7 @@
     <td align="center"><img src="docs/screenshots/extension-popup-en.png" alt="Окошко расширения для браузера"><br><sub>Расширение для браузера</sub></td>
   </tr>
   <tr>
-    <td align="center" colspan="2"><img src="docs/screenshots/remote-access-ru.png" width="560" alt="Настройки: удалённый доступ через Tailscale"><br><sub>Удалённый доступ через Tailscale: что работает вне дома</sub></td>
+    <td align="center" colspan="2"><img src="docs/screenshots/settings-remote-ru.png" width="560" alt="Настройки: Пульт"><br><sub>Настройки → Пульт: телевизор за приставкой, ключи и разрешения (в следующей версии)</sub></td>
     <td align="center"><img src="docs/screenshots/android-en.png" alt="Fling для Android"><br><sub>Android</sub></td>
   </tr>
 </table>

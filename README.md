@@ -100,7 +100,7 @@ The computer / phone and the TV must be on the same network (or on one tailnet â
     <td align="center"><img src="docs/screenshots/extension-popup-en.png" alt="The browser extension popup"><br><sub>The browser extension</sub></td>
   </tr>
   <tr>
-    <td align="center" colspan="2"><img src="docs/screenshots/remote-access-en.png" width="560" alt="Settings: remote access over Tailscale"><br><sub>Remote access over Tailscale: what works away from home</sub></td>
+    <td align="center" colspan="2"><img src="docs/screenshots/settings-remote-en.png" width="560" alt="Settings: Remote"><br><sub>Settings â†’ Remote: the TV behind a box, keys and permissions (next version)</sub></td>
     <td align="center"><img src="docs/screenshots/android-en.png" alt="Fling for Android"><br><sub>Android</sub></td>
   </tr>
 </table>
