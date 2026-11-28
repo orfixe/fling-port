@@ -1017,8 +1017,25 @@ final class Ui {
         TextView t = text(title, 16, fg, false);
         t.setPadding(dp(14), 0, dp(10), 0);
         r.addView(t, lpW(1));
-        r.addView(control, lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        return r;
+        // a narrow phone or large text (the Settings column: screen − 28 dp page − 12 card − 24 row − 22 icon):
+        // the control goes under the name at full width instead of squeezing the name letter by letter
+        int sw = Math.min(ctx.getResources().getConfiguration().screenWidthDp, 480);
+        int room = dp(sw - 28 - 12 - 24 - 22);
+        int any = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
+        t.measure(any, any);
+        control.measure(any, any);
+        if (t.getMeasuredWidth() + control.getMeasuredWidth() <= room) {
+            r.addView(control, lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            return r;
+        }
+        r.setPadding(dp(12), dp(10), dp(12), dp(6));
+        if (control instanceof LinearLayout)                     // a segmented control: equal segments across
+            for (int i = 0; i < ((LinearLayout) control).getChildCount(); i++)
+                ((LinearLayout) control).getChildAt(i).setLayoutParams(lpW(1));
+        LinearLayout box = col();
+        box.addView(r);
+        box.addView(control, margins(lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT), 12, 0, 12, 10));
+        return box;
     }
 
     /** The segmented control sized to its words (for the end of a row). */
