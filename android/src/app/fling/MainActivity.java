@@ -513,6 +513,9 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     /** "topResumedActivity=ActivityRecord{… u0 com.netflix.ninja/.MainActivity …}" → the package. */
     private static final Pattern TOP_APP = Pattern.compile("u0 ([A-Za-z][\\w.]*)/");
 
+    /** TVs whose Wireless debugging was looked at in this run (turned on once if it was off). */
+    private final java.util.Set<String> wifiDebugChecked = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
     private void pollAdb() {
         final String h = host;
         long now = SystemClock.elapsedRealtime();
@@ -528,6 +531,12 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             try {
                 r = adb.nowPlaying(h);
                 TvKeyboard.restoreIfLeft(this, adb, h, 5555);   // Fling's TV keyboard left on the TV: undo (rarely anything to do)
+                if (wifiDebugChecked.add(h)) {                   // a second way in: Wireless debugging takes this key
+                    try {                                         // without a code, and survives a closed 5555 after a reboot
+                        if (adb.shell(h, "settings get global adb_wifi_enabled").trim().equals("0"))
+                            adb.shell(h, "settings put global adb_wifi_enabled 1");
+                    } catch (Exception ignored) {}
+                }
                 {   // the app in front, as the TV's activity manager says: the remote's IME report can be stale
                     java.util.regex.Matcher tm = TOP_APP.matcher(adb.shell(h,
                             "dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'"));
@@ -709,6 +718,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             String tv = behind();                                   // a box on a Samsung: the TV's own volume
             if (tv != null) { sam.key(tv, code); behindNext = 0; main.postDelayed(this::pollBehind, 450); return; }
         }
+        if (fast.tap(h, code)) return;                              // the open debugging channel: fastest
         if (atv.paired(h) || !"ok".equals(Adb.lastState)) { atv.key(h, code); return; }
         bg(() -> {
             try { adb.shell(h, "input keyevent " + code); }
@@ -3511,7 +3521,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             padBox.setVisibility(padMode == 1 ? View.VISIBLE : View.GONE);
             mouseBox.setVisibility(padMode == 2 ? View.VISIBLE : View.GONE);
             mouseBox.show(padMode == 2 && resumed, host, adbOk());
-            fast.show(padMode == 0 && resumed && adbOk() && prefs.getBoolean("fast_keys", true)
+            fast.show(padMode != 2 && resumed && adbOk() && prefs.getBoolean("fast_keys", true)
                     && host != null && links.of(host) == null && !ir.handles(host), host);
             micIcon.setImageDrawable(new Ui.Glyph(voice ? "mic_fill" : "mic", voice ? ui.red : ui.onTonal, 1.3f));
             micKey.setBackground(ui.rippleOval(voice ? Ui.alpha(ui.red, 0.15f) : ui.tonal));

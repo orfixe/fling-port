@@ -268,7 +268,7 @@ public class SettingsActivity extends Activity {
         }
         c.addView(toggle(L.t("Чёткий LIVE"), L.t("1280 точек вместо 800: чётче, но менее плавно."), "live_sharp", false));
         c.addView(ui.separator());
-        c.addView(toggle(L.t("Быстрые кнопки"), L.t("Через отладку: стрелки и OK без задержки."), "fast_keys", true));
+        c.addView(toggle(L.t("Быстрые кнопки"), L.t("Через отладку: кнопки без задержки."), "fast_keys", true));
         c.addView(ui.separator());
         c.addView(toggle(L.t("Вибрация"), L.t("Отклик кнопок геймпада."), "haptics", true));
         c.addView(ui.separator());

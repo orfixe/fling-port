@@ -48,6 +48,14 @@ final class FastKeys {
 
     boolean ready() { return cs.ready(); }
 
+    /** One press (down, up) over the channel; false when it isn't up for this TV. */
+    boolean tap(String host, int code) {
+        if (!cs.ready() || host == null || !host.equals(cs.host())) return false;
+        cs.send(ScrcpyProto.key(ScrcpyProto.KEY_DOWN, code, 0, 0));
+        cs.send(ScrcpyProto.key(ScrcpyProto.KEY_UP, code, 0, 0));
+        return true;
+    }
+
     /** The key: down and up over the channel when it is up; IR TVs as before; else the click. */
     View hold(View key, int code, Supplier<String> host) {
         key.setOnTouchListener((v, e) -> {
