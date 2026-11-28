@@ -3,7 +3,7 @@
     "message": "Fling — на телевизор"
   },
   "extDesc": {
-    "message": "Отправляет вкладку на Chromecast / Google TV и управляет телевизором. Работает вместе с приложением Fling (Windows, Linux)."
+    "message": "Отправляет вкладку на Chromecast / Google TV и управляет телевизором. Работает вместе с приложением Fling (Windows, macOS, Linux)."
   },
   "cmdCastTab": {
     "message": "Отправить эту вкладку на ТВ"
@@ -51,7 +51,7 @@
     "message": "Отправить эту вкладку"
   },
   "castTabInstead": {
-    "message": "Отправить эту вкладку вместо текущей"
+    "message": "Отправить эту вкладку вместо текущего видео"
   },
   "casting": {
     "message": "Отправляю…"

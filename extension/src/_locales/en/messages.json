@@ -3,7 +3,7 @@
     "message": "Fling — cast to TV"
   },
   "extDesc": {
-    "message": "Cast this tab to a Chromecast / Google TV and control the TV. Works with the Fling app (Windows, Linux)."
+    "message": "Cast this tab to a Chromecast / Google TV and control the TV. Works with the Fling app (Windows, macOS, Linux)."
   },
   "cmdCastTab": {
     "message": "Cast this tab to the TV"
