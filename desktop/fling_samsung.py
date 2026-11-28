@@ -645,8 +645,20 @@ class SamsungRemote(QObject):
         self._set("off")
 
     def _fallback_or_error(self):
-        if not self._tried_plain and self.tv:
-            self.connect_to(self.tv, plain=True)       # a 2016 set without the TLS port
+        tv = self.tv
+        # A TV with the TLS port (or one that already gave Fling a token) must stay on TLS: the
+        # plain port 8001 carries no token, so falling back there on a slow answer (a video
+        # playing) put a new "Allow?" on the TV every time. Retry TLS once instead.
+        tls_tv = bool(tv and (tv.get("tls") or self.tokens.get(tv.get("mac") or tv.get("ip") or "")))
+        if tv and tls_tv:
+            if not getattr(self, "_tls_retry", False):
+                self._tls_retry = True
+                self.connect_to(tv)
+                return
+            self._tls_retry = False
+            self._set("error")
+        elif not self._tried_plain and tv:
+            self.connect_to(tv, plain=True)            # a 2016 set without the TLS port
         else:
             self._set("error")
 
@@ -687,6 +699,7 @@ class SamsungRemote(QObject):
             if tok and self.tv:
                 self.tokens[self.tv.get("mac") or self.tv["ip"]] = str(tok)
                 self._save_tokens()
+            self._tls_retry = False
             self._set("ready")
             self.request_apps()
         elif ev == "ms.channel.unauthorized":
