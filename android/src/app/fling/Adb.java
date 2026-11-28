@@ -230,6 +230,7 @@ final class Adb {
                     // Public key → TV "Allow debugging?" dialog. Only once per quiet window.
                     send(o, AUTH, 3, 0, androidPubKey());
                     sentKey = true;
+                    lastState = "asking";                    // the TV now shows "Allow debugging?"
                     s.setSoTimeout(askNow ? 90000 : 30000);
                     askNow = false;
                 } else {

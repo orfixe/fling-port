@@ -116,7 +116,7 @@ final class Scrcpy {
     /** Why ADB/LIVE failed, for the user. */
     static String message(Exception e) {
         if (e instanceof SecurityException) return L.t("Файл scrcpy-server не совпал с контрольной суммой, поэтому он не запущен.");
-        if ("unauthorized".equals(Adb.lastState)) return L.t("Подтвердите на ТВ «Разрешить отладку» и нажмите LIVE ещё раз.");
+        if ("unauthorized".equals(Adb.lastState) || "asking".equals(Adb.lastState)) return L.t("Подтвердите на ТВ «Разрешить отладку» и нажмите LIVE ещё раз.");
         if ("closed".equals(Adb.lastState)) return L.t("LIVE работает через ADB — включите на ТВ «Для разработчиков» → «Отладка по сети».");
         String m = e.getMessage();
         return m == null ? e.getClass().getSimpleName() : m;

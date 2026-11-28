@@ -178,6 +178,15 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private TextView xPhone, xLink, xSpeed, xAudio, xRestart;     // the extra row under the keys
     /** The TV's own volume over ADB ("volume is 8 in range [0..15]"), -1 while unknown. */
     private volatile int tvVol = -1, tvVolMax = -1;
+    /** A narrow screen in dp: a small phone or a big display size in the system settings. */
+    private boolean narrow() { return getResources().getConfiguration().screenWidthDp < 360; }
+
+    /** The remote's keys: full size when the d-pad row (about 314 dp) fits, smaller when not. */
+    private float padScale() {
+        int w = getResources().getConfiguration().screenWidthDp;
+        return w <= 0 ? 1f : Math.max(0.7f, Math.min(1f, (w - 76) / 314f));
+    }
+
     private boolean adbOk() { return "ok".equals(Adb.lastState); }
     private YtLounge yt;
     /** YouTube on the TV is what plays (not Fling's own cast of something else). */
@@ -422,7 +431,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private void openLive() {
         if (host == null) { showError(L.t("Устройство не выбрано")); return; }
         if (!"ok".equals(Adb.lastState)) {
-            showError("unauthorized".equals(Adb.lastState)
+            showError("unauthorized".equals(Adb.lastState) || "asking".equals(Adb.lastState)
                     ? L.t("Подтвердите на ТВ «Разрешить отладку» и нажмите LIVE ещё раз.")
                     : L.t("LIVE работает через ADB — включите на ТВ «Для разработчиков» → «Отладка по сети»."));
             adbNext = 0; pollAdb();                                    // maybe it's on by now
@@ -970,7 +979,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         boolean icons = false;
         for (String[] a : list) if (TvIcons.icon(this, a[2]) != null) { icons = true; break; }
         final int tileH = ui.dp(44);                              // one height for every tile, "+" too
-        final int cols = icons ? 3 : 4;                           // with icons: wider tiles, icon + name in a line
+        final int cols = (icons ? 3 : 4) - (narrow() ? 1 : 0);   // a big display size: one column less                           // with icons: wider tiles, icon + name in a line
         int n = list.size() + (list.size() < MAX_APPS ? 1 : 0);   // + the "+" tile
         LinearLayout r = null;
         for (int i = 0; i < n; i++) {
@@ -1833,6 +1842,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         ht.addView(title);
         subtitleHeader = ui.text(L.t("Пульт и трансляция на телевизор"), 13, ui.fgA(0.5f), false);
         subtitleHeader.setPadding(0, ui.dp(3), 0, 0);
+        if (narrow()) subtitleHeader.setVisibility(View.GONE);     // no room beside the buttons
         ht.addView(subtitleHeader);
         pathChip = ui.text("", 14, ui.fgA(0.8f), true);                 // ● TV name: green / red / grey
         pathChip.setSingleLine(true);
@@ -2147,25 +2157,26 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         }), Ui.lp(ui.dp(220), -2));
         ctlBox.addView(segRow, ui.margins(Ui.lp(-1, -2), 0, 4, 0, 8));
 
-        // d-pad
+        // d-pad: the full size from about 390 dp wide; narrower (a big display size) scales down
+        final float kf = padScale();
         LinearLayout dp = ui.col();
         dp.setGravity(Gravity.CENTER_HORIZONTAL);
         dp.setPadding(0, ui.dp(6), 0, ui.dp(6));
-        dp.addView(ui.key("up", null, 52, false, v -> tvKey(Atv.UP)));
+        dp.addView(ui.key("up", null, 52 * kf, false, v -> tvKey(Atv.UP)));
         LinearLayout mid = ui.row();
         mid.setGravity(Gravity.CENTER);
         mid.setPadding(0, ui.dp(8), 0, ui.dp(8));
-        mid.addView(ui.key("back", null, 46, false, v -> tvKey(Atv.BACK)));
-        mid.addView(new View(this), Ui.lp(ui.dp(14), 1));
-        mid.addView(ui.key("left", null, 52, false, v -> tvKey(Atv.LEFT)));
-        mid.addView(new View(this), Ui.lp(ui.dp(10), 1));
-        mid.addView(ui.key(null, "OK", 70, true, v -> tvKey(Atv.OK)));
-        mid.addView(new View(this), Ui.lp(ui.dp(10), 1));
-        mid.addView(ui.key("right", null, 52, false, v -> tvKey(Atv.RIGHT)));
-        mid.addView(new View(this), Ui.lp(ui.dp(14), 1));
-        mid.addView(ui.key("home", null, 46, false, v -> tvKey(Atv.HOME)));
+        mid.addView(ui.key("back", null, 46 * kf, false, v -> tvKey(Atv.BACK)));
+        mid.addView(new View(this), Ui.lp(ui.dp(14 * kf), 1));
+        mid.addView(ui.key("left", null, 52 * kf, false, v -> tvKey(Atv.LEFT)));
+        mid.addView(new View(this), Ui.lp(ui.dp(10 * kf), 1));
+        mid.addView(ui.key(null, "OK", 70 * kf, true, v -> tvKey(Atv.OK)));
+        mid.addView(new View(this), Ui.lp(ui.dp(10 * kf), 1));
+        mid.addView(ui.key("right", null, 52 * kf, false, v -> tvKey(Atv.RIGHT)));
+        mid.addView(new View(this), Ui.lp(ui.dp(14 * kf), 1));
+        mid.addView(ui.key("home", null, 46 * kf, false, v -> tvKey(Atv.HOME)));
         dp.addView(mid);
-        dp.addView(ui.key("down", null, 52, false, v -> tvKey(Atv.DOWN)));
+        dp.addView(ui.key("down", null, 52 * kf, false, v -> tvKey(Atv.DOWN)));
         dpadBox = dp;
         ctlBox.addView(dp);
         padBox = ui.new Touchpad(code -> tvKey(code));
@@ -2179,9 +2190,9 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         int[] codes = {Atv.VOL_DOWN, Atv.MUTE, Atv.VOL_UP};
         for (int i = 0; i < 3; i++) {
             final int code = codes[i];
-            View k = ui.key(vol[i][0], null, 56, false, v -> { v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP); tvKey(code); });
+            View k = ui.key(vol[i][0], null, 56 * kf, false, v -> { v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP); tvKey(code); });
             k.setContentDescription(L.t(vol[i][1]));
-            LinearLayout.LayoutParams kp = Ui.lp(ui.dp(56), ui.dp(56));
+            LinearLayout.LayoutParams kp = Ui.lp(ui.dp(56 * kf), ui.dp(56 * kf));
             kp.setMargins(ui.dp(i == 0 ? 0 : 14), 0, ui.dp(i == 2 ? 0 : 14), 0);
             vk.addView(k, kp);
         }
@@ -2307,14 +2318,11 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private boolean welcomeShowing;
     /** The person chose the TV in the list (First steps waits for this, not for auto-discovery). */
     private boolean tvPicked;
-    private int adbAsks;
-    /** First steps, Wireless debugging: the last pairing result (null: none yet / it worked). */
+    /** First steps, debugging: the last pairing-code result (null: none yet / it worked). */
     private String adbPairMsg;
     private Runnable setupTick;
 
-    /** "First steps": on the first start, and again from Settings. One step at a time, each
-     *  moving on by itself once it is done: the TV → network debugging (then the 3 KB helper
-     *  installs itself) → pairing → YouTube by code (optional) → done. */
+    /** "First steps": on the first start, and again from Settings. */
     private void maybeSetup() {
         if (prefs.getBoolean("setup_shown", false) || setupDlg != null || welcomeShowing) return;
         main.postDelayed(() -> {                                      // re-checked when it fires: the welcome may be up
@@ -2330,75 +2338,288 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         return false;
     }
 
+    /** The TV's menus on the way to debugging (res/raw/tv_adb_howto.webp), animated on Android 9+. */
+    private android.graphics.drawable.Drawable howtoAnim() {
+        try {
+            if (Build.VERSION.SDK_INT >= 28) {
+                android.graphics.drawable.Drawable dr = android.graphics.ImageDecoder.decodeDrawable(
+                        android.graphics.ImageDecoder.createSource(getResources(), R.raw.tv_adb_howto));
+                if (dr instanceof android.graphics.drawable.AnimatedImageDrawable)
+                    ((android.graphics.drawable.AnimatedImageDrawable) dr).start();
+                return dr;
+            }
+            try (InputStream in = getResources().openRawResource(R.raw.tv_adb_howto)) {
+                Bitmap b = BitmapFactory.decodeStream(in);                   // older: the first picture
+                return b == null ? null : new android.graphics.drawable.BitmapDrawable(getResources(), b);
+            }
+        } catch (Exception e) { return null; }
+    }
+
+    /** First steps, done: the chosen TV as a card like in the TV list, with what works marked ✓. */
+    private View setupTvCard() {
+        Discovery.Device dev = null;
+        for (Discovery.Device x : devices) if (x.host.equals(host)) { dev = x; break; }
+        String name = dev != null ? dev.name : devName != null ? devName : host;
+        String model = dev == null || dev.model == null || "manual".equals(dev.model) || "adb".equals(dev.model) ? null : dev.model;
+        LinearLayout c = ui.card();
+        c.setBackground(ui.round(ui.accA(0.14f), 14));
+        LinearLayout r = ui.row();
+        r.setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(12));
+        r.addView(ui.icon("tv_play", ui.accent, 24), Ui.lp(ui.dp(26), ui.dp(26)));
+        LinearLayout t = ui.col();
+        t.setPadding(ui.dp(12), 0, ui.dp(8), 0);
+        TextView n = ui.text(name, 16, ui.fg, true);
+        n.setSingleLine(true);
+        n.setEllipsize(TextUtils.TruncateAt.END);
+        t.addView(n);
+        TextView sub = ui.text(model != null && !model.equals(name) ? model + " · " + host : host, 12, ui.fgA(0.55f), false);
+        sub.setSingleLine(true);
+        sub.setEllipsize(TextUtils.TruncateAt.END);
+        sub.setPadding(0, ui.dp(2), 0, 0);
+        t.addView(sub);
+        List<String> tags = new ArrayList<>();
+        if (isSamsung()) tags.add("Samsung Remote");
+        else {
+            if (model != null) tags.add("Cast");
+            tags.add(paired() ? "Android TV Remote ✓" : "Android TV Remote");
+            tags.add(adbOk() ? "ADB ✓" : "ADB");
+        }
+        TextView tg = ui.text(String.join("  ·  ", tags), 12, ui.accent, false);
+        tg.setPadding(0, ui.dp(4), 0, 0);
+        t.addView(tg);
+        r.addView(t, Ui.lpW(1));
+        TextView mark = ui.text("✓", 18, ui.accent, true);
+        mark.setPadding(ui.dp(6), 0, 0, 0);
+        r.addView(mark);
+        c.addView(r);
+        return c;
+    }
+
+    /** The remote step's picture: a TV with a 6-character code on its screen. */
+    private static final class CodeTv extends android.graphics.drawable.Drawable {
+        private final Ui ui;
+        private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        CodeTv(Ui ui) { this.ui = ui; }
+        @Override public void draw(android.graphics.Canvas c) {
+            android.graphics.Rect b = getBounds();
+            float w = b.width(), h = b.height(), sw = ui.dp(3);
+            android.graphics.RectF scr = new android.graphics.RectF(b.left + sw, b.top + sw, b.right - sw, b.top + h * 0.82f);
+            float r = ui.dp(14);
+            p.setStyle(android.graphics.Paint.Style.FILL);
+            p.setColor(ui.accA(0.10f));
+            c.drawRoundRect(scr, r, r, p);
+            p.setStyle(android.graphics.Paint.Style.STROKE);
+            p.setStrokeWidth(sw);
+            p.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+            p.setColor(ui.accent);
+            c.drawRoundRect(scr, r, r, p);
+            float cx = b.exactCenterX(), sy = scr.bottom + h * 0.1f;             // the stand
+            c.drawLine(cx - w * 0.16f, sy, cx + w * 0.16f, sy, p);
+            p.setStyle(android.graphics.Paint.Style.FILL);
+            p.setTypeface(android.graphics.Typeface.create(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD));
+            p.setTextAlign(android.graphics.Paint.Align.CENTER);
+            p.setTextSize(scr.height() * 0.30f);
+            p.setLetterSpacing(0.12f);
+            p.setColor(ui.fg);
+            android.graphics.Paint.FontMetrics fm = p.getFontMetrics();
+            c.drawText("A1B2C3", scr.centerX(), scr.centerY() - (fm.ascent + fm.descent) / 2, p);
+        }
+        @Override public void setAlpha(int a) {}
+        @Override public void setColorFilter(android.graphics.ColorFilter f) {}
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+    }
+
+    /** "First steps", full screen: the TV → the remote (a code on the TV) → debugging (the TV's
+     *  menus shown as a short animation; then the 3 KB helper installs itself) → done. Each step
+     *  moves on by itself once done; while waiting, a spinner and one line say for what. */
     private void showSetup() {
-        final int TV = 0, ADB = 1, HELPER = 2, PAIR = 3, YT = 4, DONE = 5;
+        final int TV = 0, PAIR = 1, ADB = 2, DONE = 3;
         final int[] step = {TV};
         final int[] shown = {-1};                                   // the step the field was last set up for
-        adbAsks = 0;
+        final long[] askedAt = {0};                                 // "Check" pressed (elapsedRealtime), 0: not waiting
+        final long[] helperAt = {0};                                // debugging works: the helper was asked for then
         adbPairMsg = null;
         AdbPair.start(this);                                        // the TV's pairing window, seen over mDNS
-        final boolean[] skipped = new boolean[6];
-        final android.app.Dialog d = new android.app.Dialog(this);
+        final android.app.Dialog d = new android.app.Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
         d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+
         LinearLayout box = ui.col();
-        android.graphics.drawable.GradientDrawable bg = ui.round(ui.card, 28);
-        if (ui.card == ui.page) bg.setStroke(Math.max(1, ui.dp(1)), ui.fgA(0.16f));
-        box.setBackground(bg);
-        box.setPadding(ui.dp(24), ui.dp(22), ui.dp(24), ui.dp(16));
-        TextView progress = ui.label("");
-        box.addView(progress);
-        TextView title = ui.text("", 20, ui.fg, true);
-        box.addView(title, ui.margins(Ui.lp(-1, -2), 0, 8, 0, 0));
-        TextView body = ui.text("", 15, ui.fgA(0.75f), false);
+        box.setPadding(ui.dp(24), ui.dp(12), ui.dp(24), ui.dp(20));
+        LinearLayout top = ui.row();                                // the steps as dots; close on the right
+        LinearLayout dots = ui.row();
+        View[] dot = new View[3];
+        for (int i = 0; i < 3; i++) {
+            dot[i] = new View(this);
+            dots.addView(dot[i], ui.margins(Ui.lp(ui.dp(8), ui.dp(8)), 0, 0, 8, 0));
+        }
+        top.addView(dots, Ui.lpW(1));
+        TextView close = ui.text("✕", 20, ui.fgA(0.5f), false);
+        close.setPadding(ui.dp(14), ui.dp(10), ui.dp(4), ui.dp(10));
+        close.setContentDescription(L.t("Закрыть"));
+        close.setBackground(ui.rippleOval(0x00000000));
+        close.setDefaultFocusHighlightEnabled(false);
+        close.setOnClickListener(v -> d.dismiss());
+        top.addView(close);
+        box.addView(top);
+        box.addView(new View(this), new LinearLayout.LayoutParams(-1, 0, 1f));   // the step in the middle
+
+        FrameLayout art = new FrameLayout(this);                    // a picture of the step
+        ImageView artIcon = new ImageView(this);
+        artIcon.setPadding(ui.dp(28), ui.dp(28), ui.dp(28), ui.dp(28));
+        artIcon.setBackground(ui.oval(ui.accA(0.12f)));
+        art.addView(artIcon, new FrameLayout.LayoutParams(ui.dp(128), ui.dp(128), Gravity.CENTER));
+        ImageView howto = new ImageView(this);
+        howto.setAdjustViewBounds(true);
+        howto.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        howto.setBackground(ui.round(0xFF202430, 18));
+        howto.setClipToOutline(true);
+        art.addView(howto, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER));
+        ImageView codeTv = new ImageView(this);                     // the remote step: a TV showing a code
+        codeTv.setImageDrawable(new CodeTv(ui));
+        art.addView(codeTv, new FrameLayout.LayoutParams(ui.dp(220), ui.dp(150), Gravity.CENTER));
+        art.setMinimumHeight(ui.dp(150));
+        box.addView(art, ui.margins(Ui.lp(-1, -2), 0, 20, 0, 24));
+
+        TextView title = ui.text("", 24, ui.fg, true);
+        box.addView(title);
+        TextView body = ui.text("", 15, ui.fgA(0.7f), false);
         body.setLineSpacing(ui.dp(3), 1f);
         box.addView(body, ui.margins(Ui.lp(-1, -2), 0, 10, 0, 0));
+        FrameLayout tvCard = new FrameLayout(this);                 // done: the TV as in the TV list, with its marks
+        box.addView(tvCard, ui.margins(Ui.lp(-1, -2), 0, 16, 0, 0));
         EditText code = ui.field("", true);
-        box.addView(code, ui.margins(Ui.lp(-1, -2), 0, 14, 0, 0));
-        TextView main1 = ui.text("", 15, ui.accent, true);
+        code.setTextSize(20);
+        code.setGravity(Gravity.CENTER);
+        code.setLetterSpacing(0.2f);
+        box.addView(code, ui.margins(Ui.lp(-1, -2), 0, 18, 0, 0));
+
+        LinearLayout status = ui.row();                             // what we wait for (spinner) or what went wrong
+        android.widget.ProgressBar spin = new android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleSmall);
+        spin.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(ui.accent));
+        status.addView(spin, ui.margins(Ui.lp(ui.dp(18), ui.dp(18)), 0, 0, 10, 0));
+        TextView statusText = ui.text("", 14, ui.fgA(0.75f), false);
+        statusText.setLineSpacing(ui.dp(2), 1f);
+        status.addView(statusText, Ui.lpW(1));
+        box.addView(status, ui.margins(Ui.lp(-1, -2), 0, 16, 0, 0));
+
+        box.addView(new View(this), new LinearLayout.LayoutParams(-1, 0, 1.4f)); // the buttons at the bottom
+        TextView main1 = ui.text("", 16, 0xFFFFFFFF, true);
         main1.setGravity(Gravity.CENTER);
-        main1.setMinHeight(ui.dp(48));
-        main1.setBackground(ui.rippleRound(ui.accA(ui.dark ? 0.22f : 0.14f), 14));
-        box.addView(main1, ui.margins(Ui.lp(-1, -2), 0, 18, 0, 0));
-        TextView skip = ui.text(L.t("Пропустить шаг"), 14, ui.fgA(0.6f), false);
+        main1.setMinHeight(ui.dp(54));
+        main1.setBackground(ui.rippleRound(ui.accent, 16));
+        box.addView(main1, ui.margins(Ui.lp(-1, -2), 0, 24, 0, 0));
+        TextView skip = ui.text(L.t("Пропустить"), 15, ui.fgA(0.6f), false);
         skip.setGravity(Gravity.CENTER);
-        skip.setMinHeight(ui.dp(44));
-        box.addView(skip, ui.margins(Ui.lp(-1, -2), 0, 6, 0, 0));
-        d.setContentView(box);
+        skip.setMinHeight(ui.dp(48));
+        box.addView(skip, ui.margins(Ui.lp(-1, -2), 0, 4, 0, 0));
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setOnApplyWindowInsetsListener((v, ins) -> {        // edge to edge: keep clear of the bars
+            if (Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets b = ins.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime());
+                v.setPadding(b.left, b.top, b.right, b.bottom);
+            } else {
+                v.setPadding(ins.getSystemWindowInsetLeft(), ins.getSystemWindowInsetTop(), ins.getSystemWindowInsetRight(), ins.getSystemWindowInsetBottom());
+            }
+            return ins;
+        });
+        scroll.addView(box, new FrameLayout.LayoutParams(-1, -2));
+        d.setContentView(scroll);
         android.view.Window w = d.getWindow();
         if (w != null) {
-            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
-            w.setLayout(Math.min(getResources().getDisplayMetrics().widthPixels - ui.dp(32), ui.dp(420)),
-                    ViewGroup.LayoutParams.WRAP_CONTENT);
+            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(ui.page));
+            w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+            w.setStatusBarColor(ui.page);
+            w.setNavigationBarColor(ui.page);
+            w.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+            if (Build.VERSION.SDK_INT >= 30) {
+                WindowInsetsController c = w.getInsetsController();
+                if (c != null) {
+                    int light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                    c.setSystemBarsAppearance(ui.dark ? 0 : light, light);
+                }
+            }
         }
 
         final Runnable[] render = new Runnable[1];
+        // the code is sent by itself once it is whole
+        code.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            public void onTextChanged(CharSequence s, int a, int b, int c) {}
+            public void afterTextChanged(android.text.Editable s) {
+                String c = s.toString().replaceAll("\\s", "");
+                if (c.length() != 6) return;
+                if (step[0] == PAIR && pairState.equals("pin")) atv.finishPairing(c);
+                else if (step[0] == ADB && adbPairMsg == null) main1.performClick();
+            }
+        });
         render[0] = () -> {
             int s = step[0];
-            progress.setText(s < DONE ? L.f("Шаг %d из %d", s + 1, 5) : L.t("Готово"));
-            code.setVisibility(View.GONE);
             if (shown[0] != s) {                                    // a new step: an empty field, its own keyboard
                 shown[0] = s;
+                askedAt[0] = 0;
                 code.setText("");
-                code.setInputType(s == YT || s == ADB ? InputType.TYPE_CLASS_NUMBER
+                code.setInputType(s == ADB ? InputType.TYPE_CLASS_NUMBER
                         : InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+                code.setFilters(new InputFilter[]{new InputFilter.LengthFilter(6)});
+                if (s == ADB && howto.getDrawable() == null) howto.setImageDrawable(howtoAnim());
+                scroll.scrollTo(0, 0);
             }
+            for (int i = 0; i < 3; i++)
+                dot[i].setBackground(ui.oval(i == s ? ui.accent : i < s ? ui.accA(0.45f) : ui.fgA(0.15f)));
+            dots.setVisibility(s == DONE ? View.INVISIBLE : View.VISIBLE);
+            boolean anim = s == ADB && howto.getDrawable() != null;
+            howto.setVisibility(anim ? View.VISIBLE : View.GONE);
+            codeTv.setVisibility(s == PAIR ? View.VISIBLE : View.GONE);
+            artIcon.setVisibility(anim || s == PAIR ? View.GONE : View.VISIBLE);
+            tvCard.setVisibility(s == DONE ? View.VISIBLE : View.GONE);
             skip.setVisibility(s == TV || s == DONE ? View.GONE : View.VISIBLE);
-            main1.setVisibility(View.VISIBLE);
+            boolean showCode = false, busy = false;
+            String wait = null, err = null;                         // the status line
             switch (s) {
                 case TV:
-                    title.setText(L.t("Найдите телевизор"));
-                    body.setText(L.t("Телефон и ТВ должны быть в одной сети Wi‑Fi. Fling найдёт ТВ сам — выберите его в списке."));
-                    tvPicked = false;
+                    artIcon.setImageDrawable(new Ui.Glyph("tv_play", ui.accent, 1.6f));
+                    title.setText(L.t("Выберите телевизор"));
+                    body.setText(L.t("Телефон и ТВ — в одной сети Wi‑Fi."));
                     main1.setText(L.t("Выбрать телевизор"));
                     main1.setOnClickListener(v -> openPicker());
+                    if (tvPicked && host != null) wait = L.t("Подключаюсь…");
                     break;
+                case PAIR: {
+                    title.setText(L.t("Свяжите пульт"));
+                    boolean pin = pairState.equals("pin") || pairState.equals("verifying");
+                    body.setText(pin ? L.t("Введите код с экрана ТВ.") : L.t("На ТВ появится код из 6 символов."));
+                    showCode = pin;
+                    code.setHint("A1B2C3");
+                    if (pairState.equals("starting")) { wait = L.t("Жду код на ТВ…"); busy = true; }
+                    else if (pairState.equals("verifying")) { wait = L.t("Проверяю код…"); busy = true; }
+                    else if (pairState.equals("failed")) err = pairMsg.isEmpty() ? L.t("Не получилось. Попробуйте ещё раз.") : pairMsg;
+                    main1.setText(pin ? L.t("Связать") : pairState.equals("failed") ? L.t("Ещё раз") : L.t("Показать код на ТВ"));
+                    main1.setOnClickListener(v -> {
+                        if (host == null) { step[0] = TV; render[0].run(); return; }
+                        if (pin) atv.finishPairing(code.getText().toString().replaceAll("\\s", ""));
+                        else atv.startPairing(host);
+                        render[0].run();
+                    });
+                    break;
+                }
                 case ADB: {
-                    title.setText(L.t("Включите отладку по Wi‑Fi"));
-                    Integer pp = AdbPair.pairPorts.get(host);
-                    if (pp != null) {                                // the TV's "pairing code" window is open
-                        body.setText(adbPairMsg != null ? adbPairMsg : L.t("Введите 6 цифр из окна на ТВ."));
-                        code.setVisibility(View.VISIBLE);
+                    artIcon.setImageDrawable(new Ui.Glyph("gear", ui.accent, 1.6f));
+                    title.setText(L.t("Включите отладку на ТВ"));
+                    Integer pp = host == null ? null : AdbPair.pairPorts.get(host);
+                    String st = Adb.lastState;
+                    if (adbOk()) {
+                        body.setText(L.t("Отладка работает."));
+                        wait = L.t("Ставлю помощник на ТВ…");
+                        busy = true;
+                        main1.setText(L.t("Проверить"));
+                    } else if (pp != null) {                         // the TV's "pairing code" window is open
+                        body.setText(L.t("Введите 6 цифр из окна на ТВ."));
+                        showCode = true;
                         code.setHint("123456");
+                        if (L.t("Связываю…").equals(adbPairMsg)) { wait = adbPairMsg; busy = true; }
+                        else err = adbPairMsg;
                         main1.setText(L.t("Связать"));
                         main1.setOnClickListener(v -> {
                             String c = code.getText().toString().replaceAll("[^0-9]", "");
@@ -2418,105 +2639,81 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                                 });
                             });
                         });
-                    } else if ("asking".equals(Adb.lastState) || "unauthorized".equals(Adb.lastState)) {
-                        // the older way (port 5555): the TV's own "Allow debugging?" window
-                        body.setText("asking".equals(Adb.lastState)
-                                ? L.t("Смотрите на ТВ: «Разрешить отладку?» — отметьте «Всегда разрешать с этого компьютера» и нажмите «Разрешить».")
-                                : L.t("ТВ не получил разрешения. Нажмите «Проверить» — на ТВ снова появится запрос, у вас будет полторы минуты."));
-                        main1.setText(L.t("Проверить"));
-                        main1.setOnClickListener(v -> {
-                            adb.promptNow(host);
-                            Adb.lastState = "asking";
-                            adbNext = 0; pollAdb();
-                            render[0].run();
-                        });
                     } else {
-                        body.setText(adbPairMsg != null ? adbPairMsg
-                                : L.t("На ТВ: Настройки → Система → «Для разработчиков» → «Отладка по Wi‑Fi» → «Включено» → «Подключить устройство с помощью кода подключения». Fling увидит окно с кодом сам.\n\nНет «Для разработчиков»? Настройки → Система → Об устройстве → 7 раз нажмите «Сборка ОС»."));
+                        body.setText(L.t("Как на картинке: 7 раз «Сборка», затем «Отладка по USB» или «Отладка по Wi‑Fi» → «Подключить по коду»."));
+                        if ("asking".equals(st)) {                   // the TV shows "Allow debugging?"
+                            long left = askedAt[0] == 0 ? 0 : 90 - (SystemClock.elapsedRealtime() - askedAt[0]) / 1000;
+                            wait = L.t("На ТВ: «Разрешить отладку?» → «Всегда разрешать» → «Разрешить».")
+                                    + (left > 0 ? String.format(Locale.ROOT, "  %d:%02d", left / 60, left % 60) : "");
+                            busy = true;
+                        } else if (askedAt[0] != 0) {
+                            if ("?".equals(st)) { wait = L.t("Проверяю…"); busy = true; }
+                            else if ("unauthorized".equals(st)) err = L.t("Окна на ТВ нет? Выключите и включите «Отладка по USB», затем «Проверить».");
+                            else if ("closed".equals(st)) err = L.t("ТВ не ответил: отладка выключена.");
+                            else if ("unpaired".equals(st)) err = L.t("На ТВ: «Отладка по Wi‑Fi» → «Подключить устройство с помощью кода».");
+                            else err = L.t("Не получилось: ") + st;
+                        }
                         main1.setText(L.t("Проверить"));
                         main1.setOnClickListener(v -> {
+                            if (host == null) { step[0] = TV; render[0].run(); return; }
+                            askedAt[0] = SystemClock.elapsedRealtime();
                             adbPairMsg = null;
                             AdbPair.start(this);
+                            adb.promptNow(host);
+                            Adb.lastState = "?";
                             adbNext = 0; pollAdb();
                             render[0].run();
                         });
                     }
                     break;
                 }
-                case HELPER:
-                    title.setText(L.t("Ставлю помощник на ТВ"));
-                    body.setText(L.t("3 КБ: Fling узнаёт названия и иконки приложений ТВ. Это займёт несколько секунд."));
-                    main1.setVisibility(View.GONE);
-                    fetchTileIcons(apps());
-                    break;
-                case PAIR:
-                    title.setText(L.t("Свяжите пульт"));
-                    boolean pin = pairState.equals("pin") || pairState.equals("verifying");
-                    body.setText(pin ? L.t("Введите код с экрана ТВ.")
-                            : pairState.equals("failed") && !pairMsg.isEmpty() ? pairMsg
-                            : L.t("Один раз: на ТВ появится код из 6 символов. После этого работают текст, голос и пульт без ADB."));
-                    code.setVisibility(pin ? View.VISIBLE : View.GONE);
-                    code.setHint("A1B2C3");
-                    main1.setText(pin ? L.t("Связать") : L.t("Показать код на ТВ"));
-                    main1.setOnClickListener(v -> {
-                        if (pin) atv.finishPairing(code.getText().toString().trim());
-                        else atv.startPairing(host);
-                    });
-                    break;
-                case YT:
-                    title.setText(L.t("YouTube по коду — по желанию"));
-                    body.setText(L.t("Точная перемотка YouTube и скорость. На ТВ: YouTube → Настройки → «Подключить телевизор по коду»."));
-                    code.setVisibility(View.VISIBLE);
-                    code.setHint("1234 5678 9012");
-                    main1.setText(L.t("Подключить"));
-                    main1.setOnClickListener(v -> {
-                        String c = code.getText().toString();
-                        bg(() -> {
-                            try {
-                                yt.pair(c);
-                                prefs.edit().putString("yt_seek", "lounge").apply();
-                            } catch (Exception e) {
-                                main.post(() -> body.setText(L.t("Не получилось: ") + e.getMessage()));
-                            }
-                        });
-                    });
-                    break;
-                default:
+                default: {
+                    artIcon.setImageResource(R.drawable.ic_fling_logo);
                     title.setText(L.t("Всё готово"));
-                    StringBuilder b = new StringBuilder();
-                    b.append(adbOk() ? "✓ " : "— ").append(L.t("Отладка по сети")).append('\n');
-                    b.append(helperReady() ? "✓ " : "— ").append(L.t("Помощник на ТВ")).append('\n');
-                    b.append(paired() ? "✓ " : "— ").append(L.t("Пульт связан")).append('\n');
-                    b.append(ytExact() ? "✓ " : "— ").append("YouTube");
-                    body.setText(b.toString());
+                    boolean all = host != null && (isSamsung() || paired() && adbOk());
+                    body.setText(all ? "" : L.t("Остальное — потом: Настройки → «Первые шаги»."));
+                    String key = host + "|" + paired() + "|" + adbOk();
+                    if (!key.equals(tvCard.getTag())) {             // the TV card, as in the TV list
+                        tvCard.setTag(key);
+                        tvCard.removeAllViews();
+                        if (host != null) tvCard.addView(setupTvCard());
+                    }
                     main1.setText(L.t("Начать"));
                     main1.setOnClickListener(v -> d.dismiss());
+                }
             }
+            body.setVisibility(body.length() == 0 ? View.GONE : View.VISIBLE);
+            if (code.getVisibility() != (showCode ? View.VISIBLE : View.GONE)) {
+                code.setVisibility(showCode ? View.VISIBLE : View.GONE);    // only on change: keeps the focus
+                if (!showCode) {                                    // the code is in: the keyboard goes too
+                    android.view.inputmethod.InputMethodManager im = getSystemService(android.view.inputmethod.InputMethodManager.class);
+                    if (im != null) im.hideSoftInputFromWindow(code.getWindowToken(), 0);
+                }
+            }
+            main1.setVisibility(s == ADB && adbOk() ? View.GONE : View.VISIBLE);
+            main1.setEnabled(!busy);
+            main1.setAlpha(busy ? 0.45f : 1f);
+            String line = err != null ? err : wait;
+            status.setVisibility(line == null || line.isEmpty() ? View.INVISIBLE : View.VISIBLE);
+            spin.setVisibility(err == null ? View.VISIBLE : View.GONE);
+            statusText.setText(line);
+            statusText.setTextColor(err != null ? 0xFFE5484D : ui.fgA(0.75f));
         };
-        skip.setOnClickListener(v -> { skipped[step[0]] = true; step[0]++; render[0].run(); });
+        skip.setOnClickListener(v -> { step[0]++; render[0].run(); });
         setupTick = new Runnable() {
             @Override public void run() {
                 int s = step[0];
+                long now = SystemClock.elapsedRealtime();
+                if (s == ADB && adbOk() && helperAt[0] == 0) { helperAt[0] = now; fetchTileIcons(apps()); }
                 boolean done = s == TV ? tvPicked && host != null
-                        : s == ADB ? adbOk()
-                        : s == HELPER ? helperReady()
                         : s == PAIR ? paired()
-                        : s == YT && ytExact();
-                if (s == ADB && !done) render[0].run();             // "Allow debugging?" may have appeared
-                if (s == PAIR && !done) {
-                    String key = pairState + "|" + pairMsg;
-                    if (!key.equals(body.getTag())) { body.setTag(key); render[0].run(); }
-                }
-                if (done && s < DONE) {
-                    step[0]++;
-                    if (step[0] == HELPER && isSamsung()) step[0] = DONE;   // Samsung: its own remote
-                    render[0].run();
-                }
+                        : s == ADB && adbOk() && (helperReady() || helperAt[0] > 0 && now - helperAt[0] > 15000);
+                if (done) step[0] = s == TV && isSamsung() ? DONE : s + 1;   // Samsung: its own remote
+                render[0].run();                                    // every second: the countdown, the TV's answers
                 main.postDelayed(this, 1000);
             }
         };
         render[0].run();                                            // always from the TV list: step 1
-        d.setCanceledOnTouchOutside(false);                         // a tap beside it must not lose the steps
         d.setOnDismissListener(x -> { main.removeCallbacks(setupTick); setupDlg = null; });
         setupDlg = d;
         d.show();
