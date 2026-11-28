@@ -1,77 +1,150 @@
-<p align="right">
-  <a href="README.md">🇬🇧 English</a> &nbsp;·&nbsp; <a href="README.ru.md">🇷🇺 Русский</a>
+<p align="center">
+  <a href="https://boosty.to/orfixe"><img src="https://img.shields.io/badge/Support%20on-Boosty-F15F2C?style=for-the-badge&logo=boosty&logoColor=white" alt="Support on Boosty"></a>
+  <br><sub>Fling is free. If it helps you, support its development on <a href="https://boosty.to/orfixe">Boosty</a>.</sub>
 </p>
 
-<div align="center">
+<p align="right">
+  <b>English</b> &nbsp;·&nbsp; <a href="README.ru.md">Русский</a>
+</p>
 
-<img src="docs/screenshots/logo.png" width="96" alt="Fling logo">
+<p align="center">
+  <img src="docs/screenshots/logo.png" width="96" alt="Fling logo">
+</p>
 
-# Fling for Windows, Linux & Android
+<h1 align="center">Fling</h1>
 
-**Your TV, from the Windows tray, the KDE panel, your browser and your phone.**
+<p align="center">
+  <b>Your TV, from the Windows tray, the KDE panel, the Mac menu bar, your browser and your phone.</b><br>
+  Cast a tab or a link to a Chromecast / Google TV — and drive the TV itself.
+</p>
 
-Cast a browser tab or a link to a Chromecast / Google TV — and drive the TV itself:
-power, apps, d-pad, volume, typing, voice search. **LIVE** shows the TV's screen on the PC and
-the phone (scrcpy), and over **Tailscale** it all works away from home.
+<p align="center">
+  <a href="https://github.com/orfixe/fling-port/releases/latest"><img src="https://img.shields.io/github/v/release/orfixe/fling-port?sort=semver&label=release" alt="Latest release"></a>
+  <a href="#download"><img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows&logoColor=white" alt="Windows 10 | 11"></a>
+  <a href="#download"><img src="https://img.shields.io/badge/Linux-KDE%20Plasma-1D99F3?logo=kde&logoColor=white" alt="Linux KDE Plasma"></a>
+  <a href="#download"><img src="https://img.shields.io/badge/macOS-14%2B-000000?logo=apple&logoColor=white" alt="macOS 14+"></a>
+  <a href="#download"><img src="https://img.shields.io/badge/Android-8%2B-3DDC84?logo=android&logoColor=white" alt="Android 8+"></a>
+  <a href="#browser-extension"><img src="https://img.shields.io/badge/extension-Chrome%20%7C%20Edge%20%7C%20Firefox%20%7C%20Safari-4285F4?logo=googlechrome&logoColor=white" alt="Browser extension"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/orfixe/fling-port?color=lightgrey" alt="License: MIT"></a>
+</p>
 
-<img src="docs/screenshots/flight.gif" width="640" alt="A command flies from a phone, a Windows PC, a Mac and a Linux PC to the TV">
-
-[![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows&logoColor=white)](docs/install-windows.md)
-[![Linux KDE](https://img.shields.io/badge/Linux-KDE%20Plasma-1D99F3?logo=kde&logoColor=white)](#install--linux)
-[![Android 8+](https://img.shields.io/badge/Android-8%2B-3DDC84?logo=android&logoColor=white)](#install--android)
-<br>
-[![Chrome / Edge](https://img.shields.io/badge/Chrome%20%2F%20Edge-extension-4285F4?logo=googlechrome&logoColor=white)](#browser-extension)
-[![Firefox](https://img.shields.io/badge/Firefox-extension-FF7139?logo=firefoxbrowser&logoColor=white)](#browser-extension)
-[![Safari](https://img.shields.io/badge/Safari-extension-006CFF?logo=safari&logoColor=white)](#browser-extension)
-[![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
-
-<img src="docs/screenshots/hero.png" width="100%" alt="Fling on Windows, in the browser, on KDE Plasma and on Android">
-
-<sub>Windows panel · browser extension · KDE Plasma · Android</sub>
-
-</div>
+<p align="center">
+  <img src="docs/screenshots/hero.png" width="100%" alt="Fling on Windows, in the browser, on KDE Plasma and on Android">
+  <br><sub>Windows panel · browser extension · KDE Plasma · Android</sub>
+</p>
 
 > [!WARNING]
-> **Fling is in development.** Things change from release to release and some parts are still
-> rough (LIVE, the ADB console, scenes, queues and the Tools window are new). Please report what breaks in
+> **In development.** Things change between releases and some parts are still rough
+> (LIVE, the ADB console, scenes, queues, the Tools window). Please report what breaks in
 > [Issues](https://github.com/orfixe/fling-port/issues).
 
+> [!NOTE]
 > **Authorship.** An **unofficial** port of **[Fling](https://github.com/tatianathevisionary/fling)** —
 > the macOS menu-bar caster and TV remote created by **[Damion Rashford](https://github.com/damionrashford)**
 > (author of the original code) and published by **[Tatiana](https://github.com/tatianathevisionary)**.
 > Its idea, design, wording, app catalog and protocol work belong to them. This repository is not
 > their project and is not affiliated with or endorsed by them; it only brings their app to
-> Windows, Linux, Android and the browser.
->
-> **Status:** preview. Windows, Linux, Android and the browser extension are an independent
-> re-implementation (Python/Qt, Java, JavaScript), not a fork: no Swift code was copied. The macOS
-> build is the original Swift app with a few changes, under the original's Boost Software License
-> 1.0. See [CREDITS.md](CREDITS.md).
+> Windows, Linux, Android and the browser. Windows, Linux, Android and the browser extension are an
+> independent re-implementation (Python/Qt, Java, JavaScript), not a fork: no Swift code was copied.
+> The macOS build is the original Swift app with a few changes, under the original's Boost Software
+> License 1.0. See [CREDITS.md](CREDITS.md).
 
----
+## What it does
+
+- **Casts** the browser tab, a link, local files and playlists to the TV — and resumes where the
+  page's video is.
+- **Is the TV's remote:** power, apps, d-pad, volume, typing, voice search — from the tray, the
+  browser, the keyboard or the phone.
+- **Knows what really plays** on the TV (title, artwork, time) over ADB and YouTube's TV link.
+- **LIVE** shows the TV's screen on the PC and the phone, with mouse and keyboard (scrcpy).
+- **Works away from home** over Tailscale, and with **Samsung** TVs and Miracast screens (Smart View).
+
+## Download
+
+All files are on the **[latest release](https://github.com/orfixe/fling-port/releases/latest)** page.
+Each release has a signed `SHA256SUMS.txt` — [how to verify your download](SECURITY.md#is-my-copy-the-real-fling).
+
+| Platform | File | How |
+|---|---|---|
+| <img src="docs/screenshots/os/windows.svg" width="14" alt=""> **Windows 10 / 11** | `Fling-Setup-<version>.exe` | Run it — installs for your user, no admin rights. [Guide](docs/install-windows.md) |
+| <img src="docs/screenshots/os/linux.svg" width="14" alt=""> **Linux** (KDE Plasma) | `Fling-Setup-<version>-linux.run` | Make it executable and open it, or `bash Fling-Setup-*-linux.run`. [Details](#linux) |
+| <img src="docs/screenshots/os/apple.svg" width="14" alt=""> **macOS 14+** | `Fling.app.zip` + `install.sh` | Install from Terminal — [macos/README.md](macos/README.md#install-on-a-mac-recommended) |
+| <img src="docs/screenshots/os/android.svg" width="14" alt=""> **Android 8+** | [`Fling.apk`](https://github.com/orfixe/fling-port/releases/latest/download/Fling.apk) | Open it on the phone and allow installing from that source |
+| 🧩 **Browser extension** | `fling-chrome-<version>.zip`, `fling-firefox-<version>.zip` | Install the app first, then [the extension](#browser-extension) |
+
+The computer / phone and the TV must be on the same network (or on one tailnet — see
+[Tailscale](docs/tailscale.md)).
 
 ## Quick start
 
-| I have… | Do this |
-|---|---|
-| **Windows 10 / 11** | Download `Fling-Setup-….exe` from [Releases](../../releases), [verify your download](SECURITY.md#is-my-copy-the-real-fling) if you like, and run it. Step by step: **[Windows guide](docs/install-windows.md)** |
-| **Chrome / Edge / Firefox / Safari** | Install the app first, then the [browser extension](#browser-extension) |
-| **Linux** | Download `Fling-Setup-…-linux.run` from [Releases](../../releases) and open it — [details](#install--linux) |
-| **Android phone** | Install `Fling.apk` from [Releases](../../releases) — [details](#install--android) |
+1. **Install** Fling for your system (above). On Windows allow it on **Private networks** when the
+   firewall asks — otherwise it can't find the TV.
+2. **Open the panel** (tray icon, `fling`, or the app on the phone): after a few seconds the TV
+   shows at the bottom with a green dot.
+3. **Pair the remote once:** *Pair with TV* → type the 6-character code from the TV screen.
+4. *(Optional)* **Connect TV… → Find and connect everything** adds ADB (the real "now playing",
+   LIVE, screenshots) and YouTube's TV code. See [Connecting the TV](#connecting-the-tv).
+5. **Cast:** open a video in the browser and press **Win+Shift+C** (Windows), **Meta+Shift+C**
+   (KDE) or **Alt+Shift+C** in the browser with the extension.
 
-The computer / phone and the TV must be on the same network.
+## Screenshots
 
-**Tested on:** Windows 11 with Edge and Chrome, Kubuntu 26.04 (KDE Plasma 6), Android 17,
-a Google TV set. The Firefox and Safari builds of the extension haven't been tried yet —
-reports are welcome.
-
-**Contents** · [Features](#features) · [How it works](#how-it-works) ·
-[Windows](#install--windows) · [Browser extension](#browser-extension) · [Linux](#install--linux) ·
-[Android](#install--android) · [Connecting the TV](#connecting-the-tv) · [Usage](#usage) ·
-[Troubleshooting](#troubleshooting) · [Privacy](#privacy) · [Project layout](#project-layout) ·
-[Documentation](#documentation) · [Credits](#credits) · [License](#license)
+<table>
+  <tr>
+    <td align="center" width="33%"><img src="docs/screenshots/panel-en.png" alt="The panel with the remote"><br><sub>The panel: casting, remote modes, favourite apps</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/tv-chooser-en.png" alt="The TV chooser with TVs on Tailscale"><br><sub>TV chooser: search, cards, TVs on Tailscale</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/catalog-en.png" alt="Tools: the Catalog of official TV apps"><br><sub>Catalog: official TV apps, verified before install</sub></td>
+  </tr>
+  <tr>
+    <td align="center" colspan="2"><img src="docs/screenshots/settings-en.png" width="560" alt="Settings: themes with a live preview"><br><sub>Settings: 11 themes with a live preview</sub></td>
+    <td align="center"><img src="docs/screenshots/extension-popup-en.png" alt="The browser extension popup"><br><sub>The browser extension</sub></td>
+  </tr>
+  <tr>
+    <td align="center" colspan="2"><img src="docs/screenshots/remote-access-en.png" width="560" alt="Settings: remote access over Tailscale"><br><sub>Remote access over Tailscale: what works away from home</sub></td>
+    <td align="center"><img src="docs/screenshots/android-en.png" alt="Fling for Android"><br><sub>Android</sub></td>
+  </tr>
+</table>
 
 ## Features
+
+### Remote
+- Power, app launcher, d-pad, volume, typing on the TV, voice search through the microphone.
+- **Remote modes** under the app grid: Arrows, Touchpad, Numbers, Media; scroll or swipe anywhere = d-pad.
+- **Favourite apps per TV** (pin, reorder, rename, add by package), **scenes** and a **sleep timer**.
+- The laptop as a **Bluetooth LE remote** when the network remote isn't paired (Linux).
+- *In the next version:* **Settings → Remote → Keys and permissions…**: forget the remote pairing with one TV or all,
+  forget Samsung permissions, or make a new ADB key — without resetting the app.
+
+### Casting
+- The current browser tab (system-wide shortcut or the extension), links from the clipboard,
+  the share sheet and the right-click menu; timestamps in YouTube, Twitch and Vimeo links are kept.
+- **Resume on the TV** where the page's video is; most sites [yt-dlp](https://github.com/yt-dlp/yt-dlp) understands.
+- Queues, playlists (m3u / pls), photo slideshows, subtitles next to a video; photos, videos and music from the phone.
+- Real now-playing over ADB, a notification when the TV moves to the next video, YouTube "Link with TV code".
+
+### LIVE — the TV's screen
+- The TV's own screen with mouse and keyboard (scrcpy): inside the panel on Windows, in a scrcpy
+  window on Linux and macOS, hardware-decoded on Android — at home or over Tailscale.
+- TV screenshots and APK installs over ADB; the **Tools** window finds and updates adb / scrcpy,
+  the **Catalog** installs official TV apps (VLC, Kodi, Jellyfin, Moonlight, Tailscale…).
+
+### Samsung and Miracast (Smart View)
+- Samsung TVs: the network remote, apps and DLNA; screen mirroring over Miracast, also over
+  Wi‑Fi Direct without a shared network. See [docs/smart-view.md](docs/smart-view.md).
+
+### Android TV box on a Samsung TV
+- *In the next version.* A box (Mi TV Stick and the like) plugged into a Samsung TV gets **two volume sliders, each under
+  the device's own name**: the **TV's own volume (0–100)**, set over the network, and **the box's
+  own volume** (its steps). Samsung TVs ignore volume from a box over HDMI‑CEC, so Fling talks to
+  the TV directly (*Settings → Remote → Volume of the TV behind the box*; Windows, Linux).
+
+### Everywhere
+- English / Russian UI, themes (11 on the PC, Material You on Android), first-run welcome tour.
+- Remote access over **Tailscale** (remote, ADB, LIVE). Signed releases; on Windows `fling-guard`
+  checks Fling's files against the signed list.
+
+<details>
+<summary><b>Full feature matrix</b></summary>
 
 | | Windows | Linux (KDE) | Android | Browser extension |
 |---|:---:|:---:|:---:|:---:|
@@ -89,163 +162,88 @@ reports are welcome.
 | One-click **Connect TV** window | ✓ | ✓ | — | — |
 | Scroll / swipe anywhere = d-pad | ✓ | ✓ | ✓ | ✓ |
 | Phone volume keys, Quick Settings tile | — | — | ✓ | — |
-| Remote modes (touchpad, numbers, media keys), favourite apps, scenes | ✓ | ✓ | — | ✓ |
-| Sleep timer for the TV | ✓ | ✓ | ✓ | ✓ |
+| Remote modes (touchpad, numbers, media keys), favourite apps, scenes | ✓ | ✓ | — | favourite apps |
+| Sleep timer for the TV | ✓ | ✓ | ✓ | — |
 | Queue, playlists (m3u / pls), photo slideshow, subtitles, resume | ✓ | ✓ | queue ³ | — |
 | Cast photos, videos and music from the phone (Share → Cast to TV) | — | — | ✓ | — |
 | Playback notification with lock-screen controls | — | — | ✓ | — |
 | Settings with themes and a live preview | ✓ 11 themes | ✓ 11 themes | ✓ incl. Material You | ✓ options |
-| **LIVE** — the TV's screen with mouse and keyboard (scrcpy) | ✓ in the panel | ✓ scrcpy window | ✓ new ⁴ | — |
+| **LIVE** — the TV's screen with mouse and keyboard (scrcpy) | ✓ in the panel | ✓ scrcpy window | ✓ ⁴ | — |
 | Remote access over **Tailscale** (remote, ADB, LIVE away from home) | ✓ | ✓ | ✓ | — |
-| **Smart View**: Samsung TVs (remote, apps, DLNA) and screen mirroring over Miracast, incl. Wi‑Fi Direct without a shared network | ✓ new ⁵ | ✓ mirroring via GNOME Network Displays ⁵ | ✓ Samsung; mirroring via the system Cast screen ⁵ | — |
+| **Smart View**: Samsung TVs (remote, apps, DLNA) and Miracast mirroring, incl. Wi‑Fi Direct | ✓ ⁵ | ✓ mirroring via GNOME Network Displays ⁵ | ✓ Samsung; mirroring via the system Cast screen ⁵ | — |
+| Android TV box on a Samsung TV: the TV's and the box's volume | ✓ | ✓ | — | — |
 | First-run welcome: language, then a short animated tour (skippable) | ✓ | ✓ | ✓ language + tips | — |
 | **Tools** window: find, install and update adb / scrcpy | ✓ | ✓ | — | — |
-| **Catalog**: official TV apps (VLC, Kodi, Jellyfin, Moonlight, Tailscale…), checked before install | ✓ | ✓ | — | — |
+| **Catalog**: official TV apps, checked before install | ✓ | ✓ | — | — |
 | Signed releases, guard against foreign processes | ✓ | — | — | — |
 | English / Russian UI | ✓ | ✓ | ✓ | ✓ |
 | TV screenshot over ADB (saved to Pictures/Fling) | ✓ | ✓ | ✓ | — |
 | Install an APK on the TV over ADB (pick a file, or right-click it in Explorer) | ✓ | ✓ | — | — |
 
 <sub>¹ when the extension casts the tab. ² Windows doesn't let apps act as a Bluetooth keyboard / remote.
-³ several shared files play one after another. ⁴ new in 0.4.1, not yet tested on many devices.
-⁵ new in 0.5.0; see [docs/smart-view.md](docs/smart-view.md). Mirroring over Wi‑Fi Direct was tested on a
+³ several shared files play one after another. ⁴ since 0.4.1, not yet tested on many devices.
+⁵ since 0.5.0; see [docs/smart-view.md](docs/smart-view.md). Mirroring over Wi‑Fi Direct was tested on a
 Samsung hotel TV; the Samsung network remote and DLNA were tested against a protocol simulator, not a real TV yet.</sub>
 
-Don't cast browser tabs? Press **Hide** under the extension hint in the panel — *Settings → General →
-Casting browser tabs* brings it back.
+</details>
 
-### Screenshots
+## Compatibility
 
-| | |
-|:---:|:---:|
-| <img src="docs/screenshots/panel-en.png" width="340" alt="The panel with the remote"> | <img src="docs/screenshots/tv-chooser-en.png" width="340" alt="The TV chooser with TVs on Tailscale"> |
-| The panel: casting, remote modes, favourite apps | TV chooser: search, cards, TVs on Tailscale |
-| <img src="docs/screenshots/settings-en.png" width="340" alt="Settings: themes with a live preview"> | <img src="docs/screenshots/catalog-en.png" width="340" alt="Tools: the Catalog of official TV apps"> |
-| Settings: 11 themes with a live preview | Catalog: official TV apps, verified before install |
-| <img src="docs/screenshots/remote-access-en.png" width="340" alt="Settings: remote access over Tailscale"> | |
-| Remote access over Tailscale: what works away from home | |
-
-**LIVE** shows the TV's own screen: on Windows inside the panel (click the picture and the mouse and keyboard drive the TV), and since 0.4.1 on the phone too — Fling for Android starts the official scrcpy server on the TV and decodes the picture in hardware with low latency, at home or over Tailscale.
-
-## How it works
-
-Fling talks to the TV over several open protocols and uses whichever is available:
-
-| Channel | Used for | Library / implementation |
+| | Supported | Tested on |
 |---|---|---|
-| **Google Cast v2** (TLS :8009) | casting media, play/pause/seek/volume | [catt](https://github.com/skorokithakis/catt) on Windows/Linux; own Java client on Android |
-| **Android TV Remote v2** (TLS :6466/:6467) | power, keys, app links, typing, voice | [androidtvremote2](https://github.com/tronikos/androidtvremote2) on Windows/Linux; own Java client on Android |
-| **ADB over network** (:5555) | what is *really* playing (`dumpsys media_session`) | platform-tools `adb` on Windows/Linux; own Java ADB client on Android |
-| **YouTube Lounge API** | exact video and position in the YouTube TV app | [pyytlounge](https://github.com/FabioGNR/pyytlounge) |
-| **Bluetooth LE HID** | keys when the network remote isn't paired (Linux) | BlueZ D-Bus (`linux/bt_remote.py`) |
-| **Local bridge** (HTTP, 127.0.0.1:47613) | browser extension ↔ desktop app | `desktop/fling_bridge.py`, `extension/` |
+| **Windows** | 10 (1809+) and 11, 64-bit; ARM laptops via x64 emulation | Windows 11 with Edge and Chrome |
+| **Linux** | KDE Plasma (other desktops with a system tray should work; the global shortcut and blur are KDE-specific) | Kubuntu 26.04, CachyOS (Plasma 6, Wayland) |
+| **macOS** | 14 or newer | — |
+| **Android** | 8.0+ | Android 17 |
+| **Browsers** | Chrome, Edge, Brave, Opera, Vivaldi, Yandex; Firefox 128+; Safari 17+ | Edge, Chrome (Firefox and Safari not yet) |
+| **TVs** | Chromecast, Google TV, Android TV; Samsung (Smart View); Miracast screens | a Google TV set |
 
-Why so many? Native YouTube on Google TV reports a *frozen* Cast session (stuck in
-`BUFFERING`, old artwork) and ignores Cast pause. Fling detects that, hides the stale data,
-and routes control through the TV remote protocol, while ADB or YouTube Lounge provide the
-real title, artwork and position.
+## Install
 
-## Install — Windows
+### Windows
 
-**→ Full step-by-step guide: [docs/install-windows.md](docs/install-windows.md)
-([по-русски](docs/install-windows.ru.md)).**
+Download **`Fling-Setup-<version>.exe`** and run it. It installs for your user only (no admin rights)
+with a Start menu entry, the `fling` command and, if you like, autostart; uninstall from
+*Settings → Apps*. Python, Qt, catt, yt-dlp and scrcpy are bundled. SmartScreen may warn about an
+unsigned app: *More info → Run anyway*. The installed app is watched by `fling-guard`, which checks
+Fling's files against the signed list.
 
-Windows 10 (1809+) or 11, 64-bit (ARM laptops via emulation). No administrator rights needed.
+**From source:** double-click **`windows\install.cmd`** — installs [uv](https://docs.astral.sh/uv/),
+a private Python 3.12, PyQt6, catt and ADB into `%LOCALAPPDATA%\Fling`; `windows\uninstall.cmd`
+removes everything. Step by step: **[docs/install-windows.md](docs/install-windows.md)**.
 
-- **Setup:** download **`Fling-Setup-….exe`** from [Releases](../../releases) and run it. It installs
-  for your user only (no admin rights) with a Start menu entry, the `fling` command and, if you
-  like, autostart; uninstall from *Settings → Apps*. Python, Qt, catt, yt-dlp and scrcpy are bundled. SmartScreen may warn about an unsigned app:
-  *More info → Run anyway*.
-- **Verify your download:** each release has `SHA256SUMS.txt` signed with the Fling release key —
-  how to check it on any OS: [SECURITY.md](SECURITY.md#is-my-copy-the-real-fling). The installed
-  app is watched by `fling-guard`, which checks Fling's files against that signed list.
-- **From source:** double-click **`windows\install.cmd`** — installs [uv](https://docs.astral.sh/uv/),
-  a private Python 3.12, PyQt6, catt and ADB into `%LOCALAPPDATA%\Fling`, adds Fling to the Start
-  menu and the `fling` command. `windows\uninstall.cmd` removes everything.
+### Linux
 
-On first start allow Fling on **Private networks** in the Windows Firewall prompt — otherwise it
-can't find the TV.
-
-## Browser extension
-
-One extension for **Chrome, Edge, Brave, Opera, Vivaldi, Yandex, Firefox and Safari**
-(`extension/src`, built with `python extension/build.py`). It is the browser half of the desktop app:
-
-- a toolbar popup with *Cast this tab* (or **Resume on TV at 12:34** when the page's video is
-  mid-play), now playing, play/pause/seek/stop, volume and the full TV remote;
-- *Cast link / video / page to TV* and *Cast from this moment* in the right-click menu; timestamps
-  in YouTube, Twitch and Vimeo links are kept;
-- **Alt+Shift+C** in the browser, plus shortcuts you can assign for play / pause, ±30 s and volume;
-- recent casts in the popup;
-- tells the app which tab is active, so the panel's *Cast this tab* and the system-wide
-  shortcut work with any browser, not just Firefox.
-
-It talks **only** to the Fling app on the same computer (`http://127.0.0.1:47613`), which accepts
-browser extensions and local tools and refuses web pages.
-
-| Browser | Install |
-|---|---|
-| Chrome, Edge, Brave, Opera, Vivaldi, Yandex | `chrome://extensions` → Developer mode → **Load unpacked** → the `extension\chrome` folder of the Windows zip, or `fling-chrome-….zip` from Releases, unzipped |
-| Firefox | `about:debugging` → **Load Temporary Add-on** → `fling-firefox-….zip` (a permanent install needs Developer Edition until it's on AMO) |
-| Safari (Mac) | `extension/safari/build-safari.sh` on a Mac with Xcode; needs Fling (the macOS build or `desktop/fling_app.py`) running on that Mac (not tested yet) |
-
-Details: [Windows guide → Part 2](docs/install-windows.md#part-2-the-browser-extension).
-
-## Install — Linux
-
-Tested on Kubuntu 26.04 and CachyOS (KDE Plasma 6, Wayland). Other desktops with a system tray
-should work; the global shortcut and blur are KDE-specific.
-
-1. Download **`Fling-Setup-<version>-linux.run`** from [Releases](../../releases)
-   ([verify it](SECURITY.md#is-my-copy-the-real-fling) if you like: it is listed in the signed `SHA256SUMS.txt`).
-2. Open it: in Dolphin / Files allow it to run (*Properties → Permissions → Is executable*) and
-   double-click it, or in a terminal: `bash Fling-Setup-*-linux.run`.
+1. Download **`Fling-Setup-<version>-linux.run`** ([verify it](SECURITY.md#is-my-copy-the-real-fling) if you like).
+2. In Dolphin / Files allow it to run (*Properties → Permissions → Is executable*) and double-click it,
+   or in a terminal: `bash Fling-Setup-*-linux.run`.
 3. Start **Fling** from the app menu. The icon lives in the system tray.
 
 The installer works for your user only and needs **no root**: everything goes to `~/.local`
 (a private Python environment in `~/.local/share/fling`, `fling` in `~/.local/bin`, menu entries,
-the **Meta+Shift+C** shortcut after re-login). What the system already has is used; what it lacks
-comes from the official sources — PyQt6 and lz4 from PyPI, adb from Google and scrcpy from its
-GitHub releases, each checked against the publisher's checksum, [uv](https://docs.astral.sh/uv/)
-and catt from their projects. On Debian/Ubuntu, Arch, Fedora and openSUSE it first offers the
-missing system packages (asks your password; say no, or pass `--no-system`, to skip them —
-only KDE notifications and the Bluetooth remote need D-Bus / PyGObject from the system).
+the **Meta+Shift+C** shortcut after re-login). What the system lacks comes from the official
+sources — PyQt6 and lz4 from PyPI, adb from Google and scrcpy from its GitHub releases, each checked
+against the publisher's checksum, [uv](https://docs.astral.sh/uv/) and catt from their projects.
+On Debian/Ubuntu, Arch, Fedora and openSUSE it first offers the missing system packages (asks your
+password; say no, or pass `--no-system`, to skip them — only KDE notifications and the Bluetooth
+remote need D-Bus / PyGObject from the system).
 
 Run a newer `.run` to update (a running Fling restarts). Remove everything with
 `bash Fling-Setup-*-linux.run --uninstall`; `--extract DIR` only unpacks the files.
+From source: `git clone https://github.com/orfixe/fling-port.git && fling-port/linux/install.sh`;
+a `.run` from your checkout: `linux/make-run.sh` (→ `dist/`).
 
-From source instead: `git clone https://github.com/orfixe/fling-port.git && fling-port/linux/install.sh`.
-A `.run` from your checkout: `linux/make-run.sh` (→ `dist/`).
+### macOS
 
-Commands (the same on Windows, in PowerShell / cmd):
+The original Swift app with a few changes, installed from Terminal so the download isn't
+quarantined; nothing is installed unless the files match the release's signed `SHA256SUMS.txt`.
+See [macos/README.md](macos/README.md#install-on-a-mac-recommended).
 
-```text
-fling             open the panel (starts Fling if needed)
-fling tray        start only the tray icon
-fling setup       open the Connect TV window
-fling settings    open Settings (themes, remote, casting)
-fling about       open Settings → About
-fling tools       find, install or update adb and scrcpy
-fling help        open the "How to use" guide
-fling screenshot  save a TV screenshot (needs ADB)
-fling install-apk app.apk   install an APK on the TV (needs ADB; no file = choose one)
-fling cast-tab    cast the current browser tab
-fling clip        cast the link from the clipboard
-fling send file…  to the TV: APKs install, media play, the rest goes to Download
-fling play [file|folder|playlist|link…]   play on the TV as a queue (no argument = choose files)
-fling slideshow [folder] [seconds]       photo slideshow (default 7 s per photo)
-fling next / fling prev                  next / previous item of the queue
-fling scene "Name"                       run a scene (e.g. from Task Scheduler / cron)
-fling sleep-timer N                      turn the TV off in N minutes
-fling tv-on / fling tv-off               turn the TV on / off
-fling quit        exit
-fling tui         terminal remote (Linux)
-```
+### Android
 
-## Install — Android
-
-Requires Android 8.0+. No Google Play Services, no Gradle: the app is plain Java built with the
-SDK command-line tools.
+Install [`Fling.apk`](https://github.com/orfixe/fling-port/releases/latest/download/Fling.apk) on the
+phone (allow installing from that source). No Google Play Services, no Gradle — plain Java built with
+the SDK command-line tools:
 
 ```sh
 cd android
@@ -253,8 +251,25 @@ cd android
 adb install -r Fling.apk
 ```
 
-Or copy `Fling.apk` to the phone and open it (allow installing from that source).
-Phone and TV must be on the same Wi-Fi.
+### Browser extension
+
+One extension for **Chrome, Edge, Brave, Opera, Vivaldi, Yandex, Firefox and Safari**
+(`extension/src`, built with `python extension/build.py`). It is the browser half of the desktop app:
+a toolbar popup with *Cast this tab* (or **Resume on TV at 12:34**), now playing, play/pause/seek/stop,
+volume and the TV remote; *Cast link / video / page* and *Cast from this moment* in the right-click
+menu; **Alt+Shift+C** plus shortcuts you can assign; recent casts. It also tells the app which tab is
+active, so the panel's *Cast this tab* and the system-wide shortcut work with any browser.
+
+It talks **only** to the Fling app on the same computer (`http://127.0.0.1:47613`), which accepts
+browser extensions and local tools and refuses web pages.
+
+| Browser | Install |
+|---|---|
+| Chrome, Edge, Brave, Opera, Vivaldi, Yandex | `chrome://extensions` → Developer mode → **Load unpacked** → the `extension\chrome` folder of the installed app, or `fling-chrome-….zip` from Releases, unzipped |
+| Firefox | `about:debugging` → **Load Temporary Add-on** → `fling-firefox-….zip` (a permanent install needs Developer Edition until it's on AMO) |
+| Safari (Mac) | `extension/safari/build-safari.sh` on a Mac with Xcode; needs Fling (the macOS build or `desktop/fling_app.py`) running on that Mac (not tested yet) |
+
+Details: [Windows guide → Part 2](docs/install-windows.md#part-2-the-browser-extension).
 
 ## Connecting the TV
 
@@ -279,8 +294,8 @@ Each step shows ✓ done · ⏳ working · ! needs you on the TV · ✗ failed.
 - **Cast this tab:** with the [browser extension](#browser-extension) Fling knows the active tab of
   Chrome, Edge, Firefox or Safari instantly. Without it, it reads the active Firefox tab from the
   session store (set `browser.sessionstore.interval` to `2000` in `about:config` for quick pick-up).
-- **Notifications:** when the TV moves to another video or track you get a notification with the
-  new title; turn it off with *Notify when the video changes* in the panel or the tray menu.
+  Don't cast browser tabs? Press **Hide** under the extension hint in the panel — *Settings → General →
+  Casting browser tabs* brings it back.
 - **Remote:** below the app grid switch between Arrows, Touchpad, Numbers and Media. The **…** menu
   has scenes, the sleep timer and Turn on / Turn off; pin your favourite apps per TV.
 - **Files, playlists, slideshows:** drop files or folders on the panel, use *Files from this computer to the TV…*, or
@@ -293,8 +308,55 @@ Each step shows ✓ done · ⏳ working · ! needs you on the TV · ✗ failed.
 
 What can be cast: YouTube (opened in the TV's YouTube app), direct media files
 (mp4, mkv, mov, webm, mp3, opus, m3u8, mpd, …), photos (heic, webp and tiff are converted),
-local files and playlists, and most sites [yt-dlp](https://github.com/yt-dlp/yt-dlp)
-understands. DRM services (Netflix etc.) can be launched and controlled but not cast.
+local files and playlists, and most sites yt-dlp understands. DRM services (Netflix etc.) can be
+launched and controlled but not cast.
+
+<details>
+<summary><b>Commands</b> (the same on Windows, in PowerShell / cmd)</summary>
+
+```text
+fling             open the panel (starts Fling if needed)
+fling tray        start only the tray icon
+fling setup       open the Connect TV window
+fling settings    open Settings (themes, remote, casting)
+fling about       open Settings → About
+fling tools       find, install or update adb and scrcpy
+fling catalog     open the Catalog of TV apps
+fling help        open the "How to use" guide
+fling screenshot  save a TV screenshot (needs ADB)
+fling install-apk app.apk   install an APK on the TV (needs ADB; no file = choose one)
+fling cast-tab    cast the current browser tab
+fling clip        cast the link from the clipboard
+fling send file…  to the TV: APKs install, media play, the rest goes to Download
+fling play [file|folder|playlist|link…]   play on the TV as a queue (no argument = choose files)
+fling slideshow [folder] [seconds]       photo slideshow (default 7 s per photo)
+fling next / fling prev                  next / previous item of the queue
+fling scene "Name"                       run a scene (e.g. from Task Scheduler / cron)
+fling sleep-timer N                      turn the TV off in N minutes
+fling tv-on / fling tv-off               turn the TV on / off
+fling quit        exit
+fling tui         terminal remote (Linux)
+```
+
+</details>
+
+## How it works
+
+Fling talks to the TV over several open protocols and uses whichever is available:
+
+| Channel | Used for | Library / implementation |
+|---|---|---|
+| **Google Cast v2** (TLS :8009) | casting media, play/pause/seek/volume | [catt](https://github.com/skorokithakis/catt) on Windows/Linux; own Java client on Android |
+| **Android TV Remote v2** (TLS :6466/:6467) | power, keys, app links, typing, voice | [androidtvremote2](https://github.com/tronikos/androidtvremote2) on Windows/Linux; own Java client on Android |
+| **ADB over network** (:5555) | what is *really* playing (`dumpsys media_session`) | platform-tools `adb` on Windows/Linux; own Java ADB client on Android |
+| **YouTube Lounge API** | exact video and position in the YouTube TV app | [pyytlounge](https://github.com/FabioGNR/pyytlounge) |
+| **Bluetooth LE HID** | keys when the network remote isn't paired (Linux) | BlueZ D-Bus (`linux/bt_remote.py`) |
+| **Local bridge** (HTTP, 127.0.0.1:47613) | browser extension ↔ desktop app | `desktop/fling_bridge.py`, `extension/` |
+
+Why so many? Native YouTube on Google TV reports a *frozen* Cast session (stuck in
+`BUFFERING`, old artwork) and ignores Cast pause. Fling detects that, hides the stale data,
+and routes control through the TV remote protocol, while ADB or YouTube Lounge provide the
+real title, artwork and position.
 
 ## Troubleshooting
 
@@ -322,7 +384,21 @@ from private windows. Pairing certificates live in `~/.local/share/fling/atv/` (
 `%LOCALAPPDATA%\Fling\atv\` (Windows) or the app's private storage (Android).
 No analytics, no accounts.
 
-## Project layout
+## Documentation
+
+| Document | What it covers |
+|---|---|
+| [Windows install guide](docs/install-windows.md) · [RU](docs/install-windows.ru.md) | Step by step: app, browser extension, first start, troubleshooting |
+| [Remote access over Tailscale](docs/tailscale.md) · [RU](docs/tailscale.ru.md) | Control the TV away from home: setup, ACLs, what works remotely |
+| [Smart View — Samsung and Miracast](docs/smart-view.md) · [RU](docs/smart-view.ru.md) | Screen mirroring (also in hotels over Wi‑Fi Direct), the Samsung remote, DLNA, resolution |
+| [Architecture](docs/architecture.md) | Components, threading, the browser bridge, now-playing sources, files |
+| [Protocols](docs/protocols.md) | Cast v2, Android TV Remote v2, ADB, YouTube Lounge, Bluetooth LE HID, the bridge API |
+| [Development](docs/development.md) | Building, checks, testing on a real TV, translations, releases |
+| [Security](SECURITY.md) | Verifying downloads, what protects you after the install |
+| [Changelog](CHANGELOG.md) | What changed in each version |
+
+<details>
+<summary><b>Project layout</b></summary>
 
 ```text
 desktop/             shared by Windows and Linux (PyQt6)
@@ -339,6 +415,7 @@ desktop/             shared by Windows and Linux (PyQt6)
   fling_tailscale.py remote access over Tailscale: tailnet TVs, keep-alive, Settings page
   fling_tools.py     Tools window: find / install / update adb and scrcpy
   fling_samsung.py   Smart View: Samsung remote, Miracast / Wi-Fi Direct mirroring, DLNA, TV resolution
+  fling_tvaudio.py   the Samsung TV behind an Android TV box: its own volume
   fling_welcome.py   first-run welcome: language, then an animated tour
 guard/               fling-guard and fling-sign (Rust): signed file list, process allowlist, CPU watchdog
 security/            the release public key (fling-release.pub)
@@ -351,6 +428,7 @@ linux/
   fling              launcher (single instance, commands)
   fling-tui          terminal remote (bash + catt)
   install.sh         installer / uninstaller
+macos/               the original Swift app with this port's changes, install.sh
 extension/
   src/               background, popup, options, locales — one source for every browser
   build.py           → dist/chrome, dist/firefox, dist/safari + zips
@@ -363,17 +441,7 @@ android/
 docs/                guides, architecture, protocols, screenshots
 ```
 
-## Documentation
-
-| Document | What it covers |
-|---|---|
-| [Windows install guide](docs/install-windows.md) · [RU](docs/install-windows.ru.md) | Step by step: app, browser extension, first start, troubleshooting |
-| [Remote access over Tailscale](docs/tailscale.md) · [RU](docs/tailscale.ru.md) | Control the TV away from home: setup, ACLs, what works remotely |
-| [Smart View — Samsung and Miracast](docs/smart-view.md) · [RU](docs/smart-view.ru.md) | Screen mirroring (also in hotels over Wi‑Fi Direct), the Samsung remote, DLNA, resolution |
-| [Architecture](docs/architecture.md) | Components, threading, the browser bridge, now-playing sources, files |
-| [Protocols](docs/protocols.md) | Cast v2, Android TV Remote v2, ADB, YouTube Lounge, Bluetooth LE HID, the bridge API |
-| [Development](docs/development.md) | Building, checks, testing on a real TV, translations, releases |
-| [Changelog](CHANGELOG.md) | What changed in each version |
+</details>
 
 ## Credits
 
