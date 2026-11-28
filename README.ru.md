@@ -68,7 +68,7 @@
 |---|---|---|
 | <img src="docs/screenshots/os/windows.svg" width="14" alt=""> **Windows 10 / 11** | `Fling-Setup-<версия>.exe` | Запустите — ставится для вашего пользователя, без прав администратора. [Гайд](docs/install-windows.ru.md) |
 | <img src="docs/screenshots/os/linux.svg" width="14" alt=""> **Linux** (KDE Plasma) | `Fling-Setup-<версия>-linux.run` | Разрешите запуск и откройте, или `bash Fling-Setup-*-linux.run`. [Подробнее](#linux) |
-| <img src="docs/screenshots/os/apple.svg" width="14" alt=""> **macOS 14+** | `Fling.app.zip` + `install.sh` | Установка из Терминала — [macos/README.md](macos/README.md#install-on-a-mac-recommended) (на английском) |
+| <img src="docs/screenshots/os/apple.svg" width="14" alt=""> **macOS 14+** | `Fling.app.zip` | Установка из Терминала — [macos/README.md](macos/README.md#install-on-a-mac-recommended) (на английском) |
 | <img src="docs/screenshots/os/android.svg" width="14" alt=""> **Android 8+** | [`Fling.apk`](https://github.com/orfixe/fling-port/releases/latest/download/Fling.apk) | Откройте на телефоне и разрешите установку из этого источника |
 | 🧩 **Расширение для браузера** | `fling-chrome-<версия>.zip`, `fling-firefox-<версия>.zip` | Сначала поставьте приложение, затем [расширение](#расширение-для-браузера) |
 

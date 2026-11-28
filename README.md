@@ -69,7 +69,7 @@ Each release has a signed `SHA256SUMS.txt` — [how to verify your download](SEC
 |---|---|---|
 | <img src="docs/screenshots/os/windows.svg" width="14" alt=""> **Windows 10 / 11** | `Fling-Setup-<version>.exe` | Run it — installs for your user, no admin rights. [Guide](docs/install-windows.md) |
 | <img src="docs/screenshots/os/linux.svg" width="14" alt=""> **Linux** (KDE Plasma) | `Fling-Setup-<version>-linux.run` | Make it executable and open it, or `bash Fling-Setup-*-linux.run`. [Details](#linux) |
-| <img src="docs/screenshots/os/apple.svg" width="14" alt=""> **macOS 14+** | `Fling.app.zip` + `install.sh` | Install from Terminal — [macos/README.md](macos/README.md#install-on-a-mac-recommended) |
+| <img src="docs/screenshots/os/apple.svg" width="14" alt=""> **macOS 14+** | `Fling.app.zip` | Install from Terminal — [macos/README.md](macos/README.md#install-on-a-mac-recommended) |
 | <img src="docs/screenshots/os/android.svg" width="14" alt=""> **Android 8+** | [`Fling.apk`](https://github.com/orfixe/fling-port/releases/latest/download/Fling.apk) | Open it on the phone and allow installing from that source |
 | 🧩 **Browser extension** | `fling-chrome-<version>.zip`, `fling-firefox-<version>.zip` | Install the app first, then [the extension](#browser-extension) |
 

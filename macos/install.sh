@@ -61,8 +61,12 @@ else
   echo "==> Downloading release assets ($REPO @ $TAG)"
   if [ "$TAG" = latest ]; then BASE="https://github.com/$REPO/releases/latest/download"
   else BASE="https://github.com/$REPO/releases/download/$TAG"; fi
-  # Public repository: plain HTTPS. Private: gh. Prefer raw Mach-O + plist; fall back to zip.
+  # Public repository: plain HTTPS. Private: gh. Raw Mach-O + plist (older releases), else the zip.
   if curl -fsSL "$BASE/Fling" -o "$TMP/Fling" && curl -fsSL "$BASE/Info.plist" -o "$TMP/Info.plist"; then
+    curl -fsSL "$BASE/SHA256SUMS.txt" -o "$TMP/SHA256SUMS.txt" || true
+    curl -fsSL "$BASE/SHA256SUMS.txt.minisig" -o "$TMP/SHA256SUMS.txt.minisig" || true
+  elif rm -f "$TMP/Fling" "$TMP/Info.plist" && curl -fsSL "$BASE/Fling.app.zip" -o "$TMP/Fling.app.zip"; then
+    # newer releases ship the app only as Fling.app.zip (unpacked below)
     curl -fsSL "$BASE/SHA256SUMS.txt" -o "$TMP/SHA256SUMS.txt" || true
     curl -fsSL "$BASE/SHA256SUMS.txt.minisig" -o "$TMP/SHA256SUMS.txt.minisig" || true
   elif ! command -v gh >/dev/null; then
