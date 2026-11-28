@@ -86,6 +86,7 @@ class TvAudio(QObject):
         self.muted = False
         self.want: int | None = None          # where the slider asked the TV to go
         self._read_at = 0.0
+        self._miss_at = 0.0                   # the last read the TV didn't answer
         self._tv: dict | None = None          # the TV the level belongs to
         self._stepping = False
         self._steps_left = 0
@@ -193,15 +194,22 @@ class TvAudio(QObject):
                 self.s.changed.emit()
             return
         visible = getattr(self.s, "panel_visible", None)
-        if self._stepping or self.level is None or (visible and visible()):
+        # the panel closed and the TV not answering (off): a look every 30 s, not every 2.5 s
+        unknown = self.level is None and time.monotonic() - self._miss_at > 30
+        if self._stepping or unknown or (visible and visible()):
             self._read(t)
 
     def _probe_reach(self):
         """Which known Samsung TVs answer right now (another room / network: no)."""
-        if self._reach_busy or not self._box() or self._pref() == "off"                 or time.monotonic() - self._reach_at < (60 if self._reach else 0):
+        if (self._reach_busy or not self._box() or self._pref() == "off"
+                or time.monotonic() - self._reach_at < (60 if self._reach else 10)):
             return
         ips = [c["ip"] for c in self.candidates()]
-        if len(ips) < 2 and self._reach:
+        # No known Samsung: nothing to look at. (An empty answer used to start the next look at
+        # once from done() — thousands of threads a second while a box was chosen.)
+        # One known TV that answered needs no look; one that didn't is looked at again (a minute
+        # apart) — else a TV off at the first look stayed "away" until Fling restarted.
+        if not ips or (len(ips) < 2 and all(self._reach.get(ip) for ip in ips)):
             return
         self._reach_busy = True
 
@@ -219,6 +227,8 @@ class TvAudio(QObject):
             self._reach_busy = False
             self._reach_at = time.monotonic()
             if isinstance(res, dict):
+                if any(v and not self._reach.get(ip) for ip, v in res.items()):
+                    self._miss_at = 0.0           # a TV answered just now: read its level at once
                 self._reach = res
                 self._tick()
         self.bridge.run(work, done)
@@ -252,6 +262,7 @@ class TvAudio(QObject):
         def done(res):
             self._reading = False
             if isinstance(res, Exception):
+                self._miss_at = time.monotonic()
                 if self._tv and self._tv["ip"] == ip and time.monotonic() - self._read_at > _STALE:
                     self.level = None             # the TV is off / away: back to the box's volume
                     self.s.changed.emit()
