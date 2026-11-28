@@ -6704,6 +6704,8 @@ class Panel(QWidget):
         else:
             self.r_bt_state.setText("Окно сопряжения закрылось — нажмите «Подключить как Bluetooth-пульт» ещё раз.")
         self.r_ctl.setVisible(show_remote and idle_like and ready)
+        if sv and not ready:                       # Samsung not connected yet: no remote section to set apart
+            self.sep_remote.hide()                 # (it left a double separator above "Mirror screen")
         # one volume control: with the remote's own (slider or − / +) on screen, the casting card
         # and the idle card show no second one for the same TV (YouTube started, ADB-only remote…)
         one_vol = show_remote and idle_like and ready
