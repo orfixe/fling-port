@@ -30,6 +30,8 @@ final class TvIcons {
     private static final String DEVICE_PATH = "/data/local/tmp/fling-icons.dex";
     private static final int SIZE = 192;                  // xxxhdpi-sharp on any phone
     private static final Pattern PKG = Pattern.compile("[A-Za-z][\\w]*(\\.[\\w]+)+");
+    /** What an icon may be kept under: a package, or a TV's own app id ("netflix", "youtube.leanback.v4"). */
+    private static final Pattern ID = Pattern.compile("[A-Za-z0-9][\\w.\\-]{0,120}");
     private static final Map<String, Bitmap> mem = new ConcurrentHashMap<>();
     private static final Map<String, String> labels = new ConcurrentHashMap<>();
     private static final java.util.Set<String> asked = java.util.Collections.newSetFromMap(new ConcurrentHashMap<>());
@@ -57,7 +59,7 @@ final class TvIcons {
 
     /** The icon read from the TV before, or null. */
     static Bitmap icon(Context c, String pkg) {
-        if (pkg == null || !PKG.matcher(pkg).matches()) return null;
+        if (pkg == null || !ID.matcher(pkg).matches()) return null;
         Bitmap b = mem.get(pkg);
         if (b != null) return b;
         File f = new File(dir(c), pkg + ".png");
@@ -89,6 +91,32 @@ final class TvIcons {
                 Diag.log("icons", "name of " + pkg + ": " + e.getMessage());
             }
         }, "tv-label").start();
+    }
+
+    /** A name and an icon that came another way than the helper (a TV that tells them itself):
+     *  kept like the helper's. `png`: any picture, or null for the name alone. True when the icon was kept. */
+    static boolean put(Context c, String id, String label, byte[] png) {
+        if (id == null || !ID.matcher(id).matches()) return false;
+        if (label != null && !label.trim().isEmpty() && !label.trim().equals(label(c, id))) {
+            names(c).edit().putString(id, label.trim()).apply();
+            labels.put(id, label.trim());
+        }
+        if (png == null || png.length == 0) return false;
+        try {
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            BitmapFactory.decodeByteArray(png, 0, png.length, o);
+            if (o.outWidth <= 0 || o.outHeight <= 0) return false;
+            o.inJustDecodeBounds = false;
+            for (o.inSampleSize = 1; Math.max(o.outWidth, o.outHeight) / o.inSampleSize > 2 * SIZE; ) o.inSampleSize *= 2;
+            Bitmap b = BitmapFactory.decodeByteArray(png, 0, png.length, o);
+            if (b == null) return false;
+            try (FileOutputStream f = new FileOutputStream(new File(dir(c), id + ".png"))) { b.compress(Bitmap.CompressFormat.PNG, 100, f); }
+            mem.put(id, b);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     /** Which of these the phone has no icon for yet. */

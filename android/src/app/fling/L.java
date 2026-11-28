@@ -244,8 +244,14 @@ final class L {
         e("Сделать", "Make");
         e("Забыть разрешения телевизоров", "Forget TV permissions");
         e("Забыть разрешения телевизоров?", "Forget TV permissions?");
-        e("При следующем подключении телевизор снова спросит «Разрешить?» на своём экране.",
-          "On the next connection the TV asks “Allow?” on its screen again.");
+        e("При следующем подключении телевизор снова спросит разрешение на своём экране.",
+          "On the next connection the TV asks for permission on its screen again.");
+        e("Это другой ТВ? Настройки → «Забыть разрешения телевизоров».", "Is this another TV? Settings → “Forget TV permissions”.");
+        e("Подтвердите на экране ТВ", "Confirm on the TV screen");
+        e("Разрешите на ТВ", "Allow on the TV");
+        e("Телевизор спросит разрешение на своём экране.", "The TV asks for permission on its screen.");
+        e("Этого приложения нет на ТВ.", "This app isn't on the TV.");
+        e("Нужна отладка по Wi‑Fi — у этого ТВ её нет.", "Needs Wi‑Fi debugging — this TV doesn't have it.");
         e("Забыть", "Forget");
         e("Если ТВ перестал принимать команды. Список ТВ, плитки и настройки сохранятся.",
           "For when a TV stops taking commands. Your TVs, tiles and settings stay.");

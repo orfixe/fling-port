@@ -39,7 +39,7 @@ import javax.net.ssl.X509TrustManager;
  *  requires) and TLS sockets to TVs, whose certificates are self-signed.
  *
  *  TV certificates can't be checked against a CA, so they are pinned on first use: the
- *  remote (6466/6467) and Samsung (8002) keep the certificate seen the first time and refuse
+ *  remote (6466/6467), Samsung (8002) and LG webOS (3001) keep the certificate seen the first time and refuse
  *  any other one afterwards (a man in the middle on the Wi-Fi), until the TV is paired again
  *  or forgotten (forget). Cast (8009) is the exception: Chromecast devices replace their
  *  TLS certificate on their own every day or so, so it can't be pinned; Cast checks the
@@ -155,13 +155,18 @@ final class Tls {
         }};
         ctx.init(kmf == null ? null : kmf.getKeyManagers(), pinned, new SecureRandom());
         java.net.Socket raw = new java.net.Socket();
-        raw.connect(new InetSocketAddress(host, port), timeoutMs);
-        raw.setTcpNoDelay(true);
-        SSLSocket s = (SSLSocket) ctx.getSocketFactory().createSocket(raw, host, port, true);
-        s.setSoTimeout(timeoutMs);
-        s.startHandshake();
-        s.setSoTimeout(0);
-        return s;
+        try {                                                      // a failed connect or handshake leaves no open socket
+            raw.connect(new InetSocketAddress(host, port), timeoutMs);
+            raw.setTcpNoDelay(true);
+            SSLSocket s = (SSLSocket) ctx.getSocketFactory().createSocket(raw, host, port, true);
+            s.setSoTimeout(timeoutMs);
+            s.startHandshake();
+            s.setSoTimeout(0);
+            return s;
+        } catch (Exception e) {
+            try { raw.close(); } catch (IOException ignored) {}
+            throw e;
+        }
     }
 
     // ---- minimal DER encoder for a v3 self-signed certificate

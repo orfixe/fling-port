@@ -45,8 +45,8 @@ import java.util.concurrent.TimeUnit;
 
 /** The TV chooser, as on the PC: opening it starts a search at once, a radar runs while
  *  Fling looks, and every TV is a card (name, model, address, what answers: Cast, remote,
- *  ADB, Samsung; online dot, delay over Tailscale). Three sources in one place:
- *    • at home — mDNS (Chromecast / Google TV) and SSDP (Samsung), as before;
+ *  ADB, the TV's own remote; online dot, delay over Tailscale). Three sources in one place:
+ *    • at home — mDNS (Chromecast / Google TV) and SSDP (Samsung, LG webOS), as before;
  *    • ADB — devices on this Wi‑Fi with network debugging on port 5555 that aren't a Cast
  *      device (a Fire TV, an Android box): LIVE and the ADB tools work with them;
  *    • Tailscale — TVs added by their tailnet address, checked and timed on every search.
@@ -57,6 +57,7 @@ final class DevicePicker {
         List<Discovery.Device> devices();               // discovered + Samsung + added by hand
         String current();                               // selected host, or null
         boolean paired(String host);                    // Android TV remote paired
+        TvLinks links();                                // TVs with a remote of their own (Samsung, LG webOS)
         boolean manual(Discovery.Device d);
         void select(Discovery.Device d);
         void addByAddress(String text);                 // checks it, names it, saves it, selects it
@@ -67,11 +68,12 @@ final class DevicePicker {
     }
 
     private static final int SEARCH_MS = 10_000;
-    private static final int[] PORTS = {8009, 6466, 5555, 8002};   // Cast, remote, ADB, Samsung
+    private static final int[] PORTS = {8009, 6466, 5555};         // Cast, remote, ADB; then each TvLink's own
 
     /** What answered on one address, and how fast (ms; -1 = nothing). */
     private static final class Probe {
-        boolean cast, remote, adb, samsung;
+        boolean cast, remote, adb;
+        TvLink link;                                    // the TV's own remote that answered (Samsung, LG webOS)
         long ms = -1;
         boolean any() { return ms >= 0; }
     }
@@ -267,15 +269,28 @@ final class DevicePicker {
         Set<String> hosts = new HashSet<>();
         for (Discovery.Device d : host.devices()) hosts.add(d.host);
         hosts.addAll(adbOnly.keySet());
+        final TvLinks links = host.links();
         for (String h : hosts) {
+            final TvLink own = links.of(h);              // a TV of a known system: only that system's ports
             pool.execute(() -> {
                 Probe p = new Probe();
+                final int wait = Tailnet.isTailnetHost(h) ? 2500 : 1200;
                 for (int port : PORTS) {
-                    long ms = Tailnet.connectMs(h, port, Tailnet.isTailnetHost(h) ? 2500 : 1200);
+                    long ms = Tailnet.connectMs(h, port, wait);
                     if (ms < 0) continue;
                     if (port == 8009) p.cast = true; else if (port == 6466) p.remote = true;
-                    else if (port == 5555) p.adb = true; else p.samsung = true;
+                    else p.adb = true;
                     p.ms = p.ms < 0 ? ms : Math.min(p.ms, ms);
+                }
+                for (TvLink k : links.all()) {
+                    if (p.link != null || (own != null && own != k)) continue;
+                    for (int port : k.ports()) {             // the first that answers is enough
+                        long ms = Tailnet.connectMs(h, port, wait);
+                        if (ms < 0) continue;
+                        p.link = k;
+                        p.ms = p.ms < 0 ? ms : Math.min(p.ms, ms);
+                        break;
+                    }
                 }
                 main.post(() -> { if (gen == generation) { probes.put(h, p); sync(); } });
             });
@@ -436,14 +451,16 @@ final class DevicePicker {
         sub.setEllipsize(TextUtils.TruncateAt.END);
         sub.setPadding(0, ui.dp(2), 0, 0);
         t.addView(sub);
-        // what answers: Cast · remote · ADB · Samsung, plus pairing and origin
+        // what answers: Cast · remote · ADB, plus pairing and origin
         List<String> tags = new ArrayList<>();
         if (p != null && p.cast) tags.add("Cast");
-        // the protocols by their real names: Android TV Remote (port 6466), Samsung's Smart TV remote
-        boolean sams = p != null && p.samsung;
-        String remote = sams ? "Samsung Remote" : "Android TV Remote";
-        if (host.paired(d.host)) tags.add(remote + " ✓");
-        else if (p != null && (p.remote || sams)) tags.add(remote);
+        // the protocols by their real names: Android TV Remote (port 6466), or the TV's own
+        // (Samsung Remote, LG webOS) — ✓ once the TV has allowed this phone
+        TvLink own = host.links().of(d.host);
+        if (own == null && p != null && !p.remote) own = p.link;   // answers like one; not added yet
+        if (own != null) tags.add(own.tag() + (own.allowed(d.host) ? " ✓" : ""));
+        else if (host.paired(d.host)) tags.add("Android TV Remote ✓");
+        else if (p != null && p.remote) tags.add("Android TV Remote");
         if (p != null && p.adb) tags.add("ADB");
         if (Tailnet.isTailnetHost(d.host)) tags.add(p != null && p.any() ? "Tailscale · " + p.ms + " " + L.t("мс") : "Tailscale");
         else if (host.manual(d)) tags.add(L.t("добавлен по IP"));

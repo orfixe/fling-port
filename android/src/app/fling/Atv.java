@@ -97,11 +97,14 @@ final class Atv {
         this.prefs = ctx.getSharedPreferences("atv", Context.MODE_PRIVATE);
     }
 
-    /** Samsung TVs (Smart View) are driven over their own WebSocket: every call for one of
-     *  their addresses goes there, so the app's remote UI works on them unchanged. */
-    Samsung sam;
+    /** TVs with a network remote of their own (Samsung, LG webOS: TvLink) are driven over it:
+     *  every call for one of their addresses goes there, so the app's remote UI works on them
+     *  unchanged. */
+    TvLinks links;
 
-    private boolean sam(String host) { return sam != null && sam.handles(host); }
+    private TvLink link(String host) { return links == null ? null : links.of(host); }
+
+    private boolean sam(String host) { return link(host) != null; }
 
     boolean paired(String host) {
         if (sam(host)) return true;       // no code to type: the TV asks "Allow?" on its own screen
@@ -142,7 +145,8 @@ final class Atv {
     // ------------------------------------------------------------ pairing
 
     void startPairing(String host) {
-        if (sam(host)) { sam.connect(host); return; }
+        TvLink k = link(host);
+        if (k != null) { k.connect(host); return; }
         gen++;                                             // a connect retrying meanwhile gives up
         refusedAt.remove(host);
         Tls.forget(host);                                  // pairing again: the TV may have a new certificate
@@ -231,7 +235,8 @@ final class Atv {
     // ------------------------------------------------------------ session
 
     void connect(String host) {
-        if (sam(host)) { sam.connect(host); return; }
+        TvLink k = link(host);
+        if (k != null) { k.connect(host); return; }
         if (!paired(host)) return;
         io.execute(() -> {
             try { connectNow(host); } catch (Exception e) {
@@ -305,7 +310,7 @@ final class Atv {
 
     void disconnect() {
         gen++;                                              // a retry waiting gives up at once
-        if (sam != null) sam.disconnect();
+        if (links != null) links.disconnect();
         io.execute(this::disconnectNow);
     }
 
@@ -416,14 +421,16 @@ final class Atv {
     private interface ThrowingSend { void run() throws Exception; }
 
     void key(String host, int code) {
-        if (sam(host)) { sam.key(host, code); return; }
+        TvLink k = link(host);
+        if (k != null) { k.key(host, code); return; }
         command(host, () -> send(new Proto.W().msg(10, new Proto.W().varint(1, code).varint(2, 3)).out()));
     }
 
     /** Sleep timer: turns the TV off only if it is on (POWER toggles, so a sleeping TV must not get it).
      *  Runs done() in every case, on the remote's thread. */
     void powerOff(String host, Runnable done) {
-        if (sam(host)) { sam.key(host, POWER); done.run(); return; }   // the sleep timer: the TV is on if it answers
+        TvLink k = link(host);
+        if (k != null) { k.powerOff(host); done.run(); return; }       // the sleep timer: the TV is on if it answers
         io.execute(() -> {
             try {
                 connectNow(host);   // returns after the TV has reported its power state
@@ -437,13 +444,15 @@ final class Atv {
     }
 
     void launch(String host, String link) {
-        if (sam(host)) { sam.launch(host, link); return; }
+        TvLink k = link(host);
+        if (k != null) { k.launch(host, link); return; }
         command(host, () -> send(new Proto.W().msg(90, new Proto.W().str(1, link)).out()));
     }
 
     void text(String host, String text) {
         if (text == null || text.isEmpty()) return;
-        if (sam(host)) { sam.text(host, text); return; }
+        TvLink k = link(host);
+        if (k != null) { k.text(host, text); return; }
         textLive(host, text);
     }
 
@@ -451,7 +460,8 @@ final class Atv {
      *  as it happens, each change replacing the whole field. */
     void textLive(String host, String text) {
         if (text == null) return;
-        if (sam(host)) { sam.textLive(host, text); return; }
+        TvLink k = link(host);
+        if (k != null) { k.textLive(host, text); return; }
         command(host, () -> {
             int cursor = Math.max(0, text.codePointCount(0, text.length()) - 1);
             Proto.W obj = new Proto.W();
@@ -468,7 +478,8 @@ final class Atv {
     // ------------------------------------------------------------ voice
 
     void voiceBegin(String host) {
-        if (sam(host)) { l.onError(L.t("Голосовой поиск на Samsung не поддерживается — напечатайте запрос.")); return; }
+        TvLink k = link(host);
+        if (k != null) { l.onError(k.noVoice()); return; }
         command(host, () -> {
             if ((features & F_VOICE) == 0) throw new IOException(L.t("Этот ТВ не принимает голос — напечатайте запрос."));
             voiceLatch = new CountDownLatch(1);
