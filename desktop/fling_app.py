@@ -9220,6 +9220,8 @@ def main():
 
     fling_tools.cleanup()                          # leftovers of an interrupted tool install
     fling_tools.first_run_scan()                   # pick adb / scrcpy copies found on this computer
+    if not P.FROZEN:                               # from source the build line asks git (two processes): Settings
+        threading.Thread(target=P.build_info, daemon=True, name="fling-build-info").start()   # finds it ready
     if SV.is_sv(state.device):                     # the last TV was a Samsung / Miracast one
         state.sv.select(state.device)
     else:
