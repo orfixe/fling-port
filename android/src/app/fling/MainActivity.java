@@ -138,6 +138,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private List<Discovery.Device> devices = new ArrayList<>();
     private List<Discovery.Device> lastFound = new ArrayList<>();   // the latest mDNS list (Samsung TVs are merged in)
     private Samsung sam;
+    private TvAudio tva;                                           // the TV behind a box (HDMI-CEC): its own volume
     private String samState = "";                                  // waiting | ready | denied | error
     private LinearLayout samBox;
     private Cast.Status st;
@@ -266,6 +267,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         yt = new YtLounge(this);
         atv = new Atv(this, this);
         sam = new Samsung(this, this);
+        tva = new TvAudio(this, sam);
         atv.sam = sam;                                   // Samsung addresses: the remote goes over Smart View
         discovery = new Discovery(this, this);
         updater = new Updater(this, ui, prefs);
@@ -347,6 +349,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             if (!resumed) return;
             if (host != null && !sam.handles(host)) cast.refresh();
             pollAdb();
+            pollBehind();
             main.postDelayed(this, 1500);
         }
     };
@@ -529,11 +532,39 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     private boolean paired() { return atv.paired(host); }
 
+    /** The Samsung TV the chosen box is plugged into (its CEC says so), or null. */
+    private String behind() { return tva.tv(host, prefs.getBoolean("tv_behind", true)); }
+
+    private long behindNext;
+
+    /** Every 3 s: the box's TV vendor over CEC (once), then that TV's level; keeps its remote open. */
+    private void pollBehind() {
+        final String box = host;
+        long now = SystemClock.elapsedRealtime();
+        if (box == null || now < behindNext || sam.handles(box)) return;
+        behindNext = now + 3000;
+        final boolean probe = adbOk() && !tva.knowsVendor(box);
+        if (!probe && behind() == null) return;
+        bg(() -> {
+            if (probe) tva.probe(adb, box);
+            String tv = behind();
+            boolean up = tv != null && tva.read(tv);
+            main.post(() -> {
+                if (up && box.equals(host)) sam.connect(tv);       // ready for the first key
+                sync();
+            });
+        });
+    }
+
     /** A remote key: the paired remote (or Samsung's own), else `input keyevent` over ADB — so the
      *  buttons keep working while the phone isn't paired, as the notification's do. */
     private void tvKey(int code) {
         final String h = host;
         if (h == null) return;
+        if (code == Atv.VOL_UP || code == Atv.VOL_DOWN || code == Atv.MUTE) {
+            String tv = behind();                                   // a box on a Samsung: the TV's own volume
+            if (tv != null) { sam.key(tv, code); behindNext = 0; main.postDelayed(this::pollBehind, 450); return; }
+        }
         if (atv.paired(h) || !"ok".equals(Adb.lastState)) { atv.key(h, code); return; }
         bg(() -> {
             try { adb.shell(h, "input keyevent " + code); }
@@ -1632,7 +1663,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     @Override public boolean onKeyDown(int code, KeyEvent e) {
         if ((code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN) && host != null && volKeys()) {
             boolean up = code == KeyEvent.KEYCODE_VOLUME_UP;
-            if (paired() || adbOk()) tvKey(up ? Atv.VOL_UP : Atv.VOL_DOWN);
+            if (paired() || adbOk() || behind() != null) tvKey(up ? Atv.VOL_UP : Atv.VOL_DOWN);
             else if (st != null && st.volume >= 0) {
                 int v = Math.max(0, Math.min(100, (volPending >= 0 ? volPending : st.volume) + (up ? 5 : -5)));
                 volPending = v;
@@ -1648,7 +1679,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     @Override public boolean onKeyUp(int code, KeyEvent e) {
         if ((code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN) && host != null && volKeys()
-                && (paired() || adbOk() || (st != null && st.volume >= 0))) return true;
+                && (paired() || adbOk() || behind() != null || (st != null && st.volume >= 0))) return true;
         return super.onKeyUp(code, e);
     }
 
@@ -3027,7 +3058,12 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             micIcon.setImageDrawable(new Ui.Glyph(voice ? "mic_fill" : "mic", voice ? ui.red : ui.onTonal, 1.3f));
             micKey.setBackground(ui.rippleOval(voice ? Ui.alpha(ui.red, 0.15f) : ui.tonal));
             listening.setVisibility(voice ? View.VISIBLE : View.GONE);
-            hwHint.setVisibility(volKeys() ? View.VISIBLE : View.GONE);
+            String tvb = behind();                                     // the volume goes to the TV behind the box
+            ((TextView) hwHint).setText(tvb == null ? L.t("Кнопки громкости телефона тоже управляют ТВ")
+                    : L.t("Громкость — на ТВ Samsung (HDMI-CEC)") + (tva.fresh(tvb)
+                        ? ": " + (tva.muted ? L.t("без звука") : String.valueOf(tva.level)) : ""));
+            ((TextView) hwHint).setTextColor(tvb == null ? ui.fgA(0.35f) : ui.accent);
+            hwHint.setVisibility(volKeys() || tvb != null ? View.VISIBLE : View.GONE);
             long sleepAt = SleepTimer.endsAt(this);
             sleepRow.trailing.setText(sleepAt > 0 ? L.f("в %s", hhmm(sleepAt)) : L.t("выкл."));
             sleepRow.trailing.setTextColor(sleepAt > 0 ? ui.accent : ui.fgA(0.35f));
