@@ -263,9 +263,13 @@ final class Samsung {
             sock = new Socket();
             sock.connect(new InetSocketAddress(h, WS), 4000);
         }
+        Ws[] self = new Ws[1];
         Ws w = new Ws(sock, h + ":" + (tls ? WS_TLS : WS), CHANNEL + "?" + q, this::onMessage, () -> {
-            if (ready) { ready = false; l.onSamsung("error", ""); }
+            boolean was = ready;
+            if (ws == self[0]) { ws = null; ready = false; }     // closed by the TV: the next key opens a new link
+            if (was) l.onSamsung("error", "");
         });
+        self[0] = w;
         ws = w;
         w.start();
         // no answer in 3 s: the TV is showing "Allow?" on its screen
@@ -284,26 +288,47 @@ final class Samsung {
                 String tok = data instanceof JSONObject ? ((JSONObject) data).optString("token", "") : "";
                 if (!tok.isEmpty() && host != null) prefs.edit().putString(tokenKey(host), tok).apply();
                 ready = true;
+                flushPending();
                 l.onSamsung("ready", "");
             } else if (ev.equals("ms.channel.unauthorized")) {
                 ready = false;
                 l.onSamsung("denied", L.t("ТВ не разрешил подключение. На ТВ: Общие → Диспетчер внешних устройств → Диспетчер подключения устройств — разрешите Fling."));
-            } else if (ev.equals("ms.channel.timeOut")) {
+            } else if (ev.equals("ms.channel.timeOut")) {               // "Allow?" went unanswered: this link is dead
+                closeNow();
                 l.onSamsung("error", L.t("ТВ не ответил на запрос разрешения."));
             }
         } catch (Exception ignored) {}
     }
 
+    /** A key pressed while the link was (re)opening: sent once the TV says ready, if still fresh. */
+    private volatile String pending;
+    private volatile long pendingAt;
+
     private void send(String h, JSONObject msg) {
         io.execute(() -> {
             if (!h.equals(host) || ws == null) {
+                hold(msg);
                 connect(h);
                 return;
             }
-            if (!ready) return;
+            if (!ready) { hold(msg); return; }
             try { ws.send(msg.toString()); }
-            catch (Exception e) { closeNow(); l.onSamsung("error", L.t("Связь с ТВ прервалась.")); }
+            catch (Exception e) {                           // the TV dropped the link: open it again, the key follows
+                closeNow();
+                hold(msg);
+                connect(h);
+            }
         });
+    }
+
+    private void hold(JSONObject msg) { pending = msg.toString(); pendingAt = android.os.SystemClock.elapsedRealtime(); }
+
+    private void flushPending() {
+        String m = pending;
+        pending = null;
+        Ws w = ws;
+        if (m == null || w == null || android.os.SystemClock.elapsedRealtime() - pendingAt > 4000) return;
+        try { w.send(m); } catch (Exception ignored) {}
     }
 
     /** Android key code (Atv constants) → Samsung KEY_*; null when the TV has no such key. */
