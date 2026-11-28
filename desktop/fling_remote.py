@@ -306,10 +306,10 @@ class Remote(QObject):
                 return "missing"
 
             def done(err, e):
-                if not (e or err):
+                if not (e or err) or s.ip != ip:             # opened, or another TV chosen meanwhile
                     return
                 if s.tv_paired and own_link:                  # ADB couldn't: the remote may still
-                    s.atv.launch(s.ip, link)
+                    s.atv.launch(ip, link)
                 elif err == "missing":
                     s._set(last_error=tr("%s не установлено на ТВ.") % name)
                 else:
