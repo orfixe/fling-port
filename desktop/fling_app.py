@@ -2333,7 +2333,7 @@ EN_PHRASES = [  # longest first is applied automatically
     ("Открыл список приложений", "Opened app list"),
     ("Не вижу активного приложения", "No foreground app found"),
     ("Закрыл ", "Closed "),
-    ("Connected!", "Connected!"),
+    ("Подключено!", "Connected!"),
     ("С ТВ: Беспроводная отладка → «IP-адрес и порт». Клик по Android — запрос ADB.",
      "From the TV: Wireless debugging → “IP address & port”. Click the Android to request ADB."),
 
@@ -2563,8 +2563,8 @@ EN_PHRASES += [   # rows that had no English text yet
     ("Уведомления включены", "Notifications on"), ("Уведомления выключены", "Notifications off"),
     ("Запускать при входе", "Start at login"), ("Связать с ТВ", "Pair with TV"),
     ("Отправить скопированную ссылку", "Cast copied link"), ("Ищу ТВ…", "Looking for TVs…"), ("Телевизор", "TV"), ("ТВ…", "TV…"),
-    ("Оригинальный Fling создали Damion Rashford и Tatiana<br>неофициальный порт — orfixe",
-     "Original Fling by Damion Rashford and Tatiana<br>unofficial port by orfixe"),
+    ("Оригинальный Fling создали Damion Rashford и Tatiana<br>Неофициальный порт — orfixe",
+     "Original Fling by Damion Rashford and Tatiana<br>Unofficial port by orfixe"),
     ("Оригинальный Fling создали Damion Rashford и Tatiana · неофициальный порт — orfixe",
      "Original Fling by Damion Rashford and Tatiana · unofficial port by orfixe"),
     ("Пульт", "Remote"),
@@ -6017,7 +6017,7 @@ class Panel(QWidget):
         self.adb_badge = AdbBadge(18, compact=True)
         self.adb_badge.clicked.connect(self._adb_badge_click)
         self.switch = QToolButton()
-        self.switch.setText("Сменить")
+        self.switch.setText("Выбрать")
         self.switch.setFont(font(11))
         self.switch.setCursor(Qt.CursorShape.PointingHandCursor)
         self.switch.setStyleSheet(f"QToolButton{{border:none;color:{Theme.css(T.accent)};background:transparent}}"
@@ -6047,7 +6047,7 @@ class Panel(QWidget):
         v.addWidget(fw)
         # authorship: Fling is Damion Rashford's and Tatiana's app; this is an unofficial port by orfixe
         credit = label(f'<a href="https://github.com/tatianathevisionary/fling" style="color:{Theme.css(T.fg_a(0.45))};text-decoration:none">'
-                       'Оригинальный Fling создали Damion Rashford и Tatiana<br>неофициальный порт — orfixe</a>', 10, T.fg_a(0.4),
+                       'Оригинальный Fling создали Damion Rashford и Tatiana<br>Неофициальный порт — orfixe</a>', 10, T.fg_a(0.4),
                        wrap=True)
         credit.setOpenExternalLinks(True)
         credit.setToolTip("github.com/tatianathevisionary/fling")
@@ -7033,7 +7033,7 @@ class AdbBadge(QWidget):
             self.msg.hide()
         else:
             lay.addWidget(self.msg, 1)
-        self.ok = QLabel("Connected!")
+        self.ok = QLabel(tr("Подключено!"))
         self.ok.setFont(font(12.5 if not compact else 11, QFont.Weight.DemiBold))
         self.ok.setStyleSheet(f"color:{Theme.css(T.green)};background:transparent")
         self.ok.hide()
