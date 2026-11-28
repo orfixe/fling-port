@@ -1,3 +1,8 @@
+<p align="center">
+  <a href="https://boosty.to/orfixe"><img src="https://img.shields.io/badge/Support%20on-Boosty-F15F2C?style=for-the-badge&logo=boosty&logoColor=white" alt="Support on Boosty"></a>
+  <br><sub>Fling is free. If it helps you, support its development on <a href="https://boosty.to/orfixe">Boosty</a>.</sub>
+</p>
+
 <p align="right">
   <b>English</b> &nbsp;·&nbsp; <a href="README.ru.md">Русский</a>
 </p>
@@ -107,7 +112,7 @@ The computer / phone and the TV must be on the same network (or on one tailnet �
 - **Remote modes** under the app grid: Arrows, Touchpad, Numbers, Media; scroll or swipe anywhere = d-pad.
 - **Favourite apps per TV** (pin, reorder, rename, add by package), **scenes** and a **sleep timer**.
 - The laptop as a **Bluetooth LE remote** when the network remote isn't paired (Linux).
-- **Settings → Remote → Keys and permissions…**: forget the remote pairing with one TV or all,
+- *In the next version:* **Settings → Remote → Keys and permissions…**: forget the remote pairing with one TV or all,
   forget Samsung permissions, or make a new ADB key — without resetting the app.
 
 ### Casting
@@ -128,7 +133,7 @@ The computer / phone and the TV must be on the same network (or on one tailnet �
   Wi‑Fi Direct without a shared network. See [docs/smart-view.md](docs/smart-view.md).
 
 ### Android TV box on a Samsung TV
-- A box (Mi TV Stick and the like) plugged into a Samsung TV gets **two volume sliders, each under
+- *In the next version.* A box (Mi TV Stick and the like) plugged into a Samsung TV gets **two volume sliders, each under
   the device's own name**: the **TV's own volume (0–100)**, set over the network, and **the box's
   own volume** (its steps). Samsung TVs ignore volume from a box over HDMI‑CEC, so Fling talks to
   the TV directly (*Settings → Remote → Volume of the TV behind the box*; Windows, Linux).
