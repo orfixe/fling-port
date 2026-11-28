@@ -136,6 +136,10 @@ install -m 644 "$SRC"/desktop/*.py "$HERE/bt_remote.py" "$DATA/"
 for kb in "$SRC/desktop/tv-keyboard.apk" "$SRC/android/assets/tv-keyboard.apk"; do
     [[ -f $kb ]] && { install -m 644 "$kb" "$DATA/"; break; }
 done
+# Fling's helper for the TV (names and icons of its apps, for the tiles): the same two places
+for dex in "$SRC/desktop/tv-icons.dex" "$SRC/android/assets/tv-icons.dex"; do
+    [[ -f $dex ]] && { install -m 644 "$dex" "$DATA/"; break; }
+done
 install -m 755 "$HERE/fling" "$HERE/fling-tui" "$BIN/"
 icon=video-display
 for f in "$HERE/fling.png" "$SRC/docs/screenshots/logo.png"; do
