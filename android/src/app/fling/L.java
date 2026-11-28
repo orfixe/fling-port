@@ -51,6 +51,14 @@ final class L {
         e("Пропустить", "Skip");
         // messages (MainActivity.notice)
         e("Ошибка", "Error");
+        e("Только для Android TV", "Android TV only");
+        e("видеофайл", "video file");
+        e("Адрес из настроек сети ТВ или из Tailscale", "The address from the TV's network settings or from Tailscale");
+        e("Это не адрес. Пример: 192.168.1.50", "That's not an address. Example: 192.168.1.50");
+        e("По адресу %s нет Chromecast, Google TV, Samsung или LG.", "There's no Chromecast, Google TV, Samsung or LG at %s.");
+        e("Tailscale включён. Добавьте ТВ по адресу из Tailscale.", "Tailscale is on. Add the TV by its Tailscale address.");
+        e("Добавьте ТВ по адресу из Tailscale — ниже.", "Add the TV by its Tailscale address, below.");
+        e("Включите, чтобы управлять ТВ вне дома.", "Turn it on to control the TV away from home.");
         e("Проверяю связь с ТВ…", "Checking the connection to the TV…");
         // updates (Updater)
         e("Обновление не скачалось", "The update didn't download");
@@ -77,8 +85,6 @@ final class L {
         e("Сообщать о новых версиях", "Tell me about new versions");
         e("Пропустить эту версию", "Skip this version");
         e("Отчёт для разработчика", "Report for the developer");
-        e("Журнал работы, сведения о телефоне и настройки без паролей и токенов — приложите к сообщению об ошибке.",
-          "The log, the phone and the settings without passwords or tokens — attach it to a bug report.");
         e("Отправить отчёт", "Send the report");
         e("Отчёт не получился: ", "The report failed: ");
         e("Устанавливать обновления автоматически", "Install updates automatically");
@@ -99,7 +105,6 @@ final class L {
         e("Голосовой поиск на Samsung не поддерживается — напечатайте запрос.", "Voice search doesn't work on Samsung — type your query.");
         e("Нажмите «Разрешить» на экране ТВ", "Press Allow on the TV screen");
         e("Не знаю MAC-адрес ТВ — включите его один раз пультом, чтобы Fling его запомнил.", "Fling doesn't know the TV's MAC address yet — turn the TV on once with its remote so Fling can remember it.");
-        e("По адресу %s нет Chromecast, Google TV или Samsung.", "There's no Chromecast, Google TV or Samsung at %s.");
         e("Связь с ТВ прервалась.", "The connection to the TV was lost.");
         e("ТВ не ответил на запрос разрешения.", "The TV didn't answer the permission request.");
         e("ТВ не отвечает", "The TV doesn't answer");
@@ -126,37 +131,25 @@ final class L {
         e("Что играет", "Now playing");
         e("Пауза, ±30 секунд и громкость того, что идёт на ТВ.", "Pause, ±30 seconds and volume for whatever is playing on the TV.");
         e("Язык", "Language");
-        e("Русский или английский — переключается здесь.", "Russian or English — switch it here.");
         e("Подсказки", "Tips");
         e("Эти подсказки всегда можно повторить кнопкой «?».", "Replay these tips any time with the “?” button.");
         e("Как пользоваться", "How to use");
         e("Понятно", "Got it");
-        e("пульт ✓", "remote ✓");
         e("по IP", "by IP");
-        e("ТВ не найдены", "No TVs found");
-        e("Найти ТВ заново", "Search for TVs again");
-        e("Добавить ТВ по IP…", "Add TV by IP…");
-        e("Убрать добавленный вручную", "Remove the TV added by IP");
         e("Адрес телевизора", "The TV's address");
-        e("В локальной сети — IP из настроек ТВ (Сеть). Через Tailscale — 100.x.y.z или имя MagicDNS.", "On the local network: the IP from the TV's settings (Network). Over Tailscale: 100.x.y.z or a MagicDNS name.");
         e("Добавить", "Add");
-        e("Это не похоже на адрес ТВ (пример: 192.168.1.50 или 100.101.102.103).", "That doesn't look like a TV address (e.g. 192.168.1.50 or 100.101.102.103).");
         // remote access (Tailscale) and the path chip
-        e("Удалённый доступ…", "Remote access…");
         e("Удалённый доступ", "Remote access");
         e("Чтобы управлять телевизором вне дома, установите Tailscale на телефон и на ТВ. На ТВ его установит Fling для ПК — из «Каталога».", "To control the TV away from home, install Tailscale on the phone and on the TV. Fling for PC installs it on the TV from its Catalog.");
         e("Установить Tailscale", "Install Tailscale");
-        e("Tailscale включён. Добавьте ТВ по его адресу 100.x.y.z или имени MagicDNS.", "Tailscale is on. Add the TV by its 100.x.y.z address or MagicDNS name.");
         e("Tailscale выключен. Включите его, чтобы управлять телевизором вне дома.", "Tailscale is off. Turn it on to control the TV away from home.");
         e("Добавить ТВ…", "Add a TV…");
         e("Открыть Tailscale", "Open Tailscale");
         e("Связь с ТВ есть", "Connected to the TV");
         e("Связь с ТВ через Tailscale", "Connected to the TV via Tailscale");
         e("Связь с ТВ через Tailscale · %d мс", "Connected to the TV via Tailscale · %d ms");
-        e("Нет связи с ТВ", "No connection to the TV");
         e("Экран ТВ на телефоне", "TV screen on the phone");
         e("Экран ТВ на телефоне: смотрите и управляйте — дома и через Tailscale.", "The TV screen on your phone: watch and control it, at home or over Tailscale.");
-        e("По адресу %s нет Chromecast / Google TV.", "No Chromecast / Google TV at %s.");
         e("Снимок экрана ТВ", "TV screenshot");
         e("Сделать снимок", "Take screenshot");
         e("Делаю снимок экрана ТВ…", "Taking a TV screenshot…");
@@ -170,7 +163,6 @@ final class L {
         e("Для списка приложений нужна отладка: Настройки → «Первые шаги».", "The app list needs debugging: Settings → First steps.");
         e("Не удалось получить список приложений с ТВ.", "Couldn't get the TV's app list.");
         e("Все приложения с ТВ уже на плитках.", "All the TV's apps are already on tiles.");
-        e("Не удалось открыть приложение на ТВ.", "Couldn't open the app on the TV.");
         e("%s не установлено на ТВ.", "%s isn't installed on the TV.");
         e("Чтобы открыть %s, нужна отладка: Настройки → «Первые шаги».", "Opening %s needs debugging: Settings → First steps.");
         e("Снимок сохранён в «Скриншоты»", "Saved to Screenshots");
@@ -206,10 +198,6 @@ final class L {
         e("Ищу телевизор…", "Looking for the TV…");
         e("Чтобы открыть YouTube на ТВ, один раз нажмите «Связать с ТВ» ниже.", "To open YouTube on the TV, tap “Pair with TV” below once.");
         e("Эту страницу можно открыть на ТВ после того, как вы нажмёте «Связать с ТВ» ниже.", "This page opens on the TV once you tap “Pair with TV” below.");
-        e("Отправлено на ТВ", "Sent to the TV");
-        e("Указать IP вручную…", "Enter IP manually…");
-        e("Искать заново", "Search again");
-        e("Ищу ТВ…", "Looking for TVs…");
         e("Отмена", "Cancel");
         e("Телевизор игнорирует паузу по Chromecast (так ведёт себя YouTube на ТВ). Нажмите «Связать с ТВ» ниже — пауза будет работать как кнопка пульта.",
           "The TV ignores pause over Chromecast (YouTube on the TV does that). Tap “Pair with TV” below — pause is sent as a remote button.");
@@ -251,7 +239,6 @@ final class L {
         e("Разрешите на ТВ", "Allow on the TV");
         e("Телевизор спросит разрешение на своём экране.", "The TV asks for permission on its screen.");
         e("Этого приложения нет на ТВ.", "This app isn't on the TV.");
-        e("Нужна отладка по Wi‑Fi — у этого ТВ её нет.", "Needs Wi‑Fi debugging — this TV doesn't have it.");
         e("Забыть", "Forget");
         e("Если ТВ перестал принимать команды. Список ТВ, плитки и настройки сохранятся.",
           "For when a TV stops taking commands. Your TVs, tiles and settings stay.");
@@ -262,7 +249,6 @@ final class L {
         e("Не удалось проверить обновления: ", "Couldn't check for updates: ");
         e("В версии %s нет файла Fling.apk.", "Version %s has no Fling.apk file.");
         e("Доступна версия %s", "Version %s is available");
-        e("У вас %s. Скачать и установить обновление? Связь с ТВ и настройки сохранятся.", "You have %s. Download and install the update? TV pairing and settings are kept.");
         e("Позже", "Later");
         e("Токен не подошёл", "The token didn't work");
         e("Нужен токен GitHub", "A GitHub token is needed");
@@ -270,13 +256,10 @@ final class L {
         e("Сохранить и проверить", "Save and check");
         e("Открыть GitHub", "Open GitHub");
         e("Разрешите установку", "Allow installation");
-        e("Чтобы Fling мог поставить своё обновление, разрешите ему «Установку неизвестных приложений» и нажмите «Обновить» ещё раз.", "To let Fling install its update, allow it to “Install unknown apps”, then tap “Update” again.");
         e("Открыть настройки", "Open settings");
-        e("Обновление до %s", "Updating to %s");
         e("Скачиваю…", "Downloading…");
         e("Скачиваю… %d%%", "Downloading… %d%%");
         e("Открываю установку…", "Opening the installer…");
-        e("Обновление не скачалось: ", "The update didn't download: ");
         e("файл скачался не полностью", "the file didn't download completely");
         e("подпись нового APK не совпадает с установленным — удалите старый Fling и поставьте новый вручную.", "the new APK's signature doesn't match the installed one — uninstall the old Fling and install the new one manually.");
         e("Обновление не установилось: ", "The update didn't install: ");
@@ -353,11 +336,9 @@ final class L {
         e("Тема, цвет акцента, язык, уведомление с кнопками и кнопки громкости.", "Theme, accent colour, language, the playback notification and the volume keys.");
         e("Назад", "Back");
         e("Оформление", "Appearance");
-        e("Как в системе", "System default");
         e("Светлая", "Light");
         e("Тёмная", "Dark");
         e("Авто", "Auto");
-        e("Полностью чёрный фон в тёмной теме. На экранах AMOLED экономит заряд батареи.", "A pure black background in the dark theme. Saves battery on AMOLED screens.");
         e("Пример видео", "Sample video");
         e("Так будет выглядеть Fling", "This is how Fling will look");
         e("Цвет акцента", "Accent colour");
@@ -456,20 +437,14 @@ final class L {
         e("%d ч %d мин", "%d h %d min");
         e("%d мин", "%d min");
         e("Телевизор", "TV");
-        e("Включите отладку по Wi‑Fi", "Turn on Wireless debugging");
         e("Введите 6 цифр из окна на ТВ.", "Type the 6 digits from the window on the TV.");
         e("Код — 6 цифр с экрана ТВ.", "The code is the 6 digits on the TV screen.");
         e("Связываю…", "Pairing…");
         e("Не получилось.", "Didn't work.");
-        e("На ТВ: Настройки → Система → «Для разработчиков» → «Отладка по Wi‑Fi» → «Включено» → «Подключить устройство с помощью кода подключения». Fling увидит окно с кодом сам.\n\nНет «Для разработчиков»? Настройки → Система → Об устройстве → 7 раз нажмите «Сборка ОС».", "On the TV: Settings → System → Developer options → Wireless debugging → On → \"Pair device with pairing code\". Fling sees the code window by itself.\n\nNo Developer options? Settings → System → About → tap \"Android TV OS build\" 7 times.");
         e("ТВ не знает этот телефон — выполните сопряжение по коду.", "The TV doesn't know this phone — pair it with the code.");
         e("Сопряжение по коду требует Android 10 или новее.", "Pairing with a code needs Android 10 or newer.");
         e("Введите код с экрана YouTube на ТВ.", "Type the code from YouTube on the TV.");
         e("YouTube не ответил, попробуйте ещё раз.", "YouTube didn't answer, try again.");
-        e("Окно на ТВ так и не появилось? На ТВ выключите и снова включите «Отладка по сети» (или перезагрузите ТВ), затем нажмите «Проверить».", "No window on the TV? Turn Network debugging off and on again on the TV (or restart the TV), then press \"Check\".");
-        e("Смотрите на ТВ: «Разрешить отладку?» — отметьте «Всегда разрешать с этого компьютера» и нажмите «Разрешить».", "Look at the TV: \"Allow debugging?\" — tick \"Always allow from this computer\" and press \"Allow\".");
-        e("ТВ не получил разрешения. Нажмите «Проверить» — на ТВ снова появится запрос, у вас будет полторы минуты.", "The TV wasn't allowed. Press \"Check\" — the TV asks again, and you'll have a minute and a half.");
-        e("Шаг %d из %d", "Step %d of %d");
         e("Быстрые кнопки", "Fast keys");
         e("Чувствительность", "Sensitivity");
         e("Через отладку: кнопки без задержки.", "Over debugging: keys with no delay.");
@@ -540,12 +515,9 @@ final class L {
         e("Нужна отладка по Wi‑Fi", "Needs Wi‑Fi debugging");
         e("Ведите пальцем — курсор, касание — клик", "Slide to move, tap to click");
         e("Два пальца — прокрутка и «Назад»", "Two fingers: scroll and Back");
-        e("Приставка", "Box");
         e("Кнопки громкости телефона меняют громкость телевизора", "The phone's volume keys change the TV's volume");
         e("без звука", "muted");
         e("Громкость — на ТВ за приставкой", "Volume on the TV behind the box");
-        e("Громкость меняет сам телевизор, в который вставлена приставка.", "The TV the box is plugged into changes the volume itself.");
-        e("Громкость — на %s", "Volume goes to %s");
         e("Громкость меняет сам телевизор.", "The TV itself changes the volume.");
         e("Выберите телевизор", "Choose the TV");
         e("Телефон и ТВ — в одной сети Wi‑Fi.", "The phone and the TV on the same Wi‑Fi.");
@@ -563,28 +535,14 @@ final class L {
         e("Окна на ТВ нет? Выключите и включите «Отладка по USB», затем «Проверить».", "No window on the TV? Turn \"USB debugging\" off and on, then \"Check\".");
         e("ТВ не ответил: отладка выключена.", "The TV didn't answer: debugging is off.");
         e("На ТВ: «Отладка по Wi‑Fi» → «Подключить устройство с помощью кода».", "On the TV: \"Wireless debugging\" → \"Pair device with pairing code\".");
-        e("Отладка", "Debugging");
         e("Остальное — потом: Настройки → «Первые шаги».", "The rest later: Settings → \"First steps\".");
-        e("Пропустить шаг", "Skip this step");
-        e("Найдите телевизор", "Find the TV");
-        e("Телефон и ТВ должны быть в одной сети Wi‑Fi. Fling найдёт ТВ сам — выберите его в списке.", "The phone and the TV must be on the same Wi‑Fi. Fling finds the TV by itself — pick it in the list.");
         e("Выбрать телевизор", "Choose the TV");
-        e("Включите отладку по сети", "Turn on network debugging");
-        e("На ТВ появилось «Разрешить отладку?» — отметьте «Всегда разрешать с этого компьютера» и нажмите «Разрешить».", "The TV asks \"Allow debugging?\" — tick \"Always allow from this computer\" and press \"Allow\".");
-        e("На ТВ: Настройки → Система → Об устройстве → 7 раз нажмите «Сборка ОС». Затем Настройки → Система → «Для разработчиков» → включите «Отладка по сети».", "On the TV: Settings → System → About → tap \"Android TV OS build\" 7 times. Then Settings → System → Developer options → turn on Network debugging.");
-        e("Ставлю помощник на ТВ", "Installing the helper on the TV");
-        e("3 КБ: Fling узнаёт названия и иконки приложений ТВ. Это займёт несколько секунд.", "3 KB: Fling learns the names and icons of the TV's apps. A few seconds.");
         e("Свяжите пульт", "Pair the remote");
         e("Введите код с экрана ТВ.", "Type the code from the TV screen.");
-        e("Один раз: на ТВ появится код из 6 символов. После этого работают текст, голос и пульт без ADB.", "Once: the TV shows a 6-character code. Then text, voice and the remote work without ADB.");
         e("Показать код на ТВ", "Show the code on the TV");
-        e("Точная перемотка YouTube и скорость. На ТВ: YouTube → Настройки → «Подключить телевизор по коду».", "Exact YouTube seeking and speed. On the TV: YouTube → Settings → \"Link with TV code\".");
         e("Всё готово", "All set");
-        e("Отладка по сети", "Network debugging");
         e("Помощник на ТВ", "The helper on the TV");
-        e("Пульт связан", "Remote paired");
         e("Начать", "Start");
-        e("YouTube по коду — по желанию", "YouTube by code — optional");
         e("Проверить", "Check");
         e("Кнопками ±30 с", "Keys ±30 s");
         e("Точно, по коду с ТВ", "Exact, with the TV's code");
@@ -606,8 +564,6 @@ final class L {
         e("Ссылка с текущим моментом скопирована.", "Link to this moment copied.");
         e("Пульт и трансляция", "Remote and casting");
         e("Уведомление с кнопками", "Playback notification");
-        e("Пульт в уведомлении", "Remote in the notification");
-        e("Показывает, что идёт на телевизоре, и даёт управлять им из шторки и с экрана блокировки.", "Shows what's on the TV and lets you control it from the shade and the lock screen.");
         e("Пульт ТВ", "TV remote");
         e("Питание", "Power");
         e("Тише", "Volume down");
@@ -630,7 +586,6 @@ final class L {
         e("Tailscale не установлен", "Tailscale isn't installed");
         e("Wi‑Fi, ADB и Tailscale · обычно до 10 секунд.", "Wi‑Fi, ADB and Tailscale · usually up to 10 seconds.");
         e("В сети", "Online");
-        e("Включите его, чтобы ТВ из tailnet были на связи.", "Turn it on to reach the TVs on your tailnet.");
         e("Добавить по адресу", "Add by address");
         e("Wi‑Fi", "Wi‑Fi");
         e("Искать снова", "Search again");
@@ -643,7 +598,6 @@ final class L {
         e("Проверьте, что ТВ включён и в той же сети Wi‑Fi, что и телефон. Если ТВ в другой подсети, добавьте его по адресу ниже.", "Make sure the TV is on and on the same Wi‑Fi as the phone. If it's on another subnet, add it by its address below.");
         e("Проверяю %s…", "Checking %s…");
         e("Сейчас выбран", "Selected");
-        e("ТВ из tailnet добавляется один раз — по адресу ниже.", "Add a tailnet TV once, by its address below.");
         e("Телевизоры", "TVs");
         e("Телевизоры не найдены", "No TVs found");
         e("Убрать этот ТВ из списка", "Remove this TV from the list");
@@ -664,7 +618,6 @@ final class L {
         e("Меню", "Menu");
         e("По ИК трансляции нет", "No casting over IR");
         e("добавлен по IP", "added by IP");
-        e("пульт", "remote");
 
         // Cast device authentication (CastAuth)
         e("Устройство не подтвердило, что это настоящий Chromecast, поэтому Fling не стал с ним соединяться.", "The device didn't prove it is a genuine Chromecast, so Fling didn't connect to it.");

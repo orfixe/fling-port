@@ -239,7 +239,7 @@ final class DevicePicker {
         addCard.setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(12));
         LinearLayout ar = ui.row();
         ar.setGravity(Gravity.CENTER_VERTICAL);
-        addField = ui.field("192.168.1.50 · 100.x.y.z · tv.tailnet.ts.net", false);
+        addField = ui.field("192.168.1.50", false);
         addField.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         addField.setImeOptions(EditorInfo.IME_ACTION_DONE);
         addField.setSingleLine(true);
@@ -254,7 +254,7 @@ final class DevicePicker {
         addBtn.setOnClickListener(v -> add());
         ar.addView(addBtn, ui.margins(Ui.lp(-2, -2), 8, 0, 0, 0));
         addCard.addView(ar);
-        addHint = ui.text(L.t("В локальной сети — IP из настроек ТВ (Сеть). Через Tailscale — 100.x.y.z или имя MagicDNS."), 12, ui.fgA(0.5f), false);
+        addHint = ui.text(L.t("Адрес из настроек сети ТВ или из Tailscale"), 12, ui.fgA(0.5f), false);
         addHint.setPadding(ui.dp(2), ui.dp(8), 0, 0);
         addCard.addView(addHint);
         root.addView(addCard, Ui.lp(-1, -2));
@@ -431,8 +431,8 @@ final class DevicePicker {
         t.setPadding(ui.dp(12), 0, ui.dp(8), 0);
         t.addView(ui.text(!inst ? L.t("Tailscale не установлен") : on ? L.t("Tailscale включён") : L.t("Tailscale выключен"), 15, ui.fg, false));
         TextView h = ui.text(!inst ? L.t("Нужен на телефоне и на ТВ, чтобы управлять телевизором вне дома.")
-                : on ? L.t("ТВ из tailnet добавляется один раз — по адресу ниже.")
-                : L.t("Включите его, чтобы ТВ из tailnet были на связи."), 12, ui.fgA(0.5f), false);
+                : on ? L.t("Добавьте ТВ по адресу из Tailscale — ниже.")
+                : L.t("Включите, чтобы управлять ТВ вне дома."), 12, ui.fgA(0.5f), false);
         h.setPadding(0, ui.dp(2), 0, 0);
         t.addView(h);
         r.addView(t, Ui.lpW(1));

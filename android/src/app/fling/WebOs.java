@@ -63,6 +63,7 @@ final class WebOs implements TvLink {
     private volatile int vol = -1;
     private volatile String pendingButton;                  // pressed while the key socket was opening
     private volatile long pendingAt, ptrAskedAt;
+    private volatile Object[] pendingCall;                  // {host, uri, payload, when}: asked for while the session was opening
     private boolean pauseNext = true;                       // play/pause is two buttons on this TV
     private int liveLen = 100;
     private int seq;
@@ -142,6 +143,7 @@ final class WebOs implements TvLink {
     @Override public void forget(String h) {
         Tls.forget(h);
         appsOf.remove(h);
+        if (h != null && h.equals(host)) disconnect();     // no session left to a TV that is no longer this system's
         synchronized (this) {
             try {
                 JSONArray a = new JSONArray(prefs.getString("tvs", "[]")), out = new JSONArray();
@@ -349,6 +351,7 @@ final class WebOs implements TvLink {
         ready = false;
         asking = false;
         vol = -1;
+        ptrAskedAt = 0;                                     // a new session asks for its key socket at once
         Samsung.Ws w = ws, p = ptr;
         ws = null;
         ptr = null;
@@ -415,6 +418,7 @@ final class WebOs implements TvLink {
                 w.send(WebOsProto.request(NET, WebOsProto.URI_NET, null));   // its MAC, to turn it on later
                 w.send(WebOsProto.request(SW, WebOsProto.URI_SW, null));
                 w.send(WebOsProto.request(SYS, WebOsProto.URI_SYSTEM, null));
+                sendPending(w, h);
             } catch (IOException ignored) {}                 // the socket is gone: onClosed says so
         } else if (m.type.equals("error")) {
             Diag.log("webos", m.id + ": " + m.error);
@@ -507,13 +511,26 @@ final class WebOs implements TvLink {
 
     // ------------------------------------------------------------ commands
 
-    /** A request to the TV; without a session it only connects (the command is dropped, as a
-     *  key pressed on a remote that is still pairing). */
+    /** What was asked for while the session was opening (a tile, power off by the sleep timer),
+     *  now that it is up; not later than 8 s after the tap. */
+    @SuppressWarnings("unchecked")
+    private void sendPending(Samsung.Ws w, String h) throws IOException {
+        Object[] pc = pendingCall;
+        pendingCall = null;
+        if (pc == null || !pc[0].equals(h) || SystemClock.elapsedRealtime() - (Long) pc[3] > 8000) return;
+        w.send(WebOsProto.request("late", (String) pc[1], (Map<String, Object>) pc[2]));
+    }
+
+    /** A request to the TV; without a session it connects first, and the last request waits
+     *  for it (sendPending). */
     private void call(String h, String uri, Map<String, Object> payload) {
         if (h == null) return;
         io.execute(() -> {
-            if (!h.equals(host) || ws == null) { connectNow(h, false); return; }
-            if (!ready) return;
+            if (!h.equals(host) || ws == null || !ready) {
+                pendingCall = new Object[]{h, uri, payload, SystemClock.elapsedRealtime()};
+                if (!h.equals(host) || ws == null) connectNow(h, false);
+                return;
+            }
             try { ws.send(WebOsProto.request("c" + (++seq), uri, payload)); }
             catch (Exception e) { closeNow(); l.onLink(this, "error", L.t("Связь с ТВ прервалась.")); }
         });
@@ -584,7 +601,12 @@ final class WebOs implements TvLink {
     }
 
     @Override public void play(String h, String url, String title, String mime) throws IOException {
-        if (!up(h)) { connect(h); throw new IOException(L.t("Нет соединения с ТВ")); }
+        if (!up(h)) {                                       // the caller is off the main thread: wait for the session
+            connect(h);
+            for (int i = 0; i < 60 && !up(h); i++)
+                try { Thread.sleep(100); } catch (InterruptedException e) { break; }
+            if (!up(h)) throw new IOException(L.t("Нет соединения с ТВ"));
+        }
         pauseNext = true;
         call(h, WebOsProto.URI_MEDIA, WebOsProto.media(url, title, mime));   // the TV's own player
     }
