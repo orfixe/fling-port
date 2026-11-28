@@ -152,6 +152,42 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - macOS: the app is signed with the **hardened runtime** (microphone and Apple Events allowed).
 - macOS: `Fling --verify-release`, `--guard-check`, `--guard-selfcheck` command-line checks.
 
+## [0.7.4] - 2026-11-28
+
+### Added
+
+- **TV optimisation** (Windows, Linux; *Connect TV → ADB commands → TV optimisation…*): Fling
+  detects the TV's maker and model and offers to switch off ad / promo / telemetry preinstalls
+  that are actually installed — 188 entries for Android TV / Google TV, Xiaomi, TCL, Sony, Philips,
+  Sharp, Nvidia Shield and Fire OS, each with a description, a risk level (safe / caution /
+  expert) and its sources (UAD-ng, CleanYourTV). Only `pm disable-user`, nothing is uninstalled;
+  launchers, settings, keyboards, Play services, network and anything Fling needs are never
+  offered; nothing is pre-ticked; a red warning and a confirmation come first; **Restore all**
+  turns back on exactly what Fling switched off. See [docs/tv-cleanup.md](docs/tv-cleanup.md).
+- **The Connect TV window, redone** (Windows, Linux): three steps (TV on the network → network
+  remote → ADB) with icons, states and one obvious action each, a progress bar, large code
+  fields that send themselves, and an **ADB commands** card (TV info, screenshot, install APK,
+  home, wake, sleep, settings, apps, developer options, close app, console, reconnect,
+  disconnect, reboot with confirmation). The top button says what it does: *Connect “Living room”*.
+- **Typing in any alphabet over ADB** (Windows, Linux, macOS): without the paired network
+  remote, Cyrillic and other text goes through Fling's own invisible keyboard on the TV (the
+  phone app's `tv-keyboard.apk`), and the TV's keyboard is put back afterwards.
+- Android: **first steps** on full screens with an animation of the TV's menus; **the phone as a
+  gamepad** for TV games; **mouse** in LIVE and as a remote mode; an **app manager** for the
+  TV's apps; **install apps on the TV** from the phone (APK / APKS / XAPK); **volume sliders**
+  named after the devices, including the TV behind a box; LIVE at ~45 fps with Fling's keyboard
+  on the TV; app tiles only for apps the TV has, with their icons; full Material 3 accents.
+
+### Fixed
+
+- **ADB heals itself without nagging**: a dropped link is reconnected once, then checked again
+  after 5, 10, 20 … 120 s instead of a flat 30 s; the TV's "Allow debugging?" is still never
+  re-asked within 5 minutes, and the shared adb server is never restarted.
+- The box's own volume on Android 14 steps with the volume keys (the shell's `--set` is ignored).
+- A Samsung TV's name shows without the "[TV]" prefix in the TV chooser, the panel and Settings.
+- The Connect TV window's search no longer wipes Samsung / Miracast TVs and TVs added by IP.
+- Releases are 8 files instead of 12 (the Mac app only as Fling.app.zip).
+
 ## [0.7.3] - 2026-11-28
 
 ### Added
