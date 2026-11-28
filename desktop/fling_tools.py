@@ -1074,7 +1074,7 @@ EN_PHRASES = [
     ("Указать файл…", "Choose file…"),
     ("Удалить", "Remove"),
     ("Отмена", "Cancel"),
-    ("Лицензия", "Licence"),
+    ("Лицензия", "License"),
     ("Сайт проекта", "Project website"),
     ("Папка Fling", "Fling's folder"),
     ("В комплекте Fling", "Bundled with Fling"),

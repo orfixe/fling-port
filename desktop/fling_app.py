@@ -2706,8 +2706,8 @@ EN_PHRASES += [   # the TV behind a box (fling_tvaudio), keys and permissions
      'По HDMI-CEC телевизоры Samsung громкость от приставки не принимают.',
      'The slider and − / + change the volume of the TV “%s” (0–100) over the network. '
      'Samsung TVs ignore volume from a box over HDMI-CEC.'),
-    ('Телевизор не найден: подключите Samsung в Fling один раз (Подключение ТВ…), чтобы управлять его громкостью.',
-     'No TV found: connect the Samsung in Fling once (Connect TV…) to control its volume.'),
+    ('Телевизор не найден: один раз подключите Samsung в «Подключение ТВ…», чтобы управлять его громкостью.',
+     'No TV found: connect the Samsung once in “Connect TV…” to control its volume.'),
     ('Выкл. — громкость приставки', 'Off — the box’s volume'),
     ('Выкл.', 'Off'),
     ('Авто', 'Auto'),
@@ -2811,7 +2811,7 @@ EN_PHRASES += [   # keyboard capture modes and the key guide
 EN_PHRASES += [   # keyboard captured strip
     ("⌨  Клавиатура захвачена, Esc — выход", "⌨  Keyboard captured, Esc to exit"),
     ("⌨  Клавиатура свободна", "⌨  Keyboard is free"),
-    ("Оформление", "Appearance"), ("Как в системе", "As the system"), ("Тёмное", "Dark"),
+    ("Оформление", "Appearance"), ("Как в системе", "Match system"), ("Тёмное", "Dark"),
     ("Светлое", "Light"), ("Цвет акцента", "Accent colour"), ("Системный", "System"),
     ("Синий", "Blue"), ("Фиолетовый", "Purple"), ("Зелёный", "Green"), ("Оранжевый", "Orange"),
     ("Отключить", "Release"), ("Захватить", "Capture"),
