@@ -54,7 +54,6 @@ final class L {
         e("Проверяю связь с ТВ…", "Checking the connection to the TV…");
         // updates (Updater)
         e("Обновление не скачалось", "The update didn't download");
-        e("Повторить", "Try again");
         e("Скачать в браузере", "Download in the browser");
         e("Обновление уже скачивается — ход загрузки в уведомлении.", "The update is already downloading — see the notification.");
         e("У вас %s. Обновление скачается в фоне — ход загрузки будет в уведомлении, Fling можно закрыть. Связь с ТВ и настройки сохранятся.",
@@ -211,7 +210,6 @@ final class L {
         e("Указать IP вручную…", "Enter IP manually…");
         e("Искать заново", "Search again");
         e("Ищу ТВ…", "Looking for TVs…");
-        e("Подключить", "Connect");
         e("Отмена", "Cancel");
         e("Телевизор игнорирует паузу по Chromecast (так ведёт себя YouTube на ТВ). Нажмите «Связать с ТВ» ниже — пауза будет работать как кнопка пульта.",
           "The TV ignores pause over Chromecast (YouTube on the TV does that). Tap “Pair with TV” below — pause is sent as a remote button.");
@@ -344,6 +342,8 @@ final class L {
         e("в %s", "at %s");
         e("выкл.", "off");
         e("Настройки", "Settings");
+        e("Play Игры", "Play Games");                       // TV app names (MainActivity.KNOWN_APPS)
+        e("%s Гц", "%s Hz");
         e("Тема, цвет акцента, язык, уведомление с кнопками и кнопки громкости.", "Theme, accent colour, language, the playback notification and the volume keys.");
         e("Назад", "Back");
         e("Оформление", "Appearance");

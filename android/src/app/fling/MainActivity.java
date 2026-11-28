@@ -91,8 +91,6 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             {"com.google.android.play.games", "Play Игры"},
             {"com.android.vending", "Google Play"},
             {"gpm.tnt_premier", "Premier"},
-            {"ru.ivi.client", "ivi"},
-            {"ru.more.play", "Okko"},
             {"ru.rt.video.app.tv", "Wink"},
             {"com.zaneschepke.wireguardautotunnel", "WG Tunnel"},
     };
@@ -1252,7 +1250,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     private static String labelFor(String pkg) {
         for (String[] a : TV_APPS) if (a[2].equals(pkg)) return a[0];
-        for (String[] a : KNOWN_APPS) if (a[0].equals(pkg)) return a[1];
+        for (String[] a : KNOWN_APPS) if (a[0].equals(pkg)) return L.t(a[1]);
         String tail = null;
         String[] parts = pkg.split("\\.");
         for (int i = parts.length - 1; i >= 0; i--) if (!GENERIC.contains(parts[i].toLowerCase(Locale.ROOT))) { tail = parts[i]; break; }
@@ -2569,7 +2567,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 String[][] rows = {
                         {L.t("Модель"), nz(info.get("manufacturer"), "") + " " + nz(info.get("model"), "")},
                         {"Android", nz(info.get("android"), "?") + (info.get("security") != null ? " · " + L.f("патч %s", info.get("security")) : "")},
-                        {L.t("Экран"), nz(info.get("screen"), "?").replace("x", " × ") + (info.get("refresh") != null ? " · " + info.get("refresh") + " Гц" : "")},
+                        {L.t("Экран"), nz(info.get("screen"), "?").replace("x", " × ") + (info.get("refresh") != null ? " · " + L.f("%s Гц", info.get("refresh")) : "")},
                         {L.t("Память"), L.f("свободно %s из %s", gb(info.get("ram_free")), gb(info.get("ram_total")))},
                         {L.t("Хранилище"), L.f("свободно %s из %s", gb(info.get("disk_free")), gb(info.get("disk_total")))},
                         {L.t("Работает"), uptime(info.get("uptime"))},
@@ -2694,7 +2692,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         String tv = TvIcons.peek(pkg);                              // as the TV itself calls it
         if (tv != null) return tv;
         for (String[] a : TV_APPS) if (a[2].equals(pkg)) return a[0];
-        for (String[] a : KNOWN_APPS) if (a[0].equals(pkg)) return a[1];
+        for (String[] a : KNOWN_APPS) if (a[0].equals(pkg)) return L.t(a[1]);
         String tail = pkg.substring(pkg.lastIndexOf('.') + 1);
         return tail.isEmpty() ? pkg : Character.toUpperCase(tail.charAt(0)) + tail.substring(1);
     }
