@@ -81,13 +81,14 @@ trusted files; see [SECURITY.md](../SECURITY.md).
 `"bridge": false` turns it off) on a background thread; every request is executed on the Qt
 thread and answered with a JSON snapshot of the state.
 
-- `GET /v1/status` — device, devices, now playing, volume, remote state, last error.
-- `POST /v1/tab` — the extension reports the active tab `{url, title, browser}` on tab
+- `GET /v1/status` — device, devices, now playing, volume (`cast_volume`: whether the Cast slider
+  applies), remote state (`ready`, `paired`, the package of the app on the TV), the remote's app chips `tv_apps [{name, pkg}]` (this TV's favourites), last error.
+- `POST /v1/tab` — the extension reports the active tab `{url, title, browser, media}` on tab
   switches, page loads, window focus and once a minute; a report older than 3 minutes counts
   as "browser closed" and Fling falls back to Firefox's session store.
 - `POST /v1/action` — `cast {url, title, start, media_src}`, `play_pause`, `seek {seconds}`,
-  `stop`, `volume {level}`, `key {key}`, `launch {app}`, `text {text}`, `wake`,
-  `select_device {ip}`, `rescan`, `open_panel`, `open_setup`, `pair_remote`, `notify_track {on}`.
+  `stop`, `next`, `prev`, `volume {level}`, `key {key}`, `launch {pkg, app}`, `text {text}`, `wake`,
+  `select_device {ip}`, `rescan`, `refresh`, `open_panel`, `open_setup`, `pair_remote`, `notify_track {on}`.
 
 Only browser extensions and local tools get in: the Host header must be the loopback address
 (DNS rebinding), an Origin, if present, must be `chrome-extension://`, `moz-extension://` or

@@ -349,8 +349,8 @@ async function quick(body) {
 async function volumeStep(dir) {
   const st = await fling("/v1/status");
   if (!st || !st.ok) return failBadge(st);
-  // a paired TV: its own volume (works in every app); otherwise the Cast volume
-  if (st.remote && st.remote.paired && st.remote.on !== false) {
+  // the TV's remote works: its own volume (works in every app); otherwise the Cast volume
+  if (st.remote && (st.remote.ready ?? st.remote.paired) && st.remote.on !== false) {
     return quick({ action: "key", key: dir > 0 ? "vol_up" : "vol_down" });
   }
   const level = Math.max(0, Math.min(100, (Number(st.volume) || 0) + dir * VOL_STEP));
@@ -362,7 +362,7 @@ async function typeOnTv(text) {
   if (!text) return undefined;
   const st = await fling("/v1/status");
   if (!st || !st.ok) return failBadge(st);
-  if (!st.remote || !st.remote.paired) return flash("!", "#ff9f0a", api.i18n.getMessage("pairHint"));
+  if (!st.remote || !(st.remote.ready ?? st.remote.paired)) return flash("!", "#ff9f0a", api.i18n.getMessage("pairHint"));
   const r = await quick({ action: "text", text });
   if (r && r.ok && !r.error) await flash("✓", "#30d158");
   return r;
