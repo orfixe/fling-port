@@ -124,6 +124,17 @@ final class TvIcons {
         return m;
     }
 
+    /** Every installed package, one tab-separated line each (the helper's "list"; AppsActivity reads it). */
+    static String list(Context c, Adb adb, String host) throws Exception {
+        return run(c, adb, host, "list", 90000);
+    }
+
+    /** The package's runtime permissions: "name TAB 1|0 TAB label" lines. */
+    static String perms(Context c, Adb adb, String host, String pkg) throws Exception {
+        if (pkg == null || !PKG.matcher(pkg).matches()) throw new IllegalArgumentException(pkg);
+        return run(c, adb, host, "perms " + pkg, 20000);
+    }
+
     /** Pushes the helper when the TV has another version, runs it with these arguments. */
     private static String run(Context c, Adb adb, String host, String args, int timeoutMs) throws Exception {
         byte[] dex = asset(c);

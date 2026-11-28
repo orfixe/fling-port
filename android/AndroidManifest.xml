@@ -2,11 +2,14 @@
 <!-- applicationId, versionCode and versionName come from build.gradle.kts -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- "Download APK" in the TV's app list: Android 8-9 need it to write to Downloads (10+ use MediaStore) -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <!-- self-update (REQUEST_INSTALL_PACKAGES + Updater$Result): GitHub build only, flavors/github -->
     <!-- media notification while something plays on the TV (CastService) -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -82,6 +85,41 @@
             android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen"
             android:windowSoftInputMode="adjustNothing|stateAlwaysHidden"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize" />
+
+        <!-- the phone as a gamepad for TV games (control-only scrcpy, a UHID pad on the TV) -->
+        <activity
+            android:name=".GamepadActivity"
+            android:exported="false"
+            android:screenOrientation="sensorLandscape"
+            android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize" />
+
+        <!-- the TV's apps over ADB: list, stop, clear, disable, uninstall, permissions, APK download -->
+        <activity
+            android:name=".AppsActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustNothing|stateAlwaysHidden"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize" />
+
+        <!-- apps onto the TV over ADB: .apk and split bundles (.apks / .apkm / .xapk); also "Share → Install on TV" -->
+        <activity
+            android:name=".InstallActivity"
+            android:exported="true"
+            android:label="@string/install_label"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize">
+            <intent-filter android:label="@string/install_label">
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/vnd.android.package-archive" />
+                <data android:mimeType="application/vnd.apkm" />
+                <data android:mimeType="application/vnd.apks" />
+                <data android:mimeType="application/xapk-package-archive" />
+                <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="application/x-zip-compressed" />
+            </intent-filter>
+        </activity>
 
         <service
             android:name=".CastService"

@@ -232,6 +232,9 @@ final class Samsung {
         if (w != null) w.close();
     }
 
+    /** Fling has this TV's permission token (it was allowed once). */
+    boolean hasToken(String h) { return prefs.contains(tokenKey(h)); }
+
     private String tokenKey(String h) {
         JSONObject e = entry(h);
         String mac = e == null ? "" : e.optString("mac");
