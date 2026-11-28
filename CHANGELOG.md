@@ -10,6 +10,18 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Fixed (Windows, Linux)
+
+- **Samsung stops asking "Allow?" again and again.** On a slow answer (a video playing) the
+  remote fell back to the plain port 8001, which carries no token; a TLS TV now stays on TLS.
+  With a token Fling waits for a slow TV instead of saying "press Allow", keeps the presses,
+  retries a dropped channel and keeps it ready while the panel is open.
+- **The TV behind a box: volume works while YouTube plays** on the box, and the box's own
+  volume is read every 8 s instead of every 2.5 s (fewer adb runs).
+- **Faster:** the TV search finds Cast TVs in-process (~2 s instead of ~5.7 s), Cast loads on
+  first use (quicker start), the Firefox tab check no longer runs tasklist.exe (275 → 4 ms),
+  LIVE finds the scrcpy window sooner, "what's playing" is read every 4 s while a video plays.
+
 ### Added
 
 - macOS: **remote access over Tailscale.** *TVs on Tailscale…* in the footer's TV menu (and
