@@ -83,6 +83,14 @@
             android:windowSoftInputMode="adjustNothing|stateAlwaysHidden"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize" />
 
+        <!-- the phone as a gamepad for TV games (control-only scrcpy, a UHID pad on the TV) -->
+        <activity
+            android:name=".GamepadActivity"
+            android:exported="false"
+            android:screenOrientation="sensorLandscape"
+            android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize" />
+
         <service
             android:name=".CastService"
             android:exported="false"

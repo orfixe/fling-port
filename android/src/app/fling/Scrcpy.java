@@ -41,6 +41,7 @@ final class Scrcpy {
         int maxFps = 60;
         String codec = "h264";           // "h264" | "h265" | "av1"
         boolean audio = false;           // no audio client yet: keep false
+        boolean video = true;            // false: control only (the gamepad), the TV encodes nothing
         int iFrameSeconds = 2;           // a lost or late picture heals within this
 
         /** Presets: a home Wi‑Fi carries more than a tailnet path through the internet. */
@@ -89,6 +90,8 @@ final class Scrcpy {
         void text(String s) throws IOException;
         /** A shell command on the TV over this session's ADB link (small outputs). */
         String run(String command, long timeoutMs) throws IOException;
+        /** A ready control message (ScrcpyProto) as it is. */
+        void control(byte[] msg) throws IOException;
         /** Another ADB service on the same link (e.g. "localabstract:name"). */
         AdbLink.Stream open(String service, long timeoutMs) throws IOException;
         void push(byte[] file, String remotePath) throws IOException;
@@ -151,10 +154,18 @@ final class Scrcpy {
             link = AdbLink.open(adb, host, port);
             ensureServer(jar);
             int scid = new SecureRandom().nextInt() & 0x7FFFFFFF;   // 31 bits, as the scrcpy client does
-            String cmd = ScrcpyProto.serverCommand(scid, o.codec, o.maxSize, o.videoBitRate, o.maxFps, o.iFrameSeconds, o.audio);
+            String cmd = o.video ? ScrcpyProto.serverCommand(scid, o.codec, o.maxSize, o.videoBitRate, o.maxFps, o.iFrameSeconds, o.audio)
+                    : ScrcpyProto.controlOnlyCommand(scid);
             shell = link.open("shell:" + cmd, 5000);
             daemon(this::drainShell, "scrcpy-log");
             String sock = "localabstract:" + ScrcpyProto.socketName(scid);
+            if (!o.video) {                                         // control only: one socket
+                control = connect(sock);
+                byte[] one = new byte[1];
+                control.readFully(one);                             // dummy byte: the server is there
+                daemon(this::drainControl, "scrcpy-ctl");
+                return;
+            }
             // The server accepts video, (audio,) control in this order, writes the dummy byte on
             // the first right after accepting it, and the device meta only once all are accepted.
             video = connect(sock);
@@ -259,6 +270,8 @@ final class Scrcpy {
         @Override public void text(String s) throws IOException { if (!s.isEmpty()) send(ScrcpyProto.text(s)); }
 
         @Override public String run(String command, long timeoutMs) throws IOException { return link().shell(command, timeoutMs); }
+
+        @Override public void control(byte[] msg) throws IOException { send(msg); }
 
         @Override public AdbLink.Stream open(String service, long timeoutMs) throws IOException { return link().open(service, timeoutMs); }
 

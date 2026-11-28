@@ -450,6 +450,20 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         } catch (Exception e) { showError(e.getMessage()); }
     }
 
+    /** The gamepad screen: it needs ADB, like LIVE (the pad is plugged into the TV over it). */
+    private void openGamepad() {
+        if (host == null) { showError(L.t("Устройство не выбрано")); return; }
+        if (!"ok".equals(Adb.lastState)) {
+            showError(L.t("Геймпад работает через отладку по Wi‑Fi — Настройки → «Первые шаги»."));
+            adbNext = 0; pollAdb();
+            return;
+        }
+        try {
+            startActivity(new Intent().setClassName(this, "app.fling.GamepadActivity")
+                    .putExtra("host", host).putExtra("port", 5555));
+        } catch (Exception e) { showError(e.getMessage()); }
+    }
+
     private final Map<String, String> arts = new HashMap<>();
 
     /** Cast sessions from the YouTube app carry a title but no artwork: find it by title. */
@@ -1963,6 +1977,14 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         liveKey.setContentDescription(L.t("Экран ТВ на телефоне"));
         liveKey.setOnClickListener(v -> openLive());
         header.addView(liveKey, ui.margins(Ui.lp(-2, ui.dp(36)), 0, 0, 8, 0));
+        ImageView pad = new ImageView(this);                           // the phone as a gamepad for TV games
+        pad.setImageResource(R.drawable.ic_live_gamepad);
+        pad.setImageTintList(android.content.res.ColorStateList.valueOf(ui.onTonal));
+        pad.setPadding(ui.dp(7), ui.dp(7), ui.dp(7), ui.dp(7));
+        pad.setBackground(ui.rippleOval(ui.tonal));
+        pad.setContentDescription(L.t("Геймпад"));
+        pad.setOnClickListener(v -> openGamepad());
+        header.addView(pad, ui.margins(Ui.lp(ui.dp(36), ui.dp(36)), 0, 0, 8, 0));
         TextView help = ui.text("?", 20, ui.onTonal, true);          // opens the "How to use" guide
         help.setGravity(Gravity.CENTER);
         help.setBackground(ui.rippleOval(ui.tonal));

@@ -52,6 +52,15 @@ final class ScrcpyProto {
      *  through ADB streams, no adb forward needed). cleanup=false: Fling changes no TV setting
      *  that needs restoring, and the jar stays for the next start (its hash is checked).
      *  codec: "h264" | "h265" | "av1". */
+    /** Control only (the gamepad): no video, no audio — the TV captures and encodes nothing;
+     *  the control socket is the first one and carries the dummy byte. */
+    static String controlOnlyCommand(int scid) {
+        return "CLASSPATH=" + DEVICE_PATH + " app_process / com.genymobile.scrcpy.Server " + VERSION
+                + String.format(Locale.ROOT, " scid=%08x", scid)
+                + " log_level=info tunnel_forward=true video=false audio=false control=true send_device_meta=false"
+                + " cleanup=false power_off_on_close=false clipboard_autosync=false stay_awake=false";
+    }
+
     static String serverCommand(int scid, String codec, int maxSize, int bitRate, int maxFps, int iFrameSeconds, boolean audio) {
         return "CLASSPATH=" + DEVICE_PATH + " app_process / com.genymobile.scrcpy.Server " + VERSION
                 + String.format(Locale.ROOT, " scid=%08x", scid)
@@ -111,6 +120,37 @@ final class ScrcpyProto {
     }
 
     /** Text as UTF-8, cut at TEXT_MAX bytes without splitting a character. */
+    static final int TYPE_UHID_CREATE = 12, TYPE_UHID_INPUT = 13, TYPE_UHID_DESTROY = 14;
+
+    /** A wired gamepad's HID descriptor (as scrcpy's app/src/hid/hid_gamepad.c): two sticks,
+     *  two triggers, 16 buttons, a hat; 15-byte input reports (GamepadView builds them). */
+    static final byte[] HID_GAMEPAD = {
+            0x05, 0x01, 0x09, 0x05, (byte) 0xA1, 0x01, (byte) 0xA1, 0x00,
+            0x05, 0x01, 0x09, 0x30, 0x09, 0x31, 0x09, 0x33, 0x09, 0x34, 0x15, 0x00,
+            0x27, (byte) 0xFF, (byte) 0xFF, 0x00, 0x00, 0x75, 0x10, (byte) 0x95, 0x04, (byte) 0x81, 0x02,
+            0x05, 0x01, 0x09, 0x32, 0x09, 0x35, 0x15, 0x00, 0x26, (byte) 0xFF, 0x7F, 0x75, 0x10, (byte) 0x95, 0x02, (byte) 0x81, 0x02,
+            0x05, 0x09, 0x19, 0x01, 0x29, 0x10, 0x15, 0x00, 0x25, 0x01, (byte) 0x95, 0x10, 0x75, 0x01, (byte) 0x81, 0x02,
+            0x05, 0x01, 0x09, 0x39, 0x15, 0x01, 0x25, 0x08, 0x75, 0x04, (byte) 0x95, 0x01, (byte) 0x81, 0x42,
+            (byte) 0xC0, (byte) 0xC0};
+
+    /** UHID_CREATE (v5.0.1: id u16, vendor u16, product u16, name u8-len, descriptor u16-len):
+     *  scrcpy-server opens /dev/uhid on the TV and Android sees the device plugged in. */
+    static byte[] uhidCreate(int id, int vendor, int product, String name, byte[] desc) {
+        byte[] n = name.getBytes(StandardCharsets.UTF_8);
+        return ByteBuffer.allocate(1 + 2 + 2 + 2 + 1 + n.length + 2 + desc.length)
+                .put((byte) TYPE_UHID_CREATE).putShort((short) id).putShort((short) vendor).putShort((short) product)
+                .put((byte) n.length).put(n).putShort((short) desc.length).put(desc).array();
+    }
+
+    static byte[] uhidInput(int id, byte[] report) {
+        return ByteBuffer.allocate(1 + 2 + 2 + report.length).put((byte) TYPE_UHID_INPUT)
+                .putShort((short) id).putShort((short) report.length).put(report).array();
+    }
+
+    static byte[] uhidDestroy(int id) {
+        return ByteBuffer.allocate(3).put((byte) TYPE_UHID_DESTROY).putShort((short) id).array();
+    }
+
     static byte[] text(String s) {
         byte[] u = s.getBytes(StandardCharsets.UTF_8);
         int len = Math.min(u.length, TEXT_MAX);

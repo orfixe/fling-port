@@ -393,6 +393,9 @@ final class L {
         e("Смотрите на ТВ: «Разрешить отладку?» — отметьте «Всегда разрешать с этого компьютера» и нажмите «Разрешить».", "Look at the TV: \"Allow debugging?\" — tick \"Always allow from this computer\" and press \"Allow\".");
         e("ТВ не получил разрешения. Нажмите «Проверить» — на ТВ снова появится запрос, у вас будет полторы минуты.", "The TV wasn't allowed. Press \"Check\" — the TV asks again, and you'll have a minute and a half.");
         e("Шаг %d из %d", "Step %d of %d");
+        e("Подключаю геймпад…", "Connecting the gamepad…");
+        e("Геймпад работает через отладку по Wi‑Fi — Настройки → «Первые шаги».", "The gamepad works over Wi‑Fi debugging — Settings → \"First steps\".");
+        e("Геймпад", "Gamepad");
         e("Приставка", "Box");
         e("ТВ Samsung", "Samsung TV");
         e("Громкость — на %s (HDMI-CEC)", "Volume goes to %s (HDMI-CEC)");

@@ -643,6 +643,7 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
 
     private String sent = "";
     private boolean muteWatcher;
+
     private volatile TvKeyboard tvKb;
 
     /** Enter: the field's own action through Fling's keyboard, else the Enter key. */
