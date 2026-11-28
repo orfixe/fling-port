@@ -283,7 +283,7 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
 
     private void started(Scrcpy.Session s, boolean ts) {
         session = s;
-        tvKb = new TvKeyboard(this, s);                            // Fling's keyboard on the TV, once the phone types
+        tvKb = new TvKeyboard(this, s, host, port);                            // Fling's keyboard on the TV, once the phone types
         tvKb.fallback = t -> h.post(() -> { sent = ""; fieldChangedDirect(t); });
         tailscale = ts;
         retries = 0;

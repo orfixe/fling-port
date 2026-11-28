@@ -505,6 +505,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             String top = null;
             try {
                 r = adb.nowPlaying(h);
+                TvKeyboard.restoreIfLeft(this, adb, h, 5555);   // Fling's TV keyboard left on the TV: undo (rarely anything to do)
                 {   // the app in front, as the TV's activity manager says: the remote's IME report can be stale
                     java.util.regex.Matcher tm = TOP_APP.matcher(adb.shell(h,
                             "dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'"));
