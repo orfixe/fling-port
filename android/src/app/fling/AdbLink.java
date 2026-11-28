@@ -228,6 +228,53 @@ final class AdbLink implements AutoCloseable {
         }
     }
 
+    /** Progress of a pull: bytes so far, of the file's size (0 when unknown). */
+    interface Progress { void at(long done, long total); }
+
+    /** `adb pull` over the sync protocol: STAT for the size, then RECV "path" → DATA chunks … DONE
+     *  (or FAIL "why"). Writes the file to `out`; returns its length. */
+    long pull(String remotePath, OutputStream out, Progress p) throws IOException {
+        Stream st = open("sync:", 5000);
+        try {
+            byte[] path = remotePath.getBytes(StandardCharsets.UTF_8);
+            st.write(syncHeader("STAT", path.length));
+            st.write(path);
+            byte[] stat = new byte[16];
+            st.readFully(stat);
+            ByteBuffer sb = ByteBuffer.wrap(stat).order(ByteOrder.LITTLE_ENDIAN);
+            long total = sb.getInt(8) & 0xFFFFFFFFL;
+            if (sb.getInt(4) == 0) throw new IOException("no such file: " + remotePath);   // mode 0: nothing there
+            st.write(syncHeader("RECV", path.length));
+            st.write(path);
+            byte[] h = new byte[8], buf = new byte[65536];
+            long done = 0;
+            while (true) {
+                st.readFully(h);
+                String id = new String(h, 0, 4, StandardCharsets.US_ASCII);
+                int len = ByteBuffer.wrap(h, 4, 4).order(ByteOrder.LITTLE_ENDIAN).getInt();
+                if (id.equals("DONE")) break;
+                if (id.equals("FAIL")) {
+                    byte[] msg = new byte[Math.max(0, Math.min(len, 4096))];
+                    st.readFully(msg);
+                    throw new IOException("pull failed: " + new String(msg, StandardCharsets.UTF_8));
+                }
+                if (!id.equals("DATA") || len < 0 || len > 1 << 20) throw new IOException("pull: bad reply " + id);
+                while (len > 0) {
+                    int n = st.in.read(buf, 0, Math.min(len, buf.length));
+                    if (n < 0) throw new IOException("stream ended");
+                    out.write(buf, 0, n);
+                    len -= n;
+                    done += n;
+                }
+                if (p != null) p.at(done, total);
+            }
+            st.write(syncHeader("QUIT", 0));
+            return done;
+        } finally {
+            st.close();
+        }
+    }
+
     private static byte[] syncHeader(String id, int value) {
         return ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN)
                 .put(id.getBytes(StandardCharsets.US_ASCII)).putInt(value).array();
