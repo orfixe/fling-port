@@ -981,8 +981,33 @@ _ADB_HOST: dict[str, tuple[str, float]] = {}
 _ADB_BACKOFF = {"unauthorized": 300.0, "closed": 60.0, "offline": 30.0, "missing": 3600.0}
 
 
+_ADB_FAILS: dict[str, int] = {}    # ip → failed checks in a row ("offline"): the wait grows
+_ADB_SAID: dict[str, str] = {}      # ip → the last state written to the log (once per change)
+
+
+def _adb_say(ip: str, state: str):
+    if ip and _ADB_SAID.get(ip) != state:
+        _ADB_SAID[ip] = state
+        print(f"adb: {ip} {state}", flush=True)
+
+
 def _adb_remember(ip: str, state: str):
-    _ADB_HOST[ip] = (state, time.monotonic() + _ADB_BACKOFF.get(state, 15.0))
+    if state == "offline":
+        # A dropped link (TV asleep, Wi-Fi hiccup, another program on the same adb server)
+        # usually comes back: look again soon, then less and less often — 5, 10, 20 … 120 s.
+        n = _ADB_FAILS.get(ip, 0) + 1
+        _ADB_FAILS[ip] = n
+        wait = min(120.0, 5.0 * 2 ** (n - 1))
+    else:
+        wait = _ADB_BACKOFF.get(state, 15.0)   # unauthorized: 5 min — never re-prompt the TV
+    _adb_say(ip, state)
+    _ADB_HOST[ip] = (state, time.monotonic() + wait)
+
+
+def _adb_good(ip: str):
+    _ADB_FAILS.pop(ip, None)
+    _adb_say(ip, "device")
+    _ADB_HOST[ip] = ("device", 0.0)
 
 
 def _adb_cached(ip: str) -> str | None:
@@ -1065,6 +1090,9 @@ def adb_now_playing(ip: str) -> dict | None:
         # Only one quiet reconnect attempt; skip if the TV already refused us
         if _adb_cached(ip) == "unauthorized":
             return None
+        # Heal a stale link once: drop this TV's transport and connect again. Never
+        # kill-server — the adb server is shared with other programs on this computer.
+        P.run([_ADB, "disconnect", serial], capture_output=True, timeout=6)
         P.run([_ADB, "connect", serial], capture_output=True, timeout=6)
         # If devices says unauthorized, remember and stop hammering the TV
         out = P.run([_ADB, "devices"], capture_output=True, text=True, timeout=5).stdout
@@ -1078,7 +1106,7 @@ def adb_now_playing(ip: str) -> dict | None:
             # TV off / debugging switched off: rest a while, or every poll starts four adb.exe
             _adb_remember(ip, "offline")
             return None
-    _ADB_HOST[ip] = ("device", 0.0)
+    _adb_good(ip)
     body, up = r.stdout.split("__UP__", 1)
     uptime_ms = float(up.split()[0]) * 1000
     sessions, cur = [], None
@@ -6943,7 +6971,7 @@ class Panel(QWidget):
                + "\n" + tr("Нажмите, чтобы переключить телевизор")) if s.device else ""
         self.dev_name.setToolTip(tip); self.dot.setToolTip(tip)
         dup = bool(s.device) and sum(1 for x in s.devices if x["name"] == s.device["name"]) > 1
-        self.dev_name.setText((s.device["name"] + (f" ({s.device['ip']})" if dup else "")) if s.device
+        self.dev_name.setText((TA.clean_name(s.device["name"]) + (f" ({s.device['ip']})" if dup else "")) if s.device
                               else ("Ищу ТВ…" if s.scanning else "Телевизор не найден"))
         alt = s.suggest
         if alt and s.device:
@@ -7140,7 +7168,7 @@ def adb_state(ip: str, force: bool = False, port: int | None = None) -> str:
                 save_conf(conf)
                 if p != saved:
                     print(f"adb: {ip} answers on port {p}", flush=True)
-                _ADB_HOST[ip] = ("device", 0.0)
+                _adb_good(ip)
                 return "device"
             last = st if st in _ADB_BACKOFF else "offline"
             _adb_remember(ip, last)
@@ -7659,7 +7687,7 @@ class SetupWindow(QWidget):
                 c = self.state.conf
                 if p.isdigit():
                     c.setdefault("adb_ports", {})[ip] = int(p); c["adb_port"] = int(p); save_conf(c)
-                _ADB_HOST[ip] = ("device", 0.0)
+                _adb_good(ip)
                 self._adb_stop_watch()
                 self._adb_hint("")
                 self._adb_result("device")
