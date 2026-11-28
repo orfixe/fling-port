@@ -233,7 +233,9 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private EditText pinEdit, typeEdit;
     private TextView pinOk, pinFail, tvNow;
     private final List<TextView> chips = new ArrayList<>();
-    private View dpadBox, padBox;
+    private View dpadBox, padBox, sensRow;
+    private Ui.Slider sensSlider;
+    private TextView sensLabel;
     private MouseView mouseBox;
     private FrameLayout micKey;
     private ImageView micIcon;
@@ -623,6 +625,9 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private String behind() { return ir.handles(host) ? null : tva.tv(host, prefs.getBoolean("tv_behind", true)); }
 
     private long behindNext, behindConn = -60000;
+
+    /** Slider 0–100 → 0.5×…2× (50 = 1×). */
+    private static float sensOf(int v) { return (float) (0.5 * Math.pow(4, v / 100.0)); }
 
     /** A device's name as it calls itself (the TV list, Samsung's list), else its address. */
     private String deviceName(String h) {
@@ -2550,6 +2555,21 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         segRow.addView(pad, ui.margins(Ui.lp(ui.dp(40), ui.dp(40)), 10, 0, 0, 0));
         ctlBox.addView(segRow, ui.margins(Ui.lp(-1, -2), 0, 4, 0, 8));
         irHide.add(segRow);
+        // Touchpad and Mouse: their speed, right under the switch
+        MouseGestures.sens = sensOf(prefs.getInt("mouse_sens", 50));
+        Ui.padSens = sensOf(prefs.getInt("pad_sens", 50));
+        sensLabel = ui.text("", 13, ui.fgA(0.6f), false);
+        sensSlider = ui.new Slider();
+        TextView sensNum = ui.text("", 12, ui.fgA(0.45f), false);
+        sensRow = volSliderRow(sensLabel, sensSlider, sensNum);
+        sensSlider.listener = (v, user) -> {
+            sensNum.setText(String.format(Locale.ROOT, "%.1f×", sensOf(v)));
+            if (!user) return;
+            if (padMode == 2) { MouseGestures.sens = sensOf(v); prefs.edit().putInt("mouse_sens", v).apply(); }
+            else { Ui.padSens = sensOf(v); prefs.edit().putInt("pad_sens", v).apply(); }
+        };
+        sensRow.setVisibility(View.GONE);
+        ctlBox.addView(sensRow, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 6));
 
         // d-pad: the full size from about 390 dp wide; narrower (a big display size) scales down
         final float kf = padScale();
@@ -3519,6 +3539,13 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             for (TextView c : chips) ui.setChipActive(c, c.getTag().equals(tvApp));
             dpadBox.setVisibility(padMode == 0 ? View.VISIBLE : View.GONE);
             padBox.setVisibility(padMode == 1 ? View.VISIBLE : View.GONE);
+            sensRow.setVisibility(padMode == 0 || ir.handles(host) ? View.GONE : View.VISIBLE);
+            if (padMode != 0) {
+                setIfNew(sensLabel, padMode == 2 ? L.t("Чувствительность") : L.t("Скорость"));
+                int sv = prefs.getInt(padMode == 2 ? "mouse_sens" : "pad_sens", 50);
+                sensSlider.set(sv);
+                sensSlider.listener.onValue(sv, false);
+            }
             mouseBox.setVisibility(padMode == 2 ? View.VISIBLE : View.GONE);
             mouseBox.show(padMode == 2 && resumed, host, adbOk());
             fast.show(padMode != 2 && resumed && adbOk() && prefs.getBoolean("fast_keys", true)
