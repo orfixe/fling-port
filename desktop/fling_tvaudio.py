@@ -269,7 +269,9 @@ class TvAudio(QObject):
         unknown = self.level is None and time.monotonic() - self._miss_at > 30
         if self._stepping or unknown or (visible and visible()):
             self._read(t)
-            if box and self.s.adb_ok() and self.box_want is None:
+            # the box's own volume rarely changes (Fling updates it when it sets it): an ADB
+            # read every 8 s, not on every 2.5 s tick (each read is an `adb shell` on the box)
+            if box and self.s.adb_ok() and self.box_want is None and time.monotonic() - self._box_at > 8:
                 self._read_box(box.get("ip") or "")
         # The panel is open: have the TV's remote channel ready before the first press (the
         # TV can take seconds to answer). Only for a TV that already allowed Fling — never a
