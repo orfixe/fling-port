@@ -1530,7 +1530,7 @@ class State(QObject):
             return d
         def done(d, e):
             self._tvm_busy = False
-            if d is not None:
+            if d is not None and ip == self.ip:      # not the old TV's video on the one chosen since
                 d["at"] = time.monotonic()
                 self.tvm = d
                 self.changed.emit()
