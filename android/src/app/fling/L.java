@@ -393,7 +393,9 @@ final class L {
         e("Смотрите на ТВ: «Разрешить отладку?» — отметьте «Всегда разрешать с этого компьютера» и нажмите «Разрешить».", "Look at the TV: \"Allow debugging?\" — tick \"Always allow from this computer\" and press \"Allow\".");
         e("ТВ не получил разрешения. Нажмите «Проверить» — на ТВ снова появится запрос, у вас будет полторы минуты.", "The TV wasn't allowed. Press \"Check\" — the TV asks again, and you'll have a minute and a half.");
         e("Шаг %d из %d", "Step %d of %d");
-        e("Громкость — на ТВ Samsung (HDMI-CEC)", "Volume goes to the Samsung TV (HDMI-CEC)");
+        e("Приставка", "Box");
+        e("ТВ Samsung", "Samsung TV");
+        e("Громкость — на %s (HDMI-CEC)", "Volume goes to %s (HDMI-CEC)");
         e("без звука", "muted");
         e("Громкость — на ТВ за приставкой", "Volume on the TV behind the box");
         e("Приставка на ТВ Samsung: громкость меняет сам ТВ (по HDMI-CEC).", "A box on a Samsung TV: the TV itself changes the volume (HDMI-CEC).");

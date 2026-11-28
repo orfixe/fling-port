@@ -138,6 +138,10 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private List<Discovery.Device> devices = new ArrayList<>();
     private List<Discovery.Device> lastFound = new ArrayList<>();   // the latest mDNS list (Samsung TVs are merged in)
     private Samsung sam;
+    private Ui.Slider tvVolSlider, boxVolSlider;                  // the remote's volume: the TV, the box behind it
+    private TextView tvVolLabel, boxVolLabel, tvVolNum, boxVolNum;
+    private View tvVolRow, boxVolRow;
+    private int behindWant = -1, behindSteps;                       // walking the TV behind the box to a level
     private TvAudio tva;                                           // the TV behind a box (HDMI-CEC): its own volume
     private String samState = "";                                  // waiting | ready | denied | error
     private LinearLayout samBox;
@@ -536,6 +540,63 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private String behind() { return tva.tv(host, prefs.getBoolean("tv_behind", true)); }
 
     private long behindNext;
+
+    /** A device's name as it calls itself (the TV list, Samsung's list), else its address. */
+    private String deviceName(String h) {
+        if (h == null) return "";
+        for (Discovery.Device d : devices) if (d.host.equals(h)) return d.name;
+        for (Discovery.Device d : sam.known()) if (d.host.equals(h)) return d.name;
+        return h.equals(host) && devName != null ? devName : h;
+    }
+
+    /** Only a changed text: setting it again restarts a running (marquee) line. */
+    private static void setIfNew(TextView t, String s) { if (!s.contentEquals(t.getText())) t.setText(s); }
+
+    /** One volume line: a name, the slider, the number. */
+    private View volSliderRow(TextView label, Ui.Slider s, TextView num) {
+        LinearLayout r = ui.row();
+        r.setPadding(ui.dp(6), 0, ui.dp(6), 0);
+        label.setSingleLine(true);                                  // the device's own name; too long: it runs
+        label.setEllipsize(TextUtils.TruncateAt.MARQUEE);
+        label.setMarqueeRepeatLimit(-1);
+        label.setHorizontalFadingEdgeEnabled(true);
+        label.setSelected(true);
+        r.addView(label, Ui.lp(ui.dp(104), ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, ui.dp(32), 1f);
+        sp.setMargins(ui.dp(8), 0, ui.dp(8), 0);
+        r.addView(s, sp);
+        num.setFontFeatureSettings("tnum");
+        num.setMinWidth(ui.dp(26));
+        num.setGravity(Gravity.END);
+        r.addView(num);
+        return r;
+    }
+
+    /** The TV behind the box to `target` (0-100): a key at a time, reading the level back
+     *  (the TV drops keys sent faster, and refuses a level set directly while HDMI plays). */
+    private void walkBehind(String tv, int target) {
+        boolean idle = behindWant < 0;
+        behindWant = target;
+        behindSteps = 2 * Math.abs(target - Math.max(0, tva.level)) + 6;
+        if (idle) stepBehind(tv);
+    }
+
+    private void stepBehind(String tv) {
+        if (behindWant < 0) return;
+        bg(() -> {
+            boolean ok = tva.read(tv);
+            main.post(() -> {
+                if (behindWant < 0) return;
+                if (!ok || tva.level == behindWant || --behindSteps <= 0 || !tv.equals(behind())) {
+                    behindWant = -1;
+                    sync();
+                    return;
+                }
+                sam.key(tv, behindWant > tva.level ? Atv.VOL_UP : Atv.VOL_DOWN);
+                main.postDelayed(() -> stepBehind(tv), 300);
+            });
+        });
+    }
 
     /** Every 3 s: the box's TV vendor over CEC (once), then that TV's level; keeps its remote open. */
     private void pollBehind() {
@@ -1639,16 +1700,21 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         if (h == null) return;
         bg(() -> {
             try {
-                int max = tvVolMax;
-                if (max <= 0) {                                      // the range, once
-                    java.util.regex.Matcher m = java.util.regex.Pattern.compile("range \\[0\\.\\.(\\d+)\\]")
-                            .matcher(adb.shell(h, "cmd media_session volume --stream 3 --get"));
-                    if (!m.find()) return;
-                    max = tvVolMax = Integer.parseInt(m.group(1));
-                }
+                java.util.regex.Pattern vp = java.util.regex.Pattern.compile("volume is (\\d+) in range \\[0\\.\\.(\\d+)\\]");
+                java.util.regex.Matcher m = vp.matcher(adb.shell(h, "cmd media_session volume --stream 3 --get"));
+                if (!m.find()) return;
+                int cur = Integer.parseInt(m.group(1)), max = tvVolMax = Integer.parseInt(m.group(2));
                 int level = Math.round(pct * max / 100f);
-                tvVol = level;
+                if (level == cur) return;
                 adb.shell(h, "cmd media_session volume --stream 3 --set " + level);
+                m = vp.matcher(adb.shell(h, "cmd media_session volume --stream 3 --get"));
+                if (m.find() && Integer.parseInt(m.group(1)) == cur) {
+                    // Android 14 refuses --set from the shell (AUDIO_MEDIA_VOLUME): the volume keys, one per step
+                    StringBuilder k = new StringBuilder("input keyevent");
+                    for (int i = 0; i < Math.abs(level - cur); i++) k.append(level > cur ? " 24" : " 25");
+                    adb.shell(h, k.toString());
+                }
+                tvVol = level;
             } catch (Exception ignored) {}
         });
     }
@@ -2228,6 +2294,29 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             vk.addView(k, kp);
         }
         ctlBox.addView(vk);
+        // the volume as sliders (like the PC panel): the TV, and under it the box when they differ
+        tvVolLabel = ui.text("", 13, ui.fgA(0.6f), false);
+        tvVolSlider = ui.new Slider();
+        tvVolNum = ui.text("", 12, ui.fgA(0.45f), false);
+        tvVolRow = volSliderRow(tvVolLabel, tvVolSlider, tvVolNum);
+        tvVolSlider.listener = (v, user) -> {
+            if (!user) return;
+            tvVolNum.setText(String.valueOf(v));
+            String tv = behind();
+            if (tv != null) walkBehind(tv, v);                       // the Samsung behind the box: key by key
+            else { volPending = v; main.removeCallbacks(sendVolume); main.postDelayed(sendVolume, 180); }
+        };
+        ctlBox.addView(tvVolRow, ui.margins(Ui.lp(-1, -2), 0, 10, 0, 0));
+        boxVolSlider = ui.new Slider();
+        boxVolNum = ui.text("", 12, ui.fgA(0.45f), false);
+        boxVolLabel = ui.text("", 13, ui.fgA(0.6f), false);
+        boxVolRow = volSliderRow(boxVolLabel, boxVolSlider, boxVolNum);
+        boxVolSlider.listener = (v, user) -> {
+            if (!user) return;
+            boxVolNum.setText(tvVolMax > 0 ? String.valueOf(Math.round(v * tvVolMax / 100f)) : "");
+            volPending = v; main.removeCallbacks(sendVolume); main.postDelayed(sendVolume, 180);
+        };
+        ctlBox.addView(boxVolRow);
         TextView hw = ui.text(L.t("Кнопки громкости телефона тоже управляют ТВ"), 12, ui.fgA(0.35f), false);
         hw.setGravity(Gravity.CENTER);
         hwHint = hw;
@@ -3059,9 +3148,25 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             micKey.setBackground(ui.rippleOval(voice ? Ui.alpha(ui.red, 0.15f) : ui.tonal));
             listening.setVisibility(voice ? View.VISIBLE : View.GONE);
             String tvb = behind();                                     // the volume goes to the TV behind the box
+            boolean boxVol = adbOk() && tvVolMax > 0 && tvVol >= 0 && !isSamsung();
+            int boxPct = boxVol ? Math.round(tvVol * 100f / tvVolMax) : -1;
+            if (tvb != null) {
+                setIfNew(tvVolLabel, deviceName(tvb));
+                setIfNew(boxVolLabel, deviceName(host));
+                boolean known = tva.fresh(tvb);
+                tvVolRow.setVisibility(known ? View.VISIBLE : View.GONE);
+                if (known && behindWant < 0) { tvVolSlider.set(tva.level); tvVolNum.setText(String.valueOf(tva.level)); }
+                boxVolRow.setVisibility(boxVol ? View.VISIBLE : View.GONE);
+                if (boxVol && volPending < 0) { boxVolSlider.set(boxPct); boxVolNum.setText(String.valueOf(tvVol)); }
+            } else {
+                setIfNew(tvVolLabel, deviceName(host));
+                boxVolRow.setVisibility(View.GONE);
+                tvVolRow.setVisibility(boxVol ? View.VISIBLE : View.GONE);
+                if (boxVol && volPending < 0) { tvVolSlider.set(boxPct); tvVolNum.setText(String.valueOf(tvVol)); }
+            }
             ((TextView) hwHint).setText(tvb == null ? L.t("Кнопки громкости телефона тоже управляют ТВ")
-                    : L.t("Громкость — на ТВ Samsung (HDMI-CEC)") + (tva.fresh(tvb)
-                        ? ": " + (tva.muted ? L.t("без звука") : String.valueOf(tva.level)) : ""));
+                    : L.f("Громкость — на %s (HDMI-CEC)", deviceName(tvb)) + (tva.fresh(tvb) && tva.muted
+                        ? ": " + L.t("без звука") : ""));
             ((TextView) hwHint).setTextColor(tvb == null ? ui.fgA(0.35f) : ui.accent);
             hwHint.setVisibility(volKeys() || tvb != null ? View.VISIBLE : View.GONE);
             long sleepAt = SleepTimer.endsAt(this);
