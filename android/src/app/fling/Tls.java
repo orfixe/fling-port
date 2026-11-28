@@ -67,6 +67,19 @@ final class Tls {
         savePins();
     }
 
+    /** Settings → Keys: a new client certificate for the remote; every TV asks for its code again. */
+    static synchronized void resetIdentity(Context ctx) {
+        key = null;
+        cert = null;
+        //noinspection ResultOfMethodCallIgnored
+        new File(ctx.getFilesDir(), "client.key").delete();
+        //noinspection ResultOfMethodCallIgnored
+        new File(ctx.getFilesDir(), "client.crt").delete();
+        init(ctx);
+        PINS.clear();                                              // the TVs' certificates are learnt again too
+        savePins();
+    }
+
     private static synchronized void savePins() {
         if (pinFile == null) return;
         try (java.io.FileOutputStream out = new java.io.FileOutputStream(pinFile)) {

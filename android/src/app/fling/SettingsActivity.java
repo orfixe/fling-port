@@ -104,6 +104,7 @@ public class SettingsActivity extends Activity {
         buildAccent();
         buildBehaviour();
         buildYoutube();
+        buildKeys();
         buildLanguage();
         buildAbout();
     }
@@ -378,6 +379,41 @@ public class SettingsActivity extends Activity {
                 restyle();
             }));
         }
+    }
+
+    // ------------------------------------------------------------ keys and permissions
+
+    /** Pairing keys, each reset on its own: the rest of Fling (TVs, tiles, settings) stays. */
+    private void buildKeys() {
+        section(L.t("Ключи и разрешения"));
+        LinearLayout c = card();
+        c.addView(ui.row(L.t("Сбросить связь пульта"), "tv_plus", null, false, v -> confirmReset(
+                L.t("Сбросить связь пульта?"),
+                L.t("Fling сделает новый ключ пульта и забудет связанные ТВ. Чтобы снова управлять телевизором, нажмите «Связать с ТВ» и введите код с его экрана."),
+                L.t("Сбросить"), () -> { Tls.resetIdentity(this); Atv.forgetAll(this); })));
+        c.addView(ui.separator());
+        c.addView(ui.row(L.t("Новый ключ ADB"), "refresh", null, false, v -> confirmReset(
+                L.t("Сделать новый ключ ADB?"),
+                L.t("Старый ключ будет удалён. При следующем подключении ТВ снова спросит «Разрешить отладку?», а для беспроводной отладки понадобится новый код."),
+                L.t("Сделать"), () -> Adb.resetKey(this))));
+        c.addView(ui.separator());
+        c.addView(ui.row(L.t("Забыть разрешения Samsung"), "tv_play", null, false, v -> confirmReset(
+                L.t("Забыть разрешения Samsung?"),
+                L.t("При следующем подключении телевизор Samsung снова спросит «Разрешить?» на своём экране."),
+                L.t("Забыть"), () -> Samsung.forgetTokens(this))));
+        TextView hint = ui.text(L.t("Если ТВ перестал принимать команды. Список ТВ, плитки и настройки сохранятся."), 13, ui.fgA(0.5f), false);
+        hint.setLineSpacing(0, 1.15f);
+        hint.setPadding(ui.dp(12), ui.dp(4), ui.dp(12), ui.dp(10));
+        c.addView(hint);
+    }
+
+    private void confirmReset(String title, String message, String action, Runnable reset) {
+        ui.ask(this, title, message, null, new String[]{action, L.t("Отмена")}, new Runnable[]{() -> {
+            reset.run();
+            // the main screen sees a new epoch and rebuilds: its sessions reconnect with the new keys
+            prefs.edit().putInt("keys_epoch", prefs.getInt("keys_epoch", 0) + 1).apply();
+            android.widget.Toast.makeText(this, L.t("Готово"), android.widget.Toast.LENGTH_SHORT).show();
+        }, null});
     }
 
     // ------------------------------------------------------------ language, about
