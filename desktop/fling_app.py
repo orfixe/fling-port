@@ -82,7 +82,8 @@ def save_conf(c: dict) -> None:
         tmp = f"{CONF}.{os.getpid()}.{threading.get_ident()}.tmp"   # unique per writer
         try:
             os.makedirs(os.path.dirname(CONF), exist_ok=True)
-            with open(tmp, "w", encoding="utf-8") as f:
+            # 0600 on Linux / macOS: the TV pairing tokens live here (no-op on Windows)
+            with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
                 json.dump(c, f, indent=1, ensure_ascii=False)
             for attempt in range(5):                  # a locked target frees up within ~1 s
                 try:
@@ -8215,6 +8216,9 @@ def main():
     app.aboutToQuit.connect(state.atv.close)             # no half-open remote session left on the TV
     QLocalServer.removeServer(SOCKET)
     server = QLocalServer()
+    # Only this user may talk to it: "send\t<file>" / "play\t<file>" would otherwise let any
+    # local account make this Fling push or serve this user's files (Unix socket / named pipe).
+    server.setSocketOptions(QLocalServer.SocketOption.UserAccessOption)
     server.listen(SOCKET)
     def incoming():
         conn = server.nextPendingConnection()
