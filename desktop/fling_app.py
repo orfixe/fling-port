@@ -1192,7 +1192,7 @@ class State(QObject):
         self.atv = ATV()
         self.atv.power.connect(lambda v: self._set(tv_on=v))
         self.atv.app.connect(lambda v: self._set(tv_app=v))
-        self.atv.error.connect(lambda m: self._set(last_error=m))
+        self.atv.error.connect(self._on_atv_error)
         self.atv.voice.connect(lambda v: self._set(tv_voice=v))
         self.tv_volume = None        # {"level", "max", "muted"} pushed by the TV over the remote session
         self.atv.volume.connect(self._on_tv_volume)
@@ -2290,6 +2290,14 @@ class State(QObject):
         elif self.ip:
             self.atv.launch(self.ip, link)
 
+    def _on_atv_error(self, m):
+        # The TV forgot this PC but ADB drives it: keys and typing work, the panel keeps
+        # "Pair with TV" on screen — don't keep shouting the same error over it.
+        if m and m.startswith("Телевизор забыл этот компьютер") and self.ip and self.adb_ok():
+            print("remote: the TV forgot this PC; ADB carries on", flush=True)
+            return
+        self._set(last_error=m)
+
     def tv_text(self, s):
         if not s:
             return
@@ -2300,8 +2308,29 @@ class State(QObject):
                 if r and r.get("skipped"):
                     self._set(last_error="По Bluetooth можно печатать только латиницу и цифры.")
             self.bg(lambda: bt_call("text " + s), done)
+        elif self.ip and not self.tv_paired and self.adb_ok():
+            self._adb_text(s)
         elif self.ip:
             self.atv.text(self.ip, s)
+
+    def _adb_text(self, s):
+        """Type over ADB (`input text`) while the network remote isn't paired. Android's
+        `input text` knows only Latin letters, digits and signs; other text needs the remote."""
+        if any(ord(ch) > 126 for ch in s):
+            self._set(last_error="Без пульта по сети ТВ принимает с компьютера только латиницу и цифры. "
+                                 "Для кириллицы нажмите «Связать с ТВ» и введите код с экрана.")
+            s = "".join(ch for ch in s if ord(ch) <= 126)
+            if not s.strip():
+                return
+        ip = self.ip
+        # `adb shell` joins its arguments into one line for the TV's sh: quote it; a space is %s
+        arg = "'" + s.replace(" ", "%s").replace("'", "'\\''") + "'"
+
+        def work():
+            r = adb_cmd(ip, ["shell", "input", "text", arg], timeout=15)
+            if r.returncode != 0:
+                raise OSError((r.stderr or r.stdout or "").strip()[:200] or "adb input text")
+        self.bg(work, lambda r, e: e and self._set(last_error=tr("Текст не ушёл на ТВ: ") + str(e)))
 
     def tv_voice_toggle(self):
         if self.tv_voice:
@@ -2750,6 +2779,11 @@ EN_PHRASES += [   # the TV behind a box (fling_tvaudio), keys and permissions
      'No TV found: connect the Samsung once in “Connect TV…” to control its volume.'),
     ('Выкл. — громкость приставки', 'Off — the box’s volume'),
     ('Выкл.', 'Off'),
+    ('Без пульта по сети ТВ принимает с компьютера только латиницу и цифры. '
+     'Для кириллицы нажмите «Связать с ТВ» и введите код с экрана.',
+     'Without the network remote the TV takes only Latin letters and digits from the computer. '
+     'For other alphabets press “Pair with TV” and enter the code from the screen.'),
+    ('Текст не ушёл на ТВ: ', 'The text did not reach the TV: '),
     ('Авто', 'Auto'),
     ('Ключи и разрешения…', 'Keys and permissions…'),
     ('Забыть связь пульта с «%s»', 'Forget the remote pairing with “%s”'),
