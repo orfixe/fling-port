@@ -320,12 +320,16 @@ public class AppsActivity extends Activity {
         io.execute(() -> {
             List<App> got = new ArrayList<>();
             String err = null;
-            try {
-                for (String line : TvIcons.list(this, adb, host).split("\n")) {
-                    App a = parse(line);
-                    if (a != null) got.add(a);
-                }
-            } catch (Exception e) { err = e.getMessage(); }
+            for (int attempt = 0; attempt < 3 && got.isEmpty(); attempt++) {   // the first link after a wake can fail
+                err = null;
+                try {
+                    if (attempt > 0) Thread.sleep(700L * attempt);
+                    for (String line : TvIcons.list(this, adb, host).split("\n")) {
+                        App a = parse(line);
+                        if (a != null) got.add(a);
+                    }
+                } catch (Exception e) { err = e.getMessage(); }
+            }
             final String why = err;
             h.post(() -> {
                 if (isFinishing() || isDestroyed()) return;
