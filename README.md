@@ -26,6 +26,7 @@
   <a href="#download"><img src="https://img.shields.io/badge/Android-8%2B-3DDC84?logo=android&logoColor=white" alt="Android 8+"></a>
   <a href="#browser-extension"><img src="https://img.shields.io/badge/extension-Chrome%20%7C%20Edge%20%7C%20Firefox%20%7C%20Safari-4285F4?logo=googlechrome&logoColor=white" alt="Browser extension"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/orfixe/fling-port?color=lightgrey" alt="License: MIT"></a>
+  <img src="https://komarev.com/ghpvc/?username=orfixe-fling-port&label=views&color=8a63d2&style=flat" alt="Views">
 </p>
 
 <p align="center">
