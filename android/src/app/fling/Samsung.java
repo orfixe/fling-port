@@ -225,6 +225,9 @@ final class Samsung {
 
     void disconnect() { io.execute(this::closeNow); }
 
+    /** A connection to this TV is up or being set up (it may be showing "Allow?"): leave it be. */
+    boolean linked(String h) { return h != null && h.equals(host) && ws != null; }
+
     private void closeNow() {
         ready = false;
         Ws w = ws;

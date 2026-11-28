@@ -584,7 +584,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     /** The Samsung TV the chosen box is plugged into (its CEC says so), or null. */
     private String behind() { return tva.tv(host, prefs.getBoolean("tv_behind", true)); }
 
-    private long behindNext;
+    private long behindNext, behindConn = -60000;
 
     /** A device's name as it calls itself (the TV list, Samsung's list), else its address. */
     private String deviceName(String h) {
@@ -656,7 +656,10 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             String tv = behind();
             boolean up = tv != null && tva.read(tv);
             main.post(() -> {
-                if (up && box.equals(host)) sam.connect(tv);       // ready for the first key
+                // ready for the first key; never again while the TV still asks "Allow?" (each new
+                // connection asks anew), and after a failure not sooner than half a minute
+                long t = SystemClock.elapsedRealtime();
+                if (up && box.equals(host) && !sam.linked(tv) && t - behindConn > 30000) { behindConn = t; sam.connect(tv); }
                 sync();
             });
         });
