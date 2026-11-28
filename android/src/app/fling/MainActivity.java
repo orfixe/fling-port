@@ -153,6 +153,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private String samState = "";                                  // waiting | ready | denied | error
     private LinearLayout samBox;
     private final List<View> samOnly = new ArrayList<>();          // in samBox: what only a Samsung has
+    private final List<View> adbOnly = new ArrayList<>();          // what needs ADB: not on a Samsung, an LG or an IR TV
     private Cast.Status st;
     private Cast.Status adbSt;          // real now-playing read from the TV over ADB
     private Adb adb;
@@ -404,11 +405,13 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             if (h == null || ir.handles(h)) { reachable = null; main.postDelayed(this, PROBE_OK); return; }   // IR: no path to measure
             bg(() -> {
                 boolean tn = Tailnet.routedViaTailnet(h);
-                long ms = Tailnet.connectMs(h, 6466, 3000);
-                if (ms < 0) ms = Tailnet.connectMs(h, 8009, 3000);
-                if (ms < 0) ms = Tailnet.connectMs(h, 8001, 3000);   // a Samsung (Smart View)
                 TvLink k = links.of(h);
-                if (ms < 0 && k != null) ms = k.pingMs(h, 3000);     // another TV's own remote
+                long ms = k == null ? -1 : k.pingMs(h, 3000);        // the TV's own remote (LG)
+                if (ms < 0 && (k == null || k == links.samsung)) {   // an LG has none of these ports: no 9 s more when it is off
+                    ms = Tailnet.connectMs(h, 6466, 3000);
+                    if (ms < 0) ms = Tailnet.connectMs(h, 8009, 3000);
+                    if (ms < 0) ms = Tailnet.connectMs(h, 8001, 3000);   // a Samsung (Smart View)
+                }
                 final long m = ms;
                 main.post(() -> {
                     if (!h.equals(host)) { main.post(probe); return; }
@@ -519,7 +522,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private void pollAdb() {
         final String h = host;
         long now = SystemClock.elapsedRealtime();
-        if (h == null || ir.handles(h) || adbBusy || now < adbNext) return;
+        if (h == null || ir.handles(h) || links.of(h) != null || adbBusy || now < adbNext) return;   // Samsung, LG, IR: no ADB there
         // Skip IPv6 hosts — ADB/Cast on the TV are used over IPv4 here
         if (h.indexOf(':') >= 0) return;
         adbBusy = true;
@@ -594,11 +597,11 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     /** The TV's own remote (Samsung, LG webOS) for the chosen TV, or null (Android TV, Cast). */
     private TvLink own() { return host == null ? null : links.of(host); }
 
-    /** A feature that needs ADB on a TV that has none (not Samsung: it keeps its own messages). */
+    /** A feature that needs ADB on a TV that has none (Samsung, LG): say so, and nothing goes
+     *  to its address. */
     private boolean noAdbHere() {
-        TvLink k = own();
-        if (k == null || k == links.samsung) return false;
-        showError(L.t("Нужна отладка по Wi‑Fi — у этого ТВ её нет."));
+        if (own() == null) return false;
+        showError(L.t("Только для Android TV"));
         return true;
     }
 
@@ -1748,7 +1751,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         EditText e = ui.field("192.168.1.50", false);   // example address, not a real one
         e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         ui.ask(this, L.t("Адрес телевизора"),
-                L.t("В локальной сети — IP из настроек ТВ (Сеть). Через Tailscale — 100.x.y.z или имя MagicDNS."),
+                L.t("Адрес из настроек сети ТВ или из Tailscale"),
                 e, new String[]{L.t("Добавить"), L.t("Отмена")},
                 new Runnable[]{() -> addByIp(e.getText().toString().trim()), null});
     }
@@ -1757,7 +1760,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
      *  name, saves and selects it. Takes LAN and tailnet addresses and MagicDNS names. */
     private void addByIp(String input) {
         final String ip = input.toLowerCase(Locale.ROOT).replaceAll("\\.$", "");
-        if (!validHost(ip)) { showError(L.t("Это не похоже на адрес ТВ (пример: 192.168.1.50 или 100.101.102.103).")); return; }
+        if (!validHost(ip)) { showError(L.t("Это не адрес. Пример: 192.168.1.50")); return; }
         bg(() -> {
             String name = ip;
             // 8009 = Google Cast; 6466 = the Android TV remote (a tailnet may reach only some ports)
@@ -1771,7 +1774,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 return;
             }
             if (Tailnet.connectMs(ip, 8009, 3000) < 0 && Tailnet.connectMs(ip, 6466, 3000) < 0) {
-                main.post(() -> showError(L.f("По адресу %s нет Chromecast, Google TV или Samsung.", ip)));
+                main.post(() -> showError(L.f("По адресу %s нет Chromecast, Google TV, Samsung или LG.", ip)));
                 return;
             }
             try {   // the TV's own name from its DIAL device description
@@ -1829,7 +1832,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         } else {
             ui.ask(this, title,
                     Tailnet.vpnActive(this)
-                            ? L.t("Tailscale включён. Добавьте ТВ по его адресу 100.x.y.z или имени MagicDNS.")
+                            ? L.t("Tailscale включён. Добавьте ТВ по адресу из Tailscale.")
                             : L.t("Tailscale выключен. Включите его, чтобы управлять телевизором вне дома."),
                     null, new String[]{L.t("Добавить ТВ…"), L.t("Открыть Tailscale"), L.t("Отмена")},
                     new Runnable[]{this::askIp, () -> Tailnet.open(this), null});
@@ -2034,6 +2037,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     private void toggleVoice() {
         if (voice) { stopVoice(); return; }
+        TvLink k = own();
+        if (k != null) { showError(k.noVoice()); return; }          // before the microphone is asked for
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC);
             return;
@@ -2243,6 +2248,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         liveKey.setOnClickListener(v -> openLive());
         header.addView(liveKey, ui.margins(Ui.lp(-2, ui.dp(36)), 0, 0, 8, 0));
         irHide.add(liveKey);
+        adbOnly.add(liveKey);
         TextView help = ui.text("?", 20, ui.onTonal, true);          // opens the "How to use" guide
         help.setGravity(Gravity.CENTER);
         help.setBackground(ui.rippleOval(ui.tonal));
@@ -2413,7 +2419,9 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         linkCard.addView(linkCastRow);
         linkCard.addView(ui.row(L.t("Вставить ссылку из буфера"), "clipboard", null, false, v -> pasteLink()));
         linkCard.addView(ui.row(L.t("Файл с телефона"), "phone", null, false, v -> pickFiles()));
-        linkCard.addView(ui.row(L.t("Сделать снимок"), "camera", null, false, v -> tvScreenshot()));
+        View shot = ui.row(L.t("Сделать снимок"), "camera", null, false, v -> tvScreenshot());
+        linkCard.addView(shot);
+        adbOnly.add(shot);
         recentBox = ui.col();
         linkCard.addView(recentBox);
         addCard(linkCard);
@@ -2520,6 +2528,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         hdr.addView(more, ui.margins(Ui.lp(ui.dp(40), ui.dp(40)), 0, 0, 8, 0));
         hdr.addView(ir.hold(ui.key("power", null, 40, false, v -> tvKey(Atv.POWER)), Atv.POWER, () -> host));
         irHide.add(more);
+        adbOnly.add(more);
         ctlBox.addView(hdr);
 
         // app grid, 4 per row: the user's own per TV (long press a tile, "+" adds one)
@@ -2548,6 +2557,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         pad.setContentDescription(L.t("Геймпад"));
         pad.setOnClickListener(v -> openGamepad());
         segRow.addView(pad, ui.margins(Ui.lp(ui.dp(40), ui.dp(40)), 10, 0, 0, 0));
+        adbOnly.add(pad);
         ctlBox.addView(segRow, ui.margins(Ui.lp(-1, -2), 0, 4, 0, 8));
         irHide.add(segRow);
 
@@ -3464,7 +3474,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             linkTitleView.setText(nz(linkTitle, link));
             linkHost.setText(hostOf(link));
             boolean direct = isDirectMedia(link), yt = youtubeId(link) != null;
-            if (direct) { linkKind.setText(L.t("видеофайл · Chromecast")); linkKind.setTextColor(ui.green); }
+            if (direct) { linkKind.setText(own() != null ? L.t("видеофайл") : L.t("видеофайл · Chromecast")); linkKind.setTextColor(ui.green); }
             else if (yt) { linkKind.setText(paired ? L.t("откроется в YouTube на ТВ") : L.t("сначала «Связать с ТВ»")); linkKind.setTextColor(paired ? ui.green : ui.fgA(0.55f)); }
             else { linkKind.setText(paired ? L.t("откроется на ТВ") : L.t("сначала «Связать с ТВ»")); linkKind.setTextColor(ui.fgA(0.55f)); }
             linkCastRow.setEnabled(host != null && (direct || paired));
@@ -3567,6 +3577,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private void irSync() {
         boolean on = ir.handles(host);
         for (View v : irHide) v.setVisibility(on ? View.GONE : View.VISIBLE);
+        final boolean noAdb = on || own() != null;
+        for (View v : adbOnly) v.setVisibility(noAdb ? View.GONE : View.VISIBLE);
         irPad.setVisibility(on ? View.VISIBLE : View.GONE);
         if (!on) return;
         irPad.bind(host);
