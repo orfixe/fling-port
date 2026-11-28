@@ -365,6 +365,40 @@ MONO_FONT = "Consolas" if IS_WIN else "Menlo" if IS_MAC else "monospace"
 def process_running(*names: str) -> bool:
     """Is any process with one of these executable names running?"""
     if IS_WIN:
+        # The process list straight from Windows: about 2 ms. tasklist.exe took 0.3 s of CPU, and
+        # with Firefox installed Fling asked every 2 s while the panel was open.
+        try:
+            import ctypes
+            from ctypes import wintypes as W
+
+            class PE(ctypes.Structure):
+                _fields_ = [("dwSize", W.DWORD), ("cntUsage", W.DWORD), ("th32ProcessID", W.DWORD),
+                            ("th32DefaultHeapID", ctypes.c_size_t), ("th32ModuleID", W.DWORD),
+                            ("cntThreads", W.DWORD), ("th32ParentProcessID", W.DWORD),
+                            ("pcPriClassBase", ctypes.c_long), ("dwFlags", W.DWORD),
+                            ("szExeFile", W.WCHAR * 260)]
+
+            k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            k32.CreateToolhelp32Snapshot.restype = W.HANDLE
+            k32.CreateToolhelp32Snapshot.argtypes = [W.DWORD, W.DWORD]
+            k32.Process32FirstW.argtypes = k32.Process32NextW.argtypes = [W.HANDLE, ctypes.POINTER(PE)]
+            k32.CloseHandle.argtypes = [W.HANDLE]
+            snap = k32.CreateToolhelp32Snapshot(0x2, 0)              # TH32CS_SNAPPROCESS
+            if snap and snap != W.HANDLE(-1).value:
+                want = {n.lower() + ".exe" for n in names}
+                try:
+                    e = PE()
+                    e.dwSize = ctypes.sizeof(PE)
+                    ok = k32.Process32FirstW(snap, ctypes.byref(e))
+                    while ok:
+                        if e.szExeFile.lower() in want:
+                            return True
+                        ok = k32.Process32NextW(snap, ctypes.byref(e))
+                    return False
+                finally:
+                    k32.CloseHandle(snap)
+        except Exception:
+            pass                 # fall back to tasklist below
         try:
             out = run(["tasklist", "/FO", "CSV", "/NH"], capture_output=True, text=True, timeout=4).stdout.lower()
         except Exception:
