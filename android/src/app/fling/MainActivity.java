@@ -203,6 +203,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private ImageView playIcon;
     private Ui.Slider castVol;
     private TextView castVolNum;
+    private View volRow, volSpk;                 // the now-playing card's slider row; gone while the remote's − / + show
     private TextView linkTitleView, linkHost, linkKind, linkEmpty;
     private Ui.Row linkCastRow;
     private LinearLayout recentBox;
@@ -1973,7 +1974,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         ccKey = ui.key(null, "CC", 36, false, v -> tvKey(Atv.CAPTIONS));   // subtitles on / off in the TV app
         ccKey.setContentDescription(L.t("Субтитры"));
         vol.addView(ccKey, ui.margins(Ui.lp(ui.dp(36), ui.dp(36)), 0, 0, 10, 0));
-        vol.addView(ui.icon("spk_wave", ui.fgA(0.5f), 18));
+        volSpk = ui.icon("spk_wave", ui.fgA(0.5f), 18);
+        vol.addView(volSpk);
         castVol = ui.new Slider();
         castVol.listener = (v, user) -> {
             castVolNum.setText(String.valueOf(v));
@@ -1989,6 +1991,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         castVolNum.setMinWidth(ui.dp(24));
         castVolNum.setGravity(Gravity.END);
         vol.addView(castVolNum);
+        volRow = vol;
         nowCard.addView(vol);
 
         nowCard.addView(ui.separator());
@@ -2812,6 +2815,12 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         pinOk.setAlpha(pinEdit.getText().length() == 6 ? 1f : 0.4f);
         setupBox.setVisibility(idleLike && !paired ? View.VISIBLE : View.GONE);
         ctlBox.setVisibility(idleLike && (paired || (adbOk() && !isSamsung())) ? View.VISIBLE : View.GONE);
+        // one volume control: with the remote's − / + on screen the now-playing card shows no slider
+        boolean remoteVol = ctlBox.getVisibility() == View.VISIBLE;
+        volSpk.setVisibility(remoteVol ? View.GONE : View.VISIBLE);
+        castVol.setVisibility(remoteVol ? View.GONE : View.VISIBLE);
+        castVolNum.setVisibility(remoteVol ? View.GONE : View.VISIBLE);
+        volRow.setVisibility(remoteVol && ccKey.getVisibility() != View.VISIBLE ? View.GONE : View.VISIBLE);
         samBox.setVisibility(isSamsung() ? View.VISIBLE : View.GONE);
         pinFail.setText(pairMsg);
         pinFail.setVisibility(pairState.equals("failed") && !pairMsg.isEmpty() ? View.VISIBLE : View.GONE);
