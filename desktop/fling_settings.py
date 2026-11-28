@@ -52,7 +52,7 @@ PHRASES = [
     ("Оформление", "Appearance"), ("Основные", "General"), ("Пульт", "Remote"),
     ("Трансляция", "Casting"), ("О программе", "About"),
     # Appearance
-    ("Тема", "Theme"), ("Тёмные", "Dark"), ("Светлые", "Light"), ("Как в системе", "As the system"),
+    ("Тема", "Theme"), ("Тёмные", "Dark"), ("Светлые", "Light"), ("Как в системе", "Match system"),
     ("Светлая или тёмная — как в Windows, и меняется вместе с ней.",
      "Light or dark to match Windows, and switches along with it."),
     ("Светлая или тёмная — как в системе, и меняется вместе с ней.",
@@ -75,7 +75,7 @@ PHRASES = [
      "Fling restarts to apply the theme; it takes a couple of seconds."),
     # the preview's sample content
     ("Лоу-фай для работы и учёбы", "Lo-fi beats to work and study to"),
-    ("YouTube · Гостиная", "YouTube · Living room"), ("Гостиная", "Living room"),
+    ("YouTube · Гостиная", "YouTube · Living room"),   # the TV name alone is not a phrase: real TV names stay as they are
     # General
     ("Язык", "Language"),
     ("Fling перезапустится на выбранном языке.", "Fling restarts in the chosen language."),
@@ -86,7 +86,7 @@ PHRASES = [
     ("Компактная панель", "Compact panel"),
     ("Отправка вкладок браузера", "Casting browser tabs"),
     ("Кнопка «Отправить эту вкладку» и подсказка про расширение для Chrome и Edge.",
-     "The Cast this tab button and the hint about the Chrome and Edge extension."),
+     "The “Cast this tab” button and the hint about the Chrome and Edge extension."),
     ("Сборка ", "Build "), ("из исходников", "from source"), ("есть несохранённые изменения", "uncommitted changes"),
     ("Показать вводный тур", "Show the welcome tour"),
     ("Только то, что играет, громкость и выбор ТВ.", "Only what's playing, the volume and the TV switcher."),
@@ -108,7 +108,7 @@ PHRASES = [
     ("Уведомлять о смене видео", "Notify when the video changes"),
     ("Когда на ТВ начинается другое видео или трек, а панель закрыта.",
      "When the TV moves on to another video or track while the panel is closed."),
-    ("Связь с расширением браузера", "Browser extension link"),
+    ("Связь с расширением браузера", "Browser extension connection"),
     ("Расширение сообщает Fling, какая вкладка открыта, и добавляет кнопку Fling на панель браузера. "
      "Изменение вступит в силу после перезапуска Fling.",
      "The extension tells Fling which tab is open and adds a Fling button to the browser toolbar. "
@@ -126,7 +126,7 @@ PHRASES = [
     ("Это неофициальный порт: авторы Fling его не проверяли и не одобряли.",
      "This is an unofficial port, not reviewed or endorsed by the authors of Fling."),
     ("Лицензия MIT — для кода этого порта.", "MIT License, for the code of this port."),
-    ("Лицензия", "Licence"), ("Сторонние компоненты", "Third-party notices"), ("Благодарности", "Credits"),
+    ("Лицензия", "License"), ("Сторонние компоненты", "Third-party notices"), ("Благодарности", "Credits"),
     ("Ссылки", "Links"), ("Исходный код", "Source code"), ("Сообщить о проблеме", "Report a problem"),
     ("Выпуски", "Releases"), ("Что нового", "What's new"),
     ("Проверить обновления", "Check for updates"), ("Проверяю…", "Checking…"),
@@ -525,8 +525,8 @@ class PreviewPanel(QWidget):
         # footer: status dot · TV name · switcher
         p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor("#30d158") if dark else QColor("#28c840"))
         p.drawEllipse(QPointF(L + 3, y + 9), 3, 3)
-        text(L + 12, y, 130, 18, "Гостиная", 11, fg)
-        text(R - 90, y, 90, 18, "Сменить", 10.5, acc, align=Qt.AlignmentFlag.AlignRight)
+        text(L + 12, y, 130, 18, "Living room" if F.LANG == "en" else "Гостиная", 11, fg)
+        text(R - 90, y, 90, 18, "Выбрать", 10.5, acc, align=Qt.AlignmentFlag.AlignRight)
         p.end()
 
 
@@ -1133,8 +1133,8 @@ class SettingsWindow(QWidget):
             self.tva_note.setText(F.tr("Ползунок и − / + меняют громкость телевизора «%s» (0–100) по сети. "
                                        "По HDMI-CEC телевизоры Samsung громкость от приставки не принимают.") % t.get("name", ""))
         else:
-            self.tva_note.setText(F.tr("Телевизор не найден: подключите Samsung в Fling один раз "
-                                       "(Подключение ТВ…), чтобы управлять его громкостью."))
+            self.tva_note.setText(F.tr("Телевизор не найден: один раз подключите Samsung в "
+                                       "«Подключение ТВ…», чтобы управлять его громкостью."))
         self.tva_btn.setText(F.tr("Авто") if pref is None else F.tr("Выкл.") if pref == "off"
                              else (t or {}).get("name", pref)[:22])
         self.tva_btn.setEnabled(bool(tva._box()))

@@ -255,7 +255,7 @@ def _get_strict(url: str, limit: int = 1 << 20) -> bytes:
         with _STRICT.open(req, timeout=20) as r:
             data = r.read(limit + 1)
     except urllib.error.HTTPError as e:
-        raise ToolError(f"сервер ответил {e.code}") from e
+        raise ToolError(f"сервер ответил кодом {e.code}") from e
     except urllib.error.URLError as e:
         raise ToolError("нет связи с сервером загрузки") from e
     if len(data) > limit:
@@ -1122,7 +1122,7 @@ EN_PHRASES = [
     (" для {abi}", " for {abi}"),
     ("Не удалось узнать версию: ", "Couldn't check the version: "),
     ("Телевизор не выбран — приложения для ТВ можно будет установить, когда Fling найдёт телевизор.",
-     "No TV chosen — TV apps can be installed once Fling finds a TV."),
+     "No TV selected — TV apps can be installed once Fling finds a TV."),
     ("{name}: ADB не подключён. Приложения на ТВ устанавливаются через ADB.",
      "{name}: ADB isn't connected. TV apps are installed over ADB."),
     ("{name}: проверяю ADB…", "{name}: checking ADB…"),
@@ -1133,7 +1133,7 @@ EN_PHRASES = [
     ("Подключаю…", "Connecting…"),
     ("Сначала подключите ADB: кнопка «Подключить ADB» вверху.",
      "Connect ADB first: the “Connect ADB” button at the top."),
-    ("Телевизор не выбран.", "No TV is chosen."),
+    ("Телевизор не выбран.", "No TV selected."),
     ("Удалить {name} с телевизора?", "Remove {name} from the TV?"),
     ("Настройки и данные приложения на ТВ тоже удалятся.", "The app's settings and data on the TV are removed too."),
     ("Fling — каталог", "Fling — Catalog"),
@@ -1196,7 +1196,7 @@ EN_PHRASES = [
     ("ТВ не установил приложение: ", "the TV didn't install the app: "),
     ("ТВ сообщил об успехе, но приложения на нём нет", "the TV reported success, but the app isn't there"),
     ("ТВ не удалил приложение", "the TV didn't remove the app"),
-    ("телевизор не выбран", "no TV is chosen"),
+    ("телевизор не выбран", "no TV selected"),
     ("нет ответа", "no answer"),
     ("Установка на ТВ", "Installing on the TV"),
 ]

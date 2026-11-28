@@ -2334,7 +2334,7 @@ EN_PHRASES = [  # longest first is applied automatically
     ("Открыл список приложений", "Opened app list"),
     ("Не вижу активного приложения", "No foreground app found"),
     ("Закрыл ", "Closed "),
-    ("Connected!", "Connected!"),
+    ("Подключено!", "Connected!"),
     ("С ТВ: Беспроводная отладка → «IP-адрес и порт». Клик по Android — запрос ADB.",
      "From the TV: Wireless debugging → “IP address & port”. Click the Android to request ADB."),
 
@@ -2465,7 +2465,7 @@ EN_PHRASES = [  # longest first is applied automatically
     ("в релизе scrcpy нет сборки для этого компьютера", "the scrcpy release has no build for this computer"),
     ("нет контрольной суммы scrcpy", "no scrcpy checksum"),
     ("в архиве scrcpy нет программы scrcpy", "the scrcpy download has no scrcpy program"),
-    ("Выполнить", "Run"), ("Стоп", "Stop"), ("Быстрые команды ▾", "Quick commands ▾"),
+    ("Выполнить", "Run"), ("Стоп", "Stop"), ("Быстрые команды", "Quick commands"),
     ("Скопировать вывод", "Copy output"), ("Очистить", "Clear"),
     ("ТВ не выбран   ·   ", "No TV selected   ·   "), ("ТВ не выбран.", "No TV selected."), ("ТВ: ", "TV: "),
     ("Команда выполняется в оболочке ТВ (adb shell). adb-команды вроде logcat, install, pull пишите как есть. "
@@ -2531,7 +2531,7 @@ EN_PHRASES = [  # longest first is applied automatically
     ("Телевизор не ответил. Убедитесь, что он включён, и попробуйте снова.",
      "The TV did not respond. Make sure it is awake, then try again."),
     ("Телевизор не ответил.", "The TV didn't respond."),
-    ("Телевизор не выбран — нажмите «Выбрать» внизу панели.", "No device selected"), ("Уже отправляю…", "Already sending…"),
+    ("Уже отправляю…", "Already sending…"),
     ("Уже отправляю…", "Already sending…"), ("Телевизор не найден", "No TV found"),
     ("Устройство", "Device"), ("Это не веб-страница", "Not a web page"),
     ("catt не ответил вовремя и был остановлен. Попробуйте ещё раз.", "catt did not finish in time and was stopped. Try again."),
@@ -2564,8 +2564,8 @@ EN_PHRASES += [   # rows that had no English text yet
     ("Уведомления включены", "Notifications on"), ("Уведомления выключены", "Notifications off"),
     ("Запускать при входе", "Start at login"), ("Связать с ТВ", "Pair with TV"),
     ("Отправить скопированную ссылку", "Cast copied link"), ("Ищу ТВ…", "Looking for TVs…"), ("Телевизор", "TV"), ("ТВ…", "TV…"),
-    ("Оригинальный Fling создали Damion Rashford и Tatiana<br>неофициальный порт — orfixe",
-     "Original Fling by Damion Rashford and Tatiana<br>unofficial port by orfixe"),
+    ("Оригинальный Fling создали Damion Rashford и Tatiana<br>Неофициальный порт — orfixe",
+     "Original Fling by Damion Rashford and Tatiana<br>Unofficial port by orfixe"),
     ("Оригинальный Fling создали Damion Rashford и Tatiana · неофициальный порт — orfixe",
      "Original Fling by Damion Rashford and Tatiana · unofficial port by orfixe"),
     ("Пульт", "Remote"),
@@ -2709,8 +2709,8 @@ EN_PHRASES += [   # the TV behind a box (fling_tvaudio), keys and permissions
      'По HDMI-CEC телевизоры Samsung громкость от приставки не принимают.',
      'The slider and − / + change the volume of the TV “%s” (0–100) over the network. '
      'Samsung TVs ignore volume from a box over HDMI-CEC.'),
-    ('Телевизор не найден: подключите Samsung в Fling один раз (Подключение ТВ…), чтобы управлять его громкостью.',
-     'No TV found: connect the Samsung in Fling once (Connect TV…) to control its volume.'),
+    ('Телевизор не найден: один раз подключите Samsung в «Подключение ТВ…», чтобы управлять его громкостью.',
+     'No TV found: connect the Samsung once in “Connect TV…” to control its volume.'),
     ('Выкл. — громкость приставки', 'Off — the box’s volume'),
     ('Выкл.', 'Off'),
     ('Авто', 'Auto'),
@@ -2760,7 +2760,7 @@ EN_PHRASES += [   # the report for the developer (fling_report)
      "The report is saved in Downloads: %s. Attach it to an issue on GitHub, or send it to whoever asked for it."),
 ]
 EN_PHRASES += [   # plain-words errors
-    ("Телевизор не выбран — нажмите «Выбрать» внизу панели.", "No TV chosen — click “Choose” at the bottom of the panel."),
+    ("Телевизор не выбран — нажмите «Выбрать» внизу панели.", "No TV selected — click “Select” at the bottom of the panel."),
     ("Пульт не связан с телевизором. Нажмите «Связать с ТВ» и введите код с экрана ТВ.",
      "The remote isn't paired with the TV. Click “Pair with TV” and type the code from the TV screen."),
     ("Телевизор забыл этот компьютер — так бывает после сброса или обновления ТВ. Нажмите «Связать с ТВ» и введите код с экрана телевизора.",
@@ -2771,7 +2771,7 @@ EN_PHRASES += [   # plain-words errors
     ("Телевизор не ответил вовремя. Попробуйте ещё раз.", "The TV didn't answer in time. Try again."),
     ("Экран ТВ не открылся: ", "The TV screen didn't open: "),
     ("В буфере обмена нет ссылки.", "There's no link on the clipboard."),
-    ("Включить ТВ", "Turn the TV on"),
+    ("Команда ADB не сработала: ", "The ADB command failed: "), ("ТВ не ответил", "the TV didn't answer"),
 ]
 EN_PHRASES += [   # the TV list by kind, and the switch suggestion
     ("Android TV и Google TV", "Android TV and Google TV"), ("Повтор экрана (Miracast)", "Screen mirroring (Miracast)"),
@@ -2814,7 +2814,7 @@ EN_PHRASES += [   # keyboard capture modes and the key guide
 EN_PHRASES += [   # keyboard captured strip
     ("⌨  Клавиатура захвачена, Esc — выход", "⌨  Keyboard captured, Esc to exit"),
     ("⌨  Клавиатура свободна", "⌨  Keyboard is free"),
-    ("Оформление", "Appearance"), ("Как в системе", "As the system"), ("Тёмное", "Dark"),
+    ("Оформление", "Appearance"), ("Как в системе", "Match system"), ("Тёмное", "Dark"),
     ("Светлое", "Light"), ("Цвет акцента", "Accent colour"), ("Системный", "System"),
     ("Синий", "Blue"), ("Фиолетовый", "Purple"), ("Зелёный", "Green"), ("Оранжевый", "Orange"),
     ("Отключить", "Release"), ("Захватить", "Capture"),
@@ -2850,12 +2850,12 @@ EN_PHRASES += [   # installing an APK on the TV
     ("этот APK собран для другого процессора — нужна версия для armeabi-v7a / arm64.",
      "this APK is built for another processor — get the armeabi-v7a / arm64 version."),
     ("этот APK требует более новый Android, чем на ТВ.", "this APK needs a newer Android than the TV has."),
-    ("на ТВ не хватает места.", "the TV is out of storage."),
+    ("на ТВ не хватает места.", "the TV is out of space."),
     ("APK не подписан.", "the APK isn't signed."),
     ("файл повреждён или это не APK.", "the file is damaged or isn't an APK."),
     ("приложение состоит из нескольких APK — выберите их все сразу.",
      "the app comes in several APKs — select them all at once."),
-    ("ТВ запретил установку — подтвердите её на экране ТВ.", "the TV blocked the install — confirm it on the TV screen."),
+    ("ТВ запретил установку — подтвердите её на экране ТВ.", "the TV blocked the install — allow it on the TV screen."),
     ("нет ответа", "no answer"),
 ]
 EN_PHRASES += fling_tools.EN_PHRASES   # the Tools window keeps its texts next to its code
@@ -4060,7 +4060,7 @@ def fill_device_menu(menu: QMenu, s: "State", parent=None):
             a = menu.addAction(status_dot_icon(on), s.device_label(d))
             a.setCheckable(True)
             a.setChecked(bool(s.device) and d["ip"] == s.device["ip"])
-            a.setToolTip({True: "В сети", False: "Не в сети"}.get(on, "Проверяю связь…"))
+            a.setToolTip(tr({True: "В сети", False: "Не в сети"}.get(on, "Проверяю связь…")))
             a.triggered.connect(lambda _=False, d=d: s.select_device(d))
     if not s.devices:
         a = menu.addAction("ТВ не найдены"); a.setEnabled(False)
@@ -4791,7 +4791,11 @@ class LiveWindow(QWidget):
         self._hint()
 
     def _hint(self):
-        self.hint.setText(self.status_text or self.mode_text)
+        # one line under the keys: elide a long hint with … (full text in the tooltip), not cut mid-word
+        full = self.status_text or self.mode_text
+        w = self.hint.width()
+        self.hint.setText(self.hint.fontMetrics().elidedText(full, Qt.TextElideMode.ElideRight, w) if w > 40 else full)
+        self.hint.setToolTip(full if self.hint.text() != full else "")
 
     def _set_input(self, name, value):
         self._input_labels()                      # undo the button's own toggle until saved
@@ -5180,6 +5184,7 @@ class LiveWindow(QWidget):
     def resizeEvent(self, e):
         super().resizeEvent(e)
         QTimer.singleShot(0, self._place)
+        QTimer.singleShot(0, self._hint)          # re-elide the hint for the new width
 
     def moveEvent(self, e):
         super().moveEvent(e)
@@ -5336,7 +5341,7 @@ class AdbConsole(QWidget):
         row.addWidget(self.stop_btn)
         v.addLayout(row)
         row2 = QHBoxLayout(); row2.setSpacing(6)
-        quick = small_button("Быстрые команды ▾", lambda: None)
+        quick = small_button("Быстрые команды", lambda: None)   # the menu adds its own ▾
         qm = QMenu(quick)
         for title, c in ADB_QUICK:
             qm.addAction(title, lambda c=c: (self.cmd.setText(c), self.run()))
@@ -6065,7 +6070,7 @@ class Panel(QWidget):
         self.adb_badge = AdbBadge(18, compact=True)
         self.adb_badge.clicked.connect(self._adb_badge_click)
         self.switch = QToolButton()
-        self.switch.setText("Сменить")
+        self.switch.setText("Выбрать")
         self.switch.setFont(font(11))
         self.switch.setCursor(Qt.CursorShape.PointingHandCursor)
         self.switch.setStyleSheet(f"QToolButton{{border:none;color:{Theme.css(T.accent)};background:transparent}}"
@@ -6095,7 +6100,7 @@ class Panel(QWidget):
         v.addWidget(fw)
         # authorship: Fling is Damion Rashford's and Tatiana's app; this is an unofficial port by orfixe
         credit = label(f'<a href="https://github.com/tatianathevisionary/fling" style="color:{Theme.css(T.fg_a(0.45))};text-decoration:none">'
-                       'Оригинальный Fling создали Damion Rashford и Tatiana<br>неофициальный порт — orfixe</a>', 10, T.fg_a(0.4),
+                       'Оригинальный Fling создали Damion Rashford и Tatiana<br>Неофициальный порт — orfixe</a>', 10, T.fg_a(0.4),
                        wrap=True)
         credit.setOpenExternalLinks(True)
         credit.setToolTip("github.com/tatianathevisionary/fling")
@@ -6747,6 +6752,8 @@ class Panel(QWidget):
         else:
             self.r_bt_state.setText("Окно сопряжения закрылось — нажмите «Подключить как Bluetooth-пульт» ещё раз.")
         self.r_ctl.setVisible(show_remote and idle_like and ready)
+        if sv and not ready:                       # Samsung not connected yet: no remote section to set apart
+            self.sep_remote.hide()                 # (it left a double separator above "Mirror screen")
         # one volume control: with the remote's own (slider or − / +) on screen, the casting card
         # and the idle card show no second one for the same TV (YouTube started, ADB-only remote…)
         one_vol = show_remote and idle_like and ready
@@ -7088,7 +7095,7 @@ class AdbBadge(QWidget):
             self.msg.hide()
         else:
             lay.addWidget(self.msg, 1)
-        self.ok = QLabel("Connected!")
+        self.ok = QLabel(tr("Подключено!"))
         self.ok.setFont(font(12.5 if not compact else 11, QFont.Weight.DemiBold))
         self.ok.setStyleSheet(f"color:{Theme.css(T.green)};background:transparent")
         self.ok.hide()
@@ -7741,7 +7748,12 @@ class HelpWindow(QWidget):
             t = label(title, 14, weight=QFont.Weight.DemiBold)
             t.setContentsMargins(0, 14, 0, 2)                # space above each section
             v.addWidget(t)
-            b = label(text, 12.5, T.fg_a(0.78), wrap=True)   # bullet steps, already translated
+            # bullet steps, already translated; `commands` in the monospace font instead of raw backticks
+            import html
+            body_html = re.sub(r"`([^`\n]+)`", lambda m: f'<span style="font-family:{P.MONO_FONT}">{m.group(1)}</span>',
+                               html.escape(typo_ru(text), quote=False))
+            b = label(f'<div style="white-space:pre-wrap">{body_html}</div>', 12.5, T.fg_a(0.78), wrap=True)
+            b.setTextFormat(Qt.TextFormat.RichText)
             b.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)   # commands can be copied
             v.addWidget(b)
         v.addStretch(1)
