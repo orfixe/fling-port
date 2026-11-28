@@ -641,9 +641,26 @@ def guard_state(app_dir: str) -> tuple[str, str]:
     return ("signed", "ok") if signed else ("unsigned", why)
 
 
+_GUARD_PROC: subprocess.Popen | None = None
+
+
+def guard_required() -> bool:
+    """A release build (windows/build.ps1 -Official) never runs without its guard: deleting
+    fling-guard.exe or setting FLING_NO_GUARD must not switch the protection off. Two signs,
+    either is enough: the flag baked into build-info.json, or a signed fling.manifest next
+    to Fling.exe. Builds from source and test builds only report."""
+    if not (IS_WIN and FROZEN):
+        return False
+    app_dir = os.path.dirname(sys.executable)
+    return bool(build_info().get("official")) or os.path.isfile(os.path.join(app_dir, "fling.manifest.minisig"))
+
+
 def start_guard() -> str:
-    """Start fling-guard for this process (Windows). Returns the install state."""
-    if not IS_WIN or os.environ.get("FLING_NO_GUARD"):
+    """Start fling-guard for this process (Windows). Returns the install state:
+    off | source | signed | unsigned | tampered | missing (the caller refuses to run on the
+    last two when guard_required())."""
+    global _GUARD_PROC
+    if not IS_WIN or (os.environ.get("FLING_NO_GUARD") and not guard_required()):
         return "off"
     if FROZEN:
         app_dir = os.path.dirname(sys.executable)
@@ -651,18 +668,26 @@ def start_guard() -> str:
         app_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "guard", "target", "release")
     exe = os.path.join(app_dir, GUARD_EXE)
     if not os.path.isfile(exe):
+        print("guard: missing", flush=True)
         return "missing"
     state, detail = guard_state(app_dir) if FROZEN else ("source", "")
     print(f"guard: {state} {detail}", flush=True)
     if state == "tampered":
         return state                        # never start a guard that is not ours
     try:
-        subprocess.Popen([exe, "watch", str(os.getpid())], close_fds=True,
-                         creationflags=0x00000008 | 0x00000200 | 0x08000000)  # detached, no window
+        _GUARD_PROC = subprocess.Popen([exe, "watch", str(os.getpid())], close_fds=True,
+                                       creationflags=0x00000008 | 0x00000200 | 0x08000000)  # detached, no window
     except OSError as e:
         print("guard:", e, flush=True)
         return "missing"
     return state
+
+
+def guard_alive() -> bool | None:
+    """Is the guard this Fling started still running? None when no guard was started."""
+    if _GUARD_PROC is None:
+        return None
+    return _GUARD_PROC.poll() is None
 
 
 # ---------------------------------------------------------------- helpers before an update (Windows)
