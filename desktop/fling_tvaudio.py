@@ -114,8 +114,7 @@ class TvAudio(QObject):
 
     @staticmethod
     def _F():
-        import fling_app
-        return fling_app
+        return SV.F                       # the running fling_app (it may be __main__: never import it again)
 
     # ---- which TV
     def candidates(self) -> list[dict]:
