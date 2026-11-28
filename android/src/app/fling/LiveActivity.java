@@ -94,8 +94,11 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
     private LinearLayout status, chipRow;
     private ProgressBar spinner;
     private TextView statusText, retry, chip, badge, hint;
-    private ImageView handle;
+    private ImageView handle, mouseKey;
     private EditText kb;
+    /** Mouse mode: the video is a touchpad for a HID mouse plugged into the TV (MouseGestures). */
+    private boolean mouseOn;
+    private MouseGestures mouse;
 
     // connection state (main thread only)
     private boolean resumed, surfaceReady;
@@ -289,6 +292,7 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         lastStalls = 0;
         slowSeconds = 0;
         stallTimes.clear();
+        if (mouseOn) plugMouse(s);                                 // a new server: plug the mouse in again
         Scrcpy.Header hd = s.header();
         frame.setAspect(hd.width, hd.height);
         dec = new VideoDecoder(s.video(), s.mime(), hd.width, hd.height,
@@ -325,6 +329,7 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         TvKeyboard k = tvKb;
         tvKb = null;
         if (k != null) k.close();                                  // the TV's own keyboard again
+        if (mouse != null) mouse.reset();                          // the mouse goes with the server
         if (s != null) closeQuietly(s);   // unblocks the decoder's read
         if (d != null) d.stop();
         releaseKey();
@@ -570,6 +575,7 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
     private boolean onVideoTouch(MotionEvent e) {
         if (session == null) return true;
         if (portrait && e.getActionMasked() == MotionEvent.ACTION_DOWN && e.getY() > frame.getBottom()) return false;
+        if (mouseOn) return mouse.onTouch(e);                      // a touchpad, not the TV keys
         int slop = ui.dp(28);
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
@@ -609,6 +615,44 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
                 break;
         }
         return true;
+    }
+
+    // ------------------------------------------------------------ mouse
+
+    private void toggleMouse() {
+        mouseOn = !mouseOn;
+        styleMouseKey();
+        Scrcpy.Session s = session;
+        if (s == null) return;
+        if (mouseOn) plugMouse(s);
+        else {
+            mouse.reset();
+            control(s, ScrcpyProto.uhidInput(MouseGestures.UHID_ID, MouseGestures.released()));   // nothing stays held
+            control(s, ScrcpyProto.uhidDestroy(MouseGestures.UHID_ID));
+        }
+    }
+
+    private void plugMouse(Scrcpy.Session s) {
+        control(s, ScrcpyProto.uhidCreate(MouseGestures.UHID_ID, 0, 0, "Fling Mouse", ScrcpyProto.HID_MOUSE));
+        control(s, ScrcpyProto.uhidInput(MouseGestures.UHID_ID, MouseGestures.released()));
+    }
+
+    private void sendMouse(byte[] report) {
+        Scrcpy.Session s = session;
+        if (s != null) control(s, ScrcpyProto.uhidInput(MouseGestures.UHID_ID, report));
+    }
+
+    private void control(Scrcpy.Session s, byte[] msg) {
+        ctl.execute(() -> { try { s.control(msg); } catch (Exception ignored) {} });
+    }
+
+    /** The mouse key stays lit while mouse mode is on. */
+    private void styleMouseKey() {
+        mouseKey.setBackground(new RippleDrawable(ColorStateList.valueOf(0x40FFFFFF),
+                mouseOn ? circle(ui.accent) : null, circle(WHITE)));
+        mouseKey.setSelected(mouseOn);
+        root.setContentDescription(mouseOn ? L.t("Мышь")
+                : L.t("Касание — OK, свайп — стрелки, удержание — «Назад»"));
     }
 
     // ------------------------------------------------------------ overlay
@@ -779,6 +823,9 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
                 v -> press(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)));
         bottom.addView(holdButton("spk_plus", 0, L.t("Громче"), KeyEvent.KEYCODE_VOLUME_UP));
         bottom.addView(button(null, R.drawable.ic_live_keyboard, L.t("Клавиатура"), v -> showKeyboard()));
+        mouseKey = button(null, R.drawable.ic_live_mouse, L.t("Мышь"), v -> toggleMouse());
+        bottom.addView(mouseKey);
+        mouse = new MouseGestures(root, this::sendMouse);
         // upright: the keys live in a column under the video (filled by arrange())
         below = new LinearLayout(this);
         below.setOrientation(LinearLayout.VERTICAL);

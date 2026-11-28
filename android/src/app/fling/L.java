@@ -398,6 +398,14 @@ final class L {
         e("Подключаю геймпад…", "Connecting the gamepad…");
         e("Геймпад работает через отладку по Wi‑Fi — Настройки → «Первые шаги».", "The gamepad works over Wi‑Fi debugging — Settings → \"First steps\".");
         e("Геймпад", "Gamepad");
+        e("Мышь", "Mouse");
+        e("ЛКМ", "Left");
+        e("ПКМ", "Right");
+        e("Подключаю мышь…", "Connecting the mouse…");
+        e("Мышь работает через отладку по Wi‑Fi — Настройки → «Первые шаги».", "The mouse works over Wi‑Fi debugging — Settings → \"First steps\".");
+        e("Нужна отладка по Wi‑Fi", "Needs Wi‑Fi debugging");
+        e("Ведите пальцем — курсор, касание — клик", "Slide to move, tap to click");
+        e("Два пальца — прокрутка и «Назад»", "Two fingers: scroll and Back");
         e("Приставка", "Box");
         e("ТВ Samsung", "Samsung TV");
         e("Громкость — на %s (HDMI-CEC)", "Volume goes to %s (HDMI-CEC)");

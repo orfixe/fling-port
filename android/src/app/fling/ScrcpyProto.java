@@ -133,6 +133,24 @@ final class ScrcpyProto {
             0x05, 0x01, 0x09, 0x39, 0x15, 0x01, 0x25, 0x08, 0x75, 0x04, (byte) 0x95, 0x01, (byte) 0x81, 0x42,
             (byte) 0xC0, (byte) 0xC0};
 
+    /** A 5-button wheel mouse (as scrcpy's app/src/hid/hid_mouse.c): 5-byte input reports —
+     *  buttons (bit 0 left, 1 right, 2 middle), x, y, wheel, horizontal pan, each signed -127..127. */
+    static final byte[] HID_MOUSE = {
+            0x05, 0x01, 0x09, 0x02, (byte) 0xA1, 0x01, 0x09, 0x01, (byte) 0xA1, 0x00,
+            0x05, 0x09, 0x19, 0x01, 0x29, 0x05, 0x15, 0x00, 0x25, 0x01, (byte) 0x95, 0x05, 0x75, 0x01, (byte) 0x81, 0x02,
+            (byte) 0x95, 0x01, 0x75, 0x03, (byte) 0x81, 0x01,
+            0x05, 0x01, 0x09, 0x30, 0x09, 0x31, 0x09, 0x38, 0x15, (byte) 0x81, 0x25, 0x7F, 0x75, 0x08, (byte) 0x95, 0x03, (byte) 0x81, 0x06,
+            0x05, 0x0C, 0x0A, 0x38, 0x02, 0x15, (byte) 0x81, 0x25, 0x7F, 0x75, 0x08, (byte) 0x95, 0x01, (byte) 0x81, 0x06,
+            (byte) 0xC0, (byte) 0xC0};
+
+    /** One input report for HID_MOUSE; the values are clamped to -127..127. */
+    static byte[] mouseReport(int buttons, int dx, int dy, int wheel, int pan) {
+        return new byte[]{(byte) (buttons & 0x1F), (byte) clamp127(dx), (byte) clamp127(dy),
+                (byte) clamp127(wheel), (byte) clamp127(pan)};
+    }
+
+    private static int clamp127(int v) { return Math.max(-127, Math.min(127, v)); }
+
     /** UHID_CREATE (v5.0.1: id u16, vendor u16, product u16, name u8-len, descriptor u16-len):
      *  scrcpy-server opens /dev/uhid on the TV and Android sees the device plugged in. */
     static byte[] uhidCreate(int id, int vendor, int product, String name, byte[] desc) {
