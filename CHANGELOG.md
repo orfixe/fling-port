@@ -72,7 +72,9 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Browser extension: **the popup's app buttons are the TV's own**, the same favourites as the
   panel's remote (renamed and added apps included), and the app open on the TV is lit by its
   package, not by name; they open the app the way the panel does (ADB first). With the remote
-  paired the popup shows one volume control, the TV's keys, instead of a Cast slider next to them.
+  paired (or on a Samsung) the popup shows one volume control, the TV's keys, instead of a Cast
+  slider next to them, and its remote appears whenever the panel's does (Bluetooth, ADB, Samsung),
+  not only with the network remote paired.
 - macOS (PC and Android since 0.7.0): **"what's playing" over ADB never showed anything on Android 14 TVs.**
   Android 14 writes the playback state by name (`state=PLAYING(3)`), and Fling only read the
   old form (`state=3`), so it always saw "nothing playing". Both forms are read now (found on a

@@ -7949,8 +7949,11 @@ def bridge_handler(state: "State", panel: "Panel"):
             "panel": state.panel, "casting": state.cast_in_flight,
             "media": {k: st.get(k) for k in ("state", "title", "subtitle", "image", "elapsed", "duration", "app")},
             "volume": state.volume,
+            "cast_volume": not state.tv_paired and not SV.is_sv(state.device),   # as the panel: TV keys instead
             "remote": {"paired": state.tv_paired, "on": state.tv_on, "app": app_name(state.tv_app),
-                       "pkg": state.tv_app or "", "pairing": state.tv_pairing, "voice": state.tv_voice},
+                       "pkg": state.tv_app or "", "pairing": state.tv_pairing, "voice": state.tv_voice,
+                       # keys work (remote, Bluetooth, ADB or Samsung), as the panel shows its remote
+                       "ready": state.remote_ready, "samsung": SV.is_sv(state.device)},
             "youtube_linked": state.lounge.is_linked,
             "yt_live": state.yt_live,              # YouTube via the TV link: previous / next work
             "notify_track": state.conf.get("notify_track", True),

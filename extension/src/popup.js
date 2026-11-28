@@ -90,18 +90,19 @@ function render(s) {
   // this tab
   renderTab();
 
-  // volume: with the TV paired its own volume keys (below), like the panel; else the Cast volume
-  $("volRow").hidden = !!(s.remote && s.remote.paired);
+  // volume: the Cast slider, or (paired TV, Samsung) the TV's own keys below, as in the panel
+  const r = s.remote || {};
+  const ready = r.ready ?? r.paired;          // older apps send only "paired"
+  $("volRow").hidden = s.cast_volume != null ? !s.cast_volume : !!r.paired;
   if (!volDragging) {
     $("volume").value = s.volume ?? 50;
     $("volVal").textContent = s.volume ?? "";
   }
 
   // remote
-  const r = s.remote || {};
-  $("remote").hidden = !r.paired;
-  $("remoteSetup").hidden = r.paired || !s.device;
-  if (r.paired) {
+  $("remote").hidden = !ready;
+  $("remoteSetup").hidden = ready || !s.device || !!r.samsung;
+  if (ready) {
     $("tvNow").textContent = r.on === false ? t("tvOff") : r.app ? t("nowApp", r.app) : (s.device ? s.device.name : "");
     // the same app chips as the panel's remote (this TV's favourites); older apps send names only
     const list = Array.isArray(s.tv_apps) ? s.tv_apps : (s.apps || []).map((name) => ({ name, pkg: "" }));
