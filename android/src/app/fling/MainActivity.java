@@ -146,6 +146,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private View tvVolRow, boxVolRow;
     private int behindWant = -1, behindSteps;                       // walking the TV behind the box to a level
     private TvAudio tva;                                           // the TV behind a box (HDMI-CEC): its own volume
+    private FastKeys fast;                                         // keys over one open debugging channel
     private IrRemote ir;                                           // the phone's IR emitter: TVs "ir:<id>", no network
     private IrUi.Pad irPad;                                        // digits, channels, source: IR TVs only
     private final List<View> irHide = new ArrayList<>();          // what an IR TV can't do (tiles, text, LIVE …)
@@ -290,6 +291,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         sam = links.samsung.sam;
         tva = new TvAudio(this, sam);
         ir = new IrRemote(this);
+        fast = new FastKeys(this, ir);
         if (ir.handles(host) && (!ir.available() || ir.set(host) == null)) { host = null; devName = null; }   // gone: pick again
         atv.links = links;                               // their addresses: the remote goes over the TV's own
         discovery = new Discovery(this, this);
@@ -357,6 +359,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         discovery.stop();
         if (voice) stopVoice();
         if (mouseBox != null) mouseBox.show(false, null, adbOk());   // unplug the mouse from the TV
+        if (fast != null) fast.show(false, null);
     }
 
     @Override protected void onDestroy() {
@@ -2543,21 +2546,21 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         LinearLayout dp = ui.col();
         dp.setGravity(Gravity.CENTER_HORIZONTAL);
         dp.setPadding(0, ui.dp(6), 0, ui.dp(6));
-        dp.addView(ir.hold(ui.key("up", null, 52 * kf, false, v -> tvKey(Atv.UP)), Atv.UP, () -> host));
+        dp.addView(fast.hold(ui.key("up", null, 52 * kf, false, v -> tvKey(Atv.UP)), Atv.UP, () -> host));
         LinearLayout mid = ui.row();
         mid.setGravity(Gravity.CENTER);
         mid.setPadding(0, ui.dp(8), 0, ui.dp(8));
-        mid.addView(ir.hold(ui.key("back", null, 46 * kf, false, v -> tvKey(Atv.BACK)), Atv.BACK, () -> host));
+        mid.addView(fast.hold(ui.key("back", null, 46 * kf, false, v -> tvKey(Atv.BACK)), Atv.BACK, () -> host));
         mid.addView(new View(this), Ui.lp(ui.dp(14 * kf), 1));
-        mid.addView(ir.hold(ui.key("left", null, 52 * kf, false, v -> tvKey(Atv.LEFT)), Atv.LEFT, () -> host));
+        mid.addView(fast.hold(ui.key("left", null, 52 * kf, false, v -> tvKey(Atv.LEFT)), Atv.LEFT, () -> host));
         mid.addView(new View(this), Ui.lp(ui.dp(10 * kf), 1));
-        mid.addView(ir.hold(ui.key(null, "OK", 70 * kf, true, v -> tvKey(Atv.OK)), Atv.OK, () -> host));
+        mid.addView(fast.hold(ui.key(null, "OK", 70 * kf, true, v -> tvKey(Atv.OK)), Atv.OK, () -> host));
         mid.addView(new View(this), Ui.lp(ui.dp(10 * kf), 1));
-        mid.addView(ir.hold(ui.key("right", null, 52 * kf, false, v -> tvKey(Atv.RIGHT)), Atv.RIGHT, () -> host));
+        mid.addView(fast.hold(ui.key("right", null, 52 * kf, false, v -> tvKey(Atv.RIGHT)), Atv.RIGHT, () -> host));
         mid.addView(new View(this), Ui.lp(ui.dp(14 * kf), 1));
-        mid.addView(ir.hold(ui.key("home", null, 46 * kf, false, v -> tvKey(Atv.HOME)), Atv.HOME, () -> host));
+        mid.addView(fast.hold(ui.key("home", null, 46 * kf, false, v -> tvKey(Atv.HOME)), Atv.HOME, () -> host));
         dp.addView(mid);
-        dp.addView(ir.hold(ui.key("down", null, 52 * kf, false, v -> tvKey(Atv.DOWN)), Atv.DOWN, () -> host));
+        dp.addView(fast.hold(ui.key("down", null, 52 * kf, false, v -> tvKey(Atv.DOWN)), Atv.DOWN, () -> host));
         dpadBox = dp;
         ctlBox.addView(dp);
         padBox = ui.new Touchpad(code -> tvKey(code));
@@ -3508,6 +3511,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             padBox.setVisibility(padMode == 1 ? View.VISIBLE : View.GONE);
             mouseBox.setVisibility(padMode == 2 ? View.VISIBLE : View.GONE);
             mouseBox.show(padMode == 2 && resumed, host, adbOk());
+            fast.show(padMode == 0 && resumed && adbOk() && prefs.getBoolean("fast_keys", true)
+                    && host != null && links.of(host) == null && !ir.handles(host), host);
             micIcon.setImageDrawable(new Ui.Glyph(voice ? "mic_fill" : "mic", voice ? ui.red : ui.onTonal, 1.3f));
             micKey.setBackground(ui.rippleOval(voice ? Ui.alpha(ui.red, 0.15f) : ui.tonal));
             listening.setVisibility(voice ? View.VISIBLE : View.GONE);
@@ -3560,6 +3565,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         ctlBox.setVisibility(View.VISIBLE);
         dpadBox.setVisibility(View.VISIBLE);
         mouseBox.show(false, null, false);
+        fast.show(false, null);
         tvNow.setText(L.t("ИК") + " · " + ir.label(host));
         ((TextView) hwHint).setText(L.t("Кнопки громкости телефона тоже управляют ТВ"));
         ((TextView) hwHint).setTextColor(ui.fgA(0.35f));
