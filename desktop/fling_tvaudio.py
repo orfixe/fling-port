@@ -264,13 +264,29 @@ class TvAudio(QObject):
         if self.s.adb_ok():
             F = self._F()
 
-            def work():
-                F.adb_cmd(ip, ["shell", "cmd", "media_session", "volume", "--stream", "3", "--set", str(int(want))],
-                          timeout=8)
+            def level():
+                r = F.adb_cmd(ip, ["shell", "cmd", "media_session", "volume", "--stream", "3", "--get"], timeout=8)
+                m = re.search(r"volume is (\d+) in range \[0\.\.(\d+)\]", r.stdout or "")
+                return int(m.group(1)) if m else None
 
-            def done(_):
+            def work():
+                # Android 14 ignores `media_session volume --set` (and `cmd audio set-volume`) from
+                # the shell: step with the volume keys and read the level back, as a remote would.
+                # (The box's own keys stay on the box: its CEC volume forwarding is off.)
+                cur = level()
+                for _ in range(3):
+                    if cur is None or cur == want:
+                        break
+                    code = "24" if want > cur else "25"
+                    F.adb_cmd(ip, ["shell", "input", "keyevent", *[code] * min(30, abs(want - cur))], timeout=15)
+                    time.sleep(0.3)
+                    cur = level()
+                return cur
+
+            def done(cur):
                 if self.box_want == want:
-                    self.box_level, self.box_want, self._box_at = want, None, time.monotonic()
+                    got = cur if isinstance(cur, int) else want
+                    self.box_level, self.box_want, self._box_at = got, None, time.monotonic()
                     self.s.changed.emit()
             self.bridge.run(work, done)
         elif self.s.tv_paired:
