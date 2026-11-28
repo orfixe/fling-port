@@ -109,7 +109,7 @@ HELP = {
   ],
   [
    "Команды и прочее",
-   "• Язык — маленький флажок внизу справа.\n"
+   "• Тема и язык — переключатели «Авто / Светлая / Тёмная» и «RU / EN» внизу панели.\n"
    "• Настройки: шестерёнка вверху панели или «Настройки…» в меню значка. Там темы "
    "с предпросмотром (или как в системе), цвет акцента, язык, «Удалённый доступ» через Tailscale "
    "(пульт и экран ТВ вдали от дома) и «О программе».\n"
@@ -245,7 +245,7 @@ HELP = {
   ],
   [
    "Commands and the rest",
-   "• Language is the small flag at the bottom right.\n"
+   "• Theme and language: the “Auto / Light / Dark” and “RU / EN” switches at the bottom of the panel.\n"
    "• Settings: the gear at the top of the panel or “Settings…” in the icon menu. Themes with a "
    "preview (or as the system), the accent colour, the language, Remote access over Tailscale "
    "(the remote and the TV screen away from home) and About.\n"
@@ -309,7 +309,7 @@ WINDOWS = {
    "• Без ADB снимка не будет. Включите его в «Подключение ТВ…».",
   "Bluetooth-пульт": None,
   "Команды и прочее":
-   "• Язык — маленький флажок внизу справа.\n"
+   "• Тема и язык — переключатели «Авто / Светлая / Тёмная» и «RU / EN» внизу панели.\n"
    "• Настройки: шестерёнка вверху панели или «Настройки…» в меню значка. Там темы "
    "с предпросмотром (или как в системе), цвет акцента, язык, «Удалённый доступ» через Tailscale "
    "(пульт и экран ТВ вдали от дома) и «О программе».\n"
@@ -366,7 +366,7 @@ WINDOWS = {
    "• No ADB, no screenshot. Turn it on in “Connect TV…”.",
   "Bluetooth remote": None,
   "Commands and the rest":
-   "• Language is the small flag at the bottom right.\n"
+   "• Theme and language: the “Auto / Light / Dark” and “RU / EN” switches at the bottom of the panel.\n"
    "• Settings: the gear at the top of the panel or “Settings…” in the icon menu. Themes with a "
    "preview (or as the system), the accent colour, the language, Remote access over Tailscale "
    "(the remote and the TV screen away from home) and About.\n"
