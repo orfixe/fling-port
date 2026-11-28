@@ -102,18 +102,28 @@ function render(s) {
   $("remoteSetup").hidden = r.paired || !s.device;
   if (r.paired) {
     $("tvNow").textContent = r.on === false ? t("tvOff") : r.app ? t("nowApp", r.app) : (s.device ? s.device.name : "");
+    // the TV's own app buttons (as in the Fling panel); rebuilt when the set changes, not
+    // only its length — a button must open the app it is named after
     const apps = $("apps");
-    if (apps.childElementCount !== (s.apps || []).length) {
+    const names = s.apps || [], pkgs = s.app_pkgs || [];
+    const sig = JSON.stringify([names, pkgs]);
+    if (apps.dataset.sig !== sig) {
+      apps.dataset.sig = sig;
       apps.textContent = "";
-      for (const name of s.apps || []) {
+      names.forEach((name, i) => {
         const b = document.createElement("button");
+        const pkg = pkgs[i] || "";
         b.textContent = name;
         b.title = name;
-        b.addEventListener("click", () => act({ action: "launch", app: name }));
+        b.dataset.pkg = pkg;
+        b.addEventListener("click", () => act(pkg ? { action: "launch", app: name, pkg } : { action: "launch", app: name }));
         apps.appendChild(b);
-      }
+      });
     }
-    for (const b of apps.children) b.classList.toggle("on", b.textContent === r.app);
+    // lit only for the exact package on screen (an older Fling sends no package: the name then)
+    for (const b of apps.children) {
+      b.classList.toggle("on", r.pkg !== undefined ? !!r.pkg && b.dataset.pkg === r.pkg : b.textContent === r.app);
+    }
   }
 
   showError(s.error);

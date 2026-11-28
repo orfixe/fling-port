@@ -7942,7 +7942,9 @@ class _UiCall(QObject):
 
 def bridge_handler(state: "State", panel: "Panel"):
     """Requests from the browser extensions (fling_bridge.py) → State actions. Runs on the Qt thread."""
-    apps = {name.lower(): link for name, link, _ in TV_APPS}
+    def tv_apps():
+        """The app buttons of this TV's remote, as the panel shows them (the user's own set)."""
+        return [a for a in R.fav_apps(state) if a.get("pkg") or a.get("link")]
 
     def snapshot():
         st = state.status or {}
@@ -7956,11 +7958,12 @@ def bridge_handler(state: "State", panel: "Panel"):
             "media": {k: st.get(k) for k in ("state", "title", "subtitle", "image", "elapsed", "duration", "app")},
             "volume": state.volume,
             "remote": {"paired": state.tv_paired, "on": state.tv_on, "app": app_name(state.tv_app),
-                       "pairing": state.tv_pairing, "voice": state.tv_voice},
+                       "pkg": state.tv_app, "pairing": state.tv_pairing, "voice": state.tv_voice},
             "youtube_linked": state.lounge.is_linked,
             "yt_live": state.yt_live,              # YouTube via the TV link: previous / next work
             "notify_track": state.conf.get("notify_track", True),
-            "apps": [name for name, _, _ in TV_APPS],
+            "apps": [a.get("name") or R.label_for(a.get("pkg") or "") for a in tv_apps()],
+            "app_pkgs": [a.get("pkg") or "" for a in tv_apps()],
             "error": tr(state.last_error) if state.last_error else None,
         }
 
@@ -8017,10 +8020,17 @@ def bridge_handler(state: "State", panel: "Panel"):
                 raise ValueError(f"unknown key {name!r}")
             state.tv_key(KEY[name])
         elif a == "launch":
-            link = apps.get(str(body.get("app") or "").lower())
-            if not link:
+            # the same button as in the panel: by package (ADB first, then the remote), not a
+            # fixed list of links — a popup button opens exactly the app it is named after
+            pkg, name = str(body.get("pkg") or ""), str(body.get("app") or "").casefold()
+            mine = tv_apps()
+            app = (next((x for x in mine if pkg and x.get("pkg") == pkg), None)
+                   or next((x for x in mine if not pkg and (x.get("name") or "").casefold() == name), None)
+                   or next(({"name": n, "link": l, "pkg": p} for n, l, p in TV_APPS
+                            if (pkg and p == pkg) or (not pkg and n.casefold() == name)), None))
+            if not app:
                 raise ValueError("unknown app")
-            state.tv_launch(link)
+            R.controller(state).launch(app)
         elif a == "text":
             state.tv_text(str(body.get("text") or "")[:500])
         elif a == "wake":
