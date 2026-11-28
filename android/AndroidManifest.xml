@@ -101,6 +101,26 @@
             android:windowSoftInputMode="adjustNothing|stateAlwaysHidden"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize" />
 
+        <!-- apps onto the TV over ADB: .apk and split bundles (.apks / .apkm / .xapk); also "Share → Install on TV" -->
+        <activity
+            android:name=".InstallActivity"
+            android:exported="true"
+            android:label="@string/install_label"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize">
+            <intent-filter android:label="@string/install_label">
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/vnd.android.package-archive" />
+                <data android:mimeType="application/vnd.apkm" />
+                <data android:mimeType="application/vnd.apks" />
+                <data android:mimeType="application/xapk-package-archive" />
+                <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="application/x-zip-compressed" />
+            </intent-filter>
+        </activity>
+
         <service
             android:name=".CastService"
             android:exported="false"

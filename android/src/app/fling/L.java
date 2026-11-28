@@ -598,5 +598,39 @@ final class L {
         e("Клавиатура", "Keyboard");
         e("%d мс", "%d ms");
         e("мс", "ms");
+        // installing apps on the TV (InstallActivity)
+        e("Установка на ТВ", "Install on TV");
+        e("Выбрать файлы", "Choose files");
+        e("Установить (%d)", "Install (%d)");
+        e("Разрешить откат версии", "Allow downgrade");
+        e("Выдать разрешения", "Grant permissions");
+        e("Читаю файл…", "Reading the file…");
+        e("В очереди", "Queued");
+        e("Подключаюсь к ТВ…", "Connecting to the TV…");
+        e("Устанавливаю…", "Installing…");
+        e("Копирую OBB…", "Copying OBB…");
+        e("Установлено", "Installed");
+        e("Отменено", "Cancelled");
+        e("%s из %s МБ · %s МБ/с", "%s of %s MB · %s MB/s");
+        e("частей: %d", "%d parts");
+        e("Не APK-файл", "Not an APK file");
+        e("Файл не открылся", "Can't open the file");
+        e("Зашифрованный .apkm — установить нельзя", "Encrypted .apkm can't be installed");
+        e("Нет ТВ — выберите его в Fling", "No TV — pick one in Fling");
+        e("Подтвердите на ТВ «Разрешить отладку» и повторите", "Accept “Allow debugging” on the TV and retry");
+        e("Нужен ADB: «Отладка по сети» на ТВ", "Needs ADB: network debugging on the TV");
+        e("Связь прервалась", "Connection lost");
+        e("Другая подпись — удалите старую версию", "Different signature — uninstall the old version");
+        e("На ТВ версия новее — разрешите откат", "Newer version on the TV — allow downgrade");
+        e("Нужен более новый Android", "Needs a newer Android");
+        e("Слишком старое для этого Android", "Too old for this Android");
+        e("Не для процессора этого ТВ", "Not for this TV's CPU");
+        e("Мало места на ТВ", "Not enough space on the TV");
+        e("Не хватает частей приложения", "Parts of the app are missing");
+        e("Конфликт с другим приложением", "Conflicts with another app");
+        e("Нет нужной библиотеки на ТВ", "A required library is missing on the TV");
+        e("ТВ запретил установку", "The TV blocked the install");
+        e("Установка прервана", "Installation aborted");
+        e("Файл повреждён", "The file is damaged");
     }
 }

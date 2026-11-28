@@ -275,6 +275,50 @@ final class AdbLink implements AutoCloseable {
         }
     }
 
+    /** Byte counter for a long push (the installer's progress bar). */
+    interface PushProgress { void sent(long bytes) throws IOException; }
+
+    /** The same push read from a stream, 64 KiB at a time: big files never sit whole in memory.
+     *  Each DATA header travels with its chunk, one ADB packet per round trip. */
+    void push(InputStream file, String remotePath, int mode, PushProgress progress) throws IOException {
+        Stream st = open("sync:", 5000);
+        try {
+            byte[] pm = (remotePath + "," + mode).getBytes(StandardCharsets.UTF_8);
+            st.write(syncHeader("SEND", pm.length));
+            st.write(pm);
+            byte[] buf = new byte[8 + 65536];
+            long total = 0;
+            while (true) {
+                int n = 0;
+                while (n < 65536) {
+                    int r = file.read(buf, 8 + n, 65536 - n);
+                    if (r < 0) break;
+                    n += r;
+                }
+                if (n == 0) break;
+                ByteBuffer.wrap(buf, 0, 8).order(ByteOrder.LITTLE_ENDIAN)
+                        .put("DATA".getBytes(StandardCharsets.US_ASCII)).putInt(n);
+                st.write(buf, 0, 8 + n);
+                total += n;
+                if (progress != null) progress.sent(total);
+                if (n < 65536) break;
+            }
+            st.write(syncHeader("DONE", (int) (System.currentTimeMillis() / 1000)));
+            byte[] r = new byte[8];
+            st.readFully(r);
+            String id = new String(r, 0, 4, StandardCharsets.US_ASCII);
+            if (!id.equals("OKAY")) {
+                int len = ByteBuffer.wrap(r, 4, 4).order(ByteOrder.LITTLE_ENDIAN).getInt();
+                byte[] msg = new byte[Math.max(0, Math.min(len, 4096))];
+                st.readFully(msg);
+                throw new IOException("push failed: " + new String(msg, StandardCharsets.UTF_8));
+            }
+            st.write(syncHeader("QUIT", 0));
+        } finally {
+            st.close();
+        }
+    }
+
     private static byte[] syncHeader(String id, int value) {
         return ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN)
                 .put(id.getBytes(StandardCharsets.US_ASCII)).putInt(value).array();

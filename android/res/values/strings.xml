@@ -4,4 +4,5 @@
     <string name="share_label">Cast to TV</string>
     <string name="tile_label">Pause on TV</string>
     <string name="settings_label">Settings</string>
+    <string name="install_label">Install on TV</string>
 </resources>
