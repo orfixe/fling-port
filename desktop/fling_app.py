@@ -7686,7 +7686,12 @@ class HelpWindow(QWidget):
             t = label(title, 14, weight=QFont.Weight.DemiBold)
             t.setContentsMargins(0, 14, 0, 2)                # space above each section
             v.addWidget(t)
-            b = label(text, 12.5, T.fg_a(0.78), wrap=True)   # bullet steps, already translated
+            # bullet steps, already translated; `commands` in the monospace font instead of raw backticks
+            import html
+            body_html = re.sub(r"`([^`\n]+)`", lambda m: f'<span style="font-family:{P.MONO_FONT}">{m.group(1)}</span>',
+                               html.escape(typo_ru(text), quote=False))
+            b = label(f'<div style="white-space:pre-wrap">{body_html}</div>', 12.5, T.fg_a(0.78), wrap=True)
+            b.setTextFormat(Qt.TextFormat.RichText)
             b.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)   # commands can be copied
             v.addWidget(b)
         v.addStretch(1)
