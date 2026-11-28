@@ -622,7 +622,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     /** The Samsung TV the chosen box is plugged into (its CEC says so), or null. */
     private String behind() { return ir.handles(host) ? null : tva.tv(host, prefs.getBoolean("tv_behind", true)); }
 
-    private long behindNext, behindConn = -60000;
+    private long behindNext;
 
     /** A device's name as it calls itself (the TV list, Samsung's list), else its address. */
     private String deviceName(String h) {
@@ -680,7 +680,10 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                     sync();
                     return;
                 }
-                sam.key(tv, behindWant > tva.level ? Atv.VOL_UP : Atv.VOL_DOWN);
+                // a key at a time, only on an open link: keys held while it reopens would all
+                // land at once and overshoot
+                if (sam.ready(tv)) sam.key(tv, behindWant > tva.level ? Atv.VOL_UP : Atv.VOL_DOWN);
+                else sam.keep(tv);
                 main.postDelayed(() -> stepBehind(tv), 300);
             });
         });
@@ -699,10 +702,9 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             String tv = behind();
             boolean up = tv != null && tva.read(tv);
             main.post(() -> {
-                // ready for the first key; never again while the TV still asks "Allow?" (each new
-                // connection asks anew), and after a failure not sooner than half a minute
-                long t = SystemClock.elapsedRealtime();
-                if (up && box.equals(host) && !sam.linked(tv) && t - behindConn > 30000) { behindConn = t; sam.connect(tv); }
+                // the TV's remote stays open while this screen shows: ready for the first key
+                // (Samsung reopens it itself, and asks "Allow?" again only without a token)
+                if (up && box.equals(host) && resumed) sam.keep(tv);
                 sync();
             });
         });
