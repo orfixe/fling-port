@@ -105,6 +105,9 @@ final class TvAudio {
         }
     }
 
+    /** Some level of `tv` is known (maybe a little old): its volume line stays on screen. */
+    boolean known(String tv) { return tv != null && tv.equals(levelOf) && level >= 0; }
+
     /** A fresh level of `tv` is known (read in the last 12 s). */
     boolean fresh(String tv) {
         return tv != null && tv.equals(levelOf) && level >= 0 && android.os.SystemClock.elapsedRealtime() - readAt < 12000;

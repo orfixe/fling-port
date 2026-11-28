@@ -217,6 +217,10 @@ final class Updater {
             c.code = h.getResponseCode();
             if (c.code == 200) c.rel = Release.parse(readAll(h.getInputStream()));
             h.disconnect();
+            if (c.rel == null && (c.code == 403 || c.code == 429)) {   // the API's hourly limit for this address
+                try { c.rel = Release.fromWeb(); c.code = 200; }
+                catch (Exception e2) { Diag.log("update", "github.com: " + e2); }
+            }
         } catch (Exception e) {
             Diag.log("update", "api.github.com: " + e);
             try { c.rel = Release.fromWeb(); }

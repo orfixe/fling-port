@@ -136,7 +136,14 @@ final class TvIcons {
     }
 
     /** Pushes the helper when the TV has another version, runs it with these arguments. */
+    /** The person agreed to the helper on the TV (First steps / Settings); older installs were never asked. */
+    static boolean allowed(Context c) {
+        SharedPreferences p = c.getSharedPreferences("fling", Context.MODE_PRIVATE);
+        return !p.contains("tv_helper") || "yes".equals(p.getString("tv_helper", ""));
+    }
+
     private static String run(Context c, Adb adb, String host, String args, int timeoutMs) throws Exception {
+        if (!allowed(c)) throw new java.io.IOException("the TV helper is off");
         byte[] dex = asset(c);
         try (AdbLink link = AdbLink.open(adb, host, 5555)) {
             String have = "";
