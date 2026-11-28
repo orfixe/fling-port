@@ -64,6 +64,8 @@ final class DevicePicker {
         void forget(Discovery.Device d);
         void rescan();                                  // restart mDNS + SSDP
         void tailscaleHelp();                           // install / open Tailscale
+        IrRemote ir();                                  // the phone's IR emitter (IR TVs only when it has one)
+        void irChanged(Discovery.Device select);        // an IR TV added (select it) or renamed (null)
     }
 
     private static final int SEARCH_MS = 10_000;
@@ -89,7 +91,7 @@ final class DevicePicker {
 
     private Radar radar;
     private TextView searchTitle, searchHint, againBtn, addHint;
-    private LinearLayout homeList, adbList, tailList, tailState;
+    private LinearLayout homeList, adbList, tailList, tailState, irList;
     private View homeEmpty, adbBox;
     private EditText addField;
     private boolean adding;                                       // an address check is running
@@ -210,6 +212,18 @@ final class DevicePicker {
         adbBox = ab;
         root.addView(ab, Ui.lp(-1, -2));
 
+        // infrared: only on phones with an emitter
+        if (host.ir().available()) {
+            root.addView(ui.label(L.t("ИК-пульт")), ui.margins(Ui.lp(-1, -2), 12, 12, 12, 8));
+            irList = ui.col();
+            root.addView(irList, Ui.lp(-1, -2));
+            Ui.Row add = ui.row(L.t("Добавить ТВ по ИК"), "tv_plus", null, true,
+                    v -> IrUi.add(a, ui, host.ir(), d -> { dlg.dismiss(); host.irChanged(d); }));
+            LinearLayout ac = ui.card();
+            ac.addView(add);
+            root.addView(ac, Ui.lp(-1, -2));
+        }
+
         // Tailscale
         root.addView(ui.label("Tailscale"), ui.margins(Ui.lp(-1, -2), 12, 12, 12, 8));
         tailState = ui.col();
@@ -265,7 +279,7 @@ final class DevicePicker {
     /** Ports of every known TV, in parallel: what answers and how fast. */
     private void probeAll(int gen) {
         Set<String> hosts = new HashSet<>();
-        for (Discovery.Device d : host.devices()) hosts.add(d.host);
+        for (Discovery.Device d : host.devices()) if (!host.ir().handles(d.host)) hosts.add(d.host);   // IR: nothing to probe
         hosts.addAll(adbOnly.keySet());
         for (String h : hosts) {
             pool.execute(() -> {
@@ -349,13 +363,18 @@ final class DevicePicker {
         againBtn.setEnabled(!s);
         againBtn.setAlpha(s ? 0.5f : 1f);
         List<Discovery.Device> all = host.devices();
-        List<Discovery.Device> home = new ArrayList<>(), tail = new ArrayList<>();
+        List<Discovery.Device> home = new ArrayList<>(), tail = new ArrayList<>(), irs = new ArrayList<>();
         Set<String> listed = new HashSet<>();
         for (Discovery.Device d : all) {
             listed.add(d.host);
-            if (Tailnet.isTailnetHost(d.host)) tail.add(d); else home.add(d);
+            if (host.ir().handles(d.host)) irs.add(d);
+            else if (Tailnet.isTailnetHost(d.host)) tail.add(d); else home.add(d);
         }
         int found = home.size() + tail.size();
+        if (irList != null) {
+            irList.removeAllViews();
+            for (Discovery.Device d : irs) irList.addView(irCard(d), ui.margins(Ui.lp(-1, -2), 0, 0, 0, 8));
+        }
         searchTitle.setText(s ? L.t("Ищу телевизоры…") : L.f("Найдено: %d", found + countAdb(listed)));
         searchHint.setText(s ? L.t("Wi‑Fi, ADB и Tailscale · обычно до 10 секунд.")
                              : L.t("Нажмите на ТВ, чтобы переключиться."));
@@ -482,6 +501,45 @@ final class DevicePicker {
             if (adbOnlyDev) host.addAdbOnly(d.host, d.name); else host.select(d);
             dlg.dismiss();
         });
+        c.setForeground(ui.rippleRound(0, 14));
+        return c;
+    }
+
+    /** An IR TV: its name and code set; tap to choose, long press to rename, ✕ to forget. */
+    private View irCard(Discovery.Device d) {
+        boolean current = d.host.equals(host.current());
+        LinearLayout c = ui.card();
+        if (current) c.setBackground(ui.round(ui.accA(0.14f), 14));
+        LinearLayout r = ui.row();
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(ui.dp(14), ui.dp(12), ui.dp(10), ui.dp(12));
+        r.addView(ui.icon("waves", current ? ui.accent : ui.fgA(0.7f), 24), Ui.lp(ui.dp(26), ui.dp(26)));
+        LinearLayout t = ui.col();
+        t.setPadding(ui.dp(12), 0, ui.dp(8), 0);
+        TextView name = ui.text(d.name, 16, ui.fg, true);
+        name.setSingleLine(true);
+        name.setEllipsize(TextUtils.TruncateAt.END);
+        t.addView(name);
+        TextView sub = ui.text(L.t("ИК") + " · " + host.ir().label(d.host), 12, ui.fgA(0.55f), false);
+        sub.setSingleLine(true);
+        sub.setPadding(0, ui.dp(2), 0, 0);
+        t.addView(sub);
+        r.addView(t, Ui.lpW(1));
+        if (current) {
+            TextView mark = ui.text("✓", 18, ui.accent, true);
+            mark.setContentDescription(L.t("Сейчас выбран"));
+            mark.setPadding(ui.dp(6), 0, ui.dp(6), 0);
+            r.addView(mark);
+        }
+        TextView x = ui.text("✕", 15, ui.fgA(0.55f), false);
+        x.setGravity(Gravity.CENTER);
+        x.setContentDescription(L.t("Убрать этот ТВ из списка"));
+        x.setBackground(ui.rippleOval(0));
+        x.setOnClickListener(v -> { host.forget(d); sync(); });
+        r.addView(x, Ui.lp(ui.dp(36), ui.dp(36)));
+        c.addView(r);
+        c.setOnClickListener(v -> { host.select(d); dlg.dismiss(); });
+        c.setOnLongClickListener(v -> { IrUi.rename(a, ui, host.ir(), d, () -> { host.irChanged(null); sync(); }); return true; });
         c.setForeground(ui.rippleRound(0, 14));
         return c;
     }
