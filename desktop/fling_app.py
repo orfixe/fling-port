@@ -1190,8 +1190,9 @@ class State(QObject):
         self._vol_timer = QTimer(singleShot=True, interval=180)
         self._vol_timer.timeout.connect(self._send_volume)
         self.atv = ATV()
-        self.atv.power.connect(lambda v: self._set(tv_on=v))
-        self.atv.app.connect(lambda v: self._set(tv_app=v))
+        self._atv_err = None         # the last error the remote session showed (cleared once it's back)
+        self.atv.power.connect(lambda v: (self._atv_back(), self._set(tv_on=v)))
+        self.atv.app.connect(lambda v: (self._atv_back(), self._set(tv_app=v)))
         self.atv.error.connect(self._on_atv_error)
         self.atv.voice.connect(lambda v: self._set(tv_voice=v))
         self.tv_volume = None        # {"level", "max", "muted"} pushed by the TV over the remote session
@@ -2167,6 +2168,7 @@ class State(QObject):
 
     # TV volume (Android TV Remote): the level the TV itself reports, not the Cast app volume
     def _on_tv_volume(self, v):
+        self._atv_back()
         self.tv_volume = v
         if v and self._tv_vol_want == v.get("level"):
             self._tv_vol_want = None                    # arrived
@@ -2296,7 +2298,14 @@ class State(QObject):
         if m and m.startswith("Телевизор забыл этот компьютер") and self.ip and self.adb_ok():
             print("remote: the TV forgot this PC; ADB carries on", flush=True)
             return
+        self._atv_err = m
         self._set(last_error=m)
+
+    def _atv_back(self):
+        """The remote session talks again: its own "connection lost / TV forgot" line is stale."""
+        if self._atv_err and self.last_error == self._atv_err:
+            self._atv_err = None
+            self._set(last_error=None)
 
     def tv_text(self, s):
         if not s:
