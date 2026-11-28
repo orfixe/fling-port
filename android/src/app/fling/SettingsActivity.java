@@ -306,6 +306,8 @@ public class SettingsActivity extends Activity {
         c.addView(ui.separator());
         c.addView(toggle(L.t("Громкость — на ТВ за приставкой"), L.t("Приставка на ТВ Samsung: громкость меняет сам ТВ (по HDMI-CEC)."), "tv_behind", true));
         c.addView(ui.separator());
+        c.addView(toggle(L.t("Вибрация"), L.t("Отклик кнопок геймпада."), "haptics", true));
+        c.addView(ui.separator());
         c.addView(toggle(L.t("Кнопки громкости управляют ТВ"), L.t("Пока Fling открыт, кнопки громкости телефона регулируют громкость телевизора."), "volKeys", true));
         c.addView(ui.separator());
         c.addView(toggle(L.t("Не отключать экран, пока открыт Fling"), L.t("Телефон не уйдёт в спящий режим, пока вы пользуетесь пультом."), "keepOn", false));

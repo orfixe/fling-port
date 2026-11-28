@@ -47,6 +47,7 @@ public class GamepadActivity extends Activity {
         pad = new GamepadView(this, new GamepadView.Listener() {
             @Override public void report(byte[] r) { send(ScrcpyProto.uhidInput(PAD_ID, r)); }
             @Override public void close() { finish(); }
+            @Override public void haptic(boolean hold) { buzz(hold ? 45 : 18, hold ? 255 : 150); }
         });
         root.addView(pad, new FrameLayout.LayoutParams(-1, -1));
         status = new TextView(this);
@@ -120,6 +121,22 @@ public class GamepadActivity extends Activity {
             } catch (Exception ignored) {}
             s.close();                                              // the server exits; the pad is gone
         });
+    }
+
+    private android.os.Vibrator vibrator;
+
+    /** A short buzz (Settings → "Vibration" turns it off). */
+    private void buzz(long ms, int amplitude) {
+        if (!getSharedPreferences("fling", MODE_PRIVATE).getBoolean("haptics", true)) return;
+        if (vibrator == null) {
+            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                android.os.VibratorManager vm = getSystemService(android.os.VibratorManager.class);
+                vibrator = vm == null ? null : vm.getDefaultVibrator();
+            } else vibrator = getSystemService(android.os.Vibrator.class);
+        }
+        if (vibrator == null || !vibrator.hasVibrator()) return;
+        vibrator.vibrate(android.os.VibrationEffect.createOneShot(ms,
+                vibrator.hasAmplitudeControl() ? amplitude : android.os.VibrationEffect.DEFAULT_AMPLITUDE));
     }
 
     private void send(byte[] msg) {

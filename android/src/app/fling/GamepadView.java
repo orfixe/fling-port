@@ -20,6 +20,8 @@ final class GamepadView extends View {
     interface Listener {
         void report(byte[] r);
         void close();
+        /** A button went down (hold = false), or has been held for a moment (hold = true). */
+        void haptic(boolean hold);
     }
 
     // button bits of the report (the usual layout of a wired pad)
@@ -62,6 +64,9 @@ final class GamepadView extends View {
     private float lx, ly, rx, ry;                // -1..1
     private int hat;                             // 0 none, 1 up … 8 up-left
     private byte[] last;
+    /** Per finger: the "still held" buzz waiting to fire. */
+    private final Runnable[] holdBuzz = new Runnable[16];
+    private static final long HOLD_MS = 450;
 
     GamepadView(Context c, Listener l) {
         super(c);
@@ -106,15 +111,31 @@ final class GamepadView extends View {
                 held[id] = c;
                 if (c >= 0) {
                     if (ctls[c].kind == C_CLOSE) { held[id] = -1; l.close(); return true; }
-                    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                    int k = ctls[c].kind;
+                    if (k != C_STICK_L && k != C_STICK_R) {         // sticks move freely, no buzz
+                        l.haptic(false);
+                        final int pid = id;
+                        Runnable r = () -> { if (held[pid] >= 0) l.haptic(true); };
+                        holdBuzz[id] = r;
+                        postDelayed(r, HOLD_MS);
+                    }
                 }
             }
         } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_POINTER_UP || a == MotionEvent.ACTION_CANCEL) {
-            if (a == MotionEvent.ACTION_CANCEL) java.util.Arrays.fill(held, -1);
-            else { int id = e.getPointerId(e.getActionIndex()); if (id < held.length) held[id] = -1; }
+            if (a == MotionEvent.ACTION_CANCEL) {
+                java.util.Arrays.fill(held, -1);
+                for (int k = 0; k < holdBuzz.length; k++) cancelBuzz(k);
+            } else {
+                int id = e.getPointerId(e.getActionIndex());
+                if (id < held.length) { held[id] = -1; cancelBuzz(id); }
+            }
         }
         update(e, a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_POINTER_UP ? e.getActionIndex() : -1);
         return true;
+    }
+
+    private void cancelBuzz(int id) {
+        if (holdBuzz[id] != null) { removeCallbacks(holdBuzz[id]); holdBuzz[id] = null; }
     }
 
     /** The control under (x, y): the nearest one within reach (a bit beyond its circle). */
