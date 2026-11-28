@@ -19,6 +19,8 @@ enum ADBGlue {
         let adb = shared
         adb.somethingCasting = { [weak state] in state?.panel == .casting }
         adb.artworkLookup = { title, artist in await youtubeLookup(title: title, artist: artist) }
+        // typing without the paired remote: over ADB, any alphabet (Fling's keyboard on the TV)
+        state.adbTypeText = { text in await adb.typeText(text) }
         state.$selectedDevice
             .map { $0?.ip }
             .removeDuplicates()

@@ -709,11 +709,16 @@ final class Ui {
                     fill(c, s, .44f, .38f, .44f, .62f, .62f, .5f);
                     break;
                 case "globe": {                     // language: the globe with a meridian and parallels
-                    c.drawCircle(m, m, s * .36f, p);
-                    c.drawOval(new RectF(s * .34f, s * .14f, s * .66f, s * .86f), p);
-                    c.drawLine(s * .14f, m, s * .86f, m, p);
-                    c.drawArc(new RectF(s * .2f, s * .06f, s * .8f, s * .4f), 30, 120, false, p);
-                    c.drawArc(new RectF(s * .2f, s * .6f, s * .8f, s * .94f), 210, 120, false, p);
+                    // outline, a meridian, the equator and two straight parallels ending on the rim
+                    // (the old curved parallels crossed the meridian into pointed lenses)
+                    p.setStyle(Paint.Style.STROKE);
+                    float r = s * .36f, dy = s * .18f;
+                    float half = (float) Math.sqrt(r * r - dy * dy) - s * .02f;
+                    c.drawCircle(m, m, r, p);
+                    c.drawOval(new RectF(m - s * .15f, m - r, m + s * .15f, m + r), p);
+                    c.drawLine(m - r, m, m + r, m, p);
+                    c.drawLine(m - half, m - dy, m + half, m - dy, p);
+                    c.drawLine(m - half, m + dy, m + half, m + dy, p);
                     break;
                 }
                 case "moon": {                      // sleep timer

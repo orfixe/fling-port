@@ -61,6 +61,8 @@ python3 "$EXT_OUT/build.py" chrome firefox >/dev/null
   cp "$ROOT/macos/Info.plist" "$APP/Contents/Info.plist"
   mkdir -p "$APP/Contents/Resources/extension"
   cp -R "$EXT_OUT/dist/chrome" "$EXT_OUT/dist/firefox" "$APP/Contents/Resources/extension/"
+  # Fling's keyboard for the TV: typing in any alphabet over ADB (TVKeyboard.swift)
+  cp "$ROOT/android/assets/tv-keyboard.apk" "$APP/Contents/Resources/"
   # Hardened runtime (macOS guard): no code injection through DYLD_* variables, no
   # unsigned libraries, no debugger attach. The entitlements re-allow the microphone
   # (voice search) and Apple Events (browser tab) under it.

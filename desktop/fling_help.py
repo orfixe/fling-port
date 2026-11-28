@@ -21,14 +21,17 @@ HELP = {
   [
    "Первое подключение",
    "• «Подключение ТВ…» — в панели, в меню значка или командой `fling setup`.\n"
-   "• Нажмите «Найти и подключить всё».\n"
-   "• У каждого шага свой значок: ✓ готово, ⏳ идёт, ! нужно что-то нажать на ТВ, ✗ не вышло."
+   "• Нажмите кнопку «Подключить …» с именем вашего ТВ (или «Найти телевизор», если ТВ ещё не выбран).\n"
+   "• Три шага: телевизор в сети → пульт по сети → ADB. У каждого значок и подпись: «Готово», «Идёт…», "
+   "«Ждёт вас» (в шаге написано, что нажать на ТВ) или «Не вышло» (кнопка повторит).\n"
+   "• Когда ADB подключён, ниже появляются команды: сведения о ТВ, снимок экрана, установка APK, "
+   "настройки и «Для разработчиков», ADB-консоль, перезагрузка ТВ."
   ],
   [
    "Выбор телевизора",
    "• Внизу панели, рядом с именем ТВ, кнопка «Выбрать».\n"
    "• В её меню: «Найти ТВ заново», «Добавить ТВ по IP…», «Убрать добавленный вручную».\n"
-   "• В окне «Подключение ТВ» то же самое называется «Выбрать ТВ…».\n"
+   "• В окне «Подключение ТВ» то же самое называется «Выбрать другой ТВ…».\n"
    "• Если имена одинаковые, в меню пишется адрес. «пульт ✓» — пульт уже связан. «по IP» — этот ТВ добавили вручную."
   ],
   [
@@ -57,7 +60,7 @@ HELP = {
   ],
   [
    "Название и обложка с ТВ",
-   "• Чтобы название и обложка были настоящими, нужен ADB. Это шаг «ADB: что играет, название и обложка» в «Подключение ТВ…».\n"
+   "• Чтобы название и обложка были настоящими, нужен ADB. Это шаг «ADB: что играет, снимки, команды» в «Подключение ТВ…».\n"
    "• На ТВ: Настройки → Система → О системе. Семь раз нажмите «Сборка ОС».\n"
    "• Потом Настройки → Система → Для разработчиков. Включите «Отладка по USB» и «Беспроводная отладка».\n"
    "• Когда ТВ спросит, нажмите «Разрешить» — лучше с галочкой «Всегда».\n"
@@ -157,14 +160,17 @@ HELP = {
   [
    "First connection",
    "• Open “Connect TV…” from the panel, the tray menu, or `fling setup`.\n"
-   "• Press “Find and connect everything”.\n"
-   "• Each step has a mark: ✓ done, ⏳ working, ! needs you on the TV, ✗ failed."
+   "• Press the “Connect …” button with your TV's name (or “Find a TV” if no TV is chosen yet).\n"
+   "• Three steps: TV on the network → network remote → ADB. Each shows its state: “Done”, “Working…”, "
+   "“Needs you” (the step says what to press on the TV) or “Failed” (its button tries again).\n"
+   "• Once ADB is connected, commands appear below: TV details, screenshot, APK install, "
+   "settings and Developer options, the ADB console, reboot the TV."
   ],
   [
    "Select TV",
    "• At the bottom, next to the TV’s name, the button says “Select”.\n"
    "• That menu has “Search for TVs again”, “Add TV by IP…”, and “Remove the TV added by IP”.\n"
-   "• In the Connect TV window the same choice is “Choose TV…”.\n"
+   "• In the Connect TV window the same choice is “Choose another TV…”.\n"
    "• Two TVs with the same name: the menu shows the address. “remote ✓” means the remote is already paired. “by IP” means you added that TV yourself."
   ],
   [
@@ -193,7 +199,7 @@ HELP = {
   ],
   [
    "Title and artwork",
-   "• For the real title and artwork you need ADB. That’s the step “ADB: what's playing, title and artwork” in “Connect TV…”.\n"
+   "• For the real title and artwork you need ADB. That’s the step “ADB: what's playing, screenshots, commands” in “Connect TV…”.\n"
    "• On the TV: Settings → System → About. Tap “Android TV OS build” seven times.\n"
    "• Then Settings → System → Developer options. Turn on “USB debugging” and “Wireless debugging”.\n"
    "• If the TV asks, choose “Allow”. Tick “Always” if it’s there.\n"

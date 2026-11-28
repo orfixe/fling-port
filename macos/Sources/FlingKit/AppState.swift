@@ -30,6 +30,9 @@ public final class AppState: ObservableObject {
     /// True when the selected device has completed Android TV Remote pairing.
     @Published public internal(set) var tvPaired = false
     @Published public private(set) var tvPairing: TVPairing = .idle
+    /// Set by the app (ADBGlue): types over ADB through Fling's keyboard on the TV; false when
+    /// ADB isn't connected. Used while the network remote isn't paired.
+    public var adbTypeText: ((String) async -> Bool)?
     /// nil until a remote session has reported power state.
     @Published public internal(set) var tvIsOn: Bool?
     /// Foreground app package the TV last reported, nil when unknown.
@@ -459,6 +462,8 @@ public final class AppState: ObservableObject {
     public func sendTVText(_ text: String) async {
         guard !text.isEmpty else { return }
         if isSamsungSelected { samsungText(text); return }
+        // No paired remote but ADB works: Fling's keyboard on the TV (any alphabet)
+        if !tvPaired, let adbTypeText, await adbTypeText(text) { return }
         await sendATV { atv, host in try await atv.sendText(text, host: host) }
     }
 

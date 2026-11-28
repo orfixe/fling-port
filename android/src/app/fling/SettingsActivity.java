@@ -361,11 +361,13 @@ public class SettingsActivity extends Activity {
                 L.t("Сделать новый ключ ADB?"),
                 L.t("Старый ключ будет удалён. При следующем подключении ТВ снова спросит «Разрешить отладку?», а для беспроводной отладки понадобится новый код."),
                 L.t("Сделать"), () -> Adb.resetKey(this))));
-        c.addView(ui.separator());
-        c.addView(ui.row(L.t("Забыть разрешения Samsung"), "tv_play", null, false, v -> confirmReset(
-                L.t("Забыть разрешения Samsung?"),
-                L.t("При следующем подключении телевизор Samsung снова спросит «Разрешить?» на своём экране."),
-                L.t("Забыть"), () -> Samsung.forgetTokens(this))));
+        if (Samsung.hasTokens(this)) {                   // only once a TV has given its "Allow"
+            c.addView(ui.separator());
+            c.addView(ui.row(L.t("Забыть разрешения телевизоров"), "tv_play", null, false, v -> confirmReset(
+                    L.t("Забыть разрешения телевизоров?"),
+                    L.t("При следующем подключении телевизор снова спросит «Разрешить?» на своём экране."),
+                    L.t("Забыть"), () -> Samsung.forgetTokens(this))));
+        }
         TextView hint = ui.text(L.t("Если ТВ перестал принимать команды. Список ТВ, плитки и настройки сохранятся."), 13, ui.fgA(0.5f), false);
         hint.setLineSpacing(0, 1.15f);
         hint.setPadding(ui.dp(12), ui.dp(4), ui.dp(12), ui.dp(10));

@@ -262,7 +262,65 @@ def paint_icon(p: QPainter, name, r: QRectF, color: QColor, weight=1.6):
     elif name == "chevron":                                # small "▾" for drop-downs
         pa = QPainterPath(); pa.moveTo(at(.28, .4)); pa.lineTo(at(.5, .62)); pa.lineTo(at(.72, .4))
         p.drawPath(pa)
+    # ---- Connect TV: the steps and the ADB commands
+    elif name == "search":                                 # magnifying glass: find the TV
+        p.drawEllipse(at(.43, .43), s * .27, s * .27)
+        p.drawLine(at(.63, .63), at(.86, .86))
+    elif name == "install":                                # arrow into a tray: install an APK
+        p.drawLine(at(.5, .12), at(.5, .6))
+        pa = QPainterPath(); pa.moveTo(at(.32, .43)); pa.lineTo(at(.5, .61)); pa.lineTo(at(.68, .43)); p.drawPath(pa)
+        pa = QPainterPath(); pa.moveTo(at(.16, .64)); pa.lineTo(at(.16, .84)); pa.lineTo(at(.84, .84))
+        pa.lineTo(at(.84, .64)); p.drawPath(pa)
+    elif name == "terminal":                               # a prompt in a window: the ADB console
+        p.drawRoundedRect(QRectF(x0 + s * .1, y0 + s * .18, s * .8, s * .64), s * .1, s * .1)
+        pa = QPainterPath(); pa.moveTo(at(.27, .38)); pa.lineTo(at(.39, .5)); pa.lineTo(at(.27, .62)); p.drawPath(pa)
+        p.drawLine(at(.47, .63), at(.7, .63))
+    elif name in ("chain", "unlink"):                      # two chain links; apart = disconnect
+        apart = name == "unlink"
+        d, ln = (.2, .4) if apart else (.12, .5)          # centre offset from the middle, link length
+        for k in (-1, 1):
+            p.save()
+            p.translate(at(.5 + k * d, .5 - k * d)); p.rotate(-45)
+            p.drawRoundedRect(QRectF(-s * ln / 2, -s * .13, s * ln, s * .26), s * .13, s * .13)
+            p.restore()
+        if apart:                                          # sparks where the links parted
+            p.drawLine(at(.36, .36), at(.27, .27)); p.drawLine(at(.64, .64), at(.73, .73))
+    elif name == "sun":                                    # wake the TV
+        p.drawEllipse(c, s * .15, s * .15)
+        for i in range(8):
+            a = math.radians(i * 45)
+            p.drawLine(QPointF(c.x() + math.cos(a) * s * .27, c.y() + math.sin(a) * s * .27),
+                       QPointF(c.x() + math.cos(a) * s * .38, c.y() + math.sin(a) * s * .38))
+    elif name == "apps":                                   # four tiles: the app list
+        for fx, fy in ((.16, .16), (.56, .16), (.16, .56), (.56, .56)):
+            p.drawRoundedRect(QRectF(x0 + s * fx, y0 + s * fy, s * .28, s * .28), s * .07, s * .07)
+    elif name == "app_x":                                  # a window with a cross: close the app
+        p.drawRoundedRect(QRectF(x0 + s * .12, y0 + s * .16, s * .76, s * .68), s * .1, s * .1)
+        p.drawLine(at(.39, .39), at(.61, .61)); p.drawLine(at(.61, .39), at(.39, .61))
+    elif name == "code":                                   # </>: developer options
+        pa = QPainterPath(); pa.moveTo(at(.32, .3)); pa.lineTo(at(.12, .5)); pa.lineTo(at(.32, .7)); p.drawPath(pa)
+        pa = QPainterPath(); pa.moveTo(at(.68, .3)); pa.lineTo(at(.88, .5)); pa.lineTo(at(.68, .7)); p.drawPath(pa)
+        p.drawLine(at(.56, .22), at(.44, .78))
+    elif name == "wifi":                                   # wireless debugging
+        for rr in (.14, .3, .46):
+            p.drawArc(QRectF(x0 + s * (.5 - rr), y0 + s * (.8 - rr), s * rr * 2, s * rr * 2), 45 * 16, 90 * 16)
+        p.setPen(Qt.PenStyle.NoPen); p.setBrush(color); p.drawEllipse(at(.5, .8), s * .06, s * .06)
+    elif name == "bolt":                                   # one button does it all
+        pa = QPainterPath(); pa.moveTo(at(.58, .08)); pa.lineTo(at(.22, .56)); pa.lineTo(at(.48, .56))
+        pa.lineTo(at(.42, .92)); pa.lineTo(at(.78, .42)); pa.lineTo(at(.52, .42)); pa.closeSubpath()
+        p.drawPath(pa)
+    elif name == "exclaim":                                # "!" — a step waits for you
+        p.drawLine(at(.5, .2), at(.5, .58))
+        p.setPen(Qt.PenStyle.NoPen); p.setBrush(color); p.drawEllipse(at(.5, .78), s * .07, s * .07)
+    elif name == "xmark":
+        p.drawLine(at(.3, .3), at(.7, .7)); p.drawLine(at(.7, .3), at(.3, .7))
     p.restore()
+
+
+# every name paint_icon draws (fling_app falls back to its own glyph() for the others)
+ICONS = frozenset({"gear", "palette", "sliders", "remote", "cast", "globe", "moon", "info", "link", "refresh",
+                   "copy", "check", "chevron", "search", "install", "terminal", "chain", "unlink", "sun",
+                   "apps", "app_x", "code", "wifi", "bolt", "exclaim", "xmark"})
 
 
 def tile_icon(name, tint, size=22) -> QIcon:

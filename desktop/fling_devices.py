@@ -165,7 +165,7 @@ class TvCard(QFrame):
         col = QVBoxLayout()
         col.setSpacing(1)
         col.setContentsMargins(0, 0, 0, 0)
-        name = F.plain(F.label(d.get("name") or d["ip"], 13, T.fg, QFont.Weight.DemiBold))
+        name = F.plain(F.label(F.TA.clean_name(d.get("name") or d["ip"]), 13, T.fg, QFont.Weight.DemiBold))
         name.setStyleSheet(name.styleSheet() + ";border:none")
         name.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
         name.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)

@@ -119,6 +119,13 @@ final class Samsung {
         } catch (Exception ignored) {}
     }
 
+    /** Settings → Keys shows "Forget TV permissions" only when some TV gave one. */
+    static boolean hasTokens(Context ctx) {
+        for (String k : ctx.getSharedPreferences("samsung", Context.MODE_PRIVATE).getAll().keySet())
+            if (k.startsWith("token_")) return true;
+        return false;
+    }
+
     /** Settings → Keys: forget every TV's permission token; each TV asks "Allow?" again. */
     static void forgetTokens(Context ctx) {
         SharedPreferences p = ctx.getSharedPreferences("samsung", Context.MODE_PRIVATE);
