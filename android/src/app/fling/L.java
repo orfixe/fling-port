@@ -470,6 +470,8 @@ final class L {
         e("Смотрите на ТВ: «Разрешить отладку?» — отметьте «Всегда разрешать с этого компьютера» и нажмите «Разрешить».", "Look at the TV: \"Allow debugging?\" — tick \"Always allow from this computer\" and press \"Allow\".");
         e("ТВ не получил разрешения. Нажмите «Проверить» — на ТВ снова появится запрос, у вас будет полторы минуты.", "The TV wasn't allowed. Press \"Check\" — the TV asks again, and you'll have a minute and a half.");
         e("Шаг %d из %d", "Step %d of %d");
+        e("Быстрые кнопки", "Fast keys");
+        e("Через отладку: кнопки без задержки.", "Over debugging: keys with no delay.");
         e("Оптимизация ТВ", "Optimise TV");
         e("Отключить выбранное", "Disable selected");
         e("Вернуть всё", "Restore all");

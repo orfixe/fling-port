@@ -224,8 +224,14 @@ final class Samsung {
             try {
                 openNow(h, true);
             } catch (Exception tls) {
-                try { openNow(h, false); }                   // a 2016 set without the TLS port
-                catch (Exception e) { l.onSamsung("offline", L.t("ТВ не отвечает — он выключен или в другой сети.")); }
+                // The plain port carries no token: going there makes the TV ask "Allow?" again. So
+                // only a set without the TLS port (refused at once: 2016 models) goes there; a TV
+                // that is just slow (a video playing) gets a second, longer try on the TLS port.
+                boolean noTlsPort = tls instanceof java.net.ConnectException;
+                try {
+                    if (noTlsPort && prefs.getString(tokenKey(h), null) == null) openNow(h, false);
+                    else openNow(h, true, 12000);
+                } catch (Exception e) { l.onSamsung("offline", L.t("ТВ не отвечает — он выключен или в другой сети.")); }
             }
         });
     }
@@ -251,14 +257,16 @@ final class Samsung {
         return "token_" + (mac.isEmpty() ? h : mac);
     }
 
-    private void openNow(String h, boolean tls) throws Exception {
+    private void openNow(String h, boolean tls) throws Exception { openNow(h, tls, 4000); }
+
+    private void openNow(String h, boolean tls, int timeoutMs) throws Exception {
         String name = Base64.encodeToString("Fling (Android)".getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP);
         String q = "name=" + java.net.URLEncoder.encode(name, "UTF-8");
         String tok = prefs.getString(tokenKey(h), null);
         if (tok != null) q += "&token=" + java.net.URLEncoder.encode(tok, "UTF-8");
         Socket sock;
         if (tls) {
-            sock = Tls.connect(h, WS_TLS, false, 4000);          // the TV's certificate is self-signed
+            sock = Tls.connect(h, WS_TLS, false, timeoutMs);          // the TV's certificate is self-signed
         } else {
             sock = new Socket();
             sock.connect(new InetSocketAddress(h, WS), 4000);
@@ -272,8 +280,9 @@ final class Samsung {
         self[0] = w;
         ws = w;
         w.start();
-        // no answer in 3 s: the TV is showing "Allow?" on its screen
-        bgPool.execute(() -> {
+        // no answer: without a token the TV is showing "Allow?"; with one it is only slow (a video
+        // playing can take it past 4 s), so don't ask the person to press anything then
+        if (tok == null) bgPool.execute(() -> {
             try { Thread.sleep(3000); } catch (InterruptedException ignored) {}
             if (ws == w && !ready) l.onSamsung("waiting", L.t("Нажмите «Разрешить» на экране ТВ"));
         });
@@ -327,7 +336,7 @@ final class Samsung {
         String m = pending;
         pending = null;
         Ws w = ws;
-        if (m == null || w == null || android.os.SystemClock.elapsedRealtime() - pendingAt > 4000) return;
+        if (m == null || w == null || android.os.SystemClock.elapsedRealtime() - pendingAt > 15000) return;
         try { w.send(m); } catch (Exception ignored) {}
     }
 
