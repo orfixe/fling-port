@@ -35,25 +35,63 @@ final class FastKeys {
 
     FastKeys(Context c, IrRemote ir) {
         this.ir = ir;
-        cs = new ControlSession(c, new byte[0][], new byte[0][], (ready, err) -> {
-            if (err != null) Diag.log("fastkeys", err);
-        });
+        cs = ControlSession.shared(c);
+        cs.listen(log);
     }
+
+    private final ControlSession.Listener log = (ready, err) -> { if (err != null) Diag.log("fastkeys", err); };
+
+    /** The screen is gone. */
+    void destroy() { show(false, null); cs.unlisten(log); }
+
+    /** The channel itself (the mouse plugs into it too). */
+    ControlSession session() { return cs; }
 
     /** on: the remote is on screen, Fast keys are on in Settings and debugging works on this TV. */
     void show(boolean on, String host) {
-        if (on && host != null) cs.open(host, 5555);
-        else if (cs.host() != null) { release(); cs.close(); }
+        if (on && host != null) cs.hold(this, host, 5555);
+        else { release(); cs.release(this); }
     }
 
-    boolean ready() { return cs.ready(); }
+    boolean ready(String host) { return cs.ready(host); }
 
     /** One press (down, up) over the channel; false when it isn't up for this TV. */
     boolean tap(String host, int code) {
-        if (!cs.ready() || host == null || !host.equals(cs.host())) return false;
+        if (!cs.ready(host)) return false;
         cs.send(ScrcpyProto.key(ScrcpyProto.KEY_DOWN, code, 0, 0));
         cs.send(ScrcpyProto.key(ScrcpyProto.KEY_UP, code, 0, 0));
         return true;
+    }
+
+    /** Typed as keys (scrcpy maps only characters of the TV's key map: plain ASCII is sure);
+     *  false when the channel isn't up or the text has other characters. */
+    boolean text(String host, String t) {
+        if (!cs.ready(host) || t == null || t.isEmpty() || t.length() > ScrcpyProto.TEXT_MAX) return false;
+        for (int i = 0; i < t.length(); i++) { char c = t.charAt(i); if (c < 0x20 || c > 0x7E) return false; }
+        cs.send(ScrcpyProto.text(t));
+        return true;
+    }
+
+    /** Opens the app by package over the channel (its launcher activity, Leanback first): true
+     *  once the server says it starts it; false if it found none or the channel isn't up.
+     *  Blocking (up to a second): call off the main thread. */
+    boolean startApp(String host, String pkg) {
+        if (!cs.ready(host) || pkg == null || pkg.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 255) return false;
+        long mark = cs.logMark();
+        cs.send(ScrcpyProto.startApp(pkg));
+        for (int i = 0; i < 20; i++) {                             // "Starting app …" or "No app found …"
+            try { Thread.sleep(50); } catch (InterruptedException e) { return false; }
+            String log = cs.logSince(mark);
+            if (log.contains("Starting app")) return true;
+            if (log.contains("No app found") || log.contains("Cannot create launch intent")) return false;
+            if (!cs.ready(host)) return false;
+        }
+        return false;                                              // silent: the shell way decides
+    }
+
+    /** A shell command over the channel's link; null when it isn't up (use a new connection). */
+    String run(String host, String command, long timeoutMs) throws java.io.IOException {
+        return cs.run(host, command, timeoutMs);
     }
 
     /** The key: down and up over the channel when it is up; IR TVs as before; else the click. */
@@ -74,7 +112,7 @@ final class FastKeys {
                 }
                 return false;                                      // the ripple and the click go on
             }
-            if (!cs.ready() || hh == null || !hh.equals(cs.host())) return false;   // the usual way
+            if (!cs.ready(hh)) return false;                       // the usual way
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     disallow(v);

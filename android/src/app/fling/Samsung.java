@@ -60,7 +60,7 @@ final class Samsung {
     private final Context ctx;
     private final Listener l;
     private final SharedPreferences prefs;
-    private final ExecutorService io = Executors.newSingleThreadExecutor();
+    private final java.util.concurrent.ScheduledExecutorService io = Executors.newSingleThreadScheduledExecutor();
     private final ExecutorService bgPool = Executors.newCachedThreadPool();
 
     private volatile Ws ws;
@@ -215,31 +215,52 @@ final class Samsung {
     }
 
     // ------------------------------------------------------------ the remote
+    //
+    // One link per TV, opened once and kept: the TV answers a WebSocket ping in a few ms, so a
+    // ping every 5 s finds a dead link in 12 s (a TV that dropped off Wi-Fi), and the link opens
+    // again by itself, with a growing wait (1 → 30 s) when the TV is away. Keys pressed meanwhile
+    // wait in a queue and go once the TV says "ready". Only a token holder is reconnected on its
+    // own: each new link without one shows "Allow?" on the TV.
 
-    void connect(String h) {
+    private static final long PING_MS = 5000, DEAD_MS = 12000, KEEP_MS = 15000, IDLE_MS = 10 * 60_000,
+            HELD_MS = 15000, NO_ANSWER_MS = 8000, ASK_AGAIN_MS = 5 * 60_000;
+
+    private long openedAt, connectedAt, lastTry = -60_000, nextTry, keptAt = -60_000, usedAt, askedAt = -ASK_AGAIN_MS;
+    private int fails;
+    private boolean refused;                     // "Allow?" denied or unanswered: no new link until a key asks
+    private java.util.concurrent.ScheduledFuture<?> retry, pinger;
+    private final java.util.ArrayDeque<Object[]> held = new java.util.ArrayDeque<>();   // {message, elapsedRealtime}
+
+    private static long now() { return android.os.SystemClock.elapsedRealtime(); }
+
+    /** Open the link to `h` now (a key, the remote screen); a link already up or opening stays. */
+    void connect(String h) { io.execute(() -> { usedAt = now(); refused = false; openIfNeeded(h, true); }); }
+
+    /** The screen showing this TV's volume wants the link up: called every few seconds. Opens it
+     *  if it's down (a TV without a token: at most once per 5 min, each try is an "Allow?"). */
+    void keep(String h) {
+        if (h == null) return;
         io.execute(() -> {
-            if (h.equals(host) && ws != null && ready) return;
-            closeNow();
-            host = h;
-            try {
-                openNow(h, true);
-            } catch (Exception tls) {
-                // The plain port carries no token: going there makes the TV ask "Allow?" again. So
-                // only a set without the TLS port (refused at once: 2016 models) goes there; a TV
-                // that is just slow (a video playing) gets a second, longer try on the TLS port.
-                boolean noTlsPort = tls instanceof java.net.ConnectException;
-                try {
-                    if (noTlsPort && prefs.getString(tokenKey(h), null) == null) openNow(h, false);
-                    else openNow(h, true, 12000);
-                } catch (Exception e) { l.onSamsung("offline", L.t("ТВ не отвечает — он выключен или в другой сети.")); }
-            }
+            keptAt = now();
+            if (refused && h.equals(host)) return;
+            if (token(h) == null && (now() - askedAt < ASK_AGAIN_MS || linked(h))) return;
+            openIfNeeded(h, false);
         });
     }
 
-    void disconnect() { io.execute(this::closeNow); }
+    void disconnect() {
+        io.execute(() -> {
+            closeNow();
+            host = null;
+            synchronized (held) { held.clear(); }
+        });
+    }
 
     /** A connection to this TV is up or being set up (it may be showing "Allow?"): leave it be. */
     boolean linked(String h) { return h != null && h.equals(host) && ws != null; }
+
+    /** The TV has said "ready" on the open link: a key sent now goes at once. */
+    boolean ready(String h) { return linked(h) && ready; }
 
     private void closeNow() {
         ready = false;
@@ -249,95 +270,209 @@ final class Samsung {
     }
 
     /** Fling has this TV's permission token (it was allowed once). */
-    boolean hasToken(String h) { return prefs.contains(tokenKey(h)); }
+    boolean hasToken(String h) { return token(h) != null; }
 
-    private String tokenKey(String h) {
+    /** The token is kept under the TV's MAC and its address: a TV whose address changed, or one
+     *  Fling first saw without its MAC, still finds it. */
+    private String token(String h) {
+        if (h == null) return null;
         JSONObject e = entry(h);
         String mac = e == null ? "" : e.optString("mac");
-        return "token_" + (mac.isEmpty() ? h : mac);
+        String t = mac.isEmpty() ? null : prefs.getString("token_" + mac, null);
+        if (t == null || t.isEmpty()) t = prefs.getString("token_" + h, null);
+        return t == null || t.isEmpty() ? null : t;
     }
 
-    private void openNow(String h, boolean tls) throws Exception { openNow(h, tls, 4000); }
+    private void saveToken(String h, String tok) {
+        if (h == null || tok == null || tok.isEmpty() || tok.equals(token(h))) return;
+        JSONObject e = entry(h);
+        String mac = e == null ? "" : e.optString("mac");
+        SharedPreferences.Editor ed = prefs.edit().putString("token_" + h, tok);
+        if (!mac.isEmpty()) ed.putString("token_" + mac, tok);
+        ed.apply();
+        Diag.log("samsung", "token saved");
+    }
+
+    /** On `io`. `asked`: a key or the screen asked for it now (a short wait is enough). */
+    private void openIfNeeded(String h, boolean asked) {
+        long t = now();
+        if (h.equals(host) && ws != null) {
+            // up, or the TV is still answering: leave it. With a token the answer comes in a
+            // fraction of a second; a link silent for 8 s is dead. Without one the TV shows
+            // "Allow?" and closes the link itself when nobody answers.
+            if (ready || t - openedAt < (token(h) == null ? 60_000 : NO_ANSWER_MS)) return;
+            closeNow();
+            failed(h, new IOException("no answer on the open link"));
+        }
+        if (!h.equals(host)) { closeNow(); host = h; fails = 0; nextTry = 0; refused = false; }
+        if (t < nextTry && !(asked && t - lastTry > 2000)) { scheduleRetry(); return; }
+        lastTry = t;
+        if (retry != null) { retry.cancel(false); retry = null; }
+        String tok = token(h);
+        if (tok == null) askedAt = t;
+        try {
+            try {
+                openNow(h, true, 4000);
+            } catch (Exception tls) {
+                // The plain port carries no token: going there makes the TV ask "Allow?" again
+                // (a 2018 set even answers "unauthorized" at once). So only a set without the TLS
+                // port (refused at once: 2016 models) goes there; a TV that is just slow (a video
+                // playing) gets a second, longer try on the TLS port.
+                if (tls instanceof java.net.ConnectException && tok == null) openNow(h, false, 4000);
+                else openNow(h, true, 12000);
+            }
+        } catch (Exception e) {
+            failed(h, e);
+            l.onSamsung("offline", L.t("ТВ не отвечает — он выключен или в другой сети."));
+        }
+    }
+
+    private void failed(String h, Exception e) {
+        fails++;
+        nextTry = now() + Math.min(30_000L, 1000L << Math.min(5, fails - 1));
+        Diag.log("samsung", "link failed (" + (e == null ? "closed" : e.getClass().getSimpleName() + ": " + e.getMessage())
+                + "), next try in " + (nextTry - now()) / 1000 + " s");
+        scheduleRetry();
+    }
+
+    /** Try again at `nextTry` while the screen still wants the link or keys wait (token holders only). */
+    private void scheduleRetry() {
+        final String h = host;
+        if (h == null || refused || token(h) == null) return;
+        boolean wanted = now() - keptAt < KEEP_MS;
+        synchronized (held) { wanted |= !held.isEmpty(); }
+        if (!wanted || (retry != null && !retry.isDone())) return;
+        retry = io.schedule(() -> { retry = null; if (h.equals(host)) openIfNeeded(h, false); },
+                Math.max(0, nextTry - now()), java.util.concurrent.TimeUnit.MILLISECONDS);
+    }
 
     private void openNow(String h, boolean tls, int timeoutMs) throws Exception {
         String name = Base64.encodeToString("Fling (Android)".getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP);
         String q = "name=" + java.net.URLEncoder.encode(name, "UTF-8");
-        String tok = prefs.getString(tokenKey(h), null);
+        String tok = token(h);
         if (tok != null) q += "&token=" + java.net.URLEncoder.encode(tok, "UTF-8");
         Socket sock;
         if (tls) {
             sock = Tls.connect(h, WS_TLS, false, timeoutMs);          // the TV's certificate is self-signed
         } else {
             sock = new Socket();
-            sock.connect(new InetSocketAddress(h, WS), 4000);
+            sock.connect(new InetSocketAddress(h, WS), timeoutMs);
         }
         Ws[] self = new Ws[1];
-        Ws w = new Ws(sock, h + ":" + (tls ? WS_TLS : WS), CHANNEL + "?" + q, this::onMessage, () -> {
-            boolean was = ready;
-            if (ws == self[0]) { ws = null; ready = false; }     // closed by the TV: the next key opens a new link
-            if (was) l.onSamsung("error", "");
-        });
+        Ws w = new Ws(sock, h + ":" + (tls ? WS_TLS : WS), CHANNEL + "?" + q, m -> onMessage(self[0], m),
+                () -> io.execute(() -> onClosed(h, self[0])));
         self[0] = w;
+        w.deadMs = (int) DEAD_MS;
+        try {
+            w.start(timeoutMs);
+        } catch (Exception e) {                          // no half-open link left behind: it would block every key
+            w.close();
+            throw e;
+        }
         ws = w;
-        w.start();
-        // no answer: without a token the TV is showing "Allow?"; with one it is only slow (a video
-        // playing can take it past 4 s), so don't ask the person to press anything then
-        if (tok == null) bgPool.execute(() -> {
+        ready = false;
+        openedAt = now();
+        if (pinger == null) pinger = io.scheduleWithFixedDelay(this::tick, PING_MS, PING_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
+        if (tok != null) {                               // with a token the TV answers at once: check it did
+            io.schedule(() -> { if (ws == w && !ready) openIfNeeded(h, false); }, NO_ANSWER_MS + 100,
+                    java.util.concurrent.TimeUnit.MILLISECONDS);
+        } else bgPool.execute(() -> {                    // no answer: the TV is showing "Allow?"
             try { Thread.sleep(3000); } catch (InterruptedException ignored) {}
             if (ws == w && !ready) l.onSamsung("waiting", L.t("Нажмите «Разрешить» на экране ТВ"));
         });
     }
 
-    private void onMessage(String text) {
+    /** On `io`, every 5 s while a link is open: a ping keeps it checked; nobody needs it for 10 min: closed. */
+    private void tick() {
+        Ws w = ws;
+        long t = now();
+        if (w == null) {                                 // nothing open, nobody asking: stop ticking
+            if (t - keptAt > KEEP_MS && pinger != null) { pinger.cancel(false); pinger = null; }
+            return;
+        }
+        if (t - keptAt > KEEP_MS && t - usedAt > IDLE_MS) { Diag.log("samsung", "idle: link closed"); closeNow(); return; }
+        try { w.ping(); } catch (Exception e) { w.close(); }          // the read loop ends and reports it
+    }
+
+    /** On `io`: the TV closed the link, or it went silent. */
+    private void onClosed(String h, Ws w) {
+        if (ws != w) return;                             // an old link Fling closed itself
+        boolean was = ready;
+        ws = null;
+        ready = false;
+        if (was) l.onSamsung("error", "");
+        if (was && now() - connectedAt > 20_000) {             // it worked a while: straight back
+            fails = 0;
+            nextTry = now();
+            Diag.log("samsung", "link closed, opening again");
+            scheduleRetry();
+        } else failed(h, null);                               // closed at once: wait longer each time
+    }
+
+    private void onMessage(Ws w, String text) {
         try {
             JSONObject m = new JSONObject(text);
             String ev = m.optString("event");
             Object data = m.opt("data");
             if (ev.equals("ms.channel.connect")) {
+                // a new "Allow" hands out the token here; a link opened with a token gets nothing
+                // here (it is only echoed in data.clients[].attributes): the saved one stays
                 String tok = data instanceof JSONObject ? ((JSONObject) data).optString("token", "") : "";
-                if (!tok.isEmpty() && host != null) prefs.edit().putString(tokenKey(host), tok).apply();
-                ready = true;
-                flushPending();
-                l.onSamsung("ready", "");
+                final String h = host;
+                io.execute(() -> {
+                    if (ws != w) return;                     // a link already closed or replaced
+                    saveToken(h, tok);
+                    ready = true;
+                    connectedAt = now();
+                    fails = 0;
+                    nextTry = 0;
+                    refused = false;
+                    flushHeld();
+                    l.onSamsung("ready", "");
+                });
             } else if (ev.equals("ms.channel.unauthorized")) {
-                ready = false;
+                io.execute(() -> { if (ws == w) { refused = true; closeNow(); } });
                 l.onSamsung("denied", L.t("ТВ не разрешил подключение. На ТВ: Общие → Диспетчер внешних устройств → Диспетчер подключения устройств — разрешите Fling."));
             } else if (ev.equals("ms.channel.timeOut")) {               // "Allow?" went unanswered: this link is dead
-                closeNow();
+                io.execute(() -> { if (ws == w) { refused = true; closeNow(); } });
                 l.onSamsung("error", L.t("ТВ не ответил на запрос разрешения."));
             }
         } catch (Exception ignored) {}
     }
 
-    /** A key pressed while the link was (re)opening: sent once the TV says ready, if still fresh. */
-    private volatile String pending;
-    private volatile long pendingAt;
-
     private void send(String h, JSONObject msg) {
+        final String text = msg.toString();
         io.execute(() -> {
-            if (!h.equals(host) || ws == null) {
-                hold(msg);
-                connect(h);
-                return;
+            usedAt = now();
+            Ws w = ws;
+            if (h.equals(host) && w != null && ready) {
+                try { w.send(text); return; }
+                catch (Exception e) { closeNow(); }           // the TV dropped the link: open it again, the key follows
             }
-            if (!ready) { hold(msg); return; }
-            try { ws.send(msg.toString()); }
-            catch (Exception e) {                           // the TV dropped the link: open it again, the key follows
-                closeNow();
-                hold(msg);
-                connect(h);
-            }
+            hold(text);
+            refused = false;                                  // a key: the person wants this TV, ask again if need be
+            openIfNeeded(h, true);
         });
     }
 
-    private void hold(JSONObject msg) { pending = msg.toString(); pendingAt = android.os.SystemClock.elapsedRealtime(); }
+    /** A key pressed while the link (re)opens: queued, sent in order once the TV says ready (if still fresh). */
+    private void hold(String m) {
+        synchronized (held) {
+            held.addLast(new Object[]{m, now()});
+            while (held.size() > 40) held.removeFirst();
+        }
+    }
 
-    private void flushPending() {
-        String m = pending;
-        pending = null;
+    /** On `io`, once ready. */
+    private void flushHeld() {
         Ws w = ws;
-        if (m == null || w == null || android.os.SystemClock.elapsedRealtime() - pendingAt > 15000) return;
-        try { w.send(m); } catch (Exception ignored) {}
+        while (w != null) {
+            Object[] e;
+            synchronized (held) { e = held.pollFirst(); }
+            if (e == null) return;
+            if (now() - (Long) e[1] > HELD_MS) continue;
+            try { w.send((String) e[0]); } catch (Exception x) { hold((String) e[0]); w.close(); return; }
+        }
     }
 
     /** Android key code (Atv constants) → Samsung KEY_*; null when the TV has no such key. */
@@ -602,13 +737,17 @@ final class Samsung {
         private InputStream in;
         private volatile boolean closed;
         private final SecureRandom rnd = new SecureRandom();
+        /** > 0: no frame from the peer for this long (the owner pings it) and the link counts as dead. */
+        int deadMs;
 
         Ws(Socket sock, String hostPort, String path, OnText onText, Runnable onClose) {
             this.sock = sock; this.hostPort = hostPort; this.path = path; this.onText = onText; this.onClose = onClose;
         }
 
-        void start() throws IOException {
-            sock.setSoTimeout(6000);
+        void start() throws IOException { start(6000); }
+
+        void start(int timeoutMs) throws IOException {
+            sock.setSoTimeout(timeoutMs);
             out = sock.getOutputStream();
             in = sock.getInputStream();
             byte[] k = new byte[16];
@@ -621,7 +760,7 @@ final class Samsung {
             String status = line();
             if (status == null || !status.contains(" 101")) throw new IOException("WebSocket: " + status);
             for (String h; (h = line()) != null && !h.isEmpty(); ) { /* headers */ }
-            sock.setSoTimeout(0);
+            sock.setSoTimeout(Math.max(0, deadMs));
             Thread t = new Thread(this::readLoop, "fling-samsung-ws");
             t.setDaemon(true);
             t.start();
@@ -683,6 +822,8 @@ final class Samsung {
         }
 
         synchronized void send(String text) throws IOException { frame(1, text.getBytes(StandardCharsets.UTF_8)); }
+
+        void ping() throws IOException { frame(9, new byte[0]); }
 
         private synchronized void frame(int op, byte[] p) throws IOException {
             if (closed) throw new IOException("closed");

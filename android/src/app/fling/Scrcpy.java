@@ -99,6 +99,9 @@ final class Scrcpy {
                    int actionButton, int buttons) throws IOException;
         /** Asks the encoder for a new key frame (after a decoder error). */
         void resetVideo() throws IOException;
+        /** How many chars the server has logged so far; logSince(mark): what came after. */
+        long logged();
+        String logSince(long mark);
         /** Latest TCP round trip to the TV's adbd, ms; -1 until measured. */
         int rttMillis();
         /** Closes the streams: the server on the TV exits when its sockets close. */
@@ -136,6 +139,7 @@ final class Scrcpy {
         private final int port;
         private final Adb adb;
         private final StringBuilder log = new StringBuilder();
+        private long logTotal;                                     // chars ever appended to log
         private final Object sendLock = new Object();
         private volatile boolean closed;
         private volatile int rtt = -1;
@@ -150,9 +154,15 @@ final class Scrcpy {
         }
 
         void start(Options o) throws Exception {
-            byte[] jar = serverJar(ctx);
+            String where = host + ":" + port;
             link = AdbLink.open(adb, host, port);
-            ensureServer(jar);
+            if (!STARTED.contains(where)) ensureServer(serverJar(ctx));   // already ran from there in this run: no check
+            try { startServer(o); }
+            catch (Exception e) { STARTED.remove(where); throw e; }  // perhaps the file is gone: check next time
+            STARTED.add(where);
+        }
+
+        private void startServer(Options o) throws Exception {
             int scid = new SecureRandom().nextInt() & 0x7FFFFFFF;   // 31 bits, as the scrcpy client does
             String cmd = o.video ? ScrcpyProto.serverCommand(scid, o.codec, o.maxSize, o.videoBitRate, o.maxFps, o.iFrameSeconds, o.audio)
                     : ScrcpyProto.controlOnlyCommand(scid);
@@ -192,13 +202,14 @@ final class Scrcpy {
             daemon(this::measure, "scrcpy-rtt");
         }
 
-        /** The server creates its socket a moment after it starts: retry like scrcpy (100 × 100 ms). */
+        /** The server creates its socket a moment after it starts (about a second on a slow
+         *  TV): ask every 40 ms, for 10 s at most. */
         private AdbLink.Stream connect(String service) throws Exception {
             IOException last = null;
-            for (int i = 0; i < 100 && !closed; i++) {
+            for (int i = 0; i < 250 && !closed; i++) {
                 if (!shell.isOpen()) break;                         // the server already exited
                 try { return link.open(service, 3000); } catch (IOException e) { last = e; }
-                Thread.sleep(100);
+                Thread.sleep(40);
             }
             Thread.sleep(300);                                      // let its last words arrive
             String why = lastLogLine();
@@ -219,7 +230,9 @@ final class Scrcpy {
             byte[] b = new byte[2048];
             try {
                 for (int n; (n = shell.in.read(b, 0, b.length)) > 0; ) synchronized (log) {
-                    log.append(new String(b, 0, n, "UTF-8"));
+                    String part = new String(b, 0, n, "UTF-8");
+                    log.append(part);
+                    logTotal += part.length();
                     if (log.length() > 4096) log.delete(0, log.length() - 4096);
                 }
             } catch (IOException ignored) {}
@@ -263,6 +276,15 @@ final class Scrcpy {
         @Override public InputStream video() { return video.in; }
         @Override public int rttMillis() { return rtt; }
 
+        @Override public long logged() { synchronized (log) { return logTotal; } }
+
+        @Override public String logSince(long mark) {
+            synchronized (log) {
+                long from = mark - (logTotal - log.length());       // the start of log is logTotal - length
+                return from >= log.length() ? "" : log.substring((int) Math.max(0, from));
+            }
+        }
+
         @Override public void key(int action, int code, int repeat, int meta) throws IOException {
             send(ScrcpyProto.key(action, code, repeat, meta));
         }
@@ -296,6 +318,9 @@ final class Scrcpy {
             if (link != null) link.close();
         }
     }
+
+    /** host:port where this exact server already started in this run: its file is known good. */
+    private static final java.util.Set<String> STARTED = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     private static void daemon(Runnable r, String name) {
         Thread t = new Thread(r, name);

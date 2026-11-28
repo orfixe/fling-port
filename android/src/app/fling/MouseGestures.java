@@ -22,6 +22,8 @@ final class MouseGestures {
 
     // pointer counts per phone dp: slow = precise, fast = across the TV (Android adds its own curve)
     private static final float GAIN_SLOW = 1.0f, GAIN_FAST = 3.2f;
+    /** The person's sensitivity, 0.5–2 (the slider under the mode switch). */
+    static volatile float sens = 1f;
     private static final float SPEED_SLOW = 0.15f, SPEED_FAST = 1.2f;   // dp per ms
     private static final float NOTCH_DP = 22f;                         // finger travel per wheel step
     private static final int TAP_MS = 300, HOLD_MS = 420;
@@ -175,8 +177,8 @@ final class MouseGestures {
         float speed = (float) Math.hypot(dx, dy) / Math.max(1, dt);
         float t = Math.max(0f, Math.min(1f, (speed - SPEED_SLOW) / (SPEED_FAST - SPEED_SLOW)));
         float gain = GAIN_SLOW + (GAIN_FAST - GAIN_SLOW) * t * t * (3 - 2 * t);
-        resX += dx * gain;
-        resY += dy * gain;
+        resX += dx * gain * sens;
+        resY += dy * gain * sens;
         int cx = (int) resX, cy = (int) resY;            // whole counts; the rest waits for the next move
         resX -= cx;
         resY -= cy;

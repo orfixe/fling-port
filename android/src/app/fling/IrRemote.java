@@ -94,7 +94,10 @@ final class IrRemote {
     Discovery.Device add(String brand, int variant, String name) {
         JSONArray a = saved();
         int id = 1;
-        for (int i = 0; i < a.length(); i++) id = Math.max(id, a.optJSONObject(i).optInt("id") + 1);
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject o = a.optJSONObject(i);
+            if (o != null) id = Math.max(id, o.optInt("id") + 1);
+        }
         try { a.put(new JSONObject().put("id", id).put("name", name).put("brand", brand).put("variant", variant)); }
         catch (Exception ignored) {}
         prefs.edit().putString("ir_tvs", a.toString()).apply();

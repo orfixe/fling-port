@@ -304,8 +304,12 @@ final class Adb {
     private static final Pattern STATE = Pattern.compile("state=(?:[A-Z_]+\\()?(\\d+)\\)?, position=(-?\\d+).*?speed=([\\d.]+), updated=(\\d+)");
 
     /** Real now-playing as a Cast.Status (state IDLE when nothing plays). */
-    Cast.Status nowPlaying(String host) throws Exception {
-        String raw = shell(host, "dumpsys media_session; echo __UP__; cat /proc/uptime");
+    Cast.Status nowPlaying(String host) throws Exception { return nowPlayingFrom(shell(host, NOW_PLAYING)); }
+
+    /** The shell command whose output nowPlayingFrom reads. */
+    static final String NOW_PLAYING = "dumpsys media_session; echo __UP__; cat /proc/uptime";
+
+    Cast.Status nowPlayingFrom(String raw) throws Exception {
         int cut = raw.indexOf("__UP__");
         if (cut < 0) throw new IOException("no output");
         double uptimeMs = Double.parseDouble(raw.substring(cut + 6).trim().split("\\s+")[0]) * 1000;

@@ -319,36 +319,64 @@ public class AppsActivity extends Activity {
 
     // ================================================================ the list
 
+    /** The last list read from this TV: shown at once next time while the TV makes a fresh one
+     *  (the TV takes 2–4 s for it). */
+    private File cached() { return new File(getCacheDir(), "tv-apps-" + host.replaceAll("[^\\w.-]", "_") + ".txt"); }
+
     private void load() {
         if (host == null) { status.setText(L.t("Устройство не выбрано")); return; }
         status.setText(L.t("Загружаю список…"));
+        final boolean first = all.isEmpty();
         io.execute(() -> {
+            if (first) {
+                try {
+                    List<App> old = parseAll(new String(java.nio.file.Files.readAllBytes(cached().toPath()), java.nio.charset.StandardCharsets.UTF_8));
+                    if (!old.isEmpty()) h.post(() -> { if (all.isEmpty() && !isDestroyed()) show(old, true); });
+                } catch (Exception ignored) {}                           // none yet
+            }
             List<App> got = new ArrayList<>();
-            String err = null;
+            String err = null, raw = null;
             for (int attempt = 0; attempt < 3 && got.isEmpty(); attempt++) {   // the first link after a wake can fail
                 err = null;
                 try {
                     if (attempt > 0) Thread.sleep(700L * attempt);
-                    for (String line : TvIcons.list(this, adb, host).split("\n")) {
-                        App a = parse(line);
-                        if (a != null) got.add(a);
-                    }
+                    raw = TvIcons.list(this, adb, host);
+                    got.addAll(parseAll(raw));
                 } catch (Exception e) { err = e.getMessage(); }
+            }
+            if (!got.isEmpty()) {
+                try (FileOutputStream o = new FileOutputStream(cached())) { o.write(raw.getBytes(java.nio.charset.StandardCharsets.UTF_8)); }
+                catch (Exception ignored) {}
             }
             final String why = err;
             h.post(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 if (why != null && got.isEmpty()) { status.setText(L.t("ТВ не ответил: ") + why); return; }
-                all.clear();
-                all.addAll(got);
-                Set<String> have = new HashSet<>();
-                for (App a : all) have.add(a.pkg);
-                picked.retainAll(have);
-                apply();
-                refreshPicks();
-                icons();
+                show(got, false);
             });
         });
+    }
+
+    private static List<App> parseAll(String raw) {
+        List<App> out = new ArrayList<>();
+        for (String line : raw.split("\n")) {
+            App a = parse(line);
+            if (a != null) out.add(a);
+        }
+        return out;
+    }
+
+    /** old: the list kept from last time (the fresh one replaces it in a moment). */
+    private void show(List<App> got, boolean old) {
+        all.clear();
+        all.addAll(got);
+        Set<String> have = new HashSet<>();
+        for (App a : all) have.add(a.pkg);
+        if (!old) picked.retainAll(have);
+        apply();
+        refreshPicks();
+        if (old) status.setText(L.t("Загружаю список…"));
+        else icons();
     }
 
     private static App parse(String line) {

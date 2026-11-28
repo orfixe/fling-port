@@ -983,6 +983,9 @@ final class Ui {
 
     interface OnPad { void key(int code); }
 
+    /** Touchpad speed, 0.5–2: finger travel per arrow step is divided by it. */
+    static volatile float padSens = 1f;
+
     final class Touchpad extends View {
         private final GestureDetector gd;
         private float accX, accY;
@@ -1000,7 +1003,7 @@ final class Ui {
                 @Override public void onLongPress(MotionEvent e) { flash(e); pad.key(Atv.BACK); performHapticFeedback(0); }
                 @Override public boolean onScroll(MotionEvent a, MotionEvent b, float dx, float dy) {
                     accX -= dx; accY -= dy;
-                    float step = dp(42);
+                    float step = dp(42) / padSens;
                     long now = System.currentTimeMillis();
                     if (Math.abs(accX) > Math.abs(accY)) accY = 0; else accX = 0;
                     if (Math.max(Math.abs(accX), Math.abs(accY)) >= step && now - lastEmit > 70) {
