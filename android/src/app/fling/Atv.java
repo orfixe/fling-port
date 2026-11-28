@@ -108,6 +108,14 @@ final class Atv {
         return host != null && prefs.getBoolean("paired_" + host, false);
     }
 
+    /** Settings → Keys: no TV counts as paired any more (the certificate is new: Tls.resetIdentity). */
+    static void forgetAll(Context ctx) {
+        SharedPreferences p = ctx.getSharedPreferences("atv", Context.MODE_PRIVATE);
+        SharedPreferences.Editor e = p.edit();
+        for (String k : p.getAll().keySet()) if (k.startsWith("paired_")) e.remove(k);
+        e.apply();
+    }
+
     /** True when this phone has been paired with any TV address. */
     boolean pairedAnywhere() {
         for (String k : prefs.getAll().keySet()) if (k.startsWith("paired_") && prefs.getBoolean(k, false)) return true;

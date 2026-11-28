@@ -232,6 +232,25 @@ final class L {
         e("Один раз свяжите телефон с ТВ, чтобы открыть приложения, стрелки, ввод текста, голосовой поиск и отправку YouTube-ссылок.",
           "Pair once with the TV to unlock apps, the d-pad, typing, voice search and sending YouTube links.");
         e("Связать с ТВ", "Pair with TV");
+        // Settings → Keys and permissions
+        e("Ключи и разрешения", "Keys and permissions");
+        e("Сбросить связь пульта", "Reset the remote pairing");
+        e("Сбросить связь пульта?", "Reset the remote pairing?");
+        e("Fling сделает новый ключ пульта и забудет связанные ТВ. Чтобы снова управлять телевизором, нажмите «Связать с ТВ» и введите код с его экрана.",
+          "Fling makes a new remote key and forgets the paired TVs. To control a TV again, tap “Pair with TV” and enter the code from its screen.");
+        e("Сбросить", "Reset");
+        e("Новый ключ ADB", "New ADB key");
+        e("Сделать новый ключ ADB?", "Make a new ADB key?");
+        e("Старый ключ будет удалён. При следующем подключении ТВ снова спросит «Разрешить отладку?», а для беспроводной отладки понадобится новый код.",
+          "The old key is deleted. On the next connection the TV asks “Allow debugging?” again, and Wireless debugging needs a new code.");
+        e("Сделать", "Make");
+        e("Забыть разрешения Samsung", "Forget Samsung permissions");
+        e("Забыть разрешения Samsung?", "Forget Samsung permissions?");
+        e("При следующем подключении телевизор Samsung снова спросит «Разрешить?» на своём экране.",
+          "On the next connection a Samsung TV asks “Allow?” on its screen again.");
+        e("Забыть", "Forget");
+        e("Если ТВ перестал принимать команды. Список ТВ, плитки и настройки сохранятся.",
+          "For when a TV stops taking commands. Your TVs, tiles and settings stay.");
         // Updater
         e("Версия %s · Проверить обновления", "Version %s · Check for updates");
         e("Версия %s", "Version %s");

@@ -241,7 +241,10 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     @Override protected void attachBaseContext(Context base) { super.attachBaseContext(base); Ui.applyNight(this, base); }
 
-    private String lookNow() { return Ui.theme(this) + "|" + Ui.amoled(this) + "|" + Ui.accentId(this) + "|" + L.lang(this); }
+    private String lookNow() {   // + Settings → Keys: a reset key rebuilds the screen, its sessions reconnect
+        return Ui.theme(this) + "|" + Ui.amoled(this) + "|" + Ui.accentId(this) + "|" + L.lang(this)
+                + "|" + getSharedPreferences("fling", MODE_PRIVATE).getInt("keys_epoch", 0);
+    }
 
     @Override protected void onCreate(Bundle b) {
         L.init(this);
