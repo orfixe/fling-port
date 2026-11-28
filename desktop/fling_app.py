@@ -99,6 +99,16 @@ def save_conf(c: dict) -> None:
             except OSError:
                 pass
 
+_LIVE_CONF: dict | None = None  # State.conf once the app runs (see State.__init__)
+
+
+def live_conf() -> dict:
+    """The settings Fling runs with. Code that changes settings writes into this dict and saves
+    it: a fresh load_conf() copy saved on its own was overwritten by the next save of State.conf
+    (the ADB port that worked was forgotten that way), or overwrote what State had changed."""
+    return _LIVE_CONF if _LIVE_CONF is not None else load_conf()
+
+
 # ---------------------------------------------------------------- URL classifier (URLClassifier.swift)
 
 MEDIA_EXT = {"mp4", "m4v", "webm", "ts", "mp3", "m4a", "aac", "ogg", "oga", "wav",
@@ -982,7 +992,7 @@ def _adb_cached(ip: str) -> str | None:
 
 def adb_port_for(ip: str, conf: dict | None = None) -> int:
     """The ADB port that last worked for this TV (each TV its own), else the old global one, else 5555."""
-    c = conf if conf is not None else load_conf()
+    c = conf if conf is not None else live_conf()
     try:
         return int((c.get("adb_ports") or {}).get(ip) or c.get("adb_port") or 5555)
     except (TypeError, ValueError):
@@ -1144,7 +1154,8 @@ class State(QObject):
 
     def __init__(self):
         super().__init__()
-        self.conf = load_conf()
+        global _LIVE_CONF
+        self.conf = _LIVE_CONF = load_conf()
         self.pool = ThreadPoolExecutor(max_workers=4)
         self.bridge = Bridge()
         self.bridge.call.connect(lambda f: f())
@@ -6970,7 +6981,7 @@ def adb_state(ip: str, force: bool = False, port: int | None = None) -> str:
         _ADB_HOST.pop(ip, None)           # user retry — drop stale closed/unauthorized
     elif (cached := _adb_cached(ip)):
         return cached
-    conf = load_conf()
+    conf = live_conf()
     ports = []
     if port:
         ports.append(int(port))
@@ -7012,8 +7023,9 @@ def adb_state(ip: str, force: bool = False, port: int | None = None) -> str:
                 continue
             st = line.split()[1] if len(line.split()) > 1 else "offline"
             if st == "device":
-                conf["adb_port"] = p
-                conf.setdefault("adb_ports", {})[ip] = p          # this TV's own port
+                with _CONF_LOCK:                                 # a worker thread: not mid-save
+                    conf["adb_port"] = p
+                    conf.setdefault("adb_ports", {})[ip] = p      # this TV's own port
                 save_conf(conf)
                 if p != saved:
                     print(f"adb: {ip} answers on port {p}", flush=True)
@@ -7399,7 +7411,7 @@ class SetupWindow(QWidget):
                 self.wconn.setText(str(port))
                 break
         ip, port, _ = self._adb_endpoint()
-        c = load_conf()
+        c = self.state.conf             # not a fresh copy: State.conf is shared (Lounge, Samsung tokens)
         changed = False
         if port:
             c["adb_port"] = port
@@ -7409,7 +7421,6 @@ class SetupWindow(QWidget):
             changed = True
         if changed:
             save_conf(c)
-            self.state.conf = c
 
     def _use_adb_ip(self, ip: str):
         """Prefer the typed IP as the current TV for ADB (and the rest of the panel)."""
@@ -7534,7 +7545,7 @@ class SetupWindow(QWidget):
             kind, val, serial = r
             if kind == "state" and val == "device":
                 p = serial.rpartition(":")[2]
-                c = load_conf()
+                c = self.state.conf
                 if p.isdigit():
                     c.setdefault("adb_ports", {})[ip] = int(p); c["adb_port"] = int(p); save_conf(c)
                 _ADB_HOST[ip] = ("device", 0.0)
