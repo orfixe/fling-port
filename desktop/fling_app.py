@@ -614,6 +614,10 @@ class ATV(QObject):
         async with self._lock:
             if self.connected and self.host == host and self.remote:
                 return
+            if self.recently_refused(host):
+                # refused a moment ago (the startup connect and the scan's both knock): the user was
+                # told already and the mark is gone; a new pairing clears this
+                raise _Closed()
             gen = self._gen
             if self.remote:
                 self.remote.disconnect()
@@ -702,6 +706,9 @@ class ATV(QObject):
             asyncio.run_coroutine_threadsafe(run(), self.loop).result(timeout)
         except Exception as e:
             print("remote: close:", e, flush=True)
+
+    def retrying(self, host) -> bool:
+        return bool(host) and self._retrying == host
 
     def _send(self, host, fn):
         if self._retrying == host:
@@ -2216,7 +2223,9 @@ class State(QObject):
         if code in (24, 25, 164) and self.tva.key(code):   # a box on a Samsung: the TV's volume
             return
         # Same path as upstream Fling: Android TV Remote / BT — not ADB keyevents
-        if self.tv_paired and self.ip:
+        if self.tv_paired and self.ip and self.atv.retrying(self.ip) and self.adb_ok():
+            self._adb_key(code)           # the remote waits to reconnect (up to 12 s): ADB meanwhile
+        elif self.tv_paired and self.ip:
             self.atv.key(self.ip, code)
         elif self.bt_connected and code in BT_NAMES:
             self._bt(f"key {BT_NAMES[code]}")
