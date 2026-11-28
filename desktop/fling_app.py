@@ -259,6 +259,63 @@ def catt_scan() -> list[dict]:
             devs.append({"ip": ip, "name": " - ".join(parts[1:-1]), "model": parts[-1]})
     return devs
 
+def cast_scan(known: frozenset = frozenset(), limit: float = 5.0) -> list[dict]:
+    """The list catt_scan() gives, found inside this process (pychromecast — what catt uses):
+    no `catt scan` process (in the setup build a whole second Fling.exe), and no fixed wait.
+    A TV answers the search in a fraction of a second, so the search ends 1 s after the last
+    answer once every Cast device Fling already knew (`known`: their addresses) has answered,
+    not sooner than 1.5 s; a known TV that stays silent gets the full `limit`, as before."""
+    import pychromecast
+    import zeroconf
+    from pychromecast.discovery import CastBrowser, SimpleCastListener
+    last = [time.monotonic()]
+
+    def seen(_uuid, _service):
+        last[0] = time.monotonic()
+
+    zc = zeroconf.Zeroconf()
+    browser = CastBrowser(SimpleCastListener(seen, None, seen), zc)
+    devs: list[dict] = []
+    try:
+        browser.start_discovery()
+        t0 = time.monotonic()
+        while True:
+            time.sleep(0.1)
+            now = time.monotonic()
+            infos = [i for i in list(browser.devices.values()) if _is_ipv4(i.host)]   # IPv6 hits re-prompt / fail ADB
+            if now - t0 >= limit or P.UPDATING:
+                break
+            if infos and now - t0 >= 1.5 and now - last[0] >= 1.0 and known <= {i.host for i in infos}:
+                break
+
+        def describe(info):
+            # the maker's name comes from the TV itself, not from the search answer
+            maker, model = info.manufacturer, info.model_name
+            if not maker:
+                try:
+                    cc = pychromecast.get_chromecast_from_cast_info(info, zc, tries=1, timeout=4)
+                    try:
+                        cc.wait(timeout=4)
+                        maker, model = cc.cast_info.manufacturer, cc.cast_info.model_name or model
+                    finally:
+                        cc.disconnect(timeout=1)
+                except Exception:
+                    pass
+            return {"ip": info.host, "name": info.friendly_name or info.host,
+                    "model": f"{maker} {model}"}          # as `catt scan` prints it
+
+        if infos:
+            with ThreadPoolExecutor(max_workers=min(8, len(infos))) as ex:
+                devs = list(ex.map(describe, infos))
+    finally:
+        try:
+            browser.stop_discovery()
+        finally:
+            zc.close()
+    devs.sort(key=lambda d: d["name"])
+    return devs
+
+
 def catt_info(ip: str) -> dict:
     """Playback state from `catt info` (richer than status: artwork, content id)."""
     try:
@@ -306,9 +363,11 @@ class CastLink:
     BACKDROP = "E8C28D3C"
 
     def __init__(self):
+        # Only whether it is there: importing it (zeroconf, protobuf, requests) is 0.15 s of
+        # every start, and it happens on the worker thread of the first refresh anyway.
         try:
-            import pychromecast  # noqa: F401
-            self.available = True
+            import importlib.util
+            self.available = importlib.util.find_spec("pychromecast") is not None
         except Exception:
             self.available = False
         self.lock = threading.Lock()
@@ -1774,7 +1833,23 @@ class State(QObject):
                 self.atv.connect(self.ip)
             self.changed.emit()
             self.refresh()
-        self.bg(catt_scan, done)
+        known = frozenset(d["ip"] for d in self.devices
+                          if not SV.is_sv(d) and not d.get("manual") and not TS.is_tailscale(d))
+
+        def search():
+            if CAST.available:
+                t0 = time.monotonic()
+                try:
+                    found = cast_scan(known)
+                except Exception as ex:                # no multicast socket, a zeroconf error: ask catt
+                    print("scan: in-process search failed, asking catt:", repr(ex), flush=True)
+                else:
+                    print(f"scan: {len(found)} Cast device(s) in {time.monotonic() - t0:.1f} s", flush=True)
+                    if not found:                      # as catt says it: done() keeps the known TVs
+                        raise CattError("No devices found")
+                    return found
+            return catt_scan()
+        self.bg(search, done)
 
     def _merge_sv(self, extra):
         """Samsung / Miracast results join the TV list (Cast results keep their place)."""
@@ -5436,8 +5511,8 @@ class LiveWindow(QWidget):
         hwnd = ctypes.windll.user32.FindWindowW(None, self.title)
         if not hwnd:
             self._tries += 1
-            if self._tries < 100:                 # ~20 s
-                QTimer.singleShot(200, self._find)
+            if self._tries < 500:                 # ~20 s; looked for often: the picture is up the moment it exists
+                QTimer.singleShot(40, self._find)
             else:
                 self.msg.setText(tr("Экран ТВ не появился. Нажмите «Перезапустить картинку»."))
             return
@@ -8599,8 +8674,10 @@ class Tray(QObject):
         st.poll_bt()
         # Now-playing over ADB is one adb.exe start (plus its conhost) per read. Not needed while
         # the YouTube link reports it or the TV says it is off; with the panel open and nothing
-        # playing, every 6 s is enough to notice a video that starts.
-        if not st.yt_live and st.tv_on is not False and (not visible or playing or self._tick % 3 == 0):
+        # playing, every 6 s is enough to notice a video that starts. While it plays: every 4 s —
+        # the clock runs on by itself between reads (State.status), and Fling's own pause / seek
+        # ask for a read right away.
+        if not st.yt_live and st.tv_on is not False and (not visible or self._tick % (2 if playing else 3) == 0):
             st.poll_tvm()
         if st.yt_live:
             st.changed.emit()
