@@ -253,17 +253,24 @@ public class SettingsActivity extends Activity {
     private void buildBehaviour() {
         section(L.t("Пульт и трансляция"));
         LinearLayout c = card();
-        c.addView(toggle(L.t("Уведомление с кнопками"), L.t("Пока на телевизоре что-то воспроизводится: пауза, перемотка и громкость на экране блокировки."), "notify", true));
+        c.addView(toggle(L.t("Уведомление с кнопками"), L.t("Пауза, перемотка и громкость на экране блокировки."), "notify", true));
         c.addView(ui.separator());
         if (TvAudio.seenSamsungBox(this)) {                             // only where a box sits on a Samsung
-            c.addView(toggle(L.t("Громкость — на ТВ за приставкой"), L.t("Приставка на ТВ Samsung: громкость меняет сам ТВ (по HDMI-CEC)."), "tv_behind", true));
+            c.addView(toggle(L.t("Громкость — на ТВ за приставкой"), L.t("Громкость меняет сам телевизор."), "tv_behind", true));
             c.addView(ui.separator());
         }
-        c.addView(toggle(L.t("Чёткий LIVE"), L.t("Картинка 1280 точек вместо 800: чётче, но ~17 кадров/с вместо ~45."), "live_sharp", false));
+        {
+            final boolean on = TvIcons.allowed(this);
+            prefs.edit().putBoolean("tv_helper_on", on).apply();
+            c.addView(toggle(L.t("Помощник на ТВ"), L.t("Названия и иконки приложений ТВ."), "tv_helper_on", on,
+                    () -> prefs.edit().putString("tv_helper", prefs.getBoolean("tv_helper_on", true) ? "yes" : "no").apply()));
+            c.addView(ui.separator());
+        }
+        c.addView(toggle(L.t("Чёткий LIVE"), L.t("1280 точек вместо 800: чётче, но менее плавно."), "live_sharp", false));
         c.addView(ui.separator());
         c.addView(toggle(L.t("Вибрация"), L.t("Отклик кнопок геймпада."), "haptics", true));
         c.addView(ui.separator());
-        c.addView(toggle(L.t("Кнопки громкости управляют ТВ"), L.t("Пока Fling открыт, кнопки громкости телефона регулируют громкость телевизора."), "volKeys", true));
+        c.addView(toggle(L.t("Кнопки громкости управляют ТВ"), L.t("Пока Fling открыт."), "volKeys", true));
         c.addView(ui.separator());
         c.addView(toggle(L.t("Не отключать экран, пока открыт Fling"), L.t("Телефон не уйдёт в спящий режим, пока вы пользуетесь пультом."), "keepOn", false));
     }
@@ -326,7 +333,7 @@ public class SettingsActivity extends Activity {
         c.addView(box);
         TextView hint = ui.text(exact
                 ? L.f("Подключено: %s. Перемотка на секунду, скорость, следующее и предыдущее видео.", yt.screenName() == null ? "YouTube" : yt.screenName())
-                : L.t("±30 с кнопками пульта. Точный режим: перемотка полоской на секунду и скорость."), 13, ui.fgA(0.5f), false);
+                : L.t("Точно — перемотка до секунды и скорость."), 13, ui.fgA(0.5f), false);
         hint.setPadding(ui.dp(12), ui.dp(4), ui.dp(12), ui.dp(10));
         c.addView(hint);
         if (yt.paired()) {

@@ -275,6 +275,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         look = lookNow();
         host = prefs.getString("host", null);
         devName = prefs.getString("name", null);
+        tilesId = devName;
         padMode = prefs.getInt("padMode", 0);
         cast = new Cast(this, this);
         adb = new Adb(this);
@@ -306,7 +307,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         TvRemoteService.hide(this);                                   // no remote in the shade any more: only the app
         if (prefs.getBoolean("keepOn", false)) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        if (!prefs.getBoolean("welcome_done", false) && !prefs.contains("host")) {   // first launch: the language first
+        if (!welcomeShowing && !prefs.getBoolean("welcome_done", false) && !prefs.contains("host")) {   // first launch: the language first
             welcomeShowing = true;
             Welcome.show(this, ui, () -> {
                 welcomeShowing = false;
@@ -352,6 +353,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     @Override protected void onDestroy() {
         destroyed = true;
+        if (setupDlg != null) setupDlg.dismiss();  // comes back after the restart
         main.removeCallbacksAndMessages(null);    // pending polls, ticks and result posts
         super.onDestroy();
         cast.disconnect();
@@ -438,7 +440,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
      *  is only the dot: green — the TV answers, red — it doesn't, grey — checking. */
     private String pathLabel() {
         if (reachable == null) return L.t("Проверяю связь с ТВ…");
-        if (!reachable) return L.t("Нет связи с ТВ");
+        if (!reachable) return offlineCause();
         if (viaTailnet) return pathMs > 0 ? L.f("Связь с ТВ через Tailscale · %d мс", pathMs) : L.t("Связь с ТВ через Tailscale");
         return L.t("Связь с ТВ есть");
     }
@@ -451,8 +453,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         if (!"ok".equals(Adb.lastState)) {
             showError("unauthorized".equals(Adb.lastState) || "asking".equals(Adb.lastState)
                     ? L.t("Подтвердите на ТВ «Разрешить отладку» и нажмите LIVE ещё раз.")
-                    : L.t("LIVE работает через ADB — включите на ТВ «Для разработчиков» → «Отладка по сети»."));
-            adbNext = 0; pollAdb();                                    // maybe it's on by now
+                    : L.t("Для LIVE нужна отладка: Настройки → «Первые шаги»."));
+            adb.promptNow(host); adbNext = 0; pollAdb();               // the person is looking: ask the TV now
             return;
         }
         try {
@@ -683,7 +685,41 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         main.post(() -> { st = c; sync(); });
     }
 
-    @Override public void onError(String message) { main.post(() -> showError(message)); }
+    @Override public void onError(String message) { main.post(() -> showError(precise(message))); }
+
+    /** Why the TV can't be reached, as far as the phone can tell. */
+    private String offlineCause() { return precise(L.t("ТВ не отвечает.")); }
+
+    /** "Couldn't reach the TV" → the actual cause, when the phone can tell. */
+    private String precise(String m) {
+        if (m == null || host == null) return m;
+        if (!m.equals(L.t("Не удалось связаться с ТВ. Он включён и в той же сети Wi‑Fi или Tailscale?"))
+                && !m.equals(L.t("ТВ не отвечает."))) return m;
+        if (Tailnet.isTailnetHost(host)) return L.t("ТВ не отвечает через Tailscale.");
+        try {
+            byte[] tv = java.net.InetAddress.getByName(host).getAddress();   // a numeric address: no lookup
+            android.net.ConnectivityManager cm = getSystemService(android.net.ConnectivityManager.class);
+            boolean wifi = false;
+            for (android.net.Network n : cm.getAllNetworks()) {
+                android.net.NetworkCapabilities nc = cm.getNetworkCapabilities(n);
+                if (nc == null || !(nc.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)
+                        || nc.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET))) continue;
+                wifi = true;
+                android.net.LinkProperties lp = cm.getLinkProperties(n);
+                if (lp == null) continue;
+                for (android.net.LinkAddress la : lp.getLinkAddresses()) {
+                    byte[] me = la.getAddress().getAddress();
+                    if (me.length != tv.length) continue;
+                    int bits = la.getPrefixLength();
+                    boolean same = true;
+                    for (int i = 0; i < bits && same; i++)
+                        same = ((me[i / 8] >> (7 - i % 8)) & 1) == ((tv[i / 8] >> (7 - i % 8)) & 1);
+                    if (same) return L.t("ТВ не отвечает: выключен или спит.");   // same network: it's the TV
+                }
+            }
+            return wifi ? L.t("Телефон в другой сети Wi‑Fi, не там, где ТВ.") : L.t("Телефон не в Wi‑Fi.");
+        } catch (Exception e) { return m; }
+    }
 
     /** The remote or Cast couldn't (re)connect on its own: check the TV at once, the status line shows it. */
     @Override public void onOffline(String message) { Diag.log("tv", "offline: " + message); main.post(() -> { if (resumed) { main.removeCallbacks(probe); main.post(probe); } }); }
@@ -696,7 +732,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             sawApp(pkg);
             sync();
             TvRemoteService.now(this, tvApp, tvOn);
-            if ("ok".equals(Adb.lastState)) TvIcons.learn(this, adb, host, pkg, () -> main.post(this::sync));   // its real name
+            if ("ok".equals(Adb.lastState) && helperAllowed()) TvIcons.learn(this, adb, host, pkg, () -> main.post(this::sync));   // its real name
         });
     }
 
@@ -723,8 +759,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             lastFound = new ArrayList<>(list);
             devices = withManual(list);   // discovered TVs + the ones the user added by IP
             DevicePicker.changed();
-            if (host == null && !devices.isEmpty()) selectDevice(devices.get(0));
-            else {
+            {
                 for (Discovery.Device d : devices) if (d.host.equals(host)) devName = displayName(d);   // refresh shown name
                 sync();
             }
@@ -769,7 +804,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 String st = Adb.lastState;
                 main.post(() -> showError("unauthorized".equals(st)
                         ? L.t("Снимок экрана: подтвердите на ТВ «Разрешить отладку».")
-                        : "closed".equals(st) ? L.t("Снимок экрана работает через ADB — включите на ТВ «Для разработчиков» → «Отладка по сети».")
+                        : "closed".equals(st) ? L.t("Для снимка нужна отладка: Настройки → «Первые шаги».")
                         : L.t("Снимок экрана не получился: ") + e.getMessage()));
             }
         });
@@ -1069,7 +1104,9 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private LinearLayout appGrid;
 
     /** Tiles are kept per TV, under its name (a new IP from the router keeps them). */
-    private String appsKey() { return "apps:" + nz(devName, nz(host, "")); }
+    /** The name the tiles are kept under: set when a TV is chosen, not on every list refresh. */
+    private String tilesId;
+    private String appsKey() { return "apps:" + nz(tilesId, nz(devName, nz(host, ""))); }
 
     /** {name, link, package}; a tile without a link opens by package (market://launch?id=…). */
     private List<String[]> apps() {
@@ -1089,6 +1126,9 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         // nothing chosen yet: only apps the TV is known to have (seen in front over the remote)
         for (String p : seenApps()) {
             if (out.size() >= AUTO_APPS) break;
+            boolean known = !knownLink(p).isEmpty();
+            for (String[] k : KNOWN_APPS) if (k[0].equals(p)) known = true;
+            if (!known) continue;                                    // anything else waits for ADB (it may be a screensaver)
             out.add(new String[]{nz(TvIcons.label(this, p), labelFor(p)), knownLink(p), p});
         }
         return out;
@@ -1100,7 +1140,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         return "";
     }
 
-    private String seenKey() { return "seen:" + nz(devName, nz(host, "")); }
+    private String seenKey() { return "seen:" + nz(tilesId, nz(devName, nz(host, ""))); }
 
     /** Apps the remote reported in front on this TV: they are installed there for sure. */
     private List<String> seenApps() {
@@ -1120,19 +1160,34 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     private final java.util.Set<String> tilesChecked = java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<>());
 
-    /** Once per TV and run, over ADB: tiles only for apps the TV really has. Nothing chosen yet:
-     *  the TV's apps (well-known ones first) with their icons when the TV helper runs, names only
-     *  when it doesn't. Chosen tiles: the ones the TV doesn't have go. Blocking: off the main thread. */
+    /** Once per TV and run, over ADB: tiles only for apps the TV really has. "Installed" is the
+     *  TV's whole package list (`pm list packages`), never the helper's icons: an icon that didn't
+     *  come back (the TV asleep, the helper off) says nothing about the app. A short or failed
+     *  answer prunes nothing. Nothing chosen yet: the TV's launcher apps (well-known ones first),
+     *  with icons when the helper may run, names only when not. Blocking: off the main thread. */
     private void checkTiles(String h) {
         if (h == null || isSamsung() || !tilesChecked.add(h)) return;
-        List<String> pkgs = new ArrayList<>();
-        try { pkgs = TvIcons.allApps(this, adb, h); }              // the helper: names and icons too
-        catch (Exception e) { Diag.log("icons", "tiles from the TV: " + e.getMessage()); }
-        if (pkgs.isEmpty()) try {                                  // no helper: package names only
-            pkgs = launcherPackages(adb.shell(h, "cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER"));
-            if (pkgs.isEmpty()) pkgs = launcherPackages(adb.shell(h, "cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER"));
+        final java.util.Set<String> installed = new java.util.HashSet<>();
+        try {
+            for (String l : adb.shell(h, "pm list packages").split("\n")) {
+                l = l.trim();
+                if (l.startsWith("package:")) installed.add(l.substring(8));
+            }
         } catch (Exception e) { tilesChecked.remove(h); return; }
-        if (pkgs.isEmpty()) { tilesChecked.remove(h); return; }
+        if (installed.size() < 10) { tilesChecked.remove(h); return; }   // a partial answer: touch nothing
+        List<String> pkgs = new ArrayList<>();                     // launcher apps: candidates for new tiles
+        if (helperAllowed()) {
+            try { pkgs = TvIcons.allApps(this, adb, h); }          // the helper: names and icons too
+            catch (Exception e) { Diag.log("icons", "tiles from the TV: " + e.getMessage()); }
+        }
+        try {                                                      // the TV launcher's own list: only those become tiles
+            List<String> tvApps = launcherPackages(adb.shell(h, "cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER"));
+            if (!tvApps.isEmpty()) {
+                pkgs.retainAll(tvApps);
+                for (String p : tvApps) if (!pkgs.contains(p)) pkgs.add(p);
+            }
+        } catch (Exception ignored) {}
+        pkgs.retainAll(installed);
         pkgs.removeAll(HIDDEN);
         final List<String> have = pkgs;
         main.post(() -> {
@@ -1140,17 +1195,19 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             boolean chosen = prefs.getString(appsKey(), null) != null;
             List<String[]> out = new ArrayList<>();
             if (chosen) {
-                for (String[] a : apps()) if (a[2].isEmpty() || have.contains(a[2])) out.add(a);
-                if (out.size() != apps().size()) saveApps(out);        // tiles of apps the TV doesn't have go
+                List<String[]> cur = apps();
+                for (String[] a : cur) if (a[2].isEmpty() || installed.contains(a[2])) out.add(a);
+                if (out.size() != cur.size()) saveApps(out);           // only tiles of apps the TV no longer has go
                 return;
             }
+            if (have.isEmpty()) return;
             java.util.LinkedHashSet<String> order = new java.util.LinkedHashSet<>();
             for (String p : seenApps()) if (have.contains(p)) order.add(p);   // used on this TV
-            for (String[] a : TV_APPS) if (have.contains(a[2])) order.add(a[2]);   // well-known
-            for (String[] a : KNOWN_APPS) if (have.contains(a[0])) order.add(a[0]);
+            for (String[] t : TV_APPS) if (have.contains(t[2])) order.add(t[2]);   // well-known
+            for (String[] t : KNOWN_APPS) if (have.contains(t[0])) order.add(t[0]);
             List<String> rest = new ArrayList<>(have);
             rest.removeAll(order);
-            rest.sort((a, b) -> nz(TvIcons.label(this, a), labelFor(a)).compareToIgnoreCase(nz(TvIcons.label(this, b), labelFor(b))));
+            rest.sort((x, y) -> nz(TvIcons.label(this, x), labelFor(x)).compareToIgnoreCase(nz(TvIcons.label(this, y), labelFor(y))));
             order.addAll(rest);
             for (String p : order) {
                 if (out.size() >= AUTO_APPS) break;
@@ -1159,6 +1216,10 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             saveApps(out);                                          // from now on: the user's to change
         });
     }
+
+    /** The helper on the TV (names and icons of its apps): "yes" / "no" from First steps; an
+     *  older install that was never asked keeps it on. */
+    private boolean helperAllowed() { return !prefs.contains("tv_helper") || "yes".equals(prefs.getString("tv_helper", "")); }
 
     private void saveApps(List<String[]> list) {
         JSONArray a = new JSONArray();
@@ -1321,15 +1382,17 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     private void fetchTileIcons(List<String[]> list) {
         final String h = host;
-        if (h == null || !"ok".equals(Adb.lastState) || !iconsAsked.add(h)) return;
+        if (h == null || !"ok".equals(Adb.lastState) || !helperAllowed()) return;
         List<String> pkgs = new ArrayList<>();
         for (String[] a : list) pkgs.add(a[2]);
         final List<String> need = TvIcons.missing(this, pkgs);
-        if (need.isEmpty()) return;
+        if (need.isEmpty() || !iconsAsked.add(h + need)) return;        // once per set of missing icons
         bg(() -> {
             try {
                 if (TvIcons.fetch(this, adb, h, need) > 0) main.post(() -> { if (h.equals(host)) buildApps(); });
+                else iconsAsked.remove(h + need);
             } catch (Exception e) {
+                iconsAsked.remove(h + need);                            // the TV was asleep: try again later
                 Diag.log("icons", "from the TV: " + e.getMessage());
             }
         });
@@ -1360,13 +1423,13 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                     if (ok) { adbNext = 0; main.postDelayed(this::pollAdb, 1500); return; }   // the tile lights up when it's in front
                     if (paired() && ownLink) atv.launch(h, link);          // ADB couldn't: the remote may still
                     else if ("ok".equals(Adb.lastState)) showError(L.f("%s не установлено на ТВ.", name));
-                    else showError(L.f("%s открывается через ADB — включите на ТВ «Для разработчиков» → «Отладка по сети».", name));
+                    else showError(L.f("Чтобы открыть %s, нужна отладка: Настройки → «Первые шаги».", name));
                 });
             });
             return;
         }
         if (paired() && ownLink) { atv.launch(h, link); return; }
-        showError(L.f("%s открывается через ADB — включите на ТВ «Для разработчиков» → «Отладка по сети».", name));
+        showError(L.f("Чтобы открыть %s, нужна отладка: Настройки → «Первые шаги».", name));
     }
 
     /** The apps installed on the TV (over ADB), to add (idx -1) or to put in place of tile idx. */
@@ -1374,7 +1437,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         final String h = host;
         if (h == null) { showError(L.t("Устройство не выбрано")); return; }
         if (!"ok".equals(Adb.lastState)) {
-            showError(L.t("Список приложений ТВ берётся через ADB — включите на ТВ «Для разработчиков» → «Отладка по сети»."));
+            showError(L.t("Для списка приложений нужна отладка: Настройки → «Первые шаги»."));
             return;
         }
         say(L.t("Загружаю приложения с ТВ…"));
@@ -1473,8 +1536,11 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         atv.disconnect();
         host = h;
         devName = name;
+        tilesId = name;
+        Adb.lastState = "?";                                         // the old TV's answer says nothing about this one
         st = null; tvOn = null; tvApp = null; pairState = "idle";
         adbSt = null; adbNext = 0;   // now-playing came from the old TV; read the new one right away
+        tvVol = -1; tvVolMax = -1;   // and its volume
         prefs.edit().putString("host", h).putString("name", name).apply();
         buildApps();                                                   // this TV's own tiles
         maybeSetup();
@@ -1613,7 +1679,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             if (sam.probe(ip)) {                           // a Samsung: Smart View, remembered by Samsung
                 main.post(() -> {
                     devices = withManual(lastFound);
-                    for (Discovery.Device d : devices) if (d.host.equals(ip)) { selectDevice(d); break; }
+                    for (Discovery.Device d : devices) if (d.host.equals(ip)) { tvPicked = true; selectDevice(d); break; }
                     DevicePicker.close();
                     sync();
                 });
@@ -1643,6 +1709,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 manual.add(d);
                 saveManual(manual);
                 devices = withManual(devices);              // show it in the list right away
+                tvPicked = true;
                 selectDevice(d);
                 DevicePicker.close();
             });
@@ -2545,7 +2612,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         r.addView(sw);
         f.addView(r);
         root.addView(f, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 8));
-        TextView hint = ui.text(L.t("Fling для Android · дома — по Wi‑Fi, вне дома — через Tailscale"), 12, ui.fgA(0.3f), false);
+        TextView hint = ui.text(L.t("Fling для Android"), 12, ui.fgA(0.3f), false);
         hint.setGravity(Gravity.CENTER);
         root.addView(hint, ui.margins(Ui.lp(-1, -2), 0, 6, 0, 0));
         // authorship: Fling is Damion Rashford's and Tatiana's app; this is an unofficial port by orfixe
@@ -2582,7 +2649,6 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         if (prefs.getBoolean("setup_shown", false) || setupDlg != null || welcomeShowing) return;
         main.postDelayed(() -> {                                      // re-checked when it fires: the welcome may be up
             if (isFinishing() || isDestroyed() || welcomeShowing || setupDlg != null || prefs.getBoolean("setup_shown", false)) return;
-            prefs.edit().putBoolean("setup_shown", true).apply();
             showSetup();
         }, 900);
     }
@@ -2694,6 +2760,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         final long[] askedAt = {0};                                 // "Check" pressed (elapsedRealtime), 0: not waiting
         final long[] helperAt = {0};                                // debugging works: the helper was asked for then
         adbPairMsg = null;
+        if (!"yes".equals(prefs.getString("tv_helper", ""))) prefs.edit().putString("tv_helper", "ask").apply();   // asked in the debugging step
         AdbPair.start(this);                                        // the TV's pairing window, seen over mDNS
         final android.app.Dialog d = new android.app.Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
         d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
@@ -2824,7 +2891,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             for (int i = 0; i < 3; i++)
                 dot[i].setBackground(ui.oval(i == s ? ui.accent : i < s ? ui.accA(0.45f) : ui.fgA(0.15f)));
             dots.setVisibility(s == DONE ? View.INVISIBLE : View.VISIBLE);
-            boolean anim = s == ADB && howto.getDrawable() != null;
+            boolean anim = s == ADB && howto.getDrawable() != null
+                    && !(adbOk() && "ask".equals(prefs.getString("tv_helper", "")));
             howto.setVisibility(anim ? View.VISIBLE : View.GONE);
             codeTv.setVisibility(s == PAIR ? View.VISIBLE : View.GONE);
             artIcon.setVisibility(anim || s == PAIR ? View.GONE : View.VISIBLE);
@@ -2864,7 +2932,16 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                     title.setText(L.t("Включите отладку на ТВ"));
                     Integer pp = host == null ? null : AdbPair.pairPorts.get(host);
                     String st = Adb.lastState;
-                    if (adbOk()) {
+                    if (adbOk() && "ask".equals(prefs.getString("tv_helper", ""))) {   // nothing goes onto the TV unasked
+                        title.setText(L.t("Помощник на ТВ"));
+                        body.setText(L.t("Показывает названия и иконки приложений ТВ."));
+                        main1.setText(L.t("Поставить"));
+                        main1.setOnClickListener(v -> {
+                            prefs.edit().putString("tv_helper", "yes").apply();
+                            fetchTileIcons(apps());
+                            render[0].run();
+                        });
+                    } else if (adbOk()) {
                         body.setText(L.t("Отладка работает."));
                         wait = L.t("Ставлю помощник на ТВ…");
                         busy = true;
@@ -2900,7 +2977,6 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                             long left = askedAt[0] == 0 ? 0 : 90 - (SystemClock.elapsedRealtime() - askedAt[0]) / 1000;
                             wait = L.t("На ТВ: «Разрешить отладку?» → «Всегда разрешать» → «Разрешить».")
                                     + (left > 0 ? String.format(Locale.ROOT, "  %d:%02d", left / 60, left % 60) : "");
-                            busy = true;
                         } else if (askedAt[0] != 0) {
                             if ("?".equals(st)) { wait = L.t("Проверяю…"); busy = true; }
                             else if ("unauthorized".equals(st)) err = L.t("Окна на ТВ нет? Выключите и включите «Отладка по USB», затем «Проверить».");
@@ -2908,9 +2984,10 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                             else if ("unpaired".equals(st)) err = L.t("На ТВ: «Отладка по Wi‑Fi» → «Подключить устройство с помощью кода».");
                             else err = L.t("Не получилось: ") + st;
                         }
-                        main1.setText(L.t("Проверить"));
+                        main1.setText("asking".equals(st) ? L.t("Спросить ещё раз") : L.t("Проверить"));
                         main1.setOnClickListener(v -> {
                             if (host == null) { step[0] = TV; render[0].run(); return; }
+                            main.postDelayed(() -> { adbNext = 0; pollAdb(); }, 600);   // after a dropped ask ends
                             askedAt[0] = SystemClock.elapsedRealtime();
                             adbPairMsg = null;
                             AdbPair.start(this);
@@ -2945,7 +3022,9 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                     if (im != null) im.hideSoftInputFromWindow(code.getWindowToken(), 0);
                 }
             }
-            main1.setVisibility(s == ADB && adbOk() ? View.GONE : View.VISIBLE);
+            boolean asking = s == ADB && adbOk() && "ask".equals(prefs.getString("tv_helper", ""));
+            main1.setVisibility(s == ADB && adbOk() && !asking ? View.GONE : View.VISIBLE);
+            skip.setText(asking ? L.t("Без помощника") : L.t("Пропустить"));
             main1.setEnabled(!busy);
             main1.setAlpha(busy ? 0.45f : 1f);
             String line = err != null ? err : wait;
@@ -2954,22 +3033,34 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             statusText.setText(line);
             statusText.setTextColor(err != null ? ui.red : ui.fgA(0.75f));
         };
-        skip.setOnClickListener(v -> { step[0]++; render[0].run(); });
+        skip.setOnClickListener(v -> {
+            if (step[0] == ADB && adbOk() && "ask".equals(prefs.getString("tv_helper", "")))
+                prefs.edit().putString("tv_helper", "no").apply();   // tiles by name, no icons
+            step[0]++;
+            render[0].run();
+        });
         setupTick = new Runnable() {
             @Override public void run() {
                 int s = step[0];
                 long now = SystemClock.elapsedRealtime();
-                if (s == ADB && adbOk() && helperAt[0] == 0) { helperAt[0] = now; fetchTileIcons(apps()); }
+                String helper = prefs.getString("tv_helper", "");
+                if (s == ADB && adbOk() && helper.equals("yes") && helperAt[0] == 0) { helperAt[0] = now; fetchTileIcons(apps()); }
                 boolean done = s == TV ? tvPicked && host != null
                         : s == PAIR ? paired()
-                        : s == ADB && adbOk() && (helperReady() || helperAt[0] > 0 && now - helperAt[0] > 15000);
+                        : s == ADB && adbOk() && (helper.equals("no")
+                            || helper.equals("yes") && (helperReady() || helperAt[0] > 0 && now - helperAt[0] > 15000));
                 if (done) step[0] = s == TV && isSamsung() ? DONE : s + 1;   // Samsung: its own remote
                 render[0].run();                                    // every second: the countdown, the TV's answers
                 main.postDelayed(this, 1000);
             }
         };
         render[0].run();                                            // always from the TV list: step 1
-        d.setOnDismissListener(x -> { main.removeCallbacks(setupTick); setupDlg = null; });
+        d.setCancelable(false);                                     // a Back swipe must not lose the steps: ✕ closes
+        d.setOnDismissListener(x -> {
+            main.removeCallbacks(setupTick);
+            setupDlg = null;
+            if (!destroyed) prefs.edit().putBoolean("setup_shown", true).apply();   // closed by the person, not by a restart
+        });
         setupDlg = d;
         d.show();
         setupTick.run();
@@ -3285,7 +3376,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                        : samState.equals("denied") ? L.t("ТВ не разрешил подключение")
                        : samState.equals("error") || samState.equals("offline") ? L.t("ТВ не отвечает") : L.t("Подключаюсь…"))
                     : tvApp != null && HIDDEN.contains(tvApp) ? L.t("Главный экран")
-                    : tvApp != null ? L.f("Сейчас: %s", appName(tvApp)) : Boolean.FALSE.equals(tvOn) ? L.t("ТВ выключен") : tvOn == null ? L.t("Подключаюсь…") : L.t("Главный экран");
+                    : tvApp != null ? L.f("Сейчас: %s", appName(tvApp)) : Boolean.FALSE.equals(tvOn) ? L.t("ТВ выключен") : tvOn == null ? (Boolean.FALSE.equals(reachable) ? offlineCause() : L.t("Подключаюсь…")) : L.t("Главный экран");
             tvNow.setText(now);
             for (TextView c : chips) ui.setChipActive(c, c.getTag().equals(tvApp));
             dpadBox.setVisibility(padMode == 0 ? View.VISIBLE : View.GONE);
@@ -3296,12 +3387,12 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             micKey.setBackground(ui.rippleOval(voice ? Ui.alpha(ui.red, 0.15f) : ui.tonal));
             listening.setVisibility(voice ? View.VISIBLE : View.GONE);
             String tvb = behind();                                     // the volume goes to the TV behind the box
-            boolean boxVol = adbOk() && tvVolMax > 0 && tvVol >= 0 && !isSamsung();
+            boolean boxVol = tvVolMax > 0 && tvVol >= 0 && !isSamsung();   // the last known level: the line doesn't come and go
             int boxPct = boxVol ? Math.round(tvVol * 100f / tvVolMax) : -1;
             if (tvb != null) {
                 setIfNew(tvVolLabel, deviceName(tvb));
                 setIfNew(boxVolLabel, deviceName(host));
-                boolean known = tva.fresh(tvb);
+                boolean known = tva.known(tvb);
                 tvVolRow.setVisibility(known ? View.VISIBLE : View.GONE);
                 if (known && behindWant < 0) { tvVolSlider.set(tva.level); tvVolNum.setText(String.valueOf(tva.level)); }
                 boxVolRow.setVisibility(boxVol ? View.VISIBLE : View.GONE);
@@ -3313,7 +3404,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 if (boxVol && volPending < 0) { tvVolSlider.set(boxPct); tvVolNum.setText(String.valueOf(tvVol)); }
             }
             ((TextView) hwHint).setText(tvb == null ? L.t("Кнопки громкости телефона тоже управляют ТВ")
-                    : L.f("Громкость — на %s (HDMI-CEC)", deviceName(tvb)) + (tva.fresh(tvb) && tva.muted
+                    : L.f("Громкость — на %s", deviceName(tvb)) + (tva.fresh(tvb) && tva.muted
                         ? ": " + L.t("без звука") : ""));
             ((TextView) hwHint).setTextColor(tvb == null ? ui.fgA(0.35f) : ui.accent);
             hwHint.setVisibility(volKeys() || tvb != null ? View.VISIBLE : View.GONE);

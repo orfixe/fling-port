@@ -143,7 +143,14 @@ final class Adb {
     private final Map<String, Long> noPubkeyUntil = new java.util.concurrent.ConcurrentHashMap<>();
     /** The person asked (First steps → Check): show "Allow debugging?" now and wait for them longer. */
     private volatile boolean askNow;
-    void promptNow(String host) { if (host != null) noPubkeyUntil.remove(host); askNow = true; }
+    void promptNow(String host) {
+        if (host != null) noPubkeyUntil.remove(host);
+        askNow = true;
+        Socket w = waiting;                                  // an earlier ask still waits for the TV: drop it
+        if (w != null) try { w.close(); } catch (IOException ignored) {}
+    }
+    /** The connection waiting for "Allow debugging?" to be answered on the TV. */
+    private volatile Socket waiting;
 
     /** Runs one shell command; returns its output. Throws with a readable state on failure. */
     synchronized String shell(String host, String command) throws Exception {
@@ -169,7 +176,9 @@ final class Adb {
             lastState = "closed";
             throw new IOException("IPv6 ADB is not used");
         }
-        boolean allowPubkey = true;
+        // The TV's "Allow debugging?" only when the person asked for it (Check, LIVE): a prompt
+        // nobody answers leaves some TVs' adbd waiting forever, and then no prompt ever shows again.
+        boolean allowPubkey = askNow;
         Long quiet = noPubkeyUntil.get(host);
         if (quiet != null) {
             if (SystemClock.elapsedRealtime() < quiet) allowPubkey = false;
@@ -241,6 +250,7 @@ final class Adb {
                     send(o, AUTH, 3, 0, androidPubKey());
                     sentKey = true;
                     lastState = "asking";                    // the TV now shows "Allow debugging?"
+                    waiting = s;
                     s.setSoTimeout(askNow ? 90000 : 30000);
                     askNow = false;
                 } else {
@@ -249,12 +259,15 @@ final class Adb {
                     throw new IOException("Accept the debugging prompt on the TV");
                 }
             }
+            waiting = null;
             noPubkeyUntil.remove(host);
             s.setSoTimeout(8000);
             lastState = "ok";
             ok = true;
             return new Session(s, in, o, Math.max(4096, Math.min(m.a1, MAX_PAYLOAD)));
         } finally {
+            waiting = null;
+            if (!ok && "asking".equals(lastState)) lastState = "unauthorized";   // dropped or refused
             if (!ok) try { s.close(); } catch (IOException ignored) {}
         }
     }
