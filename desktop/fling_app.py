@@ -1075,9 +1075,13 @@ def adb_now_playing(ip: str) -> dict | None:
                 cur["artist"] = None if parts[-2] == "null" else parts[-2]
             else:
                 cur["title"] = parts[0]
-    # playing (3) beats buffering (6) beats paused (2); skip Cast's stale mediashell when another app is live
+    # playing (3) beats buffering (6) beats paused (2); skip Cast's stale mediashell when another app is live.
+    # A paused / buffering session the app has made inactive is left over from earlier (Netflix
+    # watched an hour ago): showing it as "now playing" turned Space / Play into a media key that
+    # Android hands to that app, and Netflix came up over YouTube. Only a playing one counts then.
     rank = {3: 0, 6: 1, 2: 2}
-    live = [x for x in sessions if x.get("st") in rank and x.get("title") and x["title"] != "null"]
+    live = [x for x in sessions if x.get("st") in rank and x.get("title") and x["title"] != "null"
+            and (x.get("active") is not False or x["st"] == 3)]
     if not live:
         return {"state": "IDLE"}
     live.sort(key=lambda x: (rank[x["st"]], x["package"] == "com.google.android.apps.mediashell"))
