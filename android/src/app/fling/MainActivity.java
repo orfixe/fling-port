@@ -261,6 +261,9 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         L.init(this);
         Ui.applyAccent(this);
         super.onCreate(b);
+        // a phone held sideways only gets a narrow column: the remote stays upright (tablets turn)
+        if (getResources().getConfiguration().smallestScreenWidthDp < 600)
+            setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
         ui = new Ui(this);
         prefs = getSharedPreferences("fling", MODE_PRIVATE);
         look = lookNow();
@@ -1979,14 +1982,6 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         liveKey.setContentDescription(L.t("Экран ТВ на телефоне"));
         liveKey.setOnClickListener(v -> openLive());
         header.addView(liveKey, ui.margins(Ui.lp(-2, ui.dp(36)), 0, 0, 8, 0));
-        ImageView pad = new ImageView(this);                           // the phone as a gamepad for TV games
-        pad.setImageResource(R.drawable.ic_live_gamepad);
-        pad.setImageTintList(android.content.res.ColorStateList.valueOf(ui.onTonal));
-        pad.setPadding(ui.dp(7), ui.dp(7), ui.dp(7), ui.dp(7));
-        pad.setBackground(ui.rippleOval(ui.tonal));
-        pad.setContentDescription(L.t("Геймпад"));
-        pad.setOnClickListener(v -> openGamepad());
-        header.addView(pad, ui.margins(Ui.lp(ui.dp(36), ui.dp(36)), 0, 0, 8, 0));
         TextView help = ui.text("?", 20, ui.onTonal, true);          // opens the "How to use" guide
         help.setGravity(Gravity.CENTER);
         help.setBackground(ui.rippleOval(ui.tonal));
@@ -2279,7 +2274,15 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 adbNext = 0; pollAdb();
             }
             sync();
-        }), Ui.lp(ui.dp(Math.min(300, getResources().getConfiguration().screenWidthDp - 40)), -2));
+        }), Ui.lp(ui.dp(Math.min(300, getResources().getConfiguration().screenWidthDp - 92)), -2));
+        ImageView pad = new ImageView(this);                           // the remote's other mode: a gamepad for TV games
+        pad.setImageResource(R.drawable.ic_live_gamepad);
+        pad.setImageTintList(android.content.res.ColorStateList.valueOf(ui.onTonal));
+        pad.setPadding(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(8));
+        pad.setBackground(ui.rippleOval(ui.tonal));
+        pad.setContentDescription(L.t("Геймпад"));
+        pad.setOnClickListener(v -> openGamepad());
+        segRow.addView(pad, ui.margins(Ui.lp(ui.dp(40), ui.dp(40)), 10, 0, 0, 0));
         ctlBox.addView(segRow, ui.margins(Ui.lp(-1, -2), 0, 4, 0, 8));
 
         // d-pad: the full size from about 390 dp wide; narrower (a big display size) scales down
