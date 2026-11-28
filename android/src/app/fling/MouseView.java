@@ -25,7 +25,8 @@ final class MouseView extends LinearLayout {
     private final MouseGestures g;
     private final ControlSession cs;
     private String status;           // null: ready
-    private boolean adb, failed;
+    private boolean adb, failed, holding;
+    private final ControlSession.Listener csl = (ready, err) -> { if (holding) state(ready, err); };
 
     MouseView(Ui ui, float scale, Listener listener) {
         super(ui.ctx);
@@ -34,16 +35,8 @@ final class MouseView extends LinearLayout {
         setOrientation(VERTICAL);
         pad = new Pad();
         g = new MouseGestures(pad, r -> send(ScrcpyProto.uhidInput(MouseGestures.UHID_ID, r)));
-        cs = new ControlSession(ui.ctx,
-                new byte[][]{ScrcpyProto.uhidCreate(MouseGestures.UHID_ID, 0, 0, "Fling Mouse", ScrcpyProto.HID_MOUSE),
-                        ScrcpyProto.uhidInput(MouseGestures.UHID_ID, MouseGestures.released())},
-                new byte[][]{ScrcpyProto.uhidInput(MouseGestures.UHID_ID, MouseGestures.released()),
-                        ScrcpyProto.uhidDestroy(MouseGestures.UHID_ID)},
-                (ready, err) -> {
-                    failed = err != null;
-                    status = ready ? null : err != null ? err + "\n" + L.t("Ещё раз") : L.t("Подключаю мышь…");
-                    showStatus();
-                });
+        cs = ControlSession.shared(ui.ctx);                    // the remote's own channel: no second server
+        cs.listen(csl);
         showStatus();
         addView(pad, ui.margins(Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(210 * scale)), 12, 4, 12, 4));
         LinearLayout row = ui.row();
@@ -56,12 +49,28 @@ final class MouseView extends LinearLayout {
     void show(boolean on, String host, boolean adbOk) {
         adb = adbOk;
         if (!on || host == null || !adbOk) {
-            if (cs.host() != null) { g.reset(); cs.close(); }
+            if (holding) { g.reset(); holding = false; cs.release(this); }
             status = on && !adbOk ? L.t("Нужна отладка по Wi‑Fi") : null;
             showStatus();
             return;
         }
-        cs.open(host, 5555);
+        if (holding && host.equals(cs.host())) return;
+        holding = true;
+        cs.hold(this, host, 5555);
+        cs.plug(this, new byte[][]{ScrcpyProto.uhidCreate(MouseGestures.UHID_ID, 0, 0, "Fling Mouse", ScrcpyProto.HID_MOUSE),
+                        ScrcpyProto.uhidInput(MouseGestures.UHID_ID, MouseGestures.released())},
+                new byte[][]{ScrcpyProto.uhidInput(MouseGestures.UHID_ID, MouseGestures.released()),
+                        ScrcpyProto.uhidDestroy(MouseGestures.UHID_ID)});
+        state(cs.ready(), cs.error());
+    }
+
+    /** The screen is gone: no more state from the shared channel. */
+    void destroy() { show(false, null, false); cs.unlisten(csl); }
+
+    private void state(boolean ready, String err) {
+        failed = err != null;
+        status = ready ? null : err != null ? err + "\n" + L.t("Ещё раз") : L.t("Подключаю мышь…");
+        showStatus();
     }
 
     private void send(byte[] msg) { cs.send(msg); }

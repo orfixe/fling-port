@@ -201,6 +201,11 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     }
 
     private boolean adbOk() { return "ok".equals(Adb.lastState); }
+    /** ADB works, or nothing is known yet in this run and it worked on this TV last time: the
+     *  fast channel starts at once instead of after the first poll. */
+    private boolean adbLikely() {
+        return adbOk() || "?".equals(Adb.lastState) && host != null && host.equals(prefs.getString("adb_ok", null));
+    }
     private YtLounge yt;
     /** YouTube on the TV is what plays (not Fling's own cast of something else). */
     private boolean ytOnTv(Cast.Status v) {
@@ -369,6 +374,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         super.onDestroy();
         cast.disconnect();
         atv.disconnect();
+        fast.destroy();
+        if (mouseBox != null) mouseBox.destroy();
         net.shutdownNow();
     }
 
@@ -516,37 +523,53 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     /** TVs whose Wireless debugging was looked at in this run (turned on once if it was off). */
     private final java.util.Set<String> wifiDebugChecked = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
+    /** A shell command on the TV: over the open fast channel's link when it is up (no new
+     *  connection, no new handshake for the TV's weak CPU), else over a new ADB connection. */
+    private String sh(String h, String cmd) throws Exception {
+        String r = fast.run(h, cmd, 60000);
+        return r != null ? r : adb.shell(h, cmd);
+    }
+
+    /** Polls in a row that changed nothing: the next one comes later (3 → 6 → 10 s). */
+    private int adbSame;
+    private String adbLast;
+    private static final Pattern VOL = Pattern.compile("volume is (\\d+) in range \\[0\\.\\.(\\d+)\\]");
+
+    /** What the TV plays, the app in front and its volume: one shell command, every 3 s while
+     *  something changes, up to every 10 s while nothing does; only while the app is on screen. */
     private void pollAdb() {
         final String h = host;
         long now = SystemClock.elapsedRealtime();
         if (h == null || ir.handles(h) || adbBusy || now < adbNext) return;
         // Skip IPv6 hosts — ADB/Cast on the TV are used over IPv4 here
         if (h.indexOf(':') >= 0) return;
+        if (adbNext == 0) adbSame = 0;                                // asked for now: something happened
         adbBusy = true;
-        // every 3 s while healthy; long quiet period after a refused / closed link
-        adbNext = now + 3000;
+        // a long quiet period after a refused / closed link (below)
+        adbNext = now + (adbSame < 3 ? 3000 : adbSame < 8 ? 6000 : 10000);
+        final boolean wifiCheck = !wifiDebugChecked.contains(h);
         bg(() -> {
             Cast.Status r = null;
-            String top = null;
+            String top = null, sig = null;
             try {
-                r = adb.nowPlaying(h);
+                StringBuilder cmd = new StringBuilder();
+                if (wifiCheck)            // a second way in: Wireless debugging takes this key without a code, and survives a closed 5555 after a reboot
+                    cmd.append("[ \"$(settings get global adb_wifi_enabled)\" = 0 ] && settings put global adb_wifi_enabled 1; ");
+                cmd.append(Adb.NOW_PLAYING)
+                        // the app in front, as the TV's activity manager says: the remote's IME report can be stale
+                        .append("; echo __TOP__; dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'")
+                        .append("; echo __VOL__; cmd media_session volume --stream 3 --get");
+                String out = sh(h, cmd.toString());
+                int ti = out.indexOf("__TOP__"), vi = out.indexOf("__VOL__");
+                if (ti < 0 || vi < ti) throw new java.io.IOException("no output");
+                if (wifiCheck) wifiDebugChecked.add(h);
+                r = adb.nowPlayingFrom(out.substring(0, ti));
+                java.util.regex.Matcher tm = TOP_APP.matcher(out.substring(ti, vi));
+                if (tm.find()) top = tm.group(1);
+                java.util.regex.Matcher vm = VOL.matcher(out.substring(vi));
+                if (vm.find()) { tvVol = Integer.parseInt(vm.group(1)); tvVolMax = Integer.parseInt(vm.group(2)); }
+                sig = r.state + "|" + r.title + "|" + r.appId + "|" + top + "|" + tvVol;
                 TvKeyboard.restoreIfLeft(this, adb, h, 5555);   // Fling's TV keyboard left on the TV: undo (rarely anything to do)
-                if (wifiDebugChecked.add(h)) {                   // a second way in: Wireless debugging takes this key
-                    try {                                         // without a code, and survives a closed 5555 after a reboot
-                        if (adb.shell(h, "settings get global adb_wifi_enabled").trim().equals("0"))
-                            adb.shell(h, "settings put global adb_wifi_enabled 1");
-                    } catch (Exception ignored) {}
-                }
-                {   // the app in front, as the TV's activity manager says: the remote's IME report can be stale
-                    java.util.regex.Matcher tm = TOP_APP.matcher(adb.shell(h,
-                            "dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'"));
-                    if (tm.find()) top = tm.group(1);
-                }
-                {
-                    java.util.regex.Matcher vm = java.util.regex.Pattern.compile("volume is (\\d+) in range \\[0\\.\\.(\\d+)\\]")
-                            .matcher(adb.shell(h, "cmd media_session volume --stream 3 --get"));
-                    if (vm.find()) { tvVol = Integer.parseInt(vm.group(1)); tvVolMax = Integer.parseInt(vm.group(2)); }
-                }
             } catch (Exception e) {
                 // ADB off, or waiting for "Allow debugging": do NOT keep re-prompting the TV
                 if ("unauthorized".equals(Adb.lastState))
@@ -560,10 +583,14 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 r.subtitle = r.subtitle != null ? (app != null ? r.subtitle + " · " + app : r.subtitle) : app;
             }
             final Cast.Status res = r;
-            final String front = top;
+            final String front = top, seen = sig;
             main.post(() -> {
                 adbBusy = false;
                 if (!h.equals(host)) return;
+                if (seen != null && seen.equals(adbLast)) adbSame++;
+                else { adbSame = 0; adbLast = seen; }
+                if ("ok".equals(Adb.lastState) && !h.equals(prefs.getString("adb_ok", null)))
+                    prefs.edit().putString("adb_ok", h).apply();          // the next start opens the fast channel at once
                 if (res != null || !"ok".equals(Adb.lastState)) adbSt = res;
                 if (front != null && !front.equals(tvApp)) {
                     tvApp = front;
@@ -718,10 +745,25 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             String tv = behind();                                   // a box on a Samsung: the TV's own volume
             if (tv != null) { sam.key(tv, code); behindNext = 0; main.postDelayed(this::pollBehind, 450); return; }
         }
+        if (adbSame > 0) { adbSame = 0; adbNext = Math.min(adbNext, SystemClock.elapsedRealtime() + 1500); }   // it may change what's on
         if (fast.tap(h, code)) return;                              // the open debugging channel: fastest
         if (atv.paired(h) || !"ok".equals(Adb.lastState)) { atv.key(h, code); return; }
         bg(() -> {
             try { adb.shell(h, "input keyevent " + code); }
+            catch (Exception e) { main.post(() -> showError(L.t("Нет соединения с ТВ"))); }
+        });
+    }
+
+    /** Text to the TV's focused field: the open channel (plain ASCII), else the paired remote
+     *  (any text), else `input text` over ADB (plain ASCII). One way per text. */
+    private void typeOnTv(String t) {
+        final String h = host;
+        if (h == null) return;
+        if (fast.text(h, t)) return;
+        if (atv.paired(h) || own() != null || !adbOk() || !t.matches("[\\x20-\\x7E]+")) { atv.text(h, t); return; }
+        final String arg = "'" + t.replace(" ", "%s").replace("'", "'\\''") + "'";   // input text: %s is a space
+        bg(() -> {
+            try { sh(h, "input text " + arg); }
             catch (Exception e) { main.post(() -> showError(L.t("Нет соединения с ТВ"))); }
         });
     }
@@ -1228,7 +1270,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         if (h == null || links.of(h) != null || ir.handles(h) || !tilesChecked.add(h)) return;
         final java.util.Set<String> installed = new java.util.HashSet<>();
         try {
-            for (String l : adb.shell(h, "pm list packages").split("\n")) {
+            for (String l : sh(h, "pm list packages").split("\n")) {
                 l = l.trim();
                 if (l.startsWith("package:")) installed.add(l.substring(8));
             }
@@ -1240,7 +1282,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             catch (Exception e) { Diag.log("icons", "tiles from the TV: " + e.getMessage()); }
         }
         try {                                                      // the TV launcher's own list: only those become tiles
-            List<String> tvApps = launcherPackages(adb.shell(h, "cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER"));
+            List<String> tvApps = launcherPackages(sh(h, "cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER"));
             if (!tvApps.isEmpty()) {
                 pkgs.retainAll(tvApps);
                 for (String p : tvApps) if (!pkgs.contains(p)) pkgs.add(p);
@@ -1470,12 +1512,10 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         // always try ADB first: a stale "unauthorized" / "closed" may be over (the TV allowed it since)
         if (pkg.matches("[A-Za-z][\\w]*(\\.[\\w]+)+")) {
             bg(() -> {
-                boolean opened = false;
-                try {
-                    for (String cat : new String[]{"LEANBACK_LAUNCHER", "LAUNCHER"}) {
-                        String out = adb.shell(h, "monkey -p " + pkg + " -c android.intent.category." + cat + " 1");
-                        if (out != null && !out.contains("No activities found") && !out.contains("Error")) { opened = true; break; }
-                    }
+                boolean opened = fast.startApp(h, pkg);            // the open channel: no shell at all
+                if (!opened) try {                                 // its launcher activity, then am start: ~0.2 s (monkey took 1–2 s)
+                    String out = sh(h, launchCommand(pkg));
+                    opened = out != null && out.contains("Starting:") && !out.contains("Error");
                 } catch (Exception ignored) {}
                 final boolean ok = opened;
                 main.post(() -> {
@@ -1489,6 +1529,14 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         }
         if (paired() && ownLink) { atv.launch(h, link); return; }
         showError(L.f("Чтобы открыть %s, нужна отладка: Настройки → «Первые шаги».", name));
+    }
+
+    /** Opens a validated package's launcher activity (Leanback first, then a phone-style one). */
+    static String launchCommand(String pkg) {
+        String find = "cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.";
+        return "c=$(" + find + "LEANBACK_LAUNCHER " + pkg + " 2>/dev/null | tail -n 1); case \"$c\" in */*) ;; *) c=$("
+                + find + "LAUNCHER " + pkg + " 2>/dev/null | tail -n 1);; esac; case \"$c\" in */*) am start -a android.intent.action.MAIN"
+                + " -f 0x10200000 -n \"$c\";; *) echo 'No activities found';; esac";
     }
 
     /** The apps installed on the TV (over ADB), to add (idx -1) or to put in place of tile idx. */
@@ -1518,9 +1566,9 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 Diag.log("icons", "apps from the TV: " + e.getMessage());
             }
             if (pkgs.isEmpty()) try {                              // the older way: names from packages
-                String out = adb.shell(h, "cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER");
+                String out = sh(h, "cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER");
                 pkgs = launcherPackages(out);
-                if (pkgs.isEmpty()) pkgs = launcherPackages(adb.shell(h, "pm list packages -3"));
+                if (pkgs.isEmpty()) pkgs = launcherPackages(sh(h, "pm list packages -3"));
             } catch (Exception ignored) {}
             final List<String> found = pkgs;
             main.post(() -> {
@@ -1876,7 +1924,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         if (n == 0) return;
         final int code = n > 0 ? Atv.FFWD : Atv.REWIND, k = Math.min(Math.abs(n), 60);
         final String h = host;
-        if (!paired() && adbOk() && h != null) {
+        if (!fast.ready(h) && !paired() && adbOk() && h != null) {
             StringBuilder cmd = new StringBuilder("input keyevent");
             for (int i = 0; i < k; i++) cmd.append(' ').append(code);
             bg(() -> {
@@ -1885,6 +1933,9 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                     if (resume) { Thread.sleep(900); adb.shell(h, "input keyevent 126"); }   // Play applies the jump
                 } catch (Exception ignored) {}
             });
+        } else if (fast.ready(h)) {                                    // the open channel: the presses at once
+            for (int i = 0; i < k; i++) tvKey(code);
+            if (resume) main.postDelayed(() -> tvKey(126), 900);      // Play applies the jump
         } else {
             for (int i = 0; i < k; i++) tvKey(code);
             if (resume) tvKey(126);
@@ -1973,18 +2024,18 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         bg(() -> {
             try {
                 java.util.regex.Pattern vp = java.util.regex.Pattern.compile("volume is (\\d+) in range \\[0\\.\\.(\\d+)\\]");
-                java.util.regex.Matcher m = vp.matcher(adb.shell(h, "cmd media_session volume --stream 3 --get"));
+                java.util.regex.Matcher m = vp.matcher(sh(h, "cmd media_session volume --stream 3 --get"));
                 if (!m.find()) return;
                 int cur = Integer.parseInt(m.group(1)), max = tvVolMax = Integer.parseInt(m.group(2));
                 int level = Math.round(pct * max / 100f);
                 if (level == cur) return;
-                adb.shell(h, "cmd media_session volume --stream 3 --set " + level);
-                m = vp.matcher(adb.shell(h, "cmd media_session volume --stream 3 --get"));
+                m = vp.matcher(sh(h, "cmd media_session volume --stream 3 --set " + level
+                        + "; cmd media_session volume --stream 3 --get"));
                 if (m.find() && Integer.parseInt(m.group(1)) == cur) {
                     // Android 14 refuses --set from the shell (AUDIO_MEDIA_VOLUME): the volume keys, one per step
                     StringBuilder k = new StringBuilder("input keyevent");
                     for (int i = 0; i < Math.abs(level - cur); i++) k.append(level > cur ? " 24" : " 25");
-                    adb.shell(h, k.toString());
+                    sh(h, k.toString());
                 }
                 tvVol = level;
             } catch (Exception ignored) {}
@@ -2636,7 +2687,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         typeEdit.setOnEditorActionListener((v, a, e) -> {
             String t = typeEdit.getText().toString();
             typeEdit.setText("");
-            if (!t.isEmpty()) atv.text(host, t);
+            if (!t.isEmpty()) typeOnTv(t);
             return true;
         });
         ty.addView(typeEdit, Ui.lpW(1));
@@ -3272,7 +3323,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private void tvShell(String h, String cmd, String done) {
         bg(() -> {
             try {
-                adb.shell(h, cmd);
+                sh(h, cmd);
                 if (done != null) main.post(() -> toast(done));
             } catch (Exception e) { main.post(() -> showError(L.t("ТВ не ответил: ") + e.getMessage())); }
         });
@@ -3284,7 +3335,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         bg(() -> {
             String msg;
             try {
-                adb.shell(h, "pm trim-caches 999G");
+                sh(h, "pm trim-caches 999G");
                 Map<String, String> after = TvIcons.info(this, adb, h);
                 long freed = parseLong(after.get("disk_free")) - parseLong(freeBefore);
                 msg = freed > 1 << 20 ? L.f("Освобождено %s", gb(String.valueOf(freed))) : L.t("Кэш уже был пуст");
@@ -3521,8 +3572,6 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             padBox.setVisibility(padMode == 1 ? View.VISIBLE : View.GONE);
             mouseBox.setVisibility(padMode == 2 ? View.VISIBLE : View.GONE);
             mouseBox.show(padMode == 2 && resumed, host, adbOk());
-            fast.show(padMode != 2 && resumed && adbOk() && prefs.getBoolean("fast_keys", true)
-                    && host != null && links.of(host) == null && !ir.handles(host), host);
             micIcon.setImageDrawable(new Ui.Glyph(voice ? "mic_fill" : "mic", voice ? ui.red : ui.onTonal, 1.3f));
             micKey.setBackground(ui.rippleOval(voice ? Ui.alpha(ui.red, 0.15f) : ui.tonal));
             listening.setVisibility(voice ? View.VISIBLE : View.GONE);
@@ -3554,6 +3603,10 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             sleepRow.trailing.setText(sleepAt > 0 ? L.f("в %s", hhmm(sleepAt)) : L.t("выкл."));
             sleepRow.trailing.setTextColor(sleepAt > 0 ? ui.accent : ui.fgA(0.35f));
         }
+
+        // the fast channel: also before the remote shows (it may take a second to start on the TV)
+        fast.show(resumed && adbLikely() && prefs.getBoolean("fast_keys", true)
+                && host != null && links.of(host) == null && !ir.handles(host), host);
 
         // footer
         android.graphics.drawable.GradientDrawable g = ui.oval(host == null || reachable == null ? ui.fgA(0.3f)
