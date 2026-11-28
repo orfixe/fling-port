@@ -59,6 +59,7 @@ final class TvAudio {
         if (box == null || knowsVendor(box)) return;
         try {
             Integer v = tvVendor(adb.shell(box, "dumpsys hdmi_control | grep -m4 logical_address"));
+            Diag.log("tvaudio", "cec " + box + ": TV vendor " + v);
             if (v != null) prefs.edit().putInt("cec_" + box, v).apply();
         } catch (Exception e) { Diag.log("tvaudio", "cec: " + e.getMessage()); }
     }
@@ -67,8 +68,13 @@ final class TvAudio {
     String tv(String box, boolean enabled) {
         if (!enabled || box == null || sam.handles(box)) return null;
         if (prefs.getInt("cec_" + box, -1) != SAMSUNG_CEC_VENDOR) return null;
-        List<String> c = new ArrayList<>();
-        for (Discovery.Device d : sam.known()) if (sam.hasToken(d.host)) c.add(d.host);
+        // the Samsung TVs Fling was allowed on; none: the only one it knows (it asks "Allow?" once)
+        List<String> c = new ArrayList<>(), all = new ArrayList<>();
+        for (Discovery.Device d : sam.known()) {
+            all.add(d.host);
+            if (sam.hasToken(d.host)) c.add(d.host);
+        }
+        if (c.isEmpty()) c = all;
         return c.size() == 1 ? c.get(0) : null;
     }
 
