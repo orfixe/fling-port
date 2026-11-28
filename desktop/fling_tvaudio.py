@@ -67,6 +67,56 @@ def clean_name(name: str) -> str:
     return re.sub(r"^\[TV\]\s*", "", name or "").strip()
 
 
+def _arp_ips(macs: set[str]) -> list[str]:
+    """IPs this computer's ARP / neighbour table has for these MACs (no network traffic)."""
+    import subprocess
+    out = []
+    for cmd in (["arp", "-a"], ["ip", "neigh"]):
+        try:
+            text = subprocess.run(cmd, capture_output=True, text=True, timeout=5,
+                                  creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+        except (OSError, subprocess.SubprocessError):
+            continue
+        for line in text.splitlines():
+            ip = re.search(r"\b(\d{1,3}(?:\.\d{1,3}){3})\b", line)
+            mac = re.search(r"([0-9a-fA-F]{2}(?:[-:][0-9a-fA-F]{2}){5})", line)
+            if ip and mac and mac.group(1).replace("-", ":").lower() in macs:
+                out.append(ip.group(1))
+    return out
+
+
+def _subnet_8001(near_ip: str) -> list[str]:
+    """Addresses in the box's /24 that answer on a Samsung remote port (one quick pass)."""
+    import socket
+    from concurrent.futures import ThreadPoolExecutor
+    base = near_ip.rsplit(".", 1)[0]
+
+    def probe(n):
+        ip = f"{base}.{n}"
+        if ip == near_ip:
+            return None
+        try:
+            with socket.create_connection((ip, 8001), timeout=0.35):
+                return ip
+        except OSError:
+            return None
+    with ThreadPoolExecutor(64) as ex:
+        return [ip for ip in ex.map(probe, range(1, 255)) if ip]
+
+
+def find_allowed_samsungs(tokens: dict, near_ip: str) -> list[dict]:
+    """Samsung TVs on the network that already allowed Fling (a token by MAC or IP): SSDP
+    first, then the ARP table for the tokens' MACs, then the Samsung port in the box's /24."""
+    def allowed(tv):
+        return bool(tv and (tokens.get(tv.get("mac") or "") or tokens.get(tv.get("ip") or "")))
+    found = [tv for tv in SV.discover(3.0)[0] if allowed(tv)]
+    if found:
+        return found
+    macs = {k.lower() for k in tokens if re.fullmatch(r"[0-9a-fA-F:]{17}", k)}
+    ips = _arp_ips(macs) or (_subnet_8001(near_ip) if near_ip else [])
+    return [tv for tv in (SV.device_info(ip) for ip in dict.fromkeys(ips)) if allowed(tv)]
+
+
 def cec_tv_vendor(dumpsys: str) -> int | None:
     """The TV's CEC vendor id from `dumpsys hdmi_control` on the box (logical address 0)."""
     for line in (dumpsys or "").splitlines():
@@ -102,6 +152,8 @@ class TvAudio(QObject):
         self._reach: dict[str, bool] = {}     # TV ip → answered UPnP on the last look
         self._reach_at = 0.0
         self._reach_busy = False
+        self._disc_at = -1e9                  # last SSDP look for the Samsung behind the box
+        self._disc_busy = False
         # the box's own volume (its 15 or so steps), shown under the TV's
         self.box_level: int | None = None
         self.box_max: int | None = None
@@ -205,6 +257,8 @@ class TvAudio(QObject):
             self._probe_cec(box.get("ip") or "")
         self._probe_reach()
         t = self.tv()
+        if not t and box and self._cec.get(box.get("ip") or "") == SAMSUNG_CEC_VENDOR and self._pref() != "off":
+            self._discover()          # the box sits on a Samsung Fling has no address for (yet)
         if not t:
             if self._tv is not None:
                 self._reset()
@@ -292,6 +346,41 @@ class TvAudio(QObject):
         elif self.s.tv_paired:
             self.s.set_tv_volume(want)            # over the remote session
             self.box_want = None
+
+    def _discover(self):
+        """The box's CEC says Samsung but no known Samsung answers (its address was never
+        saved, or it changed): look for Samsung TVs on the network (SSDP) and remember those
+        that already allowed Fling (a token by MAC or IP). At most every 5 minutes."""
+        if self._disc_busy or time.monotonic() - self._disc_at < 300:
+            return
+        self._disc_busy = True
+
+        def done(res):
+            self._disc_busy = False
+            self._disc_at = time.monotonic()
+            if not isinstance(res, list):
+                return
+            sam = self.s.conf.setdefault("samsung", {})
+            tokens = sam.get("tokens") or {}
+            tvs = sam.setdefault("tvs", [])
+            added = False
+            for tv in res:
+                ip, mac = tv.get("ip") or "", tv.get("mac") or ""
+                if not ip or not (tokens.get(mac) or tokens.get(ip)):
+                    continue                  # never allowed Fling: it would ask "Allow?" — not now
+                old = next((x for x in tvs if (mac and x.get("mac") == mac) or x.get("ip") == ip), None)
+                if old is None:
+                    tvs.append(dict(tv)); added = True
+                elif old.get("ip") != ip:
+                    old.update(tv); added = True
+            if added:
+                self._F().save_conf(self.s.conf)
+                self._reach, self._reach_at = {}, 0.0
+                print("tv audio: found the Samsung behind the box", flush=True)
+                self._tick()
+        tokens = dict((self.s.conf.get("samsung") or {}).get("tokens") or {})
+        near = (self._box() or {}).get("ip") or ""
+        self.bridge.run(lambda: find_allowed_samsungs(tokens, near), done)
 
     def _probe_reach(self):
         """Which known Samsung TVs answer right now (another room / network: no)."""
