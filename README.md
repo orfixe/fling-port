@@ -101,7 +101,7 @@ The computer / phone and the TV must be on the same network (or on one tailnet �
     <td align="center"><img src="docs/screenshots/extension-popup-en.png" alt="The browser extension popup"><br><sub>The browser extension</sub></td>
   </tr>
   <tr>
-    <td align="center" colspan="2"><img src="docs/screenshots/settings-remote-en.png" width="560" alt="Settings: Remote"><br><sub>Settings → Remote: the TV behind a box, keys and permissions (next version)</sub></td>
+    <td align="center" colspan="2"><img src="docs/screenshots/settings-remote-en.png" width="560" alt="Settings: Remote"><br><sub>Settings → Remote: the TV behind a box, keys and permissions</sub></td>
     <td align="center"><img src="docs/screenshots/android-en.png" alt="Fling for Android"><br><sub>Android</sub></td>
   </tr>
 </table>
@@ -113,7 +113,7 @@ The computer / phone and the TV must be on the same network (or on one tailnet �
 - **Remote modes** under the app grid: Arrows, Touchpad, Numbers, Media; scroll or swipe anywhere = d-pad.
 - **Favourite apps per TV** (pin, reorder, rename, add by package), **scenes** and a **sleep timer**.
 - The laptop as a **Bluetooth LE remote** when the network remote isn't paired (Linux).
-- *In the next version:* **Settings → Remote → Keys and permissions…**: forget the remote pairing with one TV or all,
+- **Settings → Remote → Keys and permissions…**: forget the remote pairing with one TV or all,
   forget Samsung permissions, or make a new ADB key — without resetting the app.
 
 ### Casting
@@ -134,7 +134,7 @@ The computer / phone and the TV must be on the same network (or on one tailnet �
   Wi‑Fi Direct without a shared network. See [docs/smart-view.md](docs/smart-view.md).
 
 ### Android TV box on a Samsung TV
-- *In the next version.* A box (Mi TV Stick and the like) plugged into a Samsung TV gets **two volume sliders, each under
+- A box (Mi TV Stick and the like) plugged into a Samsung TV gets **two volume sliders, each under
   the device's own name**: the **TV's own volume (0–100)**, set over the network, and **the box's
   own volume** (its steps). Samsung TVs ignore volume from a box over HDMI‑CEC, so Fling talks to
   the TV directly (*Settings → Remote → Volume of the TV behind the box*; Windows, Linux).

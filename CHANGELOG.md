@@ -152,6 +152,45 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - macOS: the app is signed with the **hardened runtime** (microphone and Apple Events allowed).
 - macOS: `Fling --verify-release`, `--guard-check`, `--guard-selfcheck` command-line checks.
 
+## [0.7.3] - 2026-11-28
+
+### Added
+
+- **The TV behind an Android TV box** (Windows, Linux): a box such as a Mi TV Stick plugged into
+  a Samsung TV gets two volume sliders on the panel, each under the device's own name — the
+  TV's own volume (0–100, read over UPnP and stepped with the TV's network remote; Samsung TVs
+  ignore volume from a box over HDMI‑CEC) and the box's own steps. The Samsung is found by the
+  box's CEC vendor; *Settings → Remote → Volume of the TV behind the box* picks it by hand or
+  turns it off.
+- **Settings → Remote → Keys and permissions…** (PC and Android): forget the remote pairing with
+  this TV or with all of them, forget Samsung permissions, or make a new ADB key — each with a
+  confirmation, without resetting the app.
+- Typing from the PC works over ADB while the network remote isn't paired (Latin letters,
+  digits and signs; other alphabets ask to pair).
+
+### Fixed
+
+- **The theme and language switches on the PC panel did nothing**: the choice was overwritten
+  while Fling closed, and the restart could hang on a TV that didn't answer. Light / Dark now
+  pick the light / dark theme chosen in Settings.
+- **One volume control**: with the remote on screen the casting card (PC, Android) and the idle
+  card show no second slider.
+- **An app could start by itself** (Netflix over YouTube): a paused background media session
+  was taken for "what's playing", so Space / Play went to it. Only active sessions count now;
+  on Android the app on screen is read from the TV over ADB, so the right tile is lit.
+- "The TV forgot this PC" no longer repeats while ADB drives the TV, "Pair with TV" stays on
+  the panel, keys go over ADB while the remote reconnects, and the "connection lost" line goes
+  away once the remote is back.
+- ADB is polled much less (every 6 s with the panel open and nothing playing, almost never
+  with it closed); Fling no longer hangs on quit waiting for a Cast link.
+- Settings no longer lose the ADB port, Samsung tokens or the YouTube link to a stale copy.
+- Security: file names sent to the TV are quoted for its shell; page and device names are
+  shown as plain text; Samsung device descriptions are fetched only from the TV itself; the
+  update's signature check matches the exact version; the single-instance socket and
+  `fling.json` are private to the user; Android's Share accepts only other apps' content.
+- Many Russian and English texts on the PC and Android, the browser extension's app buttons
+  (the TV's own, lit by package), README and screenshots.
+
 ## [0.7.2] - 2026-11-28
 
 ### Changed
