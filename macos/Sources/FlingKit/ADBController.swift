@@ -327,6 +327,20 @@ public final class ADBController: ObservableObject {
         if let why { fail("APK install failed: \(why)") } else { done("Installed on the TV: \(name)") }
     }
 
+    /// Text into the TV's focused field over ADB, in any alphabet, through Fling's keyboard on
+    /// the TV (TVKeyboard). False when ADB isn't connected (the caller tries another way).
+    public func typeText(_ text: String) async -> Bool {
+        guard isConnected, let ip, let c = adb() else { return false }
+        let apk = Bundle.main.path(forResource: "tv-keyboard", ofType: "apk")
+        let why = await Task.detached(priority: .userInitiated) { () -> String? in
+            do { try TVKeyboard.type(text, ip: ip, adb: c, apk: apk); return nil }
+            catch TVKeyboard.Failure.failed(let reason) { return reason }
+            catch { return error.localizedDescription }
+        }.value
+        if let why { fail("The text didn't reach the TV: \(why)") }
+        return true
+    }
+
     /// The client and TV when ADB is connected, else a plain-words reason.
     private func ready(_ what: String) -> (ADBClient, String)? {
         guard let ip else { fail("No TV chosen — click Choose at the bottom of the panel."); return nil }
