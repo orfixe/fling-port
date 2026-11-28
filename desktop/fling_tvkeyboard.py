@@ -26,6 +26,7 @@ import time
 PKG = "app.fling.keyboard"
 IME = "app.fling.keyboard/.FlingKeyboard"
 SOCKET = "fling-kb"
+BRIDGE = "com.google.android.tv.remote.service"   # the remote service's IME: never set by hand
 APK = "tv-keyboard.apk"
 
 
@@ -56,8 +57,11 @@ def type_text(adb, text: str, enter: bool = False) -> None:
             raise OSError(((r.stderr or r.stdout or "").strip() or "install failed")[:200])
     prev = sh("settings get secure default_input_method").strip().splitlines()
     prev = prev[0].strip() if prev else ""
-    if prev == IME:
-        prev = ""
+    if prev == IME or prev.startswith(BRIDGE):
+        # Ours left over, or the remote service's bridge (it crashes when set by hand):
+        # go back to the TV's first ordinary keyboard instead.
+        prev = next((l.strip() for l in sh("ime list -s").splitlines()
+                     if l.strip() and l.strip() != IME and not l.strip().startswith(BRIDGE)), "")
     sh(f"ime enable {IME} >/dev/null 2>&1; ime set {IME}")
     r = adb(["forward", "tcp:0", f"localabstract:{SOCKET}"], 8)
     port = (r.stdout or "").strip()
@@ -89,7 +93,7 @@ def type_text(adb, text: str, enter: bool = False) -> None:
             raise OSError("the TV keyboard did not answer")
         with s:
             lines = []
-            if prev and not prev.startswith("com.google.android.tv.remote.service"):
+            if prev:
                 lines.append(f"V {prev}")
             lines.append("S " + base64.b64encode(text.encode("utf-8")).decode("ascii"))
             if enter:

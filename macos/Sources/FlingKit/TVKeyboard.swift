@@ -19,13 +19,15 @@ public enum TVKeyboard {
     public static let package = "app.fling.keyboard"
     public static let ime = "app.fling.keyboard/.FlingKeyboard"
     static let socketName = "fling-kb"
+    /// The remote service's input method: never set by hand (it crashes).
+    static let bridge = "com.google.android.tv.remote.service"
 
     public enum Failure: Error, Equatable { case failed(String) }
 
     /// The lines sent to the keyboard (tested without a TV).
     public static func commands(text: String, previous: String?, enter: Bool) -> String {
         var lines: [String] = []
-        if let p = previous, !p.isEmpty, p != ime, !p.hasPrefix("com.google.android.tv.remote.service") {
+        if let p = previous, !p.isEmpty, p != ime, !p.hasPrefix(bridge) {
             lines.append("V \(p)")
         }
         lines.append("S " + Data(text.utf8).base64EncodedString())
@@ -48,7 +50,13 @@ public enum TVKeyboard {
         }
         var prev = sh("settings get secure default_input_method")
             .split(whereSeparator: \.isNewline).first.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
-        if prev == ime { prev = "" }
+        if prev == ime || prev.hasPrefix(bridge) {
+            // ours left over, or the remote service's bridge (it crashes when set by hand):
+            // go back to the TV's first ordinary keyboard instead
+            prev = sh("ime list -s").split(whereSeparator: \.isNewline)
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+                .first { !$0.isEmpty && $0 != ime && !$0.hasPrefix(bridge) } ?? ""
+        }
         _ = sh("ime enable \(ime) >/dev/null 2>&1; ime set \(ime)")
         guard let fw = try? adb.adb(["-s", serial, "forward", "tcp:0", "localabstract:\(socketName)"], timeout: 8),
               let port = Int(fw.stdout.trimmingCharacters(in: .whitespacesAndNewlines)) else {
