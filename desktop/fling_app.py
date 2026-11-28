@@ -2864,6 +2864,14 @@ EN_PHRASES += [   # the TV behind a box (fling_tvaudio), keys and permissions
     ('Громкость телевизора: ТВ Samsung не ответил по сети.', 'TV volume: the Samsung TV did not answer over the network.'),
 ]
 EN_PHRASES += [   # guard
+    ("Защита Fling (fling-guard.exe) не найдена или не запускается, поэтому Fling не запущен. "
+     "Установите Fling заново со страницы релизов на GitHub и проверьте компьютер антивирусом.",
+     "Fling's guard (fling-guard.exe) is missing or doesn't start, so Fling didn't start. "
+     "Install Fling again from the releases page on GitHub and scan the computer for malware."),
+    ("Защита Fling остановилась и не запускается снова, поэтому Fling закрывается. "
+     "Перезапустите Fling; если это повторится, установите его заново со страницы релизов на GitHub.",
+     "Fling's guard stopped and won't start again, so Fling is closing. "
+     "Start Fling again; if it happens again, install it again from the releases page on GitHub."),
     ("Файлы Fling изменены после установки, поэтому Fling не запущен. "
      "Установите Fling заново со страницы релизов на GitHub и проверьте компьютер антивирусом.",
      "Fling's files were changed after installation, so Fling was not started. "
@@ -8647,6 +8655,38 @@ def make_report(state=None):
 _restarting = False
 
 
+def guard_watch(app):
+    """The guard must stay up while Fling runs (a release build): if it stops — killed by
+    hand, crashed — start it again once; if that fails or it stops again within a minute,
+    stop Fling's helpers and quit with a plain message. Quiet during an update (the guard
+    steps aside for the setup) and a theme / language restart."""
+    if not P.guard_required() or P.guard_alive() is None:
+        return
+    deaths: list[float] = []
+
+    def check():
+        if P.UPDATING or _restarting or P.guard_alive() is not False:
+            return
+        now = time.monotonic()
+        deaths[:] = [t for t in deaths if now - t < 60] + [now]
+        print("guard: stopped", flush=True)
+        if len(deaths) == 1 and P.start_guard() in ("signed", "unsigned") and P.guard_alive():
+            print("guard: started again", flush=True)
+            return
+        timer.stop()
+        P.kill_helpers()
+        from PyQt6.QtWidgets import QMessageBox
+        QMessageBox.critical(None, "Fling", tr(
+            "Защита Fling остановилась и не запускается снова, поэтому Fling закрывается. "
+            "Перезапустите Fling; если это повторится, установите его заново со страницы релизов на GitHub."))
+        app.quit()
+    timer = QTimer(app)
+    timer.setInterval(5000)
+    timer.timeout.connect(check)
+    timer.start()
+    app._fling_guard_watch = timer
+
+
 def restart_ui():
     """Start a fresh Fling and quit this one (language / appearance changes)."""
     global _restarting
@@ -8898,10 +8938,14 @@ def main():
         return 0
     if cmd == "quit":                              # nothing running to quit: don't start Fling for it
         return 0                                   # (the uninstaller and the setup call `Fling.exe quit`)
-    if P.start_guard() == "tampered":              # see fling_platform: guard
+    guard = P.start_guard()                        # see fling_platform: guard
+    if guard == "tampered" or (guard == "missing" and P.guard_required()):
         from PyQt6.QtWidgets import QMessageBox
         QMessageBox.critical(None, "Fling", tr(
             "Файлы Fling изменены после установки, поэтому Fling не запущен. "
+            "Установите Fling заново со страницы релизов на GitHub и проверьте компьютер антивирусом.")
+            if guard == "tampered" else tr(
+            "Защита Fling (fling-guard.exe) не найдена или не запускается, поэтому Fling не запущен. "
             "Установите Fling заново со страницы релизов на GitHub и проверьте компьютер антивирусом."))
         return 2
     conf0 = load_conf()
@@ -9040,6 +9084,7 @@ def main():
     if not state.conf.get("help_seen"):
         state.conf["help_seen"] = True
         save_conf(state.conf)
+    guard_watch(app)
     rc = app.exec()
     # Quit means quit now. Worker threads (a `catt scan` still running, the YouTube loop)
     # would otherwise keep the process alive for seconds after the windows are gone; a

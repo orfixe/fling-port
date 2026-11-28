@@ -73,7 +73,8 @@ $D = Join-Path $Repo 'desktop'
 $BuildInfo = Join-Path $Work 'build-info.json'
 $commit = (git -C $Repo log -1 --format=%h 2>$null)
 $dirty = [bool](git -C $Repo status --porcelain --untracked-files=no 2>$null)
-@{ commit = "$commit"; date = (Get-Date -Format 'yyyy-MM-dd'); dirty = $dirty; kind = 'installer' } |
+# official = a release build: it refuses to run without its guard (fling_platform.start_guard)
+@{ commit = "$commit"; date = (Get-Date -Format 'yyyy-MM-dd'); dirty = $dirty; kind = 'installer'; official = [bool]$Official } |
   ConvertTo-Json -Compress | ForEach-Object { [IO.File]::WriteAllText($BuildInfo, $_) }
 Exec $Py -m PyInstaller --noconfirm --clean --windowed --name Fling `
   --icon $Ico --version-file $VerInfo `
