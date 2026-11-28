@@ -234,7 +234,12 @@ public class AppsActivity extends Activity {
                 startActivity(new Intent().setClassName(this, "app.fling.InstallActivity").putExtra("host", host).putExtra("port", port));
             } catch (Exception e) { toast(L.t("Недоступно в этой версии")); }
         });
-        root.addView(install, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 10));
+        TextView tidy = button(L.t("Оптимизация ТВ"), ui.onTonal, ui.tonal, v ->
+                startActivity(new Intent(this, CleanupActivity.class).putExtra("host", host).putExtra("port", port)));
+        LinearLayout tools = ui.row();
+        tools.addView(install, ui.margins(Ui.lpW(1), 0, 0, 8, 0));
+        tools.addView(tidy, Ui.lpW(1));
+        root.addView(tools, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 10));
 
         EditText search = ui.field(L.t("Поиск"), false);
         search.addTextChangedListener(new TextWatcher() {

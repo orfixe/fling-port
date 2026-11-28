@@ -101,6 +101,12 @@
             android:windowSoftInputMode="adjustNothing|stateAlwaysHidden"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize" />
 
+        <!-- the maker's ad and telemetry apps on the TV: switched off on request, reversibly -->
+        <activity
+            android:name=".CleanupActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize" />
+
         <!-- apps onto the TV over ADB: .apk and split bundles (.apks / .apkm / .xapk); also "Share → Install on TV" -->
         <activity
             android:name=".InstallActivity"
