@@ -272,8 +272,9 @@ final class Samsung {
         self[0] = w;
         ws = w;
         w.start();
-        // no answer in 3 s: the TV is showing "Allow?" on its screen
-        bgPool.execute(() -> {
+        // no answer: without a token the TV is showing "Allow?"; with one it is only slow (a video
+        // playing can take it past 4 s), so don't ask the person to press anything then
+        if (tok == null) bgPool.execute(() -> {
             try { Thread.sleep(3000); } catch (InterruptedException ignored) {}
             if (ws == w && !ready) l.onSamsung("waiting", L.t("Нажмите «Разрешить» на экране ТВ"));
         });
@@ -327,7 +328,7 @@ final class Samsung {
         String m = pending;
         pending = null;
         Ws w = ws;
-        if (m == null || w == null || android.os.SystemClock.elapsedRealtime() - pendingAt > 4000) return;
+        if (m == null || w == null || android.os.SystemClock.elapsedRealtime() - pendingAt > 15000) return;
         try { w.send(m); } catch (Exception ignored) {}
     }
 
