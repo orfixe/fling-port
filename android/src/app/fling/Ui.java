@@ -50,6 +50,8 @@ final class Ui {
     /** Material 3 tonal buttons: the secondary container and its content colour — from the
      *  wallpaper with Monet, a tint of the accent otherwise (they were neutral grey). */
     final int tonal, onTonal;
+    /** Text and icons on a filled accent button: dark on a light accent, white on a deep one. */
+    final int onAccent;
     /** M3 primary container (OK, the main key), surface variant (fields, segmented, mic) and
      *  its content colour (row icons) — wallpaper tones with Monet, accent-tinted otherwise. */
     final int primC, onPrimC, surfVar, onSurfVar;
@@ -59,7 +61,38 @@ final class Ui {
     /** Theme modes, stored in prefs "fling" → "theme"; "amoled" (boolean) makes dark pure black. */
     static final String[] THEMES = {"system", "light", "dark"};
     /** Accent ids, stored in "accent"; each has a colour R.color.acc_<id> and a style R.style.Accent_<id>. */
-    static final String[] ACCENTS = {"you", "blue", "indigo", "purple", "pink", "teal", "green", "graphite"};
+    static final String[] ACCENTS = {"you", "blue", "teal", "green", "amber", "pink", "purple", "graphite"};
+
+    /** Seed colours: each grows into a whole Material 3 scheme, as Monet does from the wallpaper. */
+    private static int seed(String id) {
+        switch (id) {
+            case "teal": return 0xFF00897B;
+            case "green": return 0xFF2E7D32;
+            case "amber": return 0xFFFFB300;
+            case "pink": return 0xFFD81B60;
+            case "purple": return 0xFF6750A4;
+            case "graphite": return 0xFF6B6B6B;
+            default: return 0xFF1A73E8;
+        }
+    }
+
+    /** The Material 3 scheme of an accent (tonal spot; graphite: monochrome). */
+    static com.google.android.material.color.utilities.DynamicScheme scheme(String id, boolean dark) {
+        com.google.android.material.color.utilities.Hct h = com.google.android.material.color.utilities.Hct.fromInt(seed(id));
+        return id.equals("graphite") ? new com.google.android.material.color.utilities.SchemeMonochrome(h, dark, 0.0)
+                : new com.google.android.material.color.utilities.SchemeTonalSpot(h, dark, 0.0);
+    }
+
+    /** primary, secondary, tertiary of an accent: the three tones its swatch shows. */
+    static int[] tones(Context c, String id, boolean dark) {
+        if (id.equals("you") && dynamicAvailable()) return new int[]{
+                c.getColor(dark ? android.R.color.system_accent1_200 : android.R.color.system_accent1_600),
+                c.getColor(dark ? android.R.color.system_accent2_200 : android.R.color.system_accent2_600),
+                c.getColor(dark ? android.R.color.system_accent3_200 : android.R.color.system_accent3_600)};
+        com.google.android.material.color.utilities.DynamicScheme s = scheme(id, dark);
+        com.google.android.material.color.utilities.MaterialDynamicColors m = new com.google.android.material.color.utilities.MaterialDynamicColors();
+        return new int[]{m.primary().getArgb(s), m.secondary().getArgb(s), m.tertiary().getArgb(s)};
+    }
 
     static String theme(Context c) {
         android.content.SharedPreferences p = c.getSharedPreferences("fling", Context.MODE_PRIVATE);
@@ -80,7 +113,6 @@ final class Ui {
     static String accentId(Context c) {
         String a = c.getSharedPreferences("fling", Context.MODE_PRIVATE).getString("accent", "blue");
         if (a.equals("you") && android.os.Build.VERSION.SDK_INT < 31) return "blue";   // no wallpaper colours before Android 12
-        if (a.equals("custom")) return a;                              // any hue from the rainbow
         return java.util.Arrays.asList(ACCENTS).contains(a) ? a : "blue";
     }
 
@@ -104,17 +136,10 @@ final class Ui {
     }
 
     static int accentColor(Context c, String id) {
-        if (id.equals("custom")) {
-            boolean dark = (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
-                    == Configuration.UI_MODE_NIGHT_YES;
-            return hueColor(c.getSharedPreferences("fling", Context.MODE_PRIVATE).getFloat("accent_hue", 210f), dark);
-        }
-        return c.getColor(accentRes(id)[0]);
-    }
-
-    /** The accent for a rainbow hue: bright on dark, a little deeper on light, readable on both. */
-    static int hueColor(float hue, boolean dark) {
-        return Color.HSVToColor(new float[]{((hue % 360) + 360) % 360, dark ? 0.62f : 0.82f, dark ? 1f : 0.86f});
+        if (id.equals("you")) return c.getColor(accentRes(id)[0]);
+        boolean dark = (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                == Configuration.UI_MODE_NIGHT_YES;
+        return tones(c, id, dark)[0];
     }
 
     /** {colour, style} resources of an accent id. */
@@ -127,6 +152,7 @@ final class Ui {
             case "teal": return new int[]{R.color.acc_teal, R.style.Accent_teal};
             case "green": return new int[]{R.color.acc_green, R.style.Accent_green};
             case "graphite": return new int[]{R.color.acc_graphite, R.style.Accent_graphite};
+            case "amber": return new int[]{R.color.acc_amber, R.style.Accent_amber};
             default: return new int[]{R.color.acc_blue, R.style.Accent_blue};
         }
     }
@@ -138,16 +164,20 @@ final class Ui {
         black = dark && amoled(ctx);
         String acc = accentId(ctx);
         boolean you = acc.equals("you");
+        // every accent is a whole Material 3 scheme: Monet's from the wallpaper, or one grown from a seed
+        com.google.android.material.color.utilities.DynamicScheme sc = you ? null : scheme(acc, dark);
+        com.google.android.material.color.utilities.MaterialDynamicColors md = new com.google.android.material.color.utilities.MaterialDynamicColors();
         if (black) { page = 0xFF000000; card = 0xFF000000; }   // AMOLED: pixels off; cards get a hairline instead
         else if (you) {   // Material You: page and cards take the wallpaper's neutral tones too
             page = ctx.getColor(dark ? android.R.color.system_neutral1_900 : android.R.color.system_neutral1_50);
             card = ctx.getColor(dark ? android.R.color.system_neutral1_800 : android.R.color.system_neutral1_10);
         } else {
-            page = dark ? 0xFF000000 : 0xFFF2F2F7;
-            card = dark ? 0xFF1C1C1E : 0xFFFFFFFF;
+            page = md.surfaceContainerLow().getArgb(sc);
+            card = md.surfaceContainer().getArgb(sc);
         }
         fg = dark ? 0xFFFFFFFF : 0xFF1C1C1E;
-        accent = accentColor(ctx, acc);
+        accent = you ? accentColor(ctx, acc) : md.primary().getArgb(sc);
+        onAccent = you ? (Color.luminance(accent) > 0.45f ? 0xFF1C1B1F : 0xFFFFFFFF) : md.onPrimary().getArgb(sc);
         green = dark ? 0xFF30D158 : 0xFF28C840;
         orange = dark ? 0xFFFF9F0A : 0xFFE08600;
         red = dark ? 0xFFFF453A : 0xFFFF3B30;
@@ -161,12 +191,12 @@ final class Ui {
                     : ctx.getColor(dark ? android.R.color.system_neutral2_700 : android.R.color.system_neutral2_100);
             onSurfVar = ctx.getColor(dark ? android.R.color.system_neutral2_200 : android.R.color.system_neutral2_700);
         } else {
-            tonal = blend(black ? 0xFF000000 : card, accent, dark ? 0.2f : 0.12f);
-            onTonal = fg;
-            primC = blend(black ? 0xFF000000 : card, accent, dark ? 0.32f : 0.22f);
-            onPrimC = accent;
-            surfVar = blend(black ? 0xFF000000 : card, fg, dark ? 0.1f : 0.05f);
-            onSurfVar = fgA(0.55f);
+            tonal = md.secondaryContainer().getArgb(sc);
+            onTonal = md.onSecondaryContainer().getArgb(sc);
+            primC = md.primaryContainer().getArgb(sc);
+            onPrimC = md.onPrimaryContainer().getArgb(sc);
+            surfVar = black ? md.surfaceContainerLow().getArgb(sc) : md.surfaceContainerHighest().getArgb(sc);
+            onSurfVar = md.onSurfaceVariant().getArgb(sc);
         }
     }
 

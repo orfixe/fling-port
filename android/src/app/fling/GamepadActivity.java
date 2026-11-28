@@ -43,8 +43,9 @@ public class GamepadActivity extends Activity {
         port = getIntent().getIntExtra("port", 5555);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(0xFF0E1014);
-        pad = new GamepadView(this, new GamepadView.Listener() {
+        Ui ui = new Ui(this);
+        root.setBackgroundColor(ui.page);
+        pad = new GamepadView(this, ui, new GamepadView.Listener() {
             @Override public void report(byte[] r) { send(ScrcpyProto.uhidInput(PAD_ID, r)); }
             @Override public void close() { finish(); }
             @Override public void haptic(boolean hold) { buzz(hold ? 45 : 18, hold ? 255 : 150); }

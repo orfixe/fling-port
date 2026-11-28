@@ -118,7 +118,7 @@ final class Tour {
     }
 
     private TextView button(String text, boolean primary) {
-        TextView b = ui.text(text, 15, primary ? 0xFFFFFFFF : ui.accent, true);
+        TextView b = ui.text(text, 15, primary ? ui.onAccent : ui.accent, true);
         b.setGravity(Gravity.CENTER);
         b.setPadding(ui.dp(16), ui.dp(9), ui.dp(16), ui.dp(9));
         b.setBackground(primary ? ui.round(ui.accent, 20) : ui.rippleRound(0, 20));

@@ -36,7 +36,33 @@ final class TvKeyboard {
     /** Where text held for the TV keyboard goes when it could not be switched on. */
     volatile java.util.function.Consumer<String> fallback;
 
-    TvKeyboard(Context ctx, Scrcpy.Session s) { this.ctx = ctx.getApplicationContext(); this.s = s; }
+    private final String host;
+    private final int port;
+
+    TvKeyboard(Context ctx, Scrcpy.Session s, String host, int port) {
+        this.ctx = ctx.getApplicationContext(); this.s = s; this.host = host; this.port = port;
+    }
+
+    /** The TV's keyboard before Fling's, kept per TV: put back later even if LIVE ended badly. */
+    private static android.content.SharedPreferences prefs(Context c) {
+        return c.getSharedPreferences("tvkb", Context.MODE_PRIVATE);
+    }
+
+    /** LIVE screens using Fling's keyboard right now (the main screen leaves it alone meanwhile). */
+    static volatile int inUse;
+
+    /** Fling's keyboard still on the TV with no LIVE using it: back to the TV's own (the keyboard
+     *  can switch itself only while a text field is focused). Blocking: off the main thread. */
+    static void restoreIfLeft(Context c, Adb adb, String host, int port) {
+        if (inUse > 0 || host == null) return;
+        String prev = prefs(c).getString(host, null);
+        if (prev == null) return;                                  // Fling never switched this TV
+        try (AdbLink link = AdbLink.open(adb, host, port)) {
+            String cur = link.shell("settings get secure default_input_method", 5000).trim();
+            if (cur.startsWith(PKG + "/")) link.shell("ime set " + prev, 5000);
+            prefs(c).edit().remove(host).apply();
+        } catch (Exception e) { Diag.log("live", "tv keyboard restore: " + e.getMessage()); }
+    }
 
     /** The line to the TV keyboard is up: text goes through it. */
     boolean ready() { AdbLink.Stream l = line; return l != null && l.isOpen(); }
@@ -49,6 +75,7 @@ final class TvKeyboard {
     /** The phone's keyboard opened: the TV gets Fling's keyboard (installed the first time). */
     void activate() {
         if (failed) return;
+        if (!activated) inUse++;
         activated = true;
         io.execute(() -> {
             if (ready()) return;
@@ -65,12 +92,16 @@ final class TvKeyboard {
                 line = l;
                 // not the remote service's bridge: set by hand it crashes ("IME is already registered")
                 if (!prev.isEmpty() && !prev.startsWith(PKG + "/") && !prev.equals("null")
-                        && !prev.startsWith("com.google.android.tv.remote.service/")) write("V " + prev);
+                        && !prev.startsWith("com.google.android.tv.remote.service/")) {
+                    write("V " + prev);
+                    prefs(ctx).edit().putString(host, prev).apply();
+                }
                 String t = pendingText;
                 if (t != null) { pendingText = null; write("S " + b64(t)); }
             } catch (Exception e) {
                 Diag.log("live", "tv keyboard: " + e.getMessage());
                 activated = false;                                  // meanwhile text goes the old way
+                inUse = Math.max(0, inUse - 1);
                 if (!installed) failed = true;                      // can't install: not again this LIVE
                 String t = pendingText;
                 pendingText = null;
@@ -93,11 +124,19 @@ final class TvKeyboard {
 
     /** LIVE ends: the TV's own keyboard again, then the line closes. */
     void close() {
+        final boolean was = activated;
         io.execute(() -> {
             write("X");
             AdbLink.Stream l = line;
             line = null;
             if (l != null) l.close();
+            inUse = Math.max(0, inUse - (was ? 1 : 0));
+            // with no text field focused the keyboard can't hand over by itself: do it over ADB
+            // (a link of its own: LIVE's own session is closing at the same time)
+            if (was) {
+                try { Thread.sleep(300); } catch (InterruptedException ignored) {}
+                restoreIfLeft(ctx, new Adb(ctx), host, port);
+            }
         });
         io.shutdown();
     }

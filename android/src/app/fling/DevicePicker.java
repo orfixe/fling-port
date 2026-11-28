@@ -232,7 +232,7 @@ final class DevicePicker {
             return false;
         });
         ar.addView(addField, Ui.lpW(1));
-        TextView addBtn = ui.text(L.t("Добавить"), 15, 0xFFFFFFFF, true);
+        TextView addBtn = ui.text(L.t("Добавить"), 15, ui.onAccent, true);
         addBtn.setPadding(ui.dp(16), ui.dp(10), ui.dp(16), ui.dp(10));
         addBtn.setBackground(ui.rippleRound(ui.accent, 10));
         addBtn.setOnClickListener(v -> add());

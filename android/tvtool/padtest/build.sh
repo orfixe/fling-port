@@ -9,7 +9,7 @@ PLATFORM=$(ls -d "$SDK"/platforms/android-* | sort -V | tail -1)
 BT="$SDK/build-tools/$(ls "$SDK/build-tools" | sort -V | tail -1)"
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 "$BT/aapt2.exe" link -o "$tmp/base.apk" -I "$PLATFORM/android.jar" --manifest AndroidManifest.xml
-javac --release 8 -nowarn -cp "$PLATFORM/android.jar" -d "$tmp/classes" PadTest.java
+javac --release 8 -nowarn -cp "$PLATFORM/android.jar" -d "$tmp/classes" PadTest.java Anim.java
 "$BT/d8.bat" --min-api 26 --output "$tmp" "$tmp"/classes/app/fling/padtest/*.class
 python - "$tmp/base.apk" "$tmp/classes.dex" <<'PY'
 import sys, zipfile

@@ -101,7 +101,11 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     /** The TV's own home screens: not apps to pin. */
     private static final java.util.Set<String> HIDDEN = new java.util.HashSet<>(java.util.Arrays.asList(
             "com.google.android.apps.tv.launcher", "com.google.android.apps.tv.launcherx",
-            "com.google.android.leanbacklauncher", "com.google.android.tvlauncher"));
+            "com.google.android.leanbacklauncher", "com.google.android.tvlauncher",
+            "com.android.tv.settings", "com.mitv.tvhome.atv",
+            "app.fling.keyboard", "app.fling.padtest"));
+    /** Tiles made by Fling from what the TV has (not chosen by hand): at most this many. */
+    private static final int AUTO_APPS = 8;
     private static final int MAX_APPS = 12;
     /** Names of the tiles on screen (renamed ones too), for "Now: …". */
     private static final Map<String, String> tileNames = new java.util.concurrent.ConcurrentHashMap<>();
@@ -299,7 +303,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         resumed = true;
         TvRemoteService.foregroundAtv = atv;                          // the notification's keys go through this session
         maybeSetup();
-        if (prefs.getBoolean("remote_notify", true)) TvRemoteService.show(this, host, devName);
+        TvRemoteService.hide(this);                                   // no remote in the shade any more: only the app
         if (prefs.getBoolean("keepOn", false)) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (!prefs.getBoolean("welcome_done", false) && !prefs.contains("host")) {   // first launch: the language first
@@ -505,6 +509,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             String top = null;
             try {
                 r = adb.nowPlaying(h);
+                TvKeyboard.restoreIfLeft(this, adb, h, 5555);   // Fling's TV keyboard left on the TV: undo (rarely anything to do)
                 {   // the app in front, as the TV's activity manager says: the remote's IME report can be stale
                     java.util.regex.Matcher tm = TOP_APP.matcher(adb.shell(h,
                             "dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'"));
@@ -537,7 +542,10 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                     tvApp = front;
                     TvRemoteService.now(this, tvApp, tvOn);
                 }
-                if ("ok".equals(Adb.lastState)) fetchTileIcons(apps());   // ADB is up: the tiles' icons, once
+                if ("ok".equals(Adb.lastState)) {
+                    fetchTileIcons(apps());                               // ADB is up: the tiles' icons, once
+                    if (!tilesChecked.contains(h)) bg(() -> checkTiles(h));   // and only apps the TV has
+                }
                 sync();
             });
         });
@@ -685,6 +693,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     @Override public void onApp(String pkg) {
         main.post(() -> {
             tvApp = pkg;
+            sawApp(pkg);
             sync();
             TvRemoteService.now(this, tvApp, tvOn);
             if ("ok".equals(Adb.lastState)) TvIcons.learn(this, adb, host, pkg, () -> main.post(this::sync));   // its real name
@@ -1076,8 +1085,79 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 return out;
             } catch (Exception ignored) { out.clear(); }
         }
-        for (String[] a : TV_APPS) out.add(a.clone());
+        if (isSamsung()) { for (String[] a : TV_APPS) out.add(a.clone()); return out; }   // Samsung: its own app ids
+        // nothing chosen yet: only apps the TV is known to have (seen in front over the remote)
+        for (String p : seenApps()) {
+            if (out.size() >= AUTO_APPS) break;
+            out.add(new String[]{nz(TvIcons.label(this, p), labelFor(p)), knownLink(p), p});
+        }
         return out;
+    }
+
+    /** An app's own link from TV_APPS (opens it over the remote without ADB), or "". */
+    private static String knownLink(String pkg) {
+        for (String[] a : TV_APPS) if (a[2].equals(pkg)) return a[1];
+        return "";
+    }
+
+    private String seenKey() { return "seen:" + nz(devName, nz(host, "")); }
+
+    /** Apps the remote reported in front on this TV: they are installed there for sure. */
+    private List<String> seenApps() {
+        List<String> out = new ArrayList<>();
+        for (String p : prefs.getString(seenKey(), "").split(",")) if (!p.isEmpty()) out.add(p);
+        return out;
+    }
+
+    private void sawApp(String pkg) {
+        if (pkg == null || !pkg.matches("[A-Za-z][\\w]*(\\.[\\w]+)+") || HIDDEN.contains(pkg)) return;
+        List<String> s = seenApps();
+        if (s.contains(pkg)) return;
+        s.add(pkg);
+        prefs.edit().putString(seenKey(), String.join(",", s)).apply();
+        if (prefs.getString(appsKey(), null) == null) buildApps();      // auto tiles: show it now
+    }
+
+    private final java.util.Set<String> tilesChecked = java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<>());
+
+    /** Once per TV and run, over ADB: tiles only for apps the TV really has. Nothing chosen yet:
+     *  the TV's apps (well-known ones first) with their icons when the TV helper runs, names only
+     *  when it doesn't. Chosen tiles: the ones the TV doesn't have go. Blocking: off the main thread. */
+    private void checkTiles(String h) {
+        if (h == null || isSamsung() || !tilesChecked.add(h)) return;
+        List<String> pkgs = new ArrayList<>();
+        try { pkgs = TvIcons.allApps(this, adb, h); }              // the helper: names and icons too
+        catch (Exception e) { Diag.log("icons", "tiles from the TV: " + e.getMessage()); }
+        if (pkgs.isEmpty()) try {                                  // no helper: package names only
+            pkgs = launcherPackages(adb.shell(h, "cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER"));
+            if (pkgs.isEmpty()) pkgs = launcherPackages(adb.shell(h, "cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER"));
+        } catch (Exception e) { tilesChecked.remove(h); return; }
+        if (pkgs.isEmpty()) { tilesChecked.remove(h); return; }
+        pkgs.removeAll(HIDDEN);
+        final List<String> have = pkgs;
+        main.post(() -> {
+            if (!h.equals(host) || isFinishing() || isDestroyed()) return;
+            boolean chosen = prefs.getString(appsKey(), null) != null;
+            List<String[]> out = new ArrayList<>();
+            if (chosen) {
+                for (String[] a : apps()) if (a[2].isEmpty() || have.contains(a[2])) out.add(a);
+                if (out.size() != apps().size()) saveApps(out);        // tiles of apps the TV doesn't have go
+                return;
+            }
+            java.util.LinkedHashSet<String> order = new java.util.LinkedHashSet<>();
+            for (String p : seenApps()) if (have.contains(p)) order.add(p);   // used on this TV
+            for (String[] a : TV_APPS) if (have.contains(a[2])) order.add(a[2]);   // well-known
+            for (String[] a : KNOWN_APPS) if (have.contains(a[0])) order.add(a[0]);
+            List<String> rest = new ArrayList<>(have);
+            rest.removeAll(order);
+            rest.sort((a, b) -> nz(TvIcons.label(this, a), labelFor(a)).compareToIgnoreCase(nz(TvIcons.label(this, b), labelFor(b))));
+            order.addAll(rest);
+            for (String p : order) {
+                if (out.size() >= AUTO_APPS) break;
+                out.add(new String[]{nz(TvIcons.label(this, p), labelFor(p)), knownLink(p), p});
+            }
+            saveApps(out);                                          // from now on: the user's to change
+        });
     }
 
     private void saveApps(List<String[]> list) {
@@ -1398,7 +1478,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         prefs.edit().putString("host", h).putString("name", name).apply();
         buildApps();                                                   // this TV's own tiles
         maybeSetup();
-        if (prefs.getBoolean("remote_notify", true)) TvRemoteService.show(this, h, name);
+        // (the remote no longer lives in the shade)
         reachable = null; pathMs = -1;
         connectDevice();
         atv.adopt(h);                                                  // paired at home → paired here too
@@ -2678,7 +2758,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         box.addView(status, ui.margins(Ui.lp(-1, -2), 0, 16, 0, 0));
 
         box.addView(new View(this), new LinearLayout.LayoutParams(-1, 0, 1.4f)); // the buttons at the bottom
-        TextView main1 = ui.text("", 16, 0xFFFFFFFF, true);
+        TextView main1 = ui.text("", 16, ui.onAccent, true);
         main1.setGravity(Gravity.CENTER);
         main1.setMinHeight(ui.dp(54));
         main1.setBackground(ui.rippleRound(ui.accent, 16));
@@ -2872,7 +2952,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             status.setVisibility(line == null || line.isEmpty() ? View.INVISIBLE : View.VISIBLE);
             spin.setVisibility(err == null ? View.VISIBLE : View.GONE);
             statusText.setText(line);
-            statusText.setTextColor(err != null ? 0xFFE5484D : ui.fgA(0.75f));
+            statusText.setTextColor(err != null ? ui.red : ui.fgA(0.75f));
         };
         skip.setOnClickListener(v -> { step[0]++; render[0].run(); });
         setupTick = new Runnable() {
