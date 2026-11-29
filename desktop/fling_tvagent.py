@@ -50,13 +50,27 @@ PROBLEMS = {
 PHRASES = [
     ("Ставлю Fling Agent на ТВ. Если на экране ТВ появится окно Play Protect — подтвердите установку пультом.",
      "Installing Fling Agent on the TV. If a Play Protect window appears on the TV, confirm the install with the remote."),
-    ("задержка", "latency"),
+    ("отклик", "response"),
+    ("Отклик", "Response"),
+    ("Диагностика LIVE", "LIVE diagnostics"),
+    ("Диагностика LIVE…", "LIVE diagnostics…"),
+    ("аппаратно", "hardware"),
+    ("программно", "software"),
+    ("к/с", "fps"),
+    ("Совет: меньше отклик — в режиме «Быстро».", "Tip: the lowest response time is in “Fast”."),
+    ("Совет: сеть до ТВ медленная — ближе к роутеру или по кабелю.",
+     "Tip: the network to the TV is slow; move closer to the router or use a cable."),
+    ("Всё в порядке.", "All good."),
+    ("Не получилось: курсор Fling Agent не виден на экране ТВ (открыты настройки ТВ или заставка). "
+     "Откройте главный экран ТВ и повторите.",
+     "Couldn't measure: Fling Agent's cursor isn't visible on the TV (its settings or the screen saver "
+     "are open). Open the TV's home screen and try again."),
     ("пинг", "ping"),
     ("Задержка видео", "Video latency"),
     ("Пинг до ТВ", "Ping to the TV"),
     ("Как идёт видео", "How the video goes"),
-    ("Задержку замерил Fling Agent: курсор в углу ТВ и время, когда он появился здесь.",
-     "Fling Agent measured the latency: a cursor in the TV's corner and the time it took to show here."),
+    ("Отклик замерил Fling Agent: курсор в углу ТВ и время, когда он появился здесь.",
+     "Fling Agent measured the response time: a cursor in the TV's corner and the time it took to show here."),
     ("Это только пинг. Видео ещё ждёт, пока телевизор сожмёт кадр — обычно 50–150 мс; без Fling Agent "
      "замерить это нельзя. Меньше всего — в «Быстро».",
      "This is only the ping. The video also waits for the TV to encode the frame, usually 50–150 ms; "
@@ -176,7 +190,7 @@ def _changed_near(before, after, w, h, cx, cy) -> bool:
     return False
 
 
-def measure_delay(adb_exe: str, serial: str, grab, tries: int = 5) -> float | None:
+def measure_delay(adb_exe: str, serial: str, grab, tries: int = 5, samples: list | None = None) -> float | None:
     """The picture's real delay in LIVE, TV to this screen: Fling Agent draws its cursor in a corner of
     the TV and `grab()` → (w, h, BGRA) of the LIVE window is read until that spot changes. Milliseconds
     (the median of `tries`), or None (no agent, or nothing showed). Worker thread; ~1-2 s."""
@@ -201,6 +215,8 @@ def measure_delay(adb_exe: str, serial: str, grab, tries: int = 5) -> float | No
                 if g and g[0] == w and g[1] == h and _changed_near(before, g[2], w, h, cx, cy):
                     got.append((time.perf_counter() - t0) * 1000)
                     break
+        if samples is not None:
+            samples.extend(got)
     finally:
         feed.hide()
         feed.close()

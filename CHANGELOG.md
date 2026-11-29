@@ -33,11 +33,14 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - **Samsung behind a box: a big volume move in seconds.** When the TV refuses to set the level directly (it does on an HDMI input), Fling holds the volume key like the TV's own remote (~18 steps/s) for most of the way, then finishes with exact presses: 54 → 14 → 54 took 4.5 s each way instead of ~13 s key by key.
 - **LIVE: the TV cursor no longer drifts.** In the TV-cursor mode Fling Agent draws the cursor on the TV exactly where the mouse points (checked to a pixel at four spots) and clicks go to the same place; Android's pointer acceleration and the smaller picture made the old cursor drift.
 - **The computer stays awake while the gateway serves** (on mains power; a step in Remote access).
-- **LIVE on the computer shows the video's real latency**, measured with Fling Agent (its cursor in
-  a corner of the TV and the time until it shows in the LIVE window): "latency ≈85 ms · ping 1 ms".
+- **LIVE on the computer shows the real response time**, measured with Fling Agent (its cursor in
+  a corner of the TV and the time until it shows in the LIVE window): "response ≈85 ms · ping 1 ms".
   Before, only the ping was shown ("1 ms"), while the video was ~85 ms behind. Without the agent
   the line says "ping". On the TV's own settings screens Android hides the agent's cursor, so the
   measurement waits and tries again.
+- **LIVE diagnostics** (the quality menu, with Fling Agent on the TV): five readings, then one line —
+  "Response 89 ms (79–95) · ping 1 ms · 60 fps · H.265 (hardware). All good." — with a tip when
+  the network or the quality setting is what slows it. Also `fling live-diagnose`.
 
 ### Changed
 

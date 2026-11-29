@@ -4922,6 +4922,7 @@ class TvScreen(QObject):
             if codec == "h265" and (h264 or self._h265_off.get(ip, 0) > time.monotonic()):
                 codec, hw = "h264", (enc or {}).get("h264")
             args += LV.video_flags(q, codec, hw)
+            self.codec_used = (codec or "h264", bool(hw))          # LIVE diagnostics names it
             if ip not in self.state.conf.get("live_plain", []):
                 args.append(f"--video-codec-options={LOW_LATENCY}")
         if mode == "live":
@@ -5522,6 +5523,54 @@ class LiveWindow(QWidget):
         m.setToolTipsVisible(True)
         m.addSeparator()
         m.addAction(self._health_details or tr("Проверяю связь с ТВ…")).setEnabled(False)
+        if self._agent_here():                       # the measurement needs Fling Agent's cursor
+            m.addSeparator()
+            a = m.addAction(tr("Диагностика LIVE…"), self._diagnose)
+            a.setEnabled(not getattr(self, "_measuring", False))
+
+    def _agent_here(self) -> bool:
+        res = (getattr(self.state, "tv_health", None) or {}).get(self.state.ip or "")
+        return bool(res and res.get("source") == "app")
+
+    def _diagnose(self):
+        """LIVE diagnostics: five readings of the response time with Fling Agent's cursor, the ping,
+        the frame rate and the codec, then one line of advice. Shown under the keys and logged."""
+        ip, hwnd = self.state.ip, self.container
+        if not (ip and hwnd and _ADB and P.IS_WIN) or getattr(self, "_measuring", False):
+            return
+        self._measuring = True
+        self._status(tr("Диагностика LIVE…"))
+        samples: list = []
+
+        def done(ms, e):
+            self._measuring = False
+            pings = [p for p in self._pings if p is not None]
+            rtt = sorted(pings)[len(pings) // 2] if pings else None
+            if ms is None:
+                self._status(tr("Не получилось: курсор Fling Agent не виден на экране ТВ (открыты настройки ТВ или "
+                                "заставка). Откройте главный экран ТВ и повторите."))
+                return
+            self._delay_ms = ms
+            _ms = "ms" if LANG == "en" else "мс"
+            fps = self._fps[-1][0] if self._fps else None
+            codec, hw = getattr(self.state.screen, "codec_used", ("h264", False))
+            parts = [tr("Отклик") + f" {ms:.0f} {_ms}" + (f" ({min(samples):.0f}–{max(samples):.0f})" if len(samples) > 1 else "")]
+            if rtt is not None:
+                parts.append(tr("пинг") + f" {rtt:.0f} {_ms}")
+            if fps:
+                parts.append(f"{fps} " + tr("к/с"))
+            parts.append(("H.265" if codec == "h265" else "H.264") + f" ({tr('аппаратно') if hw else tr('программно')})")
+            if rtt is not None and rtt > 40:
+                tip = tr("Совет: сеть до ТВ медленная — ближе к роутеру или по кабелю.")
+            elif ms > 100 and self._quality() != "smooth":
+                tip = tr("Совет: меньше отклик — в режиме «Быстро».")
+            else:
+                tip = tr("Всё в порядке.")
+            line = " · ".join(parts) + ". " + tip
+            print("live diagnostics:", line, flush=True)
+            self._status(line)
+            self._show_health()
+        self.state.bg(lambda: AG.measure_delay(_ADB, _adb_serial(ip), lambda: P.window_pixels(hwnd), 5, samples), done)
 
     def _set_quality(self, key, note=""):
         self.state.conf["live_quality"] = key
@@ -5580,11 +5629,11 @@ class LiveWindow(QWidget):
         # the video's latency when Fling Agent measured it (as measured: a Wi-Fi ping spike isn't
         # the video's latency), else only the ping: the video also waits for the TV's encoder
         delay = getattr(self, "_delay_ms", None)
-        label_ = ((tr("задержка") + f" ≈{delay:.0f} {_ms}" + (" · " + tr("пинг") + f" {rtt:.0f} {_ms}" if rtt is not None else ""))
+        label_ = ((tr("отклик") + f" ≈{delay:.0f} {_ms}" + (" · " + tr("пинг") + f" {rtt:.0f} {_ms}" if rtt is not None else ""))
                   if delay is not None else (tr("пинг") + f" {rtt:.0f} {_ms}" if rtt is not None else "—"))
         qname = next(t for k, t, _ in self.QUALITY_NAMES if k == self._quality())
         self.health.setText(f"{label_}  ·  {tr(qname)}")
-        details = ([tr("Задержка видео") + f": ≈{delay:.0f} {_ms}"] if delay is not None else []) + \
+        details = ([tr("Отклик") + f": ≈{delay:.0f} {_ms}"] if delay is not None else []) + \
                   [tr("Пинг до ТВ") + ": " + (f"{rtt:.0f} {_ms}" if rtt is not None else tr("нет ответа"))
                    + (f", {tr('потеряно')} {lost}/{len(self._pings)}" if lost else "")]
         if fps is not None:
@@ -5592,7 +5641,7 @@ class LiveWindow(QWidget):
                            + ("" if fps else " " + tr("(экран ТВ не меняется — это нормально)")))
         self._health_details = " · ".join(details)
         self.health.setToolTip(tr("Как идёт видео") + "\n" + self._health_details + "\n" +
-                               (tr("Задержку замерил Fling Agent: курсор в углу ТВ и время, когда он появился здесь.")
+                               (tr("Отклик замерил Fling Agent: курсор в углу ТВ и время, когда он появился здесь.")
                                 if delay is not None else
                                 tr("Это только пинг. Видео ещё ждёт, пока телевизор сожмёт кадр — "
                                    "обычно 50–150 мс; без Fling Agent замерить это нельзя. Меньше всего — в «Быстро»."))
@@ -9719,6 +9768,10 @@ def main():
         elif c.startswith("sleep-timer\t"):                  # minutes; 0 cancels
             arg = c.split("\t", 1)[1].strip()
             R.controller(state).set_sleep(int(arg) if arg.isdigit() else None)
+        elif c == "live-diagnose":                         # `fling live-diagnose`: LIVE diagnostics now
+            w = getattr(state, "_live", None)
+            if w is not None and w.isVisible():
+                w._diagnose()
         elif c in ("tv-on", "tv-off"):
             (R.controller(state).tv_on if c == "tv-on" else R.controller(state).tv_off)()
         elif c.startswith("gateway\t"):
