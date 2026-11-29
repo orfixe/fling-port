@@ -609,7 +609,7 @@ def _truth(v) -> bool:
 class VolumeBackend:
     """One TV system's volume. All methods block (call them on a worker thread), return within
     a few seconds and never raise. `tv`: {"ip", …} as Fling keeps it; `conf`: Fling's settings
-    (state.conf, or its "samsung" section — both are looked in for stored keys)."""
+    (state.conf["samsung"], the section make_remotes gets; state.conf itself works too)."""
     kind = ""
     can_read = False                                     # the level is known
     can_set = False                                      # an absolute level can be set
@@ -720,7 +720,8 @@ class _Ws:
 
 
 def _webos_key(tv: dict, conf: dict) -> str | None:
-    for c in (((conf or {}).get("samsung") or {}), conf or {}):
+    # conf is state.conf["samsung"] (as make_remotes gets it); state.conf itself is accepted too
+    for c in (conf or {}, ((conf or {}).get("samsung") or {})):
         keys = c.get("webos_keys") if isinstance(c, dict) else None
         if isinstance(keys, dict):
             k = keys.get(tv.get("mac") or tv.get("ip")) or keys.get(tv.get("ip"))
@@ -1177,7 +1178,16 @@ class _VieraVolume(_UpnpVolume):
         ip = tv.get("ip")
         if not ip:
             return None
-        found = upnp_renderer(ip, location=f"http://{ip}:55000/dmr/ddd.xml")
+        with _lock:
+            hit = _rc_cache.get(ip)
+        if hit and hit[1]:
+            return dict(hit[1])
+        if not _open(ip, 55000, 0.5):
+            return None                                  # not there: no wider search for a Panasonic
+        found = _renderer_at(ip, f"http://{ip}:55000/dmr/ddd.xml", time.monotonic() + 1.5)
+        if found:
+            with _lock:
+                _rc_cache[ip] = (time.monotonic(), found)
         return found or {"control": f"http://{ip}:55000/dmr/control_0", "max": 100, "min": 0, "service": UPNP_RC}
 
     def key(self, tv, conf, code):
