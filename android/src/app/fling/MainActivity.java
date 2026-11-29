@@ -1502,6 +1502,37 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         return box;
     }
 
+    private final java.util.Set<String> helperChecked = new java.util.HashSet<>();
+    private String helperChecking;
+
+    /** The helper question is due: debugging works, nothing was decided, and the TV has neither
+     *  the helper file nor Fling Agent. A TV that has one counts as "yes" without asking. */
+    private boolean helperAsking() {
+        final String h = host;
+        if (h == null || !adbOk() || !"ask".equals(prefs.getString("tv_helper", ""))) return false;
+        if (helperChecked.contains(h)) return true;
+        if (h.equals(helperChecking)) return false;
+        helperChecking = h;
+        bg(() -> {
+            boolean there = false;
+            try {
+                String out = sh(h, "pm path " + TvAgent.PKG + "; ls /data/local/tmp/fling-icons.dex 2>/dev/null");
+                there = out != null && (out.contains("package:") || out.contains("fling-icons.dex"));
+            } catch (Exception ignored) {}
+            final boolean found = there;
+            main.post(() -> {
+                helperChecking = null;
+                if (found) {
+                    prefs.edit().putString("tv_helper", "yes").apply();
+                    fetchTileIcons(apps());
+                } else helperChecked.add(h);
+                buildApps();
+                sync();
+            });
+        });
+        return false;
+    }
+
     private boolean helperAllowed() { return !prefs.contains("tv_helper") || "yes".equals(prefs.getString("tv_helper", "")); }
 
     private void saveApps(List<String[]> list) {
@@ -1522,7 +1553,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private void buildApps() {
         if (appGrid == null) return;
         appGrid.removeAllViews();
-        if (!demo && adbOk() && !helperAllowed() && "ask".equals(prefs.getString("tv_helper", ""))) {
+        if (!demo && helperAsking()) {
             appGrid.addView(helperAsk(), ui.margins(Ui.lp(-1, -2), 0, 0, 0, 10));
         }
         chips.clear();
@@ -3672,18 +3703,18 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     }
 
     /** The TV's menus on the way to debugging (res/raw/tv_adb_howto.webp), animated on Android 9+. */
-    private android.graphics.drawable.Drawable howtoAnim() {
+    static android.graphics.drawable.Drawable howtoAnim(Context c) {
         try {
             if (Build.VERSION.SDK_INT >= 28) {
                 android.graphics.drawable.Drawable dr = android.graphics.ImageDecoder.decodeDrawable(
-                        android.graphics.ImageDecoder.createSource(getResources(), R.raw.tv_adb_howto));
+                        android.graphics.ImageDecoder.createSource(c.getResources(), R.raw.tv_adb_howto));
                 if (dr instanceof android.graphics.drawable.AnimatedImageDrawable)
                     ((android.graphics.drawable.AnimatedImageDrawable) dr).start();
                 return dr;
             }
-            try (InputStream in = getResources().openRawResource(R.raw.tv_adb_howto)) {
+            try (InputStream in = c.getResources().openRawResource(R.raw.tv_adb_howto)) {
                 Bitmap b = BitmapFactory.decodeStream(in);                   // older: the first picture
-                return b == null ? null : new android.graphics.drawable.BitmapDrawable(getResources(), b);
+                return b == null ? null : new android.graphics.drawable.BitmapDrawable(c.getResources(), b);
             }
         } catch (Exception e) { return null; }
     }
@@ -3899,14 +3930,14 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 code.setInputType(s == ADB ? InputType.TYPE_CLASS_NUMBER
                         : InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
                 code.setFilters(new InputFilter[]{new InputFilter.LengthFilter(6)});
-                if (s == ADB && howto.getDrawable() == null) howto.setImageDrawable(howtoAnim());
+                if (s == ADB && howto.getDrawable() == null) howto.setImageDrawable(howtoAnim(this));
                 scroll.scrollTo(0, 0);
             }
             for (int i = 0; i < 3; i++)
                 dot[i].setBackground(ui.oval(i == s ? ui.accent : i < s ? ui.accA(0.45f) : ui.fgA(0.15f)));
             dots.setVisibility(s == DONE ? View.INVISIBLE : View.VISIBLE);
             boolean anim = s == ADB && howto.getDrawable() != null
-                    && !(adbOk() && "ask".equals(prefs.getString("tv_helper", "")));
+                    && !(helperAsking());
             howto.setVisibility(anim ? View.VISIBLE : View.GONE);
             codeTv.setVisibility(s == PAIR ? View.VISIBLE : View.GONE);
             artIcon.setVisibility(anim || s == PAIR ? View.GONE : View.VISIBLE);
@@ -3965,7 +3996,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                     title.setText(L.t("Включите отладку на ТВ"));
                     Integer pp = host == null ? null : AdbPair.pairPorts.get(host);
                     String st = Adb.lastState;
-                    if (adbOk() && "ask".equals(prefs.getString("tv_helper", ""))) {   // nothing goes onto the TV unasked
+                    if (helperAsking()) {   // nothing goes onto the TV unasked
                         title.setText(L.t("Помощник на ТВ"));
                         body.setText(L.t("Показывает названия и иконки приложений ТВ."));
                         main1.setText(L.t("Поставить"));
@@ -4056,7 +4087,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                     if (im != null) im.hideSoftInputFromWindow(code.getWindowToken(), 0);
                 }
             }
-            boolean asking = s == ADB && adbOk() && "ask".equals(prefs.getString("tv_helper", ""));
+            boolean asking = s == ADB && helperAsking();
             main1.setVisibility(s == ADB && adbOk() && !asking ? View.GONE : View.VISIBLE);
             skip.setText(asking ? L.t("Без помощника") : L.t("Пропустить"));
             main1.setEnabled(!busy);
@@ -4068,7 +4099,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             statusText.setTextColor(err != null ? ui.red : ui.fgA(0.75f));
         };
         skip.setOnClickListener(v -> {
-            if (step[0] == ADB && adbOk() && "ask".equals(prefs.getString("tv_helper", "")))
+            if (step[0] == ADB && helperAsking())
                 prefs.edit().putString("tv_helper", "no").apply();   // tiles by name, no icons
             TvLink k = own();
             if (step[0] == PAIR && k != null && k.asks()) step[0] = DONE;   // LG: no ADB steps

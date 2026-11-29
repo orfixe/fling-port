@@ -596,7 +596,15 @@ final class L {
         e("Не в сети", "Offline");
         e("Нужен на телефоне и на ТВ, чтобы управлять телевизором вне дома.", "Needed on the phone and on the TV to control the TV away from home.");
         e("Открыть", "Open");
-        e("Проверьте, что ТВ включён и в той же сети Wi‑Fi, что и телефон. Если ТВ в другой подсети, добавьте его по адресу ниже.", "Make sure the TV is on and on the same Wi‑Fi as the phone. If it's on another subnet, add it by its address below.");
+        e("ТВ включён и подключён к той же сети Wi‑Fi, что и телефон. Гостевая сеть не подходит.",
+                "The TV is on and on the same Wi‑Fi as the phone. A guest network won't do.");
+        e("VPN на телефоне выключен.",
+                "The VPN on the phone is off.");
+        e("Android TV и Google TV: Настройки → Система → Об устройстве → 7 раз «Сборка ОС Android TV». Затем Система → Для разработчиков → «Отладка по USB» или «Отладка по Wi‑Fi».",
+                "Android TV and Google TV: Settings → System → About → press “Android TV OS build” 7 times. Then System → Developer options → “USB debugging” or “Wireless debugging”.");
+        e("Нажмите «Искать снова». ТВ не появился — введите ниже его адрес из настроек сети телевизора.",
+                "Tap “Search again”. If the TV doesn't show, enter its address below; it is in the TV's network settings.");
+        e("Ниже — что проверить.", "What to check is below.");
         e("Проверяю %s…", "Checking %s…");
         e("Сейчас выбран", "Selected");
         e("Телевизоры", "TVs");
@@ -693,6 +701,7 @@ final class L {
         e("Размер кнопок", "Key size");
         e("Порядок — тяните блок за точки. Переключатель — показать или скрыть.", "Order: drag a block by its dots. Switch: show or hide.");
         e("Перетащить", "Drag");
+        e("Только в тёмной теме.", "Dark theme only.");
         e("Аналоговый пульт", "Analog remote");
         e("Круг вместо кнопок-стрелок.", "A circle instead of the arrow keys.");
         e("Край круга или наклон — стрелки. Центр: касание — OK, удержание — «Назад».", "The edge or a lean is an arrow. The middle: tap for OK, hold for Back.");

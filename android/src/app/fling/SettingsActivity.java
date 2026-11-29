@@ -135,9 +135,18 @@ public class SettingsActivity extends Activity {
             restyle();
         });
         c.addView(ui.iconRow("moon", L.t("Тема"), seg));
-        if (!cur.equals("light"))
-            c.addView(toggle("AMOLED", null,
-                    "amoled", false, this::restyle));
+        {
+            View amoled = toggle("AMOLED", ui.dark ? null : L.t("Только в тёмной теме."), "amoled", false, this::restyle);
+            if (ui.dark) c.addView(amoled);
+            else {
+                android.widget.FrameLayout off = new android.widget.FrameLayout(this) {
+                    @Override public boolean onInterceptTouchEvent(android.view.MotionEvent e) { return true; }
+                };
+                off.setAlpha(0.45f);
+                off.addView(amoled);
+                c.addView(off);
+            }
+        }
     }
 
     /** A small "now playing" card in the chosen colours. */

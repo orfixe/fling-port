@@ -50,6 +50,12 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
   bottom is gone.
 - Network messages reworded: "The phone and the TV are on different Wi‑Fi networks.", "The phone
   isn't connected to Wi‑Fi."
+- **No TVs found: what to check.** The TV list, when the search ends empty, lists four steps (same
+  Wi‑Fi and no guest network, VPN off, where debugging is switched on in the TV's menus with the
+  animated picture, search again or enter the address).
+- **The helper question isn't repeated**: before asking, Fling looks on the TV for its helper file
+  or Fling Agent; a TV that has one is treated as allowed.
+- Settings: the AMOLED switch is greyed out in the light theme, with "Dark theme only."
 - **First tips** point at the newer parts one by one: app tiles, Buttons / Touchpad / Mouse, volume,
   typing and the microphone, own keys, arranging the remote.
 

@@ -198,9 +198,24 @@ final class DevicePicker {
         LinearLayout empty = ui.card();
         empty.setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(12));
         empty.addView(ui.text(L.t("Телевизоры не найдены"), 15, ui.fg, true));
-        TextView et = ui.text(L.t("Проверьте, что ТВ включён и в той же сети Wi‑Fi, что и телефон. Если ТВ в другой подсети, добавьте его по адресу ниже."), 13, ui.fgA(0.6f), false);
-        et.setPadding(0, ui.dp(4), 0, 0);
-        empty.addView(et);
+        String[] steps = {
+                L.t("ТВ включён и подключён к той же сети Wi‑Fi, что и телефон. Гостевая сеть не подходит."),
+                L.t("VPN на телефоне выключен."),
+                L.t("Android TV и Google TV: Настройки → Система → Об устройстве → 7 раз «Сборка ОС Android TV». Затем Система → Для разработчиков → «Отладка по USB» или «Отладка по Wi‑Fi»."),
+                L.t("Нажмите «Искать снова». ТВ не появился — введите ниже его адрес из настроек сети телевизора.")};
+        for (int i = 0; i < steps.length; i++) {
+            TextView line = ui.text((i + 1) + ". " + steps[i], 14, ui.fgA(0.75f), false);
+            line.setPadding(0, ui.dp(8), 0, 0);
+            empty.addView(line);
+            if (i == 2) {
+                android.widget.ImageView pic = new android.widget.ImageView(a);
+                pic.setAdjustViewBounds(true);
+                pic.setImageDrawable(MainActivity.howtoAnim(a));
+                pic.setClipToOutline(true);
+                pic.setBackground(ui.round(0xFF000000, 12));
+                empty.addView(pic, ui.margins(Ui.lp(-1, -2), 0, 10, 0, 2));
+            }
+        }
         homeEmpty = empty;
         root.addView(empty, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 8));
 
@@ -390,6 +405,7 @@ final class DevicePicker {
         }
         searchTitle.setText(s ? L.t("Ищу телевизоры…") : L.f("Найдено: %d", found + countAdb(listed)));
         searchHint.setText(s ? L.t("Wi‑Fi, ADB и Tailscale · обычно до 10 секунд.")
+                             : found + countAdb(listed) == 0 ? L.t("Ниже — что проверить.")
                              : L.t("Нажмите на ТВ, чтобы переключиться."));
 
         homeList.removeAllViews();
