@@ -2089,13 +2089,9 @@ class State(QObject):
                 self.atv._auth_fail.pop(h, None)
             self.tv_volume = None
             self.tv_pairing = "idle"                 # the panel offers "Pair with TV" again
-        elif what == "samsung":
-            self.conf.setdefault("samsung", {}).setdefault("tokens", {}).clear()   # same dict the remotes hold
-            self.sv.remote.close()
+        elif what == "samsung":                      # every network TV's permission: Samsung tokens, LG keys
             self.tva.remote.close()
-            save_conf(self.conf)
-            if SV.is_sv(self.device):
-                self.sv.select(self.device)          # the TV asks "Allow?" again
+            self.sv.forget_permissions()             # clears, closes, saves and reconnects the chosen TV
         elif what == "adb":
             self.fastkeys_stop()
             def work():
@@ -2967,9 +2963,9 @@ EN_PHRASES += [   # the TV behind a box (fling_tvaudio), keys and permissions
     ('Забыть связи пульта со всеми ТВ (Android TV)', 'Forget remote pairings with all TVs (Android TV)'),
     ('Fling забудет ключи пульта для всех телевизоров Android TV / Google TV.',
      'Fling forgets the remote keys for all Android TV / Google TV sets.'),
-    ('Забыть разрешения телевизоров Samsung', 'Forget Samsung TV permissions'),
-    ('При следующем подключении телевизор Samsung снова спросит «Разрешить?».',
-     'On the next connection the Samsung TV asks “Allow?” again.'),
+    ('Забыть разрешения телевизоров', 'Forget TV permissions'),
+    ('При следующем подключении телевизор снова спросит «Разрешить?» на своём экране.',
+     'On the next connection the TV asks “Allow?” on its screen again.'),
     ('Новый ключ ADB для этого компьютера', 'New ADB key for this computer'),
     ('Ключ ADB этого компьютера будет удалён и создан заново. Каждый ТВ снова спросит «Разрешить отладку?» — '
      'отметьте «Всегда разрешать». Ключ общий для всех программ с adb на этом компьютере.',
