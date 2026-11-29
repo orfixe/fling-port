@@ -266,7 +266,7 @@ TWEAKS: list[Tweak] = [
        "The “set up with your phone” helper. Not needed after first setup.", "cyt-philips"),
     _t(_A, EXPERT, "com.google.android.tvrecommendations", "Android TV Core Services",
        "Рекомендации главного экрана. На некоторых ТВ от этой службы зависят строки и уведомления "
-       "главного экрана — после отключения главный экран может вести себя странно.",
+       "главного экрана — после отключения главный экран может работать с ошибками.",
        "Home screen recommendations. On some TVs the home screen rows and notifications depend on it — "
        "the home screen may misbehave without it.", "uad", "atvdt", "cyt-mibox"),
     _t(_A, EXPERT, "com.google.android.katniss", "Google Assistant / voice search",
@@ -315,7 +315,7 @@ TWEAKS: list[Tweak] = [
     _t(_X, CAUTION, "com.xiaomo.tv.milegal", "Xiaomi legal",
        "Юридические тексты и согласия Xiaomi.", "Xiaomi's legal texts and consents.", "cyt-mitv"),
     _t(_X, CAUTION, "com.xiaomi.mitv.tvmanager", "Mi TV Manager",
-       "«Менеджер» Xiaomi: очистка и ускорение. Свой — после отключения его плитка пропадёт.",
+       "«Менеджер» Xiaomi: очистка и ускорение. После отключения пропадёт его плитка.",
        "Xiaomi's cleaner / booster. Its tile goes away.", "cyt-mitv", "mitv-blog"),
     _t(_X, CAUTION, "com.xiaomi.mitv.tvpush.tvpushservice", "Mi push service",
        "Push-уведомления и промо от Xiaomi.", "Push messages and promos from Xiaomi.", "cyt"),

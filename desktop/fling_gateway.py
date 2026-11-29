@@ -703,8 +703,8 @@ PHRASES += [
     ("ТВ добавлен в Fling", "The TV is added to Fling"),
     ("Добавьте его в списке «Телевизоры в сети Tailscale» ниже.",
      "Add it in the “TVs on the tailnet” list below."),
-    ("Удалённый доступ выключен. Выберите режим выше, Fling проведёт по шагам.",
-     "Remote access is off. Pick a mode above and Fling walks you through it."),
+    ("Удалённый доступ выключен. Выберите режим выше и пройдите шаги.",
+     "Remote access is off. Pick a mode above and follow the steps."),
     ("Не нужно на этой системе", "Not needed on this system"),
     ("Компьютер не засыпает, пока работает шлюз", "The computer stays awake while the gateway serves"),
     ("На зарядке компьютер не уходит в сон, экран гаснет как обычно. Если закрыть крышку, компьютер уснёт.",
@@ -1041,7 +1041,7 @@ def mode_section(win, v):
     v.addWidget(S.section("Подключение по шагам"))
     gbox, lay = S.card()
     lay.setSpacing(4)
-    off_note = S.note("Удалённый доступ выключен. Выберите режим выше, Fling проведёт по шагам.")
+    off_note = S.note("Удалённый доступ выключен. Выберите режим выше и пройдите шаги.")
     lay.addWidget(off_note)
     st_inst = _Step(lay, "Tailscale установлен на этом компьютере",
                     S.button("Скачать Tailscale", lambda: QDesktopServices.openUrl(QUrl(TS.DOWNLOAD)), primary=True))

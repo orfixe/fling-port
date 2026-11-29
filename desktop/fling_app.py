@@ -2973,10 +2973,10 @@ EN_PHRASES += [   # Connect TV window, TV menu, screenshots
     ('Подключить «%s»', 'Connect “%s”'),
     ('Найти телевизор', 'Find a TV'),
     ('Ищет телевизоры в этой сети.', 'Looks for TVs on this network.'),
-    ('Свяжет пульт и включит ADB для этого ТВ. Что нажать на самом ТВ, подскажут шаги ниже.',
+    ('Свяжет пульт и включит ADB для этого ТВ. Что нажать на ТВ, написано в шагах ниже.',
      'Pairs the remote and turns on ADB for this TV. The steps below say what to press on the TV.'),
-    ('Fling подключает выбранный телевизор по шагам ниже. Где нужно нажать что-то на ТВ, шаг подскажет.',
-     'Fling connects the chosen TV in the steps below. Where something has to be pressed on the TV, the step says so.'),
+    ('Fling подключает выбранный телевизор по шагам ниже. Что нажать на ТВ, написано в каждом шаге.',
+     'Fling connects the chosen TV in the steps below. Each step says what to press on the TV.'),
     ('Поиск ТВ в локальной сети', 'Find the TV on the local network'),
     ('Пульт ТВ (по сети)', 'TV remote (network)'),
     ('ADB: что играет, название и обложка', "ADB: what's playing, title and artwork"),
@@ -3040,9 +3040,9 @@ EN_PHRASES += [   # Connect TV window, TV menu, screenshots
 EN_PHRASES += [   # the TV behind a box (fling_tvaudio), keys and permissions
     ('Громкость телевизора за приставкой', 'Volume of the TV behind the box'),
     ('Громкость самой приставки (её шаги). Обычно на максимуме, а громкость меняют на телевизоре.',
-     'The box’s own volume (its steps). Usually kept at the top; the volume is changed on the TV.'),
+     "The box's own volume (its steps). Usually kept at the top; the volume is changed on the TV."),
     ('Выключено: − / + меняют громкость самой приставки.', 'Off: − / + change the volume of the box itself.'),
-    ('Выкл. — громкость приставки', 'Off — the box’s volume'),
+    ('Выкл. — громкость приставки', "Off — the box's volume"),
     ('Выкл.', 'Off'),
     ('Текст не ушёл на ТВ: ', 'The text did not reach the TV: '),
     ('Авто', 'Auto'),
@@ -3071,8 +3071,8 @@ EN_PHRASES += [   # the TV behind a box (fling_tvaudio), keys and permissions
      'Samsung TVs ignore volume from a box over HDMI-CEC.'),
     ('По сети: − / + и «без звука» уходят на телевизор «%s». Уровень он не сообщает, '
      'поэтому ползунок — только у самой приставки.',
-     'Over the network: − / + and mute go to the TV “%s”. It doesn’t report its level, '
-     'so the only slider is the box’s own.'),
+     "Over the network: − / + and mute go to the TV “%s”. It doesn't report its level, "
+     "so the only slider is the box's own."),
     ('По HDMI-CEC: − / + уходят на приставку, а она передаёт их телевизору. Уровня громкости '
      'по CEC не видно, поэтому ползунка нет.',
      'Over HDMI-CEC: − / + go to the box, and the box passes them to the TV. CEC shows no '
@@ -3354,6 +3354,7 @@ EN_PHRASES += D.PHRASES + [("Найти ТВ…", "Find TVs…")]   # the TV cho
 EN_PHRASES += TS.PHRASES   # remote access over Tailscale (fling_tailscale.py)
 TRAY_PHRASES = [
     ("Включить или выключить ТВ", "Turn the TV on or off"), ("Продолжить", "Resume"),
+    ("Как пользоваться…", "How to use…"), ("О программе Fling…", "About Fling…"),
 ]
 EN_PHRASES += GW.PHRASES + TRAY_PHRASES + KA.PHRASES + AG.PHRASES   # the gateway (fling_gateway.py), the tray remote
 EN_PHRASES += SV.PHRASES   # Smart View for Samsung TVs (fling_samsung.py)
@@ -8544,7 +8545,7 @@ class SetupWindow(QWidget):
         self.bar = StepsBar()
         v.addWidget(self.bar)
         v.addWidget(label("Fling подключает выбранный телевизор по шагам ниже. "
-                          "Где нужно нажать что-то на ТВ, шаг подскажет.", 11.5, T.fg_a(0.6), wrap=True))
+                          "Что нажать на ТВ, написано в каждом шаге.", 11.5, T.fg_a(0.6), wrap=True))
         # one button that says what it does: "Find a TV" or "Connect “Living room”" (sync)
         self.go = QPushButton()
         self.go.setFixedHeight(32); self.go.setFont(font(12, QFont.Weight.DemiBold))
@@ -8753,8 +8754,8 @@ class SetupWindow(QWidget):
                     f"background:{Theme.css(T.fg_a(0.05))};color:{Theme.css(T.fg)}}}"
                     f"QPushButton:hover{{background:{Theme.css(T.acc_a(0.14))};"
                     f"border-color:{Theme.css(T.acc_a(0.5))}}}")
-                self.go.setToolTip(tr("Свяжет пульт и включит ADB для этого ТВ. Что нажать на самом ТВ, "
-                                      "подскажут шаги ниже."))
+                self.go.setToolTip(tr("Свяжет пульт и включит ADB для этого ТВ. Что нажать на ТВ, "
+                                      "написано в шагах ниже."))
             else:
                 self.go.setText(tr("Найти телевизор"))   # the only thing to do: the blue button
                 self.go.setIcon(line_icon("search", 15, T.on_primary))
@@ -9443,8 +9444,8 @@ class Tray(QObject):
             m.addAction("Зеркалировать экран", s.sv.mirror)
         m.addAction("Инструменты…", lambda: fling_tools.open_window())
         m.addAction("Настройки…", lambda: open_settings(self.panel))
-        m.addAction("Как пользоваться", lambda: open_help(self.panel))   # guide from the tray menu
-        m.addAction("О программе Fling", lambda: open_settings(self.panel, "about"))
+        m.addAction("Как пользоваться…", lambda: open_help(self.panel))   # guide from the tray menu
+        m.addAction("О программе Fling…", lambda: open_settings(self.panel, "about"))
         m.addAction("Отчёт для разработчика…", lambda: make_report(self.state))
         m.addSeparator()
         m.addAction("Выйти из Fling", QApplication.quit)

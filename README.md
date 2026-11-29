@@ -161,7 +161,7 @@ The computer / phone and the TV must be on the same network (or on one tailnet �
 - *Settings → Remote access* has three modes: **Home only**, **Through this computer** (Tailscale
   only on the computer and the phone; the computer forwards the TV's ports inside your tailnet, so
   the TV needs nothing installed) and **Directly to the TV** (Tailscale on the TV itself). A
-  checklist under the modes ticks each step by itself and says what's missing. *Expert*: another
+  checklist under the modes ticks the done steps and shows what is missing. *Expert*: another
   VPN (ZeroTier, NetBird, WireGuard…), own port forwards, a connection log, `fling gateway on|off|status`.
   See [docs/tailscale.md](docs/tailscale.md).
 
@@ -328,7 +328,7 @@ Each step shows ✓ done · ⏳ working · ! needs you on the TV · ✗ failed.
 - **Panel:** click the tray icon. Space = play/pause, ←/→ = ±30 s, Ctrl+. = stop,
   scroll anywhere = d-pad, Esc = close. The ⟳ button on the artwork refreshes.
 - **Cast this tab:** with the [browser extension](#browser-extension) Fling knows the active tab of
-  Chrome, Edge, Firefox or Safari instantly. Without it, it reads the active Firefox tab from the
+  Chrome, Edge, Firefox or Safari. Without it, it reads the active Firefox tab from the
   session store (set `browser.sessionstore.interval` to `2000` in `about:config` for quick pick-up).
   Don't cast browser tabs? Press **Hide** under the extension hint in the panel — *Settings → General →
   Casting browser tabs* brings it back.

@@ -1284,9 +1284,9 @@ class SettingsWindow(QWidget):
         v.addWidget(box)
 
         row = QHBoxLayout(); row.setSpacing(8)
-        row.addWidget(button("Как пользоваться", lambda: F.open_help(self.holder or self)))
+        row.addWidget(button("Как пользоваться…", lambda: F.open_help(self.holder or self)))
         row.addWidget(button("Журнал Fling", lambda: F.P.open_path(F.P.LOG)))
-        row.addWidget(button("Отчёт для разработчика", lambda: F.make_report(self.state)))
+        row.addWidget(button("Отчёт для разработчика…", lambda: F.make_report(self.state)))
         row.addWidget(button("Папка настроек", lambda: F.P.open_path(os.path.dirname(F.CONF))))
         row.addStretch(1)
         v.addLayout(row)
