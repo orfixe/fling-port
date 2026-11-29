@@ -1025,12 +1025,14 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         if (notice == null || destroyed || m == null || m.isEmpty()) return;
         main.removeCallbacks(hideNotice);
         notice.setText(m);
-        android.graphics.drawable.GradientDrawable bg = ui.round(ui.card, 14);
-        bg.setStroke(ui.dp(1), err ? Ui.alpha(ui.red, 0.55f) : ui.hairline);
-        notice.setBackground(bg);
-        android.graphics.drawable.GradientDrawable dot = ui.oval(err ? ui.red : ui.accent);
-        dot.setSize(ui.dp(8), ui.dp(8));
-        notice.setCompoundDrawablesRelativeWithIntrinsicBounds(dot, null, null, null);
+        // a snackbar that stands out on any page: an error solid red with white words and "!",
+        // anything else the inverse of the theme (dark on a light page, light on a dark one)
+        int bgc = err ? (ui.dark ? 0xFFD32F2F : 0xFFB3261E) : (ui.dark ? 0xFFE6E1E5 : 0xFF2F3036);
+        int fgc = err ? 0xFFFFFFFF : (ui.dark ? 0xFF1C1B1F : 0xFFF4F3F8);
+        notice.setBackground(ui.round(bgc, 14));
+        notice.setTextColor(fgc);
+        notice.setTypeface(android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, err ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL));
+        notice.setCompoundDrawablesRelativeWithIntrinsicBounds(err ? alertBadge(fgc, bgc) : null, null, null, null);
         notice.setContentDescription((err ? L.t("Ошибка") + ": " : "") + m);
         if (notice.getVisibility() != View.VISIBLE) {
             notice.setVisibility(View.VISIBLE);
@@ -1042,6 +1044,24 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         // long enough to read: errors longer than confirmations
         long ms = Math.min(12000, (err ? 5000 : 2500) + 45L * m.length());
         main.postDelayed(hideNotice, ms);
+    }
+
+    /** A round "!" for an error snackbar: the snackbar's text colour, the mark cut in its colour. */
+    private android.graphics.drawable.Drawable alertBadge(int ring, int mark) {
+        int s = ui.dp(22);
+        android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(s, s, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas c = new android.graphics.Canvas(bm);
+        android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        p.setColor(ring);
+        c.drawCircle(s / 2f, s / 2f, s / 2f, p);
+        p.setColor(mark);
+        p.setTextAlign(android.graphics.Paint.Align.CENTER);
+        p.setTextSize(s * 0.72f);
+        p.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        c.drawText("!", s / 2f, s / 2f - (p.descent() + p.ascent()) / 2, p);
+        android.graphics.drawable.BitmapDrawable d = new android.graphics.drawable.BitmapDrawable(getResources(), bm);
+        d.setBounds(0, 0, s, s);
+        return d;
     }
 
     private final Runnable hideNotice = () -> {
@@ -1403,6 +1423,30 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     /** The helper on the TV (names and icons of its apps): "yes" / "no" from First steps; an
      *  older install that was never asked keeps it on. */
+    /** One line over the tiles: the TV's real app icons need Fling's small helper on the TV —
+     *  asked here when the first-steps question was skipped (else the icons never come). */
+    private View helperAsk() {
+        LinearLayout box = ui.col();
+        box.setBackground(ui.round(ui.surfVar, 12));
+        box.setPadding(ui.dp(12), ui.dp(10), ui.dp(8), ui.dp(8));
+        box.addView(ui.text(L.t("Показать значки приложений?"), 14, ui.fg, true));
+        TextView why = ui.text(L.t("Fling поставит на ТВ маленький помощник: он только читает названия и значки."), 12, ui.fgA(0.6f), false);
+        why.setPadding(0, ui.dp(2), 0, ui.dp(6));
+        box.addView(why);
+        LinearLayout row = ui.row();
+        row.setGravity(Gravity.END);
+        TextView no = ui.chip(L.t("Не нужно"), v -> { prefs.edit().putString("tv_helper", "no").apply(); buildApps(); });
+        TextView yes = ui.chip(L.t("Показать"), v -> {
+            prefs.edit().putString("tv_helper", "yes").apply();
+            buildApps();
+            fetchTileIcons(apps());
+        });
+        row.addView(no, ui.margins(Ui.lp(-2, -2), 0, 0, 8, 0));
+        row.addView(yes);
+        box.addView(row);
+        return box;
+    }
+
     private boolean helperAllowed() { return !prefs.contains("tv_helper") || "yes".equals(prefs.getString("tv_helper", "")); }
 
     private void saveApps(List<String[]> list) {
@@ -1423,6 +1467,9 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private void buildApps() {
         if (appGrid == null) return;
         appGrid.removeAllViews();
+        if (!demo && adbOk() && !helperAllowed() && "ask".equals(prefs.getString("tv_helper", ""))) {
+            appGrid.addView(helperAsk(), ui.margins(Ui.lp(-1, -2), 0, 0, 0, 10));
+        }
         chips.clear();
         tileNames.clear();
         tileBadges.clear();
@@ -2812,7 +2859,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         notice.setCompoundDrawablePadding(ui.dp(10));
         notice.setGravity(Gravity.CENTER_VERTICAL);
         notice.setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(12));
-        notice.setElevation(ui.dp(6));
+        notice.setElevation(ui.dp(10));                             // a clear shadow: it floats above the page
         notice.setVisibility(View.GONE);
         notice.setOnClickListener(v -> hideNotice.run());
         FrameLayout.LayoutParams np = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
@@ -3844,6 +3891,26 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     /** Model, Android, screen, memory and storage of the TV, read by the helper; and what can be
      *  done to it: close the app on screen, clear the apps' cache, its settings, restart. */
+    /** Fling Agent on the TV in a few words (it answers the shell over ADB): "работает ✓", "мало
+     *  места (348 MB)", or "не установлен — ставит Fling для ПК". Background thread. */
+    private String agentStatus(String h) {
+        String out;
+        try { out = sh(h, "content query --uri content://app.fling.tv.state/health"); }
+        catch (Exception e) { return L.t("нет ответа"); }
+        if (out == null || !out.contains("Row:")) return L.t("не установлен — ставит Fling для ПК");
+        List<String> probs = new ArrayList<>();
+        Matcher m = Pattern.compile("key=problem, value=(\\w+)\\s+([^\\n]*)").matcher(out);
+        while (m.find()) {
+            String code = m.group(1), d = m.group(2).trim();
+            if (code.equals("net_standby_off") || code.equals("vendor_suspend") || code.equals("wifi_sleeps")) continue;
+            String w = code.equals("disk_low") ? L.t("мало места") : code.equals("ram_low") ? L.t("мало памяти")
+                    : code.equals("hot") ? L.t("перегрев") : code.equals("wifi_weak") ? L.t("слабый Wi‑Fi")
+                    : code.equals("adb_off") ? L.t("отладка выключена") : code;
+            probs.add(d.isEmpty() ? w : w + " (" + d + ")");
+        }
+        return probs.isEmpty() ? L.t("работает ✓") : String.join(", ", probs);
+    }
+
     private void showTvInfo() {
         final String h = host;
         if (h == null) { showError(L.t("Устройство не выбрано")); return; }
@@ -3858,6 +3925,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             try { m = TvIcons.info(this, adb, h); }
             catch (Exception e) { main.post(() -> { hideNotice.run(); showError(L.t("ТВ не ответил: ") + e.getMessage()); }); return; }
             final Map<String, String> info = m;
+            final String agent = agentStatus(h);                     // Fling Agent (app.fling.tv), if the computer put it there
             main.post(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 hideNotice.run();
@@ -3869,7 +3937,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                         {L.t("Память"), L.f("свободно %s из %s", gb(info.get("ram_free")), gb(info.get("ram_total")))},
                         {L.t("Хранилище"), L.f("свободно %s из %s", gb(info.get("disk_free")), gb(info.get("disk_total")))},
                         {L.t("Работает"), uptime(info.get("uptime"))},
-                        {L.t("Приложений"), nz(info.get("apps"), "?")}};
+                        {L.t("Приложений"), nz(info.get("apps"), "?")},
+                        {"Fling Agent", agent}};
                 for (String[] r : rows) {
                     LinearLayout row = ui.row();
                     row.setPadding(0, ui.dp(6), 0, ui.dp(6));
@@ -4000,8 +4069,14 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         return tail.isEmpty() ? pkg : Character.toUpperCase(tail.charAt(0)) + tail.substring(1);
     }
 
+    private boolean adbWasOk;
+
     private void sync() {
         if (root == null || destroyed) return;
+        if (adbOk() != adbWasOk) {                                  // ADB came (or went): the tiles may ask about icons
+            adbWasOk = adbOk();
+            buildApps();
+        }
         final Cast.Status st = view();
         boolean paired = paired();
 

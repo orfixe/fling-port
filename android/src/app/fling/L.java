@@ -712,6 +712,20 @@ final class L {
         e("Громкость", "Volume");
         e("Ползунки громкости", "Volume sliders");
         e("Свои кнопки", "Own keys");
+        e("нет ответа", "no answer");
+        e("не установлен — ставит Fling для ПК", "not installed: Fling for the computer puts it there");
+        e("мало места", "low storage");
+        e("мало памяти", "low memory");
+        e("перегрев", "overheating");
+        e("слабый Wi‑Fi", "weak Wi‑Fi");
+        e("отладка выключена", "debugging off");
+        e("работает ✓", "running ✓");
+        e("Показать значки приложений?", "Show the apps' icons?");
+        e("Fling поставит на ТВ маленький помощник: он только читает названия и значки.",
+                "Fling puts a small helper on the TV: it only reads the apps' names and icons.");
+        e("Не нужно", "No, thanks");
+        e("Показать", "Show");
+        e("Быстрый жест уводит курсор дальше, медленный — точно.", "A quick swipe goes further, a slow one is precise.");
         e("Мышь: касание — щелчок, два пальца — прокрутка. Удерживайте значок мыши — скорость.",
                 "Mouse: tap to click, two fingers to scroll. Hold the mouse icon for its speed.");
         e("Скорость курсора: %s×", "Pointer speed: %s×");

@@ -97,6 +97,12 @@ PHRASES = [
     ("пульт по сети связан", "network remote paired"), ("пульт по сети не связан", "network remote not paired"),
     ("ADB подключён", "ADB connected"),
     ("Клавиатура управляет ТВ", "The keyboard controls the TV"),
+    ("Fling Agent не установлен — разрешите «Помощник на ТВ»", "Fling Agent isn't installed: allow “Helper on the TV”"),
+    ("Fling Agent: проверяю…", "Fling Agent: checking…"),
+    ("проверка по ADB", "ADB check"),
+    (" (вернул настройки сна)", " (put the sleep settings back)"),
+    ("мало места", "low storage"), ("мало памяти", "low memory"), ("перегрев", "overheating"),
+    ("слабый Wi‑Fi", "weak Wi‑Fi"), ("отладка выключена", "debugging off"),
     ("Пока панель открыта, стрелки, Enter, Пробел, Backspace, Home и +/− уходят на ТВ. "
      "Esc закрывает панель.",
      "While the panel is open, the arrows, Enter, Space, Backspace, Home and +/− go to the TV. "
@@ -446,6 +452,27 @@ class Toggle(QAbstractButton):
         if self.hasFocus():
             p.setPen(QPen(T.acc_a(0.5), 1.5)); p.setBrush(Qt.BrushStyle.NoBrush)
             p.drawRoundedRect(r, r.height() / 2, r.height() / 2)
+
+
+def agent_line(state, ip: str) -> str:
+    """Fling Agent on this TV in a few words, for the TV line in Settings → Remote:
+    "Fling Agent ✓", "Fling Agent: мало места (348 MB)", "Fling Agent не установлен"…"""
+    if not ip:
+        return ""
+    import fling_tvagent as AG
+    res = (getattr(state, "tv_health", None) or {}).get(ip)
+    if not res:
+        if not state.adb_ok():
+            return ""
+        import fling_tvicons as TI
+        return F.tr("Fling Agent не установлен — разрешите «Помощник на ТВ»") if not TI.allowed(state.conf)             else F.tr("Fling Agent: проверяю…")
+    probs = [(c, d) for c, d in res["problems"] if c not in AG.FIXABLE]
+    name = "Fling Agent" if res.get("source") == "app" else F.tr("проверка по ADB")
+    if not probs:
+        return name + " ✓" + (F.tr(" (вернул настройки сна)") if res.get("fixed") else "")
+    short = {"disk_low": "мало места", "ram_low": "мало памяти", "hot": "перегрев", "wifi_weak": "слабый Wi‑Fi",
+             "adb_off": "отладка выключена"}
+    return name + ": " + ", ".join(F.tr(short.get(c, c)) + (f" ({d})" if d else "") for c, d in probs)
 
 
 def toggle_row(title, desc, on, changed):
@@ -1185,6 +1212,10 @@ class SettingsWindow(QWidget):
                     bits.append(F.tr("ADB подключён"))
             except Exception:
                 pass
+        if dev:
+            line = agent_line(s, dev.get("ip", ""))
+            if line:
+                bits.append(line)
         self.tv_info.setText(" · ".join(b for b in bits if b))
         self.tv_info.setVisible(bool(bits))
         tva = s.tva

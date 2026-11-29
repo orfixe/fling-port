@@ -712,7 +712,7 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         LinearLayout names = new LinearLayout(this);
         names.setOrientation(LinearLayout.VERTICAL);
         names.addView(ui.text(L.t("Ускорение"), 14, ui.fg, false));
-        names.addView(ui.text(L.t("Быстрый жест уводит курсор дальше. ТВ и так ускоряет мышь — обычно не нужно."), 12, ui.fgA(0.55f), false));
+        names.addView(ui.text(L.t("Быстрый жест уводит курсор дальше, медленный — точно."), 12, ui.fgA(0.55f), false));
         row.addView(names, new LinearLayout.LayoutParams(0, -2, 1f));
         final Ui.M3Switch acc = ui.new M3Switch(mouse.accel);
         acc.onChange = () -> { mouse.accel = acc.on; p.edit().putBoolean("live_mouse_accel", acc.on).apply(); };
@@ -722,7 +722,7 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         col.addView(row, rl);
         ui.ask(this, L.t("Мышь"), L.t("Медленное движение пальца ведёт курсор вслед за ним по картинке."), col,
                 new String[]{L.t("Сбросить"), L.t("Готово")}, new Runnable[]{() -> {
-                    mouse.speed = 1f; mouse.accel = false;
+                    mouse.speed = 1.3f; mouse.accel = true;
                     p.edit().remove("live_mouse_speed").remove("live_mouse_accel").apply();
                 }, null});
     }
@@ -940,8 +940,8 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         bottom.addView(mouseKey);
         mouse = new MouseGestures(root, this::sendMouse);
         android.content.SharedPreferences mp = getSharedPreferences("fling", MODE_PRIVATE);
-        mouse.speed = mp.getFloat("live_mouse_speed", 1f);
-        mouse.accel = mp.getBoolean("live_mouse_accel", false);
+        mouse.speed = mp.getFloat("live_mouse_speed", 1.3f);
+        mouse.accel = mp.getBoolean("live_mouse_accel", true);
         // a slow finger moves the pointer as far as it moves over the picture (the TV: 1920 logical px)
         frame.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             float wDp = (r - l) / getResources().getDisplayMetrics().density;
