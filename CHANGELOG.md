@@ -59,6 +59,9 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
   (UHID, as the Android app), Android TV shows its pointer; left clicks, right is Back, the wheel scrolls.
   Alt or Esc (or closing the panel) gives the mouse back and unplugs the TV's mouse. Right-click the pad
   for the pointer speed (0.5×–2×). Needs ADB. Checked on a Mi TV Stick.
+- **AMOLED** switch in Settings → Appearance: dark themes on a pure black background.
+- **Custom accent colour**: the rainbow dot after the preset colours opens a hue/saturation field and a
+  hex field; the colour is kept readable on dark and light themes.
 
 ### Changed (desktop)
 - **The remote's Touchpad tab is gone** (dragging the computer's mouse to make arrows was awkward): Arrows,
@@ -67,6 +70,12 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - **What plays takes one row:** ⏮ ⏪ ⏯ ⏩ ⏭ ■ and "cast this tab" as round keys like the remote's,
   instead of five text rows and two more under them (the words are in the tooltips). Previous / next
   show only for a YouTube queue.
+
+### Changed (desktop)
+- All windows share one look: margins, heading size, button height and radius, fields, cards, menus,
+  tooltips and scroll bars. Filled buttons take the accent's tonal pair, so text stays readable on
+  light accents. The Help window background now matches the theme. ADB console has a heading.
+- Settings → Appearance: Apply / Cancel stay at the bottom of the window and show only when something changed.
 
 ### Fixed (desktop)
 - **The browser bridge never gets in another program's way.** Fling takes its port exclusively and skips a

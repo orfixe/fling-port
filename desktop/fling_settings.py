@@ -16,9 +16,9 @@ import sys
 
 from PyQt6.QtCore import Qt, QRectF, QPointF, QSize, QUrl, QTimer, pyqtSignal
 from PyQt6.QtGui import (QColor, QConicalGradient, QDesktopServices, QFont, QGuiApplication,
-                         QIcon, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap)
+                         QIcon, QImage, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap)
 from PyQt6.QtWidgets import (QAbstractButton, QApplication, QButtonGroup, QFrame, QGridLayout,
-                             QHBoxLayout, QLabel, QMenu, QPushButton, QScrollArea,
+                             QHBoxLayout, QLabel, QLineEdit, QMenu, QPushButton, QScrollArea,
                              QStackedWidget, QToolButton, QVBoxLayout, QWidget)
 
 import fling_themes as TH
@@ -67,7 +67,10 @@ PHRASES = [
     ("Из темы — свой цвет у каждой темы", "From the theme — each theme has its own colour"),
     ("Синий", "Blue"), ("Фиолетовый", "Purple"), ("Розовый", "Pink"), ("Красный", "Red"),
     ("Оранжевый", "Orange"), ("Жёлтый", "Yellow"), ("Зелёный", "Green"), ("Бирюзовый", "Teal"),
-    ("Графитовый", "Graphite"),
+    ("Графитовый", "Graphite"), ("Свой цвет", "Custom colour"),
+    ("Нажмите на радугу или введите код цвета.", "Click the rainbow or type a colour code."),
+    ("Чёрный фон в тёмной теме.", "Black background in dark themes."),
+    ("Только в тёмной теме.", "Dark themes only."),
     ("Предпросмотр", "Preview"),
     ("Наведите на тему, чтобы посмотреть, как будет выглядеть панель.",
      "Hover over a theme to see how the panel will look."),
@@ -359,8 +362,8 @@ def _a(c: QColor, a: float) -> QColor:
     c = QColor(c); c.setAlphaF(a); return c
 
 
-def heading(text, px=17):
-    return F.label(text, px, weight=QFont.Weight.Bold)
+def heading(text, px=None):
+    return F.label(text, px or F.H1_PX, weight=QFont.Weight.Bold)
 
 
 def section(text):
@@ -376,7 +379,7 @@ def note(text, px=11):
 
 def card():
     box = QFrame(); box.setObjectName("card")
-    box.setStyleSheet(f"QFrame#card{{background:{_css(F.T.fg_a(0.045))};border-radius:10px}}")
+    box.setStyleSheet(F.card_css("card"))
     lay = QVBoxLayout(box); lay.setContentsMargins(14, 12, 14, 12); lay.setSpacing(8)
     return box, lay
 
@@ -385,22 +388,12 @@ def button(text, on, primary=False, icon_name=None):
     b = QPushButton()
     b.setText(text)
     b.setFont(F.font(12, QFont.Weight.DemiBold if primary else QFont.Weight.Normal))
-    b.setFixedHeight(28)
+    b.setFixedHeight(F.BTN_H)
     b.setCursor(Qt.CursorShape.PointingHandCursor)
     T = F.T
-    if primary:
-        b.setStyleSheet(
-            f"QPushButton{{border:none;border-radius:7px;padding:0 16px;background:{_css(T.accent)};color:white}}"
-            f"QPushButton:hover{{background:{_css(T.acc_a(0.85))}}}"
-            f"QPushButton:disabled{{background:{_css(T.fg_a(0.1))};color:{_css(T.fg_a(0.35))}}}")
-    else:
-        b.setStyleSheet(
-            f"QPushButton{{border:1px solid {_css(T.fg_a(0.16))};border-radius:7px;padding:0 12px;"
-            f"background:{_css(T.fg_a(0.05))};color:{_css(T.fg)}}}"
-            f"QPushButton:hover{{background:{_css(T.acc_a(0.2))}}}"
-            f"QPushButton:disabled{{color:{_css(T.fg_a(0.3))}}}")
+    b.setStyleSheet(F.primary_css() if primary else F.secondary_css())
     if icon_name:
-        b.setIcon(icon(icon_name, 14, T.fg_a(0.75)))
+        b.setIcon(icon(icon_name, 14, T.on_primary if primary else T.on_tonal))
         b.setIconSize(QSize(14, 14))
     b.clicked.connect(on)
     return b
@@ -482,8 +475,10 @@ def toggle_row(title, desc, on, changed):
     v = QVBoxLayout(); v.setSpacing(2); v.setContentsMargins(0, 0, 0, 0)
     t = F.label(title, 12.5, weight=QFont.Weight.DemiBold)
     v.addWidget(t)
+    w.desc = None
     if desc:
-        v.addWidget(note(desc))
+        w.desc = note(desc)
+        v.addWidget(w.desc)
     h.addLayout(v, 1)
     sw = Toggle(on)
     sw.toggled.connect(changed)
@@ -719,7 +714,7 @@ class AccentDot(QAbstractButton):
         super().__init__()
         self.key, self.color_fn = key, color_fn
         self.setCheckable(True)
-        self.setFixedSize(28, 28)
+        self.setFixedSize(27, 28)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setAttribute(Qt.WidgetAttribute.WA_Hover)
 
@@ -733,17 +728,28 @@ class AccentDot(QAbstractButton):
         T = F.T
         p = QPainter(self); p.setRenderHint(QPainter.RenderHint.Antialiasing)
         c = QPointF(self.width() / 2, self.height() / 2)
-        rad = 9.5
-        if self.key == "auto":                          # the system's colour: a colour wheel
-            g = QConicalGradient(c, 90)
-            for i, col in enumerate(("#ff453a", "#ff9f0a", "#ffd60a", "#30d158", "#40c8e0",
-                                     "#0a84ff", "#bf5af2", "#ff375f", "#ff453a")):
-                g.setColorAt(i / 8, QColor(col))
-            p.setPen(Qt.PenStyle.NoPen); p.setBrush(g); p.drawEllipse(c, rad, rad)
+        rad = 9
+        if self.key == "auto":                          # the system's colour with a screen mark
             sys_c = self.color_fn()
-            if sys_c is not None:
-                p.setBrush(T.bg); p.drawEllipse(c, 5.2, 5.2)
-                p.setBrush(sys_c); p.drawEllipse(c, 3.8, 3.8)
+            fill = sys_c if sys_c is not None else T.fg_a(0.25)
+            p.setPen(Qt.PenStyle.NoPen); p.setBrush(fill); p.drawEllipse(c, rad, rad)
+            ink = QColor("black") if QColor(fill).lightness() > 150 else QColor("white")
+            p.setPen(QPen(ink, 1.3)); p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawRoundedRect(QRectF(c.x() - 5, c.y() - 4, 10, 6.5), 1.2, 1.2)
+            p.drawLine(QPointF(c.x() - 2.5, c.y() + 4.6), QPointF(c.x() + 2.5, c.y() + 4.6))
+        elif self.key == "custom":                      # any colour: a rainbow, the chosen one inside
+            g = QConicalGradient(c, 90)
+            for i, col in enumerate(RAINBOW):
+                g.setColorAt(i / (len(RAINBOW) - 1), QColor(col))
+            p.setPen(Qt.PenStyle.NoPen); p.setBrush(g); p.drawEllipse(c, rad, rad)
+            own = self.color_fn()
+            p.setBrush(T.bg); p.drawEllipse(c, 5.4, 5.4)
+            if own is not None:
+                p.setBrush(own); p.drawEllipse(c, 4, 4)
+            else:
+                p.setPen(QPen(T.fg_a(0.8), 1.5))
+                p.drawLine(QPointF(c.x() - 2.6, c.y()), QPointF(c.x() + 2.6, c.y()))
+                p.drawLine(QPointF(c.x(), c.y() - 2.6), QPointF(c.x(), c.y() + 2.6))
         elif self.key == "theme":                       # the theme's own colour, on the theme
             own, bg = self.color_fn()
             p.setPen(QPen(T.fg_a(0.2), 1)); p.setBrush(bg); p.drawEllipse(c, rad, rad)
@@ -752,10 +758,71 @@ class AccentDot(QAbstractButton):
             p.setPen(Qt.PenStyle.NoPen); p.setBrush(self.color_fn()); p.drawEllipse(c, rad, rad)
         if self.isChecked():
             p.setPen(QPen(T.fg_a(0.85), 2)); p.setBrush(Qt.BrushStyle.NoBrush)
-            p.drawEllipse(c, rad + 3.2, rad + 3.2)
+            p.drawEllipse(c, rad + 3, rad + 3)
         elif self.underMouse():
             p.setPen(QPen(T.fg_a(0.3), 1.5)); p.setBrush(Qt.BrushStyle.NoBrush)
-            p.drawEllipse(c, rad + 3.2, rad + 3.2)
+            p.drawEllipse(c, rad + 3, rad + 3)
+        p.end()
+
+
+RAINBOW = ("#ff3b30", "#ff9500", "#ffcc00", "#34c759", "#00c7be", "#007aff", "#5856d6",
+           "#af52de", "#ff2d55", "#ff3b30")
+
+
+class ColorField(QWidget):
+    """Hue left to right, saturation top to bottom; click or drag to pick."""
+
+    picked = pyqtSignal(str)
+    W, H = 300, 96
+
+    def __init__(self):
+        super().__init__()
+        self.setFixedSize(self.W, self.H)
+        self.setCursor(Qt.CursorShape.CrossCursor)
+        self.hue, self.sat = 210, 220
+        self._img = None
+
+    def set_color(self, hex_color: str):
+        h, s, _, _ = QColor(hex_color).getHsl()
+        self.hue, self.sat = max(h, 0), max(s, 40)
+        self.update()
+
+    def _image(self):
+        if self._img is None or self._img.size() != self.size():
+            img = QImage(self.width(), self.height(), QImage.Format.Format_RGB32)
+            for y in range(self.height()):
+                sat = round(255 - (255 - 40) * y / max(1, self.height() - 1))
+                for x in range(self.width()):
+                    img.setPixelColor(x, y, QColor.fromHsl(round(359 * x / max(1, self.width() - 1)), sat, 128))
+            self._img = img
+        return self._img
+
+    def _at(self, pos):
+        x = min(max(pos.x(), 0), self.width() - 1)
+        y = min(max(pos.y(), 0), self.height() - 1)
+        self.hue = round(359 * x / max(1, self.width() - 1))
+        self.sat = round(255 - (255 - 40) * y / max(1, self.height() - 1))
+        self.update()
+        self.picked.emit(QColor.fromHsl(self.hue, self.sat, 128).name())
+
+    def mousePressEvent(self, e):
+        self._at(e.position())
+
+    def mouseMoveEvent(self, e):
+        if e.buttons():
+            self._at(e.position())
+
+    def paintEvent(self, e):
+        p = QPainter(self); p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        clip = QPainterPath(); clip.addRoundedRect(QRectF(self.rect()), 8, 8)
+        p.setClipPath(clip)
+        p.drawImage(0, 0, self._image())
+        p.setClipping(False)
+        x = self.hue / 359 * (self.width() - 1)
+        y = (255 - self.sat) / (255 - 40) * (self.height() - 1)
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.setPen(QPen(QColor(0, 0, 0, 120), 3)); p.drawEllipse(QPointF(x, y), 7, 7)
+        p.setPen(QPen(QColor("white"), 2)); p.drawEllipse(QPointF(x, y), 7, 7)
         p.end()
 
 
@@ -816,7 +883,10 @@ class SettingsWindow(QWidget):
             page = getattr(self, "_page_" + key)()
             self.pages[key] = page
             self.stack.addWidget(self._scroll(page))
-        root.addWidget(self.stack, 1)
+        main = QVBoxLayout(); main.setContentsMargins(0, 0, 0, 0); main.setSpacing(0)
+        main.addWidget(self.stack, 1)
+        main.addWidget(self.look_bar)
+        root.addLayout(main, 1)
         self.show_page("appearance")
 
     @staticmethod
@@ -834,7 +904,7 @@ class SettingsWindow(QWidget):
     @staticmethod
     def _page():
         w = QWidget()
-        v = QVBoxLayout(w); v.setContentsMargins(26, 18, 26, 18); v.setSpacing(10)
+        v = QVBoxLayout(w); v.setContentsMargins(*F.PAGE_MARGINS); v.setSpacing(F.PAGE_SPACING)
         return w, v
 
     def show_page(self, key):
@@ -842,6 +912,7 @@ class SettingsWindow(QWidget):
             key = "appearance"
         self.nav[key].setChecked(True)
         self.stack.setCurrentIndex([k for k, *_ in PAGES].index(key))
+        self._sync_bar()
         if key == "remote":
             self._sync_remote()
         elif key == "tailscale":
@@ -867,7 +938,11 @@ class SettingsWindow(QWidget):
         v.addWidget(heading("Оформление"))
         c = self.state.conf
         self.saved = {k: c.get(k, d) for k, d in (("theme", "auto"), ("theme_dark", "dark"),
-                                                  ("theme_light", "light"), ("accent", "auto"))}
+                                                  ("theme_light", "light"), ("accent", "auto"),
+                                                  ("amoled", False))}
+        self.saved["amoled"] = bool(self.saved["amoled"])
+        self.custom = c["accent"] if TH.is_custom(c.get("accent")) else \
+            (c.get("accent_custom") if TH.is_custom(c.get("accent_custom")) else None)
         self.pend = dict(self.saved)
         self.hover_theme = self.hover_accent = ""
         self.sys_accent = F.system_accent()
@@ -904,22 +979,46 @@ class SettingsWindow(QWidget):
                 grid.addWidget(self._card(pid), i // 3, i % 3)
             grid.setColumnStretch(3, 1)
             left.addLayout(grid)
+            if ids is TH.DARK_IDS:
+                self.amoled_row = toggle_row("AMOLED", "Чёрный фон в тёмной теме.", self.pend["amoled"],
+                                             self._pick_amoled)
+                self.amoled_row.setContentsMargins(2, 4, 0, 0)
+                left.addWidget(self.amoled_row)
 
         left.addWidget(section("Цвет акцента"))
-        ar = QHBoxLayout(); ar.setSpacing(2); ar.setContentsMargins(0, 0, 0, 0)
+        ar = QHBoxLayout(); ar.setSpacing(0); ar.setContentsMargins(0, 0, 0, 0)
         self.dots = {}
         tips = {"auto": "Системный — цвет акцента Windows, меняется вместе с ним" if sys.platform == "win32"
                         else "Системный — цвет акцента системы, меняется вместе с ним",
                 "theme": "Из темы — свой цвет у каждой темы"}
-        for key in ("auto", "theme", *TH.ACCENTS):
+        tips["custom"] = "Свой цвет"
+        for key in ("auto", "theme", *TH.ACCENTS, "custom"):
             d = AccentDot(key, self._dot_color(key))
-            d.setToolTip(tips.get(key, TH.ACCENT_NAMES[key]))
+            d.setToolTip(tips.get(key) or TH.ACCENT_NAMES[key])
             d.clicked.connect(lambda _=False, k=key: self._pick_accent(k))
             d.hovered.connect(self._hover_accent)
             ar.addWidget(d)
             self.dots[key] = d
         ar.addStretch(1)
         left.addLayout(ar)
+        self.custom_box = QWidget()
+        cb = QVBoxLayout(self.custom_box); cb.setContentsMargins(2, 4, 0, 0); cb.setSpacing(8)
+        self.field = ColorField()
+        self.field.picked.connect(self._pick_custom)
+        cb.addWidget(self.field)
+        hr = QHBoxLayout(); hr.setSpacing(8)
+        self.hex = QLineEdit()
+        self.hex.setFont(F.font(12, mono=True))
+        self.hex.setFixedSize(96, F.BTN_H)
+        self.hex.setMaxLength(7)
+        self.hex.setPlaceholderText("#3a8dde")
+        self.hex.setStyleSheet(F.field_css())
+        self.hex.editingFinished.connect(self._hex_entered)
+        hr.addWidget(self.hex)
+        hr.addWidget(note("Нажмите на радугу или введите код цвета."), 1)
+        cb.addLayout(hr)
+        self.custom_box.setVisible(TH.is_custom(self.pend["accent"]))
+        left.addWidget(self.custom_box)
         left.addStretch(1)
         body.addLayout(left, 1)
 
@@ -937,16 +1036,17 @@ class SettingsWindow(QWidget):
         body.addLayout(right, 0)
         v.addLayout(body, 1)
 
-        # Apply / Cancel
-        bar = QHBoxLayout(); bar.setSpacing(8); bar.setContentsMargins(0, 8, 0, 0)
-        self.apply_note = note("Чтобы применить тему, Fling перезапустится.", 10.5)
-        sp = self.apply_note.sizePolicy(); sp.setRetainSizeWhenHidden(True)
-        self.apply_note.setSizePolicy(sp)
-        bar.addWidget(self.apply_note, 1)
+        self.look_bar = QFrame(); self.look_bar.setObjectName("lookbar")
+        self.look_bar.setStyleSheet(f"QFrame#lookbar{{background:{_css(T.surface1)};"
+                                    f"border-top:1px solid {_css(T.fg_a(0.08))}}}")
+        bar = QHBoxLayout(self.look_bar); bar.setSpacing(8)
+        m = F.PAGE_MARGINS
+        bar.setContentsMargins(m[0], 10, m[2], 10)
+        bar.addWidget(note("Чтобы применить тему, Fling перезапустится.", 11), 1)
         self.b_cancel = button("Отменить", self._cancel)
         self.b_apply = button("Применить", self._apply, primary=True)
         bar.addWidget(self.b_cancel); bar.addWidget(self.b_apply)
-        v.addLayout(bar)
+        self.look_bar.setVisible(False)
         self._refresh_look()
         return w
 
@@ -991,6 +1091,13 @@ class SettingsWindow(QWidget):
     def _dot_color(self, key):
         if key == "auto":
             return lambda: self.sys_accent
+        if key == "custom":
+            def mine():
+                if not self.custom:
+                    return None
+                dark = TH.PRESETS[TH.preset_for(self._look(), self.sys_dark)][2]
+                return TH.readable(QColor(self.custom), dark)
+            return mine
         if key == "theme":
             def own():
                 pid = TH.preset_for(self._look(), self.sys_dark)
@@ -1029,7 +1136,34 @@ class SettingsWindow(QWidget):
         self._refresh_look()
 
     def _pick_accent(self, key):
+        if key == "custom":
+            self.custom_box.setVisible(True)
+            if not self.custom:
+                return
+            key = self.custom
+        else:
+            self.custom_box.setVisible(False)
         self.pend["accent"] = key
+        self._refresh_look()
+
+    def _pick_custom(self, hex_color):
+        self.custom = hex_color
+        self.pend["accent"] = hex_color
+        self.hex.setText(hex_color)
+        self._refresh_look()
+
+    def _hex_entered(self):
+        t = self.hex.text().strip()
+        if t and not t.startswith("#"):
+            t = "#" + t
+        if TH.is_custom(t):
+            self.field.set_color(t)
+            self._pick_custom(t.lower())
+        elif self.custom:
+            self.hex.setText(self.custom)
+
+    def _pick_amoled(self, on):
+        self.pend["amoled"] = bool(on)
         self._refresh_look()
 
     def _hover_theme(self, pid):
@@ -1054,25 +1188,44 @@ class SettingsWindow(QWidget):
         for pid, c in self.cards.items():
             c.set_selected(pid == self.pend["theme"])
             c.update()
+        is_custom = TH.is_custom(self.pend["accent"])
         for key, d in self.dots.items():
-            d.setChecked(key == self.pend["accent"])
+            d.setChecked(key == ("custom" if is_custom else self.pend["accent"]))
             d.update()
+        if self.custom and self.hex.text() != self.custom:
+            self.hex.setText(self.custom)
+            self.field.set_color(self.custom)
+        light_only = self.pend["theme"] in TH.LIGHT_IDS
+        self.amoled_row.setEnabled(not light_only)
+        self.amoled_row.desc.setText(F.tr("Только в тёмной теме.") if light_only
+                                     else F.tr("Чёрный фон в тёмной теме."))
+        if self.amoled_row.toggle.isChecked() != self.pend["amoled"]:
+            self.amoled_row.toggle.blockSignals(True)
+            self.amoled_row.toggle.setChecked(self.pend["amoled"])
+            self.amoled_row.toggle.blockSignals(False)
         self.pick_dark.setText(TH.name(self.pend["theme_dark"], F.LANG))
         self.pick_light.setText(TH.name(self.pend["theme_light"], F.LANG))
-        dirty = self.pend != self.saved
-        self.b_apply.setEnabled(dirty)
-        self.b_cancel.setEnabled(dirty)
-        self.apply_note.setVisible(dirty)
+        self._sync_bar()
         self._refresh_preview()
+
+    def _sync_bar(self):
+        if hasattr(self, "look_bar") and hasattr(self, "stack"):
+            on_page = self.stack.currentIndex() == 0
+            self.look_bar.setVisible(on_page and self.pend != self.saved)
 
     def _cancel(self):
         self.pend = dict(self.saved)
+        self.custom_box.setVisible(False)
         self._refresh_look()
 
     def _apply(self):
         if self.pend == self.saved:
             return
-        self._save(**self.pend)
+        extra = {"accent_custom": self.custom} if self.custom else {}
+        pend = dict(self.pend)
+        if not pend["amoled"]:
+            pend["amoled"] = None
+        self._save(**pend, **extra)
         self._restart_into("appearance")
 
     # ----------------------------------------------------------- General

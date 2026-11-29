@@ -1351,9 +1351,7 @@ def _primary(text: str, on) -> QPushButton:
     b.setFont(_F.font(11.5, QFont.Weight.DemiBold))
     b.setFixedHeight(24)
     b.setCursor(Qt.CursorShape.PointingHandCursor)
-    b.setStyleSheet(f"QPushButton{{border:none;border-radius:5px;padding:0 12px;background:{_css(T.accent)};color:white}}"
-                    f"QPushButton:hover{{background:{_css(T.acc_a(0.85))}}}"
-                    f"QPushButton:disabled{{background:{_css(T.acc_a(0.35))}}}")
+    b.setStyleSheet(_F.primary_css(6, "padding:0 12px;"))
     b.clicked.connect(on)
     return b
 
@@ -1811,10 +1809,8 @@ class ToolsWindow(QWidget):
         from PyQt6.QtWidgets import QStackedWidget
         import fling_catalog                       # imports this module: load it lazily
         T = _F.T
-        self.setWindowTitle(_tr("Fling — инструменты"))
+        _F.window_base(self, _tr("Fling — инструменты"))
         _F.fit_window(self, 600, 700, 520)
-        pal = self.palette(); pal.setColor(self.backgroundRole(), T.bg); self.setPalette(pal)
-        self.setAutoFillBackground(True)
         outer = QVBoxLayout(self); outer.setContentsMargins(0, 0, 0, 0); outer.setSpacing(0)
         bar = QHBoxLayout(); bar.setContentsMargins(18, 14, 18, 8); bar.setSpacing(8)
         self.tabs = Tabs([("tools", "Инструменты"), ("catalog", "Каталог")], self.show_tab)

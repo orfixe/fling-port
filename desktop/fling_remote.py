@@ -1796,8 +1796,7 @@ class SceneEditor(QWidget):
         bottom.addWidget(F.small_button("Запустить", self._run))
         bottom.addWidget(F.small_button("Отмена", self.close))
         save = F.small_button("Сохранить", self._save)
-        save.setStyleSheet(save.styleSheet() + f"QPushButton{{background:{F.Theme.css(T.accent)};color:white;border:none}}"
-                           f"QPushButton:hover{{background:{F.Theme.css(T.acc_a(0.85))}}}")
+        save.setStyleSheet(F.primary_css(6, "padding:0 10px;"))
         bottom.addWidget(save)
         v.addLayout(bottom)
         self.list.currentRowChanged.connect(lambda _: self._buttons())

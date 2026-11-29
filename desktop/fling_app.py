@@ -2699,7 +2699,7 @@ EN_PHRASES = [  # longest first is applied automatically
     ("Экран ТВ в отдельном окне", "TV screen in its own window"),
     ("ADB-консоль…", "ADB console…"), ("Журнал Fling", "Fling log"),
     ("Fling — экран ТВ", "Fling — TV screen"),
-    ("Fling — ADB-консоль", "Fling — ADB console"),
+    ("Fling — ADB-консоль", "Fling — ADB console"), ("ADB-консоль", "ADB console"),
     ("LIVE — экран ТВ вживую, управление мышью", "LIVE — the TV screen live, control it with the mouse"),
     ("Щёлкните по экрану ТВ — мышь станет курсором на ТВ. Alt — вернуть мышь. Клавиатура в окне печатает на ТВ.",
      "Click the TV screen — the mouse becomes a pointer on the TV. Alt gives it back. The keyboard types on the TV."),
@@ -3500,6 +3500,75 @@ def tonal_css(radius=5, pad="", sel="QPushButton", accent=False) -> str:
 
 
 _TONAL_CSS: dict = {}
+
+# One look for every window: page margins, heading, buttons, fields, cards.
+PAGE_MARGINS = (22, 18, 22, 18)
+PAGE_SPACING = 10
+H1_PX = 18
+BTN_H = 28
+BTN_R = 8
+CARD_R = 12
+
+
+def primary_css(radius=BTN_R, pad="padding:0 16px;") -> str:
+    c = Theme.css
+    dis_fg = QColor(T.fg); dis_fg.setAlphaF(0.38)
+    return (f"QPushButton{{border:none;border-radius:{radius}px;{pad}background:{c(T.primary)};color:{c(T.on_primary)}}}"
+            f"QPushButton:hover{{background:{c(Theme.mix(T.primary, T.on_primary, 0.08))}}}"
+            f"QPushButton:pressed{{background:{c(Theme.mix(T.primary, T.on_primary, 0.16))}}}"
+            f"QPushButton:disabled{{background:{c(T.fg_a(0.10))};color:{c(dis_fg)}}}")
+
+
+def secondary_css(radius=BTN_R, pad="padding:0 14px;") -> str:
+    return tonal_css(radius, pad)
+
+
+def field_css(radius=BTN_R) -> str:
+    c = Theme.css
+    return (f"QLineEdit{{border:1px solid {c(T.outline)};border-radius:{radius}px;padding:0 8px;"
+            f"background:{c(T.surface1)};color:{c(T.fg)};selection-background-color:{c(T.primary_container)};"
+            f"selection-color:{c(T.on_primary_container)}}}"
+            f"QLineEdit:focus{{border:1px solid {c(T.accent)}}}")
+
+
+def card_css(name: str, radius=CARD_R) -> str:
+    return f"QFrame#{name}{{background:{Theme.css(T.surface1)};border-radius:{radius}px}}"
+
+
+def h1(text: str):
+    return label(text, H1_PX, weight=QFont.Weight.Bold)
+
+
+def window_base(w, title: str | None = None):
+    """Window background in the theme's colour and the Fling icon."""
+    if title:
+        w.setWindowTitle(title)
+    w.setWindowIcon(tray_icon())
+    pal = w.palette(); pal.setColor(w.backgroundRole(), T.bg); w.setPalette(pal)
+    w.setAutoFillBackground(True)
+
+
+def app_css() -> str:
+    """App-wide: scroll bars, menus, tooltips, scroll-area viewports."""
+    c = Theme.css
+    return (
+        "QScrollArea{background:transparent;border:none}"
+        "QScrollArea>QWidget#qt_scrollarea_viewport{background:transparent}"
+        "QScrollArea>QWidget#qt_scrollarea_viewport>QWidget{background:transparent}"
+        "QScrollBar:vertical{background:transparent;width:10px;margin:2px 2px 2px 0}"
+        "QScrollBar:horizontal{background:transparent;height:10px;margin:0 2px 2px 2px}"
+        f"QScrollBar::handle{{background:{c(T.fg_a(0.22))};border-radius:3px;min-height:28px;min-width:28px}}"
+        f"QScrollBar::handle:hover{{background:{c(T.fg_a(0.38))}}}"
+        "QScrollBar::add-line,QScrollBar::sub-line,QScrollBar::add-page,QScrollBar::sub-page"
+        "{background:none;width:0;height:0}"
+        f"QMenu{{background:{c(T.surface2)};color:{c(T.fg)};border:1px solid {c(T.outline)};"
+        "border-radius:8px;padding:4px}"
+        "QMenu::item{padding:5px 18px 5px 12px;border-radius:5px}"
+        f"QMenu::item:selected{{background:{c(T.primary_container)};color:{c(T.on_primary_container)}}}"
+        f"QMenu::item:disabled{{color:{c(T.fg_a(0.4))}}}"
+        f"QMenu::separator{{height:1px;background:{c(T.fg_a(0.1))};margin:4px 6px}}"
+        f"QToolTip{{background:{c(T.surface2)};color:{c(T.fg)};border:1px solid {c(T.outline)};"
+        "border-radius:6px;padding:4px 7px}")
 
 T: Theme = None  # set in main
 
@@ -4517,11 +4586,8 @@ def field(placeholder, mono=False):
     e = QLineEdit()
     e.setPlaceholderText(placeholder)
     e.setFont(font(12, mono=mono))
-    e.setFixedHeight(24)
-    e.setStyleSheet(
-        f"QLineEdit{{border:1px solid {Theme.css(T.fg_a(0.16))};border-radius:5px;padding:0 6px;"
-        f"background:{Theme.css(QColor(255,255,255,18) if T.dark else QColor('white'))};color:{Theme.css(T.fg)}}}"
-        f"QLineEdit:focus{{border:1px solid {Theme.css(T.acc_a(0.7))}}}")
+    e.setFixedHeight(26)
+    e.setStyleSheet(field_css(6))
     return e
 
 
@@ -6124,26 +6190,27 @@ class AdbConsole(QWidget):
         self.proc = None
         self.hist = list(state.conf.get("adb_history") or [])[-self.MAX_HISTORY:]
         self.hpos = len(self.hist)
-        self.setWindowTitle(tr("Fling — ADB-консоль"))
+        window_base(self, tr("Fling — ADB-консоль"))
         install_file_drop(self, state)
-        fit_window(self, 720, 500)
-        pal = self.palette(); pal.setColor(self.backgroundRole(), T.bg); self.setPalette(pal)
-        self.setAutoFillBackground(True)
-        v = QVBoxLayout(self); v.setContentsMargins(14, 12, 14, 12); v.setSpacing(8)
-        self.head = label("", 11, T.fg_a(0.6), wrap=True)
+        fit_window(self, 760, 540)
+        v = QVBoxLayout(self); v.setContentsMargins(*PAGE_MARGINS); v.setSpacing(PAGE_SPACING)
+        v.addWidget(h1(tr("ADB-консоль")))
+        self.head = label("", 11.5, T.fg_a(0.6), wrap=True)
         v.addWidget(self.head)
-        row = QHBoxLayout(); row.setSpacing(6)
+        row = QHBoxLayout(); row.setSpacing(8)
         self.cmd = field("getprop ro.product.model   ·   logcat -d -t 100   ·   pm list packages -3", mono=True)
+        self.cmd.setFixedHeight(BTN_H); self.cmd.setStyleSheet(field_css())
         self.cmd.returnPressed.connect(self.run)
         self.cmd.installEventFilter(self)
         row.addWidget(self.cmd, 1)
         self.go = small_button("Выполнить", self.run)
+        self.go.setStyleSheet(primary_css(pad="padding:0 14px;"))
         row.addWidget(self.go)
         self.stop_btn = small_button("Стоп", self.stop)
         self.stop_btn.setEnabled(False)
         row.addWidget(self.stop_btn)
         v.addLayout(row)
-        row2 = QHBoxLayout(); row2.setSpacing(6)
+        row2 = QHBoxLayout(); row2.setSpacing(8)
         quick = small_button("Быстрые команды", lambda: None)   # the menu adds its own ▾
         qm = QMenu(quick)
         for title, c in ADB_QUICK:
@@ -8299,9 +8366,7 @@ class StepsBar(QWidget):
 
 
 def _primary_css() -> str:
-    return (f"QPushButton{{border:none;border-radius:6px;padding:0 14px;background:{Theme.css(T.accent)};"
-            f"color:white}}QPushButton:hover{{background:{Theme.css(T.acc_a(0.85))}}}"
-            f"QPushButton:disabled{{background:{Theme.css(T.acc_a(0.35))}}}")
+    return primary_css(BTN_R, "padding:0 14px;")
 
 
 def _link_css() -> str:
@@ -8424,7 +8489,7 @@ class StepCard(QFrame):
                 b.setIcon(line_icon(ic, 14, T.fg_a(0.75)) if ic and ic != "link" else QIcon())
             else:
                 b.setStyleSheet(_primary_css() if lead else small_button_css())
-                b.setIcon(line_icon(ic, 14, QColor("white") if lead else T.fg_a(0.75)) if ic else QIcon())
+                b.setIcon(line_icon(ic, 14, T.on_primary if lead else T.fg_a(0.75)) if ic else QIcon())
             b.show()
         return True
 
@@ -8450,7 +8515,7 @@ class SetupWindow(QWidget):
         super().__init__(None, Qt.WindowType.Window)
         from PyQt6.QtWidgets import QScrollArea
         self.state = state
-        self.setWindowTitle(tr("Fling — подключение ТВ"))
+        window_base(self, tr("Fling — подключение ТВ"))
         fit_window(self, 560, 620, 500)
         self.auto = False                 # "Find and connect everything" is running
         self._searched = False            # a search ran since the window opened
@@ -8470,18 +8535,12 @@ class SetupWindow(QWidget):
         area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         body = QWidget(); body.setObjectName("setupBody")
         # the theme's own background, also where Qt's palette stays light (Linux, offscreen)
-        area.setStyleSheet(f"QScrollArea,QWidget#setupBody{{background:{Theme.css(T.bg)}}}"
-                           "QScrollBar:vertical{background:transparent;width:10px;margin:2px}"
-                           f"QScrollBar::handle:vertical{{background:{Theme.css(T.fg_a(0.3))};border-radius:3px;"
-                           "min-height:30px}QScrollBar::handle:vertical:hover{"
-                           f"background:{Theme.css(T.fg_a(0.38))}}}"
-                           "QScrollBar::add-line,QScrollBar::sub-line,QScrollBar::add-page,QScrollBar::sub-page"
-                           "{background:none;height:0}")
+        area.setStyleSheet(f"QScrollArea,QWidget#setupBody{{background:{Theme.css(T.bg)}}}")
         self.body = body
-        v = QVBoxLayout(body); v.setContentsMargins(18, 16, 18, 14); v.setSpacing(10)
+        v = QVBoxLayout(body); v.setContentsMargins(*PAGE_MARGINS); v.setSpacing(PAGE_SPACING)
 
         head = QHBoxLayout(); head.setSpacing(10)
-        head.addWidget(label("Подключение ТВ", 18, weight=QFont.Weight.Bold), 1)
+        head.addWidget(h1("Подключение ТВ"), 1)
         self.progress = label("", 11.5, T.fg_a(0.55), QFont.Weight.DemiBold)
         head.addWidget(self.progress, 0, Qt.AlignmentFlag.AlignBottom)
         v.addLayout(head)
@@ -8494,8 +8553,7 @@ class SetupWindow(QWidget):
         self.go.setFixedHeight(32); self.go.setFont(font(12, QFont.Weight.DemiBold))
         self.go.setIconSize(QSize(15, 15))
         self.go.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.go.setStyleSheet(_primary_css().replace("border-radius:6px", "border-radius:8px")
-                              + "QPushButton{padding:0 16px}")
+        self.go.setStyleSheet(primary_css())
         self.go.clicked.connect(self.run_all)
         go_row = QHBoxLayout(); go_row.setContentsMargins(0, 0, 0, 0)
         go_row.addWidget(self.go); go_row.addStretch(1)
@@ -8702,7 +8760,7 @@ class SetupWindow(QWidget):
                                       "подскажут шаги ниже."))
             else:
                 self.go.setText(tr("Найти телевизор"))   # the only thing to do: the blue button
-                self.go.setIcon(line_icon("search", 15, QColor("white")))
+                self.go.setIcon(line_icon("search", 15, T.on_primary))
                 self.go.setStyleSheet(_primary_css().replace("border-radius:6px", "border-radius:8px")
                                       + "QPushButton{padding:0 16px}")
                 self.go.setToolTip(tr("Ищет телевизоры в этой сети."))
@@ -9167,19 +9225,17 @@ class HelpWindow(QWidget):
         super().__init__(None, Qt.WindowType.Window)
         from PyQt6.QtWidgets import QScrollArea
         import fling_help                                    # texts live in their own file
-        self.setWindowTitle(tr("Fling — как пользоваться"))
-        fit_window(self, 500, 640)
-        pal = self.palette(); pal.setColor(self.backgroundRole(), T.bg); self.setPalette(pal)
-        self.setAutoFillBackground(True)
+        window_base(self, tr("Fling — как пользоваться"))
+        fit_window(self, 540, 660)
         outer = QVBoxLayout(self); outer.setContentsMargins(0, 0, 0, 0)
         area = QScrollArea(); area.setWidgetResizable(True)  # long text: scroll inside the window
         area.setFrameShape(QFrame.Shape.NoFrame)
         area.setStyleSheet("QScrollArea{background:transparent}")
-        body = QWidget(); v = QVBoxLayout(body); v.setContentsMargins(22, 18, 22, 18); v.setSpacing(4)
-        v.addWidget(label(tr("Как пользоваться"), 19, weight=QFont.Weight.Bold))
+        body = QWidget(); v = QVBoxLayout(body); v.setContentsMargins(*PAGE_MARGINS); v.setSpacing(4)
+        v.addWidget(h1(tr("Как пользоваться")))
         for title, text in fling_help.sections("en" if LANG == "en" else "ru", P.IS_WIN):   # follow the language switch
             t = label(title, 14, weight=QFont.Weight.DemiBold)
-            t.setContentsMargins(0, 14, 0, 2)                # space above each section
+            t.setContentsMargins(0, 16, 0, 4)                # space above each section
             v.addWidget(t)
             # bullet steps, already translated; `commands` in the monospace font instead of raw backticks
             import html
@@ -9737,6 +9793,7 @@ def main():
     conf0 = load_conf()
     apply_color_scheme(app, conf0)
     T = Theme(app, conf0)
+    app.setStyleSheet(app_css())
     if fling_welcome.needed(conf0):               # first run: the language first, then the tour
         res = fling_welcome.run(sys.modules[__name__], conf0)
         conf0 = load_conf()

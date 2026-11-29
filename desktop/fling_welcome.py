@@ -396,9 +396,7 @@ class Welcome(QWidget):
         self.next.setFixedHeight(36)
         self.next.setMinimumWidth(120)
         self.next.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.next.setStyleSheet(
-            f"QPushButton{{border:none;border-radius:10px;padding:0 18px;background:{_css(T.accent)};color:white}}"
-            f"QPushButton:hover{{background:{_css(T.acc_a(0.85))}}}")
+        self.next.setStyleSheet(F.primary_css(10, "padding:0 18px;"))
         self.next.clicked.connect(self._next)
         nav.addWidget(self.next)
         v.addLayout(nav)

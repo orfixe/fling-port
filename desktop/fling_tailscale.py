@@ -569,17 +569,9 @@ def _small_button(text: str, primary: bool = False, h: int = 26) -> QPushButton:
     b.setFixedHeight(h)
     b.setCursor(Qt.CursorShape.PointingHandCursor)
     if primary:
-        b.setStyleSheet(
-            f"QPushButton{{border:none;border-radius:{h // 2 - 5}px;padding:0 12px;color:white;"
-            f"background:{_css(T.accent)}}}"
-            f"QPushButton:hover{{background:{_css(T.accent.lighter(112))}}}"
-            f"QPushButton:disabled{{background:{_css(T.fg_a(0.12))};color:{_css(T.fg_a(0.45))}}}")
+        b.setStyleSheet(F.primary_css(F.BTN_R, "padding:0 12px;"))
     else:
-        b.setStyleSheet(
-            f"QPushButton{{border:1px solid {_css(T.fg_a(0.16))};border-radius:{h // 2 - 5}px;padding:0 11px;"
-            f"color:{_css(T.fg)};background:{_css(T.fg_a(0.05))}}}"
-            f"QPushButton:hover{{background:{_css(T.acc_a(0.18))}}}"
-            f"QPushButton:disabled{{color:{_css(T.fg_a(0.4))}}}")
+        b.setStyleSheet(F.secondary_css(F.BTN_R, "padding:0 11px;"))
     return b
 
 

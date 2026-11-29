@@ -1030,7 +1030,7 @@ def mode_section(win, v):
             f"QPushButton{{border:1px solid {css(T.fg_a(0.14))};border-radius:8px;padding:0 12px;"
             f"background:{css(T.fg_a(0.04))};color:{css(T.fg)}}}"
             f"QPushButton:hover{{background:{css(T.acc_a(0.16))}}}"
-            f"QPushButton:checked{{background:{css(T.accent)};border-color:{css(T.accent)};color:white}}")
+            f"QPushButton:checked{{background:{css(T.primary)};border-color:{css(T.primary)};color:{css(T.on_primary)}}}")
         group.addButton(b); btns[key] = b
         seg.addWidget(b, 1)
     lay.addLayout(seg)

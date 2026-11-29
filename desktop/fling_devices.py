@@ -284,12 +284,12 @@ class DevicePicker(QWidget):
                                 "QWidget#qt_scrollarea_viewport{background:transparent}")
         outer.addWidget(self.page)
         v = QVBoxLayout(self.body)
-        v.setContentsMargins(18, 16, 18, 16)
-        v.setSpacing(12)
+        v.setContentsMargins(*F.PAGE_MARGINS)
+        v.setSpacing(F.PAGE_SPACING)
 
         head = QHBoxLayout()
         head.setSpacing(8)
-        head.addWidget(F.label("Телевизоры", 17, T.fg, QFont.Weight.Bold), 1)
+        head.addWidget(F.h1("Телевизоры"), 1)
         self.again = QPushButton()
         self.again.setText("Искать снова")
         self.again.setFont(F.font(12))
@@ -362,10 +362,7 @@ class DevicePicker(QWidget):
         self.ip.setPlaceholderText("IP-адрес ТВ, например 192.168.1.50")
         self.ip.setFont(F.font(12))
         self.ip.setFixedHeight(30)
-        self.ip.setStyleSheet(
-            f"QLineEdit{{border:1px solid {_css(T.fg_a(0.16))};border-radius:8px;padding:0 9px;"
-            f"background:{_css(T.fg_a(0.05))};color:{_css(T.fg)}}}"
-            f"QLineEdit:focus{{border-color:{_css(T.accent)}}}")
+        self.ip.setStyleSheet(F.field_css())
         self.ip.returnPressed.connect(self.add_ip)
         ar.addWidget(self.ip, 1)
         self.add = QPushButton()
@@ -374,9 +371,7 @@ class DevicePicker(QWidget):
         self.add.setFixedHeight(30)
         self.add.setCursor(Qt.CursorShape.PointingHandCursor)
         self.add.setStyleSheet(
-            f"QPushButton{{border:none;border-radius:8px;padding:0 14px;color:white;background:{_css(T.accent)}}}"
-            f"QPushButton:hover{{background:{_css(T.accent.lighter(112))}}}"
-            f"QPushButton:disabled{{background:{_css(T.fg_a(0.15))};color:{_css(T.fg_a(0.5))}}}")
+            F.primary_css(pad="padding:0 14px;"))
         self.add.clicked.connect(self.add_ip)
         ar.addWidget(self.add)
         v.addLayout(ar)

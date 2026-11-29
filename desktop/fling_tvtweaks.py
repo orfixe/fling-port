@@ -1078,22 +1078,15 @@ def _make_window_class():
             self.busy = False
             self._rows: dict[str, tuple] = {}          # pkg → (checkbox, state label)
             self.anim_box = None
-            self.setWindowTitle(_tr("Fling — оптимизация ТВ"))
+            _F.window_base(self, _tr("Fling — оптимизация ТВ"))
             _F.fit_window(self, 620, 700, 540)
-            pal = self.palette(); pal.setColor(self.backgroundRole(), T.bg); self.setPalette(pal)
-            self.setAutoFillBackground(True)
             outer = QVBoxLayout(self); outer.setContentsMargins(0, 0, 0, 0); outer.setSpacing(0)
             area = QScrollArea(); area.setWidgetResizable(True)
             area.setFrameShape(QFrame.Shape.NoFrame)
             area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
             body = QWidget(); body.setObjectName("tweaksBody")
-            area.setStyleSheet(f"QScrollArea,QWidget#tweaksBody{{background:{F.Theme.css(T.bg)}}}"
-                               "QScrollBar:vertical{background:transparent;width:10px;margin:2px}"
-                               f"QScrollBar::handle:vertical{{background:{F.Theme.css(T.fg_a(0.3))};"
-                               "border-radius:3px;min-height:30px}"
-                               "QScrollBar::add-line,QScrollBar::sub-line,QScrollBar::add-page,"
-                               "QScrollBar::sub-page{background:none;height:0}")
-            v = QVBoxLayout(body); v.setContentsMargins(18, 16, 18, 14); v.setSpacing(10)
+            area.setStyleSheet(f"QScrollArea,QWidget#tweaksBody{{background:{F.Theme.css(T.bg)}}}")
+            v = QVBoxLayout(body); v.setContentsMargins(*F.PAGE_MARGINS); v.setSpacing(F.PAGE_SPACING)
 
             head = QHBoxLayout(); head.setSpacing(10)
             ic = QLabel(); ic.setPixmap(F.line_icon("bolt", 20, T.accent).pixmap(20, 20))

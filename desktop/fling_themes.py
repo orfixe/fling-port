@@ -9,7 +9,8 @@ Config keys (fling.json):
     theme        "auto" | a preset id below         (default "auto")
     theme_dark   preset used by "auto" on a dark system   (default "dark")
     theme_light  preset used by "auto" on a light system  (default "light")
-    accent       "auto" (system) | "theme" | an ACCENTS key   (default "auto")
+    accent       "auto" (system) | "theme" | an ACCENTS key | "#rrggbb"   (default "auto")
+    amoled       true: dark themes on a pure black background       (default false)
 """
 from __future__ import annotations
 
@@ -52,6 +53,10 @@ ACCENT_NAMES = {   # Russian (the translation key) for the tooltips
 }
 
 
+def is_custom(acc) -> bool:
+    return isinstance(acc, str) and len(acc) == 7 and acc[0] == "#" and QColor(acc).isValid()
+
+
 def name(pid: str, lang: str = "ru") -> str:
     p = PRESETS.get(pid)
     return (p[1] if lang == "en" else p[0]) if p else pid
@@ -85,8 +90,12 @@ def resolve(conf: dict, system_dark: bool, system_accent: QColor | None) -> dict
     pid = preset_for(conf, system_dark)
     _, _, dark, bg, fg, own = PRESETS[pid]
     acc = conf.get("accent", "auto")
+    if dark and conf.get("amoled"):
+        bg = "#000000"
     if acc == "auto" and system_accent is not None and system_accent.isValid():
         accent = readable(QColor(system_accent), dark)
+    elif is_custom(acc):
+        accent = readable(QColor(acc), dark)
     elif acc in ACCENTS:
         accent = QColor(ACCENTS[acc][0 if dark else 1])
     else:                                        # "theme", or "auto" with no system colour
