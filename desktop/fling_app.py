@@ -30,7 +30,7 @@ import fling_remote as R          # remote modes, favourite apps, scenes, sleep 
 P.prepare_qt_env()
 
 from PyQt6.QtCore import (QObject, Qt, QTimer, QRect, QRectF, QPoint, QPointF, QSize, QUrl,
-                          QEvent, QPropertyAnimation, QEasingCurve,
+                          QEvent, QPropertyAnimation, QEasingCurve, QVariantAnimation,
                           QSequentialAnimationGroup,
                           pyqtSignal)
 from PyQt6.QtGui import (QAction, QColor, QFont, QIcon, QLinearGradient, QPainter,
@@ -3589,6 +3589,209 @@ BTN_H = 28
 BTN_R = 8
 CARD_R = 12
 
+# One motion for every widget: short, eased out, and none when Windows has animations off.
+ANIM_MS = 160
+EASE = QEasingCurve.Type.OutCubic
+_MOTION = None
+
+
+def motion() -> bool:
+    global _MOTION
+    if _MOTION is None:
+        _MOTION = not os.environ.get("FLING_NO_MOTION")
+        if _MOTION and sys.platform == "win32":
+            try:
+                import ctypes
+                v = ctypes.c_int(1)
+                if ctypes.windll.user32.SystemParametersInfoW(0x1042, 0, ctypes.byref(v), 0):   # SPI_GETCLIENTAREAANIMATION
+                    _MOTION = bool(v.value)
+            except Exception:
+                pass
+    return _MOTION
+
+
+class Tween(QVariantAnimation):
+    """One eased float; `to()` heads from wherever it is now."""
+    def __init__(self, owner, step, v=0.0, ms=ANIM_MS):
+        super().__init__(owner)
+        self.v, self.ms, self._step = float(v), ms, step
+        self.setEasingCurve(EASE)
+        self.valueChanged.connect(self._on)
+
+    def _on(self, x):
+        self.v = float(x)
+        self._step(self.v)
+
+    def to(self, b, ms=None, now=False):
+        b = float(b)
+        self.stop()
+        if now or not motion() or abs(self.v - b) < 1e-3:
+            self.v = b
+            self._step(b)
+            return
+        self.setDuration(ms or self.ms)
+        self.setStartValue(self.v); self.setEndValue(b)
+        self.start()
+
+
+def fade_in(w, ms=ANIM_MS):
+    """The widget's contents fade in where they already stand: no size change, no wait for input."""
+    if not motion() or w.graphicsEffect() is not None:
+        return
+    fx = QGraphicsOpacityEffect(w)
+    fx.setOpacity(0.0)
+    w.setGraphicsEffect(fx)
+
+    def step(v):
+        try:
+            fx.setOpacity(v)
+        except RuntimeError:
+            pass
+
+    def end():
+        w._fade_end = None
+        if w.graphicsEffect() is fx:
+            w.setGraphicsEffect(None)
+    t = Tween(w, step, 0.0, ms)
+    t.finished.connect(end)
+    t.finished.connect(t.deleteLater)
+
+    def cancel():
+        t.stop()
+        end()
+        t.deleteLater()
+    w._fade_end = cancel
+    t.to(1.0)
+
+
+def _has_fx(w) -> bool:
+    if w.graphicsEffect() is not None:
+        return True
+    return any(c.graphicsEffect() is not None for c in w.findChildren(QWidget))
+
+
+class FadeOnShow(QObject):
+    """Blocks that appear while `gate()` holds fade in; the outermost one only (no nested effects)."""
+    def __init__(self, owner, widgets, gate):
+        super().__init__(owner)
+        self.gate, self._new = gate, []
+        self.ws = set()
+        for w in widgets:
+            if w is not None:
+                self.ws.add(w)
+                w.installEventFilter(self)
+
+    def eventFilter(self, o, e):
+        t = e.type()
+        if t == QEvent.Type.Show and o in self.ws and self.gate():
+            if not self._new:
+                QTimer.singleShot(0, self._flush)       # queued ahead of the low-priority repaint
+            self._new.append(o)
+        elif t == QEvent.Type.Hide and getattr(o, "_fade_end", None):
+            o._fade_end()
+        return False
+
+    def _flush(self):
+        new, self._new = self._new, []
+        for w in new:
+            if not w.isVisible() or any(a in new for a in _ancestors(w)):
+                continue
+            if _has_fx(w) or any(a.graphicsEffect() is not None for a in _ancestors(w)):
+                continue
+            fade_in(w)
+
+
+def _ancestors(w):
+    p = w.parentWidget()
+    while p is not None:
+        yield p
+        p = p.parentWidget()
+
+
+class Tint(QObject):
+    """Hover and press of a painted widget as two eased amounts; the tweens are made on first touch."""
+    def __init__(self, w):
+        super().__init__(w)
+        self.w, self._tw = w, None
+        w.installEventFilter(self)
+
+    def _tweens(self):
+        if self._tw is None:
+            up = lambda _: self.w.update()
+            self._tw = (Tween(self, up, ms=120), Tween(self, up, ms=180))
+        return self._tw
+
+    @property
+    def hov(self):
+        return self._tw[0].v if self._tw else 0.0
+
+    @property
+    def prs(self):
+        return self._tw[1].v if self._tw else 0.0
+
+    def press(self, down):
+        self._tweens()[1].to(1.0 if down else 0.0, now=down)
+
+    def eventFilter(self, o, e):
+        t = e.type()
+        if t == QEvent.Type.Enter:
+            self._tweens()[0].to(1.0)
+        elif t == QEvent.Type.Leave:
+            self._tweens()[0].to(0.0)
+        elif t == QEvent.Type.MouseButtonPress and e.button() == Qt.MouseButton.LeftButton:
+            self.press(True)
+        elif t == QEvent.Type.MouseButtonRelease and e.button() == Qt.MouseButton.LeftButton:
+            self.press(False)
+        return False
+
+    def colors(self, bg, fg, hover_bg, enabled=True):
+        """(background, text): the rest colours moved towards hover, then towards pressed."""
+        if self.hov > 0 and enabled:
+            bg = Theme.mix(bg, hover_bg, self.hov)
+        if self.prs > 0:
+            bg, fg = Theme.mix(bg, T.primary, self.prs), Theme.mix(fg, T.on_primary, self.prs)
+        return bg, fg
+
+
+class SlidePill(QWidget):
+    """The selected segment's background; it slides to the next selected one."""
+    def __init__(self, box, color, radius):
+        super().__init__(box)
+        self.color, self.radius = color, radius
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self._a, self._b = QRectF(), None
+        self.tw = Tween(self, self._place)
+        self.lower()
+
+    def go(self, btn, now=False):
+        old, self._b = self._b, btn
+        if old is not None:
+            old.removeEventFilter(self)
+        btn.installEventFilter(self)
+        self._a = QRectF(self.geometry()) if old is not None else QRectF(btn.geometry())
+        self.tw.v = 0.0
+        self.tw.to(1.0, now=now or old is None or not self.isVisible())
+
+    def _place(self, v):
+        a, b = self._a, QRectF(self._b.geometry())
+        lerp = lambda x, y: x + (y - x) * v
+        self.setGeometry(QRectF(lerp(a.x(), b.x()), lerp(a.y(), b.y()),
+                                lerp(a.width(), b.width()), lerp(a.height(), b.height())).toRect())
+
+    def eventFilter(self, o, e):
+        if o is self._b and e.type() in (QEvent.Type.Move, QEvent.Type.Resize):
+            if self.tw.state() != QVariantAnimation.State.Running:
+                self._a = QRectF(o.geometry())
+            self._place(self.tw.v)
+        return False
+
+    def paintEvent(self, e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(self.color)
+        p.drawRoundedRect(QRectF(self.rect()), self.radius, self.radius)
+
 
 def primary_css(radius=BTN_R, pad="padding:0 16px;") -> str:
     c = Theme.css
@@ -4121,14 +4324,17 @@ class MiniSeg(QWidget):
             b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             b.clicked.connect(lambda _=False, i=i: (self._select(i), on(i)))
             lay.addWidget(b); self._b.append(b)
+        self._pill = SlidePill(self, T.primary_container, 6)
         self._select(selected)
 
     def _select(self, idx):
+        if 0 <= idx < len(self._b):
+            self._pill.go(self._b[idx])
         for i, b in enumerate(self._b):
             on = i == idx
             b.setStyleSheet(
                 "QPushButton{border:none;border-radius:6px;padding:3px 9px;font-size:11.5px;"
-                + (f"background:{Theme.css(T.primary_container)};color:{Theme.css(T.on_primary_container)};"
+                + (f"background:transparent;color:{Theme.css(T.on_primary_container)};"
                    "font-weight:600}" if on
                    else f"background:transparent;color:{Theme.css(T.fg_a(0.7))}}}"
                         f"QPushButton:hover{{background:{Theme.css(T.tonal)}}}"))
@@ -4471,6 +4677,7 @@ class KeyButton(QPushButton):
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.accented = accented
+        self._tint = Tint(self)
         if glyph_name:
             self.setIcon(glyph(glyph_name, 16, T.fg, 2.0))
         else:
@@ -4505,17 +4712,12 @@ class KeyButton(QPushButton):
         if self.isDown() or self.isChecked():
             return T.primary, T.on_primary
         bg, fg = (T.primary_container, T.on_primary_container) if self.accented else (T.tonal, T.on_tonal)
-        if self.underMouse() and self.isEnabled():
-            bg = Theme.mix(bg, fg, 0.10) if self.accented else T.tonal_hover
-        return bg, fg
+        return self._tint.colors(bg, fg, Theme.mix(bg, fg, 0.10) if self.accented else T.tonal_hover,
+                                 self.isEnabled())
 
-    def enterEvent(self, e):
-        self.update()
-        super().enterEvent(e)
-
-    def leaveEvent(self, e):
-        self.update()
-        super().leaveEvent(e)
+    def setDown(self, down):
+        super().setDown(down)
+        self._tint.press(down)
 
     def paintEvent(self, e):
         p = QPainter(self)
@@ -5335,7 +5537,7 @@ class Morph(QWidget):
     """The switch between the panel and LIVE: one window that grows (or shrinks) from one
     to the other while their pictures cross-fade — so the two read as one window."""
 
-    def __init__(self, a: QPixmap, b: QPixmap, ra, rb, done, ms=300):
+    def __init__(self, a: QPixmap, b: QPixmap, ra, rb, done, ms=200):
         super().__init__(None, Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint |
                          Qt.WindowType.NoDropShadowWindowHint | Qt.WindowType.WindowStaysOnTopHint)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
@@ -5348,14 +5550,17 @@ class Morph(QWidget):
         # differently each time (worst at 125/150 % scaling), so the whole morph shook.
         self.box = ra.united(rb)
         self.setGeometry(self.box)
-        from PyQt6.QtCore import QVariantAnimation
         self.anim = QVariantAnimation(self)
         self.anim.setStartValue(0.0); self.anim.setEndValue(1.0); self.anim.setDuration(ms)
-        self.anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self.anim.setEasingCurve(EASE)
         self.anim.valueChanged.connect(self._step)
         self.anim.finished.connect(self._end)
 
     def start(self):
+        if not motion():
+            self.done()
+            self.deleteLater()
+            return
         self.show()
         self.anim.start()
 
@@ -5372,8 +5577,8 @@ class Morph(QWidget):
 
     def _end(self):
         self.done()
-        QTimer.singleShot(60, self.close)        # the real window is up: let go a frame later
-        QTimer.singleShot(80, self.deleteLater)
+        QTimer.singleShot(100, self.close)       # the real window is up (the panel at 80 ms): let go after it
+        QTimer.singleShot(120, self.deleteLater)
 
     def paintEvent(self, e):
         p = QPainter(self)
@@ -5968,7 +6173,7 @@ class LiveWindow(QWidget):
         panel.place()
         rb = QRect(panel.pos(), panel.size())
         b = panel.grab()
-        self._morph = Morph(a, b, ra, rb, panel.show_panel, ms=260)
+        self._morph = Morph(a, b, ra, rb, lambda: panel.show_panel(fade=False), ms=180)
         self._morph.start()
 
     # --- dragging by the header
@@ -7694,8 +7899,11 @@ class Panel(QWidget):
         if on and self.adb_pad is None:
             self.adb_pad = self._adb_pad_build()
             self.adb_pad_box.layout().addWidget(self.adb_pad)
+        was = self.adb_pad_box.isVisible()
         self.adb_pad_box.setVisible(on)
         if self.isVisible():
+            if on and not was:
+                fade_in(self.adb_pad_box)
             QTimer.singleShot(0, self.place)
             if on:
                 QTimer.singleShot(0, self._adb_pad_reveal)
@@ -8024,10 +8232,21 @@ class Panel(QWidget):
         p.setBrush(bg)
         p.drawRoundedRect(r, 10, 10)
 
-    def _reveal(self):
+    def _reveal(self, fade=True):
         if self.isVisible():
             self.place()
-        self.setWindowOpacity(1.0)
+        if getattr(self, "_fade", None) is None:
+            self._fade = Tween(self, self.setWindowOpacity, ms=120)
+            self._blocks_fx = FadeOnShow(self, [getattr(self, n, None) for n in (
+                "casting", "idle", "yt_row", "yt_box", "r_pin", "r_starting_box", "r_fail_box",
+                "err_box", "i_why_box", "suggest_btn")], self._settled)
+        self._fade.v = self.windowOpacity()
+        self._fade.to(1.0, now=not fade or not self.isVisible())
+
+    def _settled(self):
+        f = getattr(self, "_fade", None)
+        return (self.isVisible() and self.windowOpacity() > 0.99
+                and (f is None or f.state() != QVariantAnimation.State.Running))
 
     def _refit(self):
         self._fit_queued = False
@@ -8084,7 +8303,7 @@ class Panel(QWidget):
         except Exception:
             pass
 
-    def show_panel(self):
+    def show_panel(self, fade=True):
         self.sync()
         h = getattr(self, "_keyhook", None)
         if h is not None:                              # the "keyboard drives the TV" line before the
@@ -8094,9 +8313,12 @@ class Panel(QWidget):
         self.place()
         # shown see-through for the first layout passes, then placed and revealed: some rows get
         # their real height only once on screen, and the panel used to jump by a line or two
+        if getattr(self, "_fade", None) is not None:
+            self._fade.stop()
         self.setWindowOpacity(0.0)
         self.show()
-        QTimer.singleShot(80, self._reveal)
+        n = self._opens = getattr(self, "_opens", 0) + 1       # opened twice: only the last reveal counts
+        QTimer.singleShot(80, lambda: n == self._opens and self._reveal(fade))
         self._blur()
         self.activateWindow()
         self.setFocus(Qt.FocusReason.ActiveWindowFocusReason)
@@ -8108,6 +8330,8 @@ class Panel(QWidget):
         self.state.refresh()
 
     def hideEvent(self, e):
+        if getattr(self, "_fade", None) is not None:
+            self._fade.stop()
         self._ungrab_keys()
         if getattr(self, "_keyhook", None):
             self._keyhook.active = False

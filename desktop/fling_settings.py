@@ -436,6 +436,8 @@ class Toggle(QAbstractButton):
         self.setCheckable(True); self.setChecked(on)
         self.setFixedSize(36, 21)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._knob = F.Tween(self, lambda _: self.update(), 1.0 if on else 0.0)
+        self.toggled.connect(lambda c: self._knob.to(1.0 if c else 0.0, now=not self.isVisible()))
 
     def sizeHint(self):
         return QSize(36, 21)
@@ -449,7 +451,12 @@ class Toggle(QAbstractButton):
         p.setBrush(T.accent if on else T.fg_a(0.2 if self.underMouse() else 0.16))
         p.drawRoundedRect(r, r.height() / 2, r.height() / 2)
         d = r.height() - 4
-        x = r.right() - 2 - d if on else r.left() + 2
+        k = self._knob.v
+        if 0 < k < 1:                                   # the track takes the accent on the way
+            p.setBrush(T.fg_a(0.16)); p.drawRoundedRect(r, r.height() / 2, r.height() / 2)
+            p.setOpacity(k); p.setBrush(T.accent); p.drawRoundedRect(r, r.height() / 2, r.height() / 2)
+            p.setOpacity(1.0)
+        x = r.left() + 2 + (r.width() - 4 - d) * k
         p.setBrush(QColor(0, 0, 0, 40)); p.drawEllipse(QRectF(x, r.top() + 2.6, d, d))
         p.setBrush(QColor("white")); p.drawEllipse(QRectF(x, r.top() + 2, d, d))
         if self.hasFocus():

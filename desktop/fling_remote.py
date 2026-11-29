@@ -23,9 +23,10 @@ import threading
 import time
 
 from PyQt6.QtCore import QEvent, QObject, QPointF, QRectF, QSize, Qt, QTimer
-from PyQt6.QtGui import QAction, QColor, QCursor, QFont, QFontMetrics, QGuiApplication, QIcon, QPainter, QPainterPath, QPen, QPixmap
+from PyQt6.QtGui import QAction, QColor, QCursor, QFont, QFontMetrics, QGuiApplication, QIcon, QPainter, QPainterPath, QPalette, QPen, QPixmap
 from PyQt6.QtWidgets import (QApplication, QCheckBox, QGridLayout, QHBoxLayout, QInputDialog, QLabel,
-                             QListWidget, QMenu, QPushButton, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget)
+                             QListWidget, QMenu, QPushButton, QSizePolicy, QStackedWidget, QStyle,
+                             QStyleOptionButton, QVBoxLayout, QWidget)
 
 import fling_fastkeys as FK      # the TV's mouse over the fast-keys session
 import fling_tvicons as TI        # names and icons of the TV's apps (the helper on the TV)
@@ -888,6 +889,7 @@ class Tile(QPushButton):
         self._moved = False
         self._hold = QTimer(self, singleShot=True, interval=self.HOLD_MS)
         self._hold.timeout.connect(self._held)
+        self._tint = F.Tint(self) if F.motion() else None   # painted hover / press, as on the keys
         self.badge = QPushButton(self)                      # take the tile off: only while arranging
         self.badge.setIcon(F.glyph("close", 8, QColor("white"), 2.2))   # drawn: the ✕ character costs a font search
         self.badge.setIconSize(QSize(8, 8))
@@ -924,7 +926,9 @@ class Tile(QPushButton):
         self.setFont(F.font(10.5, QFont.Weight.DemiBold if on else QFont.Weight.Normal))
         pad = "padding:0 4px;text-align:left;" if self.has_icon else ""
         st = F.tonal_css(6, pad, accent=on)            # tonal tiles, like the phone's
-        if self._target:
+        if self._tint is not None:
+            st = f"QPushButton{{border:none;border-radius:6px;{pad}background:transparent}}"
+        elif self._target:
             st += f"QPushButton{{background:{css(T.primary)};color:{css(T.on_primary)}}}"
         elif self._lifted:
             st += f"QPushButton{{color:{css(T.fg_a(0.35))}}}"
@@ -937,6 +941,33 @@ class Tile(QPushButton):
         room = self.width() - (30 if self.has_icon else 10) - (10 if self.grid.edit else 0)   # the ✕ badge
         fm = QFontMetrics(self.font())
         QPushButton.setText(self, fm.elidedText(self.name, Qt.TextElideMode.ElideRight, max(room, 20)))
+
+    def paintEvent(self, e):
+        if self._tint is None:
+            return super().paintEvent(e)
+        T = F.T
+        if self._target or self.isDown():
+            bg, fg, hv = T.primary, T.on_primary, T.primary
+        elif self._active:
+            bg, fg = T.primary_container, T.on_primary_container
+            hv = F.Theme.mix(bg, fg, 0.10)
+        else:
+            bg, fg, hv = T.tonal, T.on_tonal, T.tonal_hover
+        bg, fg = self._tint.colors(bg, fg, hv, self.isEnabled())
+        if self._lifted:
+            fg = T.fg_a(0.35)
+        elif not self.isEnabled():
+            fg = QColor(fg); fg.setAlphaF(0.4)
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(bg)
+        p.drawRoundedRect(QRectF(self.rect()), 6, 6)
+        opt = QStyleOptionButton()
+        self.initStyleOption(opt)
+        opt.palette.setColor(QPalette.ColorRole.ButtonText, fg)
+        self.style().drawControl(QStyle.ControlElement.CE_PushButton, opt, p, self)
+        p.end()
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
@@ -1580,6 +1611,7 @@ class ModeStack(QWidget):
             c.clicked.connect(lambda _=False, m=mode: self.set_mode(m))
             self.tabs[mode] = c
             tl.addWidget(c, 1)
+        self._pill = F.SlidePill(seg, F.T.primary_container, 5)
         ol.addWidget(seg)
         v.addWidget(self.tabs_box)
         self.stack = QStackedWidget()
@@ -1601,13 +1633,14 @@ class ModeStack(QWidget):
             return
         self.mode = mode
         self.stack.setCurrentWidget(self.pages[mode])
+        self._pill.go(self.tabs[mode])
         T, css = F.T, F.Theme.css
         for m, c in self.tabs.items():
             on = m == mode
             c.setFont(F.font(10.5, QFont.Weight.DemiBold if on else QFont.Weight.Normal))
             c.setStyleSheet(
                 f"QPushButton{{border:none;border-radius:5px;padding:0 6px;"
-                f"background:{css(T.primary_container if on else QColor(0, 0, 0, 0))};"
+                f"background:{css(QColor(0, 0, 0, 0))};"
                 f"color:{css(T.on_primary_container if on else T.fg_a(0.75))}}}"
                 + ("" if on else f"QPushButton:hover{{background:{css(T.tonal)}}}"))
         if save and self.s.conf.get("remote_pad") != mode:
