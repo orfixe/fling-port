@@ -58,7 +58,7 @@ public final class TvAudioCheck {
         eq("lg tv", TvAudioProto.tvVendor("logical_address: 0x00 device_type: 0 vendor_id: 57489 x"), 0x00E091);
         eq("no tv", TvAudioProto.tvVendor("logical_address: 0x04 vendor_id: 240"), null);
         eq("null", TvAudioProto.tvVendor(null), null);
-        String mibox = "    mDeviceInfo: CEC: logical_address: 0x04 device_type: 4 cec_version: 5 vendor_id: 1877008 display_name: orfx.tv power_status: 0 physical_address: 0x1000 port_id: 0\n"
+        String mibox = "    mDeviceInfo: CEC: logical_address: 0x04 device_type: 4 cec_version: 5 vendor_id: 1877008 display_name: Mi TV Stick 4K power_status: 0 physical_address: 0x1000 port_id: 0\n"
                 + "    CEC: logical_address: 0x00 device_type: 0 cec_version: 5 vendor_id: 240 display_name: TV power_status: 0 physical_address: 0x0000 port_id: -1\n";
         eq("a real box on a Samsung", TvAudioProto.kind(TvAudioProto.tvVendor(mibox)), "samsung");
     }

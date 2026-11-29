@@ -10,6 +10,12 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-11-29
+
+> Checked with the real TV box (Mi TV Stick behind a Samsung): the agent, standby, CEC, the
+> volume and LIVE on the computer. The Android app was checked on an Android 15 emulator connected
+> to that box, not yet on a phone.
+
 ### Added
 
 - **Fling Agent on the TV** (`app.fling.tv`, signed with Fling's release key). Fling installs it over
@@ -27,6 +33,11 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - **Samsung behind a box: a big volume move in seconds.** When the TV refuses to set the level directly (it does on an HDMI input), Fling holds the volume key like the TV's own remote (~18 steps/s) for most of the way, then finishes with exact presses: 54 → 14 → 54 took 4.5 s each way instead of ~13 s key by key.
 - **LIVE: the TV cursor no longer drifts.** In the TV-cursor mode Fling Agent draws the cursor on the TV exactly where the mouse points (checked to a pixel at four spots) and clicks go to the same place; Android's pointer acceleration and the smaller picture made the old cursor drift.
 - **The computer stays awake while the gateway serves** (on mains power; a step in Remote access).
+- **LIVE on the computer shows the video's real latency**, measured with Fling Agent (its cursor in
+  a corner of the TV and the time until it shows in the LIVE window): "latency ≈85 ms · ping 1 ms".
+  Before, only the ping was shown ("1 ms"), while the video was ~85 ms behind. Without the agent
+  the line says "ping". On the TV's own settings screens Android hides the agent's cursor, so the
+  measurement waits and tries again.
 
 ### Changed
 
@@ -36,6 +47,32 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - **One User-Agent everywhere**: `FlingPort/<version> (<system>; desktop|app; +https://github.com/orfixe/fling-port)`
   on Windows, Linux, Android and macOS; no more pretending to be a browser.
 - The TV helper (names and icons of the TV's apps) now runs on Android 5.0 and later.
+- Settings → Remote on the computer shows how Fling Agent is ("Fling Agent ✓", "low storage (348 MB)").
+
+### Added (Android)
+
+- **Own remote keys** ("Свои кнопки", a block of the arranged remote): "+" opens a catalogue by
+  group (navigation, playback, volume, channels and digits, colour keys, power), an app from the
+  TV, own text or a volume level; tap runs it, a long press renames, moves or removes it.
+- **Arranging the remote** (the pencil): presets Classic / Compact / Large keys, block order and
+  visibility, tiles per row, key size.
+- **LIVE mouse settings**: hold the mouse key for speed and acceleration.
+- LIVE: the corner number is labelled "ping" — it is the network round trip, not the video's latency.
+- "О телевизоре" shows Fling Agent's state.
+
+### Changed (Android)
+
+- **The LIVE mouse follows the finger.** It was sluggish: the finger's speed was used in place
+  of the speed setting, and on a 4K box the pointer moves in physical pixels (now read from the
+  TV once). Measured on the box: a slow swipe over a quarter of the picture moved the pointer
+  320 px before, ~920 px now; a quick swipe goes further.
+- LIVE keys no longer run into one strip; the page no longer scrolls under the status bar; the
+  header and the remote card line up (16 dp).
+- Messages at the bottom stand out: errors solid red with a "!" badge; one error at most once in
+  15 s; socket words ("connection closed") said in plain language.
+- App icons on the tiles: when the helper question was skipped in the first steps, the icons never
+  came; the tiles now ask ("Show the apps' icons?").
+- LIVE on the H.265 hardware encoder where H.264 is software; the TV behind a box for every maker.
 
 ## [0.8.0] - 2026-11-29
 

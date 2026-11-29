@@ -712,6 +712,8 @@ final class L {
         e("Громкость", "Volume");
         e("Ползунки громкости", "Volume sliders");
         e("Свои кнопки", "Own keys");
+        e("пинг %d мс", "ping %d ms");
+        e("пинг —", "ping —");
         e("нет ответа", "no answer");
         e("не установлен — ставит Fling для ПК", "not installed: Fling for the computer puts it there");
         e("мало места", "low storage");

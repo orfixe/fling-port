@@ -1347,6 +1347,44 @@ class MouseEdgeRelease:
         user32.UnregisterClassW(cls_name, hinst)
 
 
+def window_pixels(hwnd: int):
+    """Windows: what a window shows, even when other windows cover it (PrintWindow with
+    PW_RENDERFULLCONTENT: a GPU-drawn scrcpy window too) → (width, height, BGRA bytes), or None."""
+    if not IS_WIN or not hwnd:
+        return None
+    import ctypes
+    from ctypes import wintypes as W
+    u, g = ctypes.windll.user32, ctypes.windll.gdi32
+    r = W.RECT()
+    if not u.GetWindowRect(ctypes.c_void_p(hwnd), ctypes.byref(r)):
+        return None
+    w, h = r.right - r.left, r.bottom - r.top
+    if w <= 0 or h <= 0:
+        return None
+    hdc = u.GetWindowDC(ctypes.c_void_p(hwnd))
+    mdc = g.CreateCompatibleDC(hdc)
+    bmp = g.CreateCompatibleBitmap(hdc, w, h)
+    try:
+        g.SelectObject(mdc, bmp)
+        u.PrintWindow(ctypes.c_void_p(hwnd), mdc, 2)
+
+        class BIH(ctypes.Structure):
+            _fields_ = [("biSize", W.DWORD), ("biWidth", W.LONG), ("biHeight", W.LONG), ("biPlanes", W.WORD),
+                        ("biBitCount", W.WORD), ("biCompression", W.DWORD), ("biSizeImage", W.DWORD),
+                        ("biXPelsPerMeter", W.LONG), ("biYPelsPerMeter", W.LONG), ("biClrUsed", W.DWORD),
+                        ("biClrImportant", W.DWORD)]
+        bi = BIH()
+        bi.biSize, bi.biWidth, bi.biHeight, bi.biPlanes, bi.biBitCount = ctypes.sizeof(BIH), w, -h, 1, 32
+        buf = ctypes.create_string_buffer(w * h * 4)
+        if not g.GetDIBits(mdc, bmp, 0, h, buf, ctypes.byref(bi), 0):
+            return None
+        return w, h, buf.raw
+    finally:
+        g.DeleteObject(bmp)
+        g.DeleteDC(mdc)
+        u.ReleaseDC(ctypes.c_void_p(hwnd), hdc)
+
+
 def ping_ms(ip: str, timeout_ms: int = 800) -> float | None:
     """Round trip to `ip` in ms, None when it doesn't answer. Windows: IcmpSendEcho (no
     process, no locale-dependent output); elsewhere: `ping -c 1`."""

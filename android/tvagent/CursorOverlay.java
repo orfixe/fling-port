@@ -58,23 +58,36 @@ final class CursorOverlay {
             return;
         }
         while (running) {
-            try (LocalSocket s = server.accept();
-                 BufferedReader in = new BufferedReader(new InputStreamReader(s.getInputStream(), "UTF-8"))) {
-                if (s.getPeerCredentials().getUid() != 2000 && s.getPeerCredentials().getUid() != 0) continue;   // adb only
-                String line;
-                while ((line = in.readLine()) != null) {
-                    if (line.startsWith("M ")) {
-                        String[] f = line.split(" ");
-                        if (f.length == 3) move(Integer.parseInt(f[1]), Integer.parseInt(f[2]));
-                    } else if (line.equals("H")) {
-                        hide();
-                    } else if (line.equals("P")) {
-                        s.getOutputStream().write("ok\n".getBytes("UTF-8"));
-                    }
-                }
-            } catch (Throwable ignored) {}
-            hide();                                    // Fling went away: no cursor left behind
+            final LocalSocket s;
+            try {
+                s = server.accept();
+            } catch (Throwable e) {
+                continue;
+            }
+            Thread t = new Thread(() -> client(s), "fling-cursor-client");   // the computer and the phone at once
+            t.setDaemon(true);
+            t.start();
         }
+    }
+
+    private void client(LocalSocket s) {
+        try (LocalSocket sock = s;
+             BufferedReader in = new BufferedReader(new InputStreamReader(sock.getInputStream(), "UTF-8"))) {
+            int uid = sock.getPeerCredentials().getUid();
+            if (uid != 2000 && uid != 0) return;                       // adb only
+            String line;
+            while ((line = in.readLine()) != null) {
+                if (line.startsWith("M ")) {
+                    String[] f = line.split(" ");
+                    if (f.length == 3) move(Integer.parseInt(f[1]), Integer.parseInt(f[2]));
+                } else if (line.equals("H")) {
+                    hide();
+                } else if (line.equals("P")) {
+                    sock.getOutputStream().write("ok\n".getBytes("UTF-8"));
+                }
+            }
+        } catch (Throwable ignored) {}
+        hide();                                                       // this one went away: no cursor left behind
     }
 
     private void move(final int nx, final int ny) {

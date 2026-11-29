@@ -72,7 +72,7 @@ SOCKET = "fling-panel"
 SEEK = 30
 GLOBAL_SHORTCUT = P.GLOBAL_SHORTCUT
 SHORTCUT_LABEL = P.SHORTCUT_LABEL
-VERSION = "0.8.0"
+VERSION = "0.8.1"
 P.UA = P.user_agent(VERSION)              # every request Fling makes introduces itself this way
 
 # ---------------------------------------------------------------- config
@@ -5577,19 +5577,25 @@ class LiveWindow(QWidget):
             elif skip_part > 0.08:
                 level = max(level, 1)
         col = {0: "#30d158", 1: "#ffd60a", 2: "#ff453a"}[level]
-        # only the network: the picture also waits for the TV's encoder (it doesn't report it)
-        label_ = (tr("сеть") + f" {rtt:.0f} {_ms}" if rtt is not None else "—")
+        # the video's latency when Fling Agent measured it (as measured: a Wi-Fi ping spike isn't
+        # the video's latency), else only the ping: the video also waits for the TV's encoder
+        delay = getattr(self, "_delay_ms", None)
+        label_ = ((tr("задержка") + f" ≈{delay:.0f} {_ms}" + (" · " + tr("пинг") + f" {rtt:.0f} {_ms}" if rtt is not None else ""))
+                  if delay is not None else (tr("пинг") + f" {rtt:.0f} {_ms}" if rtt is not None else "—"))
         qname = next(t for k, t, _ in self.QUALITY_NAMES if k == self._quality())
         self.health.setText(f"{label_}  ·  {tr(qname)}")
-        details = [tr("Сеть до ТВ") + ": " + (f"{rtt:.0f} {_ms}" if rtt is not None else tr("нет ответа"))
+        details = ([tr("Задержка видео") + f": ≈{delay:.0f} {_ms}"] if delay is not None else []) + \
+                  [tr("Пинг до ТВ") + ": " + (f"{rtt:.0f} {_ms}" if rtt is not None else tr("нет ответа"))
                    + (f", {tr('потеряно')} {lost}/{len(self._pings)}" if lost else "")]
         if fps is not None:
             details.append(tr("Кадров") + f": {fps}/{_s}" + (f", {tr('пропущено')} {skip_part:.0%}" if skipped else "")
                            + ("" if fps else " " + tr("(экран ТВ не меняется — это нормально)")))
         self._health_details = " · ".join(details)
-        self.health.setToolTip(tr("Как идёт картинка") + "\n" + self._health_details + "\n" +
-                               tr("Это только задержка сети. Картинка ещё ждёт, пока телевизор сожмёт кадр — "
-                                  "обычно 50–150 мс, сколько именно, ТВ не сообщает. Меньше всего — в «Быстро».")
+        self.health.setToolTip(tr("Как идёт видео") + "\n" + self._health_details + "\n" +
+                               (tr("Задержку замерил Fling Agent: курсор в углу ТВ и время, когда он появился здесь.")
+                                if delay is not None else
+                                tr("Это только пинг. Видео ещё ждёт, пока телевизор сожмёт кадр — "
+                                   "обычно 50–150 мс; без Fling Agent замерить это нельзя. Меньше всего — в «Быстро»."))
                                + "\n" + tr("Нажмите — выбрать качество."))
         self._paint_health_dot(col)
         self._bad = self._bad + 1 if level == 2 else 0
@@ -5868,6 +5874,9 @@ class LiveWindow(QWidget):
                      tr("Сеть не успевала — включил «Экономно». Качество можно выбрать справа вверху."))
         self.health_timer.start()
         QTimer.singleShot(300, self._check_health)
+        self._delay_ms = None
+        self._delay_tries = 0
+        QTimer.singleShot(2500, self._measure_delay)      # once the picture runs: its real latency
         if self.state.screen.live_mouse == "uhid":   # the mouse comes back by itself at the picture's edge
             self._edge = P.MouseEdgeRelease(self.container)
             self._edge.rect = self._rect()
@@ -5924,6 +5933,28 @@ class LiveWindow(QWidget):
         super().changeEvent(e)
         if e.type() == QEvent.Type.ActivationChange and self.isActiveWindow():
             QTimer.singleShot(60, self._focus_picture)
+
+    def _measure_delay(self):
+        """The picture's real delay, TV to this screen, measured once with Fling Agent's cursor (a
+        corner of the picture, three times, ~1 s); the network ping alone said "1 ms" for a picture
+        ~80 ms behind. Without the agent nothing changes."""
+        ip, hwnd = self.state.ip, self.container
+        if not (ip and hwnd and _ADB and P.IS_WIN) or getattr(self, "_measuring", False):
+            return
+        self._measuring = True
+
+        def done(ms, e):
+            self._measuring = False
+            if ms is not None:
+                self._delay_ms = ms
+                print(f"live: the video is {ms:.0f} ms behind the TV", flush=True)
+                self._show_health()
+            else:
+                # the TV's own settings and screen savers hide other apps' overlays: try again later
+                self._delay_tries += 1
+                if self._delay_tries < 3 and self.container == hwnd:
+                    QTimer.singleShot(20000, self._measure_delay)
+        self.state.bg(lambda: AG.measure_delay(_ADB, _adb_serial(ip), lambda: P.window_pixels(hwnd)), done)
 
     def _feed_tick(self):
         """60 times a second: the mouse over the picture → Fling Agent's cursor on the TV."""

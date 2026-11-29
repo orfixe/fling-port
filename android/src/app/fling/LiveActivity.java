@@ -539,7 +539,7 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         Scrcpy.Session s = session;
         int rtt = s != null ? s.rttMillis() : -1;
         StringBuilder b = new StringBuilder("●  ");
-        b.append(rtt >= 0 ? L.f("%d мс", rtt) : "— " + L.t("мс"));
+        b.append(rtt >= 0 ? L.f("пинг %d мс", rtt) : L.t("пинг —"));          // the network round trip, not the video's latency
         if (st != null && st.width > 0) b.append(" · ").append(Math.min(st.width, st.height)).append('p');
         if (st != null) b.append(" · ").append(Math.round(st.fps)).append(" fps");
         for (int i = 0; i < lower; i++) b.append(i == 0 ? " · ↓" : "↓");

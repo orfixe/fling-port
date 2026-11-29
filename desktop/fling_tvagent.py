@@ -21,12 +21,13 @@ from __future__ import annotations
 import os
 import re
 import sys
+import time
 
 PKG = "app.fling.tv"
 APK = "tv-agent.apk"
 URI = "content://app.fling.tv.state/health"
 SERVICE = PKG + "/.AgentService"
-VERSION_CODE = 4                    # android/tvagent/AndroidManifest.xml versionCode
+VERSION_CODE = 5                    # android/tvagent/AndroidManifest.xml versionCode
 _ROW = re.compile(r"Row: \d+ key=(.*?), value=(.*)$")
 
 # code → (Russian text, English text); {d} is the agent's detail ("120 MB", "-81 dBm", "88 °C")
@@ -49,6 +50,17 @@ PROBLEMS = {
 PHRASES = [
     ("Ставлю Fling Agent на ТВ. Если на экране ТВ появится окно Play Protect — подтвердите установку пультом.",
      "Installing Fling Agent on the TV. If a Play Protect window appears on the TV, confirm the install with the remote."),
+    ("задержка", "latency"),
+    ("пинг", "ping"),
+    ("Задержка видео", "Video latency"),
+    ("Пинг до ТВ", "Ping to the TV"),
+    ("Как идёт видео", "How the video goes"),
+    ("Задержку замерил Fling Agent: курсор в углу ТВ и время, когда он появился здесь.",
+     "Fling Agent measured the latency: a cursor in the TV's corner and the time it took to show here."),
+    ("Это только пинг. Видео ещё ждёт, пока телевизор сожмёт кадр — обычно 50–150 мс; без Fling Agent "
+     "замерить это нельзя. Меньше всего — в «Быстро».",
+     "This is only the ping. The video also waits for the TV to encode the frame, usually 50–150 ms; "
+     "without Fling Agent that can't be measured. Lowest in “Fast”."),
 ] + [(ru, en) for ru, en in PROBLEMS.values()]
 FIXABLE = ("net_standby_off", "vendor_suspend", "wifi_sleeps")   # the agent (or Fling over ADB) fixes these
 
@@ -140,6 +152,59 @@ def health(adb, ip: str, run_dex=None) -> dict | None:
 def describe(code: str, detail: str, lang: str = "ru") -> str:
     ru, _ = PROBLEMS.get(code, (code, code))
     return ru.replace("{d}", detail or "")          # P.notify words it in English through tr()
+
+
+# ---------------------------------------------------------------- the picture's real delay
+
+# Where the probe cursor goes: the picture's bottom-right corner, out of the way of what is shown.
+_PROBE_SPOTS = ((0.955, 0.90), (0.915, 0.90), (0.955, 0.84), (0.915, 0.84), (0.935, 0.87))
+
+
+def _changed_near(before, after, w, h, cx, cy) -> bool:
+    """The agent's cursor appeared around (cx, cy): enough pixels there changed brightness clearly
+    (it is drawn white with a dark edge, so any background shows it)."""
+    hits = 0
+    for y in range(max(0, cy - 4), min(h, cy + 18)):
+        row = y * w * 4
+        for x in range(max(0, cx - 4), min(w, cx + 14)):
+            k = row + x * 4
+            d = abs(after[k] - before[k]) + abs(after[k + 1] - before[k + 1]) + abs(after[k + 2] - before[k + 2])
+            if d > 150:
+                hits += 1
+                if hits >= 6:
+                    return True
+    return False
+
+
+def measure_delay(adb_exe: str, serial: str, grab, tries: int = 5) -> float | None:
+    """The picture's real delay in LIVE, TV to this screen: Fling Agent draws its cursor in a corner of
+    the TV and `grab()` → (w, h, BGRA) of the LIVE window is read until that spot changes. Milliseconds
+    (the median of `tries`), or None (no agent, or nothing showed). Worker thread; ~1-2 s."""
+    import statistics
+    feed = CursorFeed(adb_exe, serial)
+    if not feed.open():
+        return None
+    got = []
+    try:
+        for fx, fy in _PROBE_SPOTS[:tries]:
+            feed.hide()
+            time.sleep(0.4)
+            first = grab()
+            if not first:
+                return None
+            w, h, before = first
+            cx, cy = int(fx * w), int(fy * h)
+            t0 = time.perf_counter()
+            feed.move(fx, fy)
+            while time.perf_counter() - t0 < 1.2:
+                g = grab()
+                if g and g[0] == w and g[1] == h and _changed_near(before, g[2], w, h, cx, cy):
+                    got.append((time.perf_counter() - t0) * 1000)
+                    break
+    finally:
+        feed.hide()
+        feed.close()
+    return statistics.median(got) if got else None
 
 
 # ---------------------------------------------------------------- the exact cursor for LIVE
