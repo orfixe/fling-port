@@ -10,6 +10,12 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+## [0.7.8] - 2026-11-29
+
+### Added (Android)
+
+- **A pin by the remote's header**: pinned, the page doesn't scroll, the remote stays put.
+
 ### Added (Windows, Linux)
 
 - **App tiles above the remote, as on the phone**, with the TV's own app icons and names, read

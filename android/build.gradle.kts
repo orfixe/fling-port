@@ -39,8 +39,8 @@ android {
         applicationId = "app.fling"
         minSdk = 26
         targetSdk = 36
-        versionCode = 29
-        versionName = "0.7.7"
+        versionCode = 30
+        versionName = "0.7.8"
         buildConfigField("String", "GIT_COMMIT", "\"$commit\"")
         buildConfigField("String", "BUILD_DATE", "\"${LocalDate.now()}\"")
     }

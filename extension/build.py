@@ -24,7 +24,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 SRC = HERE / "src"
 DIST = HERE / "dist"
-VERSION = "0.7.7"
+VERSION = "0.7.8"
 
 BASE = {
     "manifest_version": 3,
