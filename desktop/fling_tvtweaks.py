@@ -160,9 +160,9 @@ TWEAKS: list[Tweak] = [
        "uad", "cyt-ccgtv"),
     _t(_A, SAFE, "com.android.adservices.api", "Android AdServices",
        "Рекламные службы Privacy Sandbox (рекламные темы и измерение рекламы). Android может не дать "
-       "отключить системный модуль — тогда Fling покажет ошибку, это не страшно.",
+       "отключить системный модуль — тогда Fling покажет ошибку.",
        "Privacy Sandbox ad services (ad topics, ad measurement). Android may refuse to disable this "
-       "system module; Fling then shows the error, which is harmless.",
+       "system module; Fling then shows an error.",
        "uad", "aosp-ads", "cyt-sharp"),
     _t(_A, SAFE, "com.android.ext.adservices.api", "Android AdServices (ext)",
        "Вторая часть рекламных служб Privacy Sandbox (Android 14).",
@@ -275,7 +275,7 @@ TWEAKS: list[Tweak] = [
        "uad", "cyt-philips2", "cyt-tcl"),
     _t(_A, EXPERT, "com.google.android.tv", "Live Channels",
        "Приложение «Live Channels». На ТВ с антенной или кабелем не трогайте — может пропасть эфирное ТВ.",
-       "The Live Channels app. Leave it on a TV with antenna or cable — broadcast TV may go away.",
+       "The “Live Channels” app. Leave it on a TV with antenna or cable — broadcast TV may go away.",
        "uad", "cyt-shield", "cyt-mibox"),
 
     # ---------------------------------------------------------------- Xiaomi (Mi Box, Mi TV Stick, Mi TV / PatchWall)
@@ -536,7 +536,7 @@ TWEAKS: list[Tweak] = [
     _t(_P, CAUTION, "org.droidtv.nettvrecommender", "Top Picks row",
        "Строка «Top Picks» на главном экране.", "The “Top Picks” home row.", "cyt-philips"),
     _t(_P, CAUTION, "org.droidtv.recommendation", "Top Picks backend",
-       "Основа строки «Top Picks» — отключайте после неё.", "Backend of the Top Picks row — disable it after the row.",
+       "Основа строки «Top Picks» — отключайте после неё.", "Backend of the “Top Picks” row — disable it after the row.",
        "cyt-philips"),
     _t(_P, CAUTION, "org.droidtv.nettv.market", "Smart TV Collection",
        "Витрина приложений Philips.", "Philips' app storefront.", "cyt-philips"),

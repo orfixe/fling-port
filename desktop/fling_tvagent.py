@@ -49,7 +49,7 @@ PROBLEMS = {
 }
 PHRASES = [
     ("Установка Fling Agent на ТВ. Если появится окно Play Protect — подтвердите пультом.",
-     "Installing Fling Agent on the TV. If a Play Protect window appears on the TV, confirm the install with the remote."),
+     "Installing Fling Agent on the TV. If a Play Protect window appears, confirm with the remote."),
     ("отклик", "response"),
     ("Отклик", "Response"),
     ("Диагностика LIVE", "LIVE diagnostics"),
@@ -57,9 +57,9 @@ PHRASES = [
     ("аппаратно", "hardware"),
     ("программно", "software"),
     ("к/с", "fps"),
-    ("Быстрее отклик — при 960 px · 60 к/с.", "Tip: a quicker response at 960 px · 60 fps."),
+    ("Быстрее отклик — при 960 px · 60 к/с.", "Quicker response at 960 px · 60 fps."),
     ("Сеть до ТВ медленная: поставьте ТВ ближе к роутеру или подключите кабелем.",
-     "Tip: the network to the TV is slow; move closer to the router or use a cable."),
+     "The network to the TV is slow: move the TV closer to the router or use a cable."),
     ("Всё в порядке.", "All good."),
     ("Не получилось: курсор Fling Agent не виден на экране ТВ (открыты настройки ТВ или заставка). "
      "Откройте главный экран ТВ и повторите.",

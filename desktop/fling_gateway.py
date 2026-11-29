@@ -708,8 +708,8 @@ PHRASES += [
     ("Не нужно на этой системе", "Not needed on this system"),
     ("Компьютер не засыпает, пока работает шлюз", "The computer stays awake while the gateway serves"),
     ("На зарядке компьютер не уходит в сон, экран гаснет как обычно. Если закрыть крышку, компьютер уснёт.",
-     "On mains power the computer won't fall asleep by itself; the screen still turns off. Closing the lid "
-     "still puts it to sleep."),
+     "On mains power the computer doesn't sleep; the screen turns off as usual. Closing the lid "
+     "puts it to sleep."),
     ("От батареи компьютер может уснуть — подключите зарядку.",
      "On battery the computer may sleep; plug in the charger."),
     ("Выключено: когда компьютер уснёт, ТВ станет недоступен.",

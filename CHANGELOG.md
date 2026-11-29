@@ -34,6 +34,8 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
   tools, disconnect, reboot) instead of a text menu. A second click folds it.
 - The menu under the TV's name in the panel's footer no longer repeats that TV (with two ticks): it lists
   only the other TVs, then Find TV… and Add TV by IP…
+- Desktop texts: shorter English messages without filler, button names in quotes, typos and broken
+  English fixed.
 
 ### Fixed (desktop)
 - A fling.json that holds valid JSON but not an object (`[]`, `null`) no longer stops Fling from starting.

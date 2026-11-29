@@ -1047,8 +1047,8 @@ EN_PHRASES = [
     ("Инструменты…", "Tools…"),
     ("Инструменты", "Tools"),
     ("Программы для ADB и экрана ТВ. Fling использует уже установленные копии, а если их нет — скачает и установит.",
-     "Programs that ADB and the TV screen need. If they're already on this computer, Fling "
-     "finds and uses them; if not, it downloads and installs them itself."),
+     "Programs for ADB and the TV screen. Fling uses copies already installed; "
+     "if there are none, it downloads and installs them."),
     ("Найти заново", "Search again"),
     ("Ищу на компьютере…", "Searching this computer…"),
     ("ADB: что играет на ТВ, снимки экрана, установка APK и ADB-консоль.",
