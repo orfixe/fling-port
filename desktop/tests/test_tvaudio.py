@@ -94,10 +94,10 @@ class FakeF:
         self.saved += 1
 
 
-BOX = {"name": "Mi TV Stick", "ip": "192.168.8.238", "kind": "android"}
-SAMSUNG = {"name": "[TV] Samsung 7 Series (50)", "ip": "192.168.8.121", "mac": "aa:aa:aa:aa:aa:01", "kind": "samsung"}
-LG = {"name": "LG webOS TV", "ip": "192.168.8.50", "mac": "bb:bb:bb:bb:bb:02", "kind": "webos"}
-ROKU = {"name": "TCL Roku TV", "ip": "192.168.8.60", "kind": "roku"}
+BOX = {"name": "Mi TV Stick", "ip": "192.0.2.10", "kind": "android"}
+SAMSUNG = {"name": "[TV] Samsung Q80 (55)", "ip": "192.0.2.20", "mac": "aa:aa:aa:aa:aa:01", "kind": "samsung"}
+LG = {"name": "LG webOS TV", "ip": "192.0.2.50", "mac": "bb:bb:bb:bb:bb:02", "kind": "webos"}
+ROKU = {"name": "TCL Roku TV", "ip": "192.0.2.60", "kind": "roku"}
 
 
 class ParseTest(unittest.TestCase):
@@ -129,14 +129,14 @@ class ChoiceTest(unittest.TestCase):
         return {"samsung": {"tokens": {SAMSUNG["mac"]: "tok"}, "webos_keys": {LG["ip"]: "key"}, "tvs": []}}
 
     def test_known(self):
-        devs = [SAMSUNG, LG, ROKU, BOX, dict(LG, ip="192.168.8.51", mac="x")]
+        devs = [SAMSUNG, LG, ROKU, BOX, dict(LG, ip="192.0.2.51", mac="x")]
         got = TA.known_tvs(devs, self.conf())
         self.assertEqual([c["ip"] for c in got], [SAMSUNG["ip"], LG["ip"], ROKU["ip"]])   # LG without a key: no
         conf = {"samsung": {"tokens": {}, "webos_keys": {}}}
         self.assertEqual([c["kind"] for c in TA.known_tvs(devs, conf)], ["roku"])
 
     def test_fitting_and_pick(self):
-        cands = TA.known_tvs([SAMSUNG, LG, ROKU], self.conf()) + [{"ip": "192.168.8.70", "kind": "upnp"}]
+        cands = TA.known_tvs([SAMSUNG, LG, ROKU], self.conf()) + [{"ip": "192.0.2.70", "kind": "upnp"}]
         self.assertEqual([c["kind"] for c in TA.fitting(cands, "samsung", 240)], ["samsung"])
         self.assertEqual([c["kind"] for c in TA.fitting(cands, "webos", 0xE091)], ["webos"])
         self.assertEqual([c["kind"] for c in TA.fitting(cands, "upnp", 0x080046)], ["roku", "upnp"])
@@ -144,7 +144,7 @@ class ChoiceTest(unittest.TestCase):
         self.assertEqual([c["kind"] for c in TA.fitting(cands, None, None)], ["samsung"])   # no CEC: as before
         two = TA.fitting(cands, "upnp", 0x080046)
         self.assertIsNone(TA.pick(two, {}, set(), None))                       # two fit: the user picks
-        self.assertEqual(TA.pick(two, {"192.168.8.70": True}, set(), None)["kind"], "upnp")
+        self.assertEqual(TA.pick(two, {"192.0.2.70": True}, set(), None)["kind"], "upnp")
         self.assertEqual(TA.pick(two[:1], {}, set(), None)["kind"], "roku")
 
 
@@ -296,16 +296,16 @@ class TvAudioTest(unittest.TestCase):
         fakes = self.backends(upnp=FakeBackend("upnp", level=12))
         with mock.patch.object(NT, "upnp_renderer", lambda ip, timeout=2.5: {"control": f"http://{ip}/rc", "max": 100},
                                create=True), \
-                mock.patch.object(TA, "_ssdp_renderers", lambda near, timeout=2.5: ["192.168.8.77"]):
+                mock.patch.object(TA, "_ssdp_renderers", lambda near, timeout=2.5: ["192.0.2.77"]):
             tva, s = self.make([], 0x080046)
             tva._tick()                                      # the scan (its result comes later in the app)
             tva._tick()                                      # the level
         t = tva.tv()
-        self.assertEqual((t["ip"], t["kind"], t["control"]), ("192.168.8.77", "upnp", "http://192.168.8.77/rc"))
+        self.assertEqual((t["ip"], t["kind"], t["control"]), ("192.0.2.77", "upnp", "http://192.0.2.77/rc"))
         self.assertEqual(tva.mode(), "net")
         self.assertEqual(tva.volume()["level"], 12)
         self.assertEqual(self.F.cmds, [])                    # a network way: no CEC forwarding
-        self.assertIn("192.168.8.77", [c["ip"] for c in tva.candidates()])
+        self.assertIn("192.0.2.77", [c["ip"] for c in tva.candidates()])
 
 
 if __name__ == "__main__":

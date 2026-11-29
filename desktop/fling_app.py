@@ -4478,7 +4478,7 @@ class VolumeRow(QWidget):
 
     def caption(self, text: str | None):
         """The device's own name in front of the slider (elided; the full name in the tooltip)."""
-        text = re.sub(r"^\[TV\]\s*", "", text or "").strip()     # Samsung: "[TV] Samsung 7 Series (50)"
+        text = re.sub(r"^\[TV\]\s*", "", text or "").strip()     # Samsung: "[TV] Samsung Q80 (55)"
         from PyQt6.QtGui import QFontMetrics
         fm = QFontMetrics(self.cap.font())
         self.cap.setText(fm.elidedText(text, Qt.TextElideMode.ElideRight, self.cap.width()))

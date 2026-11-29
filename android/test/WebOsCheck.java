@@ -210,7 +210,7 @@ public final class WebOsCheck {
                 + "<manufacturer>LG Electronics</manufacturer><modelName>LG Smart TV</modelName><modelNumber>OLED55C14LB</modelNumber>"
                 + "<UDN>uuid:1a2b3c4d-0000-1111-2222-333344445555</UDN></device></root>";
         same("description", String.join("|", WebOsProto.describe(xml, false)), "[LG] webOS TV OLED55C1 & Co|OLED55C14LB|1a2b3c4d-0000-1111-2222-333344445555");
-        String samsung = "<root><device><friendlyName>[TV] Samsung 7 Series</friendlyName><manufacturer>Samsung Electronics</manufacturer>"
+        String samsung = "<root><device><friendlyName>[TV] Samsung Q80</friendlyName><manufacturer>Samsung Electronics</manufacturer>"
                 + "<modelName>UE55</modelName><UDN>uuid:9</UDN></device></root>";
         check("another maker's TV is refused", WebOsProto.describe(samsung, false) == null && WebOsProto.describe("", false) == null && WebOsProto.describe(null, false) == null);
         same("a bare description of a TV that said webOS", String.join("|", WebOsProto.describe("<root/>", true)), "LG webOS TV||");

@@ -669,7 +669,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         return h.equals(host) && devName != null ? plainName(devName) : h;
     }
 
-    /** A Samsung calls itself "[TV] Samsung 7 Series (50)": show "Samsung 7 Series (50)". */
+    /** A Samsung calls itself "[TV] Samsung Q80 (55)": show "Samsung Q80 (55)". */
     static String plainName(String n) {
         return n == null ? "" : n.replaceFirst("^\\[TV\\]\\s*", "").trim();
     }

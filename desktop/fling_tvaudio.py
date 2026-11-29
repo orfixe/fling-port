@@ -86,7 +86,7 @@ def read_volume(ip: str) -> tuple[int, bool]:
 
 
 def clean_name(name: str) -> str:
-    """A Samsung calls itself "[TV] Samsung 7 Series (50)": show "Samsung 7 Series (50)"."""
+    """A Samsung calls itself "[TV] Samsung Q80 (55)": show "Samsung Q80 (55)"."""
     return re.sub(r"^\[TV\]\s*", "", name or "").strip()
 
 
