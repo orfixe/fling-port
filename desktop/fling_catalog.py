@@ -51,7 +51,6 @@ import threading
 import time
 import urllib.error
 import urllib.request
-import zipfile
 import zlib
 from dataclasses import dataclass, field
 from typing import Callable
@@ -221,6 +220,7 @@ def apk_info(path: str) -> ApkInfo:
     """Package, version and signer certificates of an APK, without aapt. The signature
     itself is checked by Android when it installs; here the certificate is compared with
     the one the developer is known to sign with."""
+    import zipfile
     size = os.path.getsize(path)
     with open(path, "rb") as f:
         scheme, certs = _signing_block_certs(f, size)
@@ -246,7 +246,13 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         raise ToolError("официальный сервер перенаправил запрос контрольной суммы — отменено")
 
 
-_STRICT = urllib.request.build_opener(_NoRedirect)
+_STRICT: list = []        # built on first use: its TLS context reads the system certificate store
+
+
+def _strict():
+    if not _STRICT:
+        _STRICT.append(urllib.request.build_opener(_NoRedirect))
+    return _STRICT[0]
 
 
 def _get_strict(url: str, limit: int = 1 << 20) -> bytes:
@@ -255,7 +261,7 @@ def _get_strict(url: str, limit: int = 1 << 20) -> bytes:
         raise ToolError("загрузка возможна только по HTTPS")
     req = urllib.request.Request(url, headers={"User-Agent": P.UA})
     try:
-        with _STRICT.open(req, timeout=20) as r:
+        with _strict().open(req, timeout=20) as r:
             data = r.read(limit + 1)
     except urllib.error.HTTPError as e:
         raise ToolError(f"сервер ответил кодом {e.code}") from e
@@ -497,7 +503,7 @@ def _manifest_sections(text: str) -> list[dict]:
 def verify_entry_jar(data: bytes, pinned: str = FDROID_REPO_CERT) -> dict:
     """F-Droid's entry.jar → entry.json, only if the JAR is signed by the pinned key."""
     bad = ToolError("подпись каталога F-Droid не сходится — отменено")
-    import io
+    import io, zipfile
     with zipfile.ZipFile(io.BytesIO(data)) as z:
         names = z.namelist()
         sfs = [n for n in names if re.fullmatch(r"META-INF/[^/]+\.SF", n)]
@@ -653,7 +659,7 @@ class FDroid(Source):
         size = 0
         try:
             req = urllib.request.Request(f"{FDROID_REPO}/{name}", method="HEAD", headers={"User-Agent": P.UA})
-            with _STRICT.open(req, timeout=15) as r:
+            with _strict().open(req, timeout=15) as r:
                 size = int(r.headers.get("Content-Length") or 0)
         except Exception:
             pass
@@ -684,7 +690,7 @@ class Tailscale(Source):
         size = 0
         try:
             req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": P.UA})
-            with _STRICT.open(req, timeout=15) as r:
+            with _strict().open(req, timeout=15) as r:
                 size = int(r.headers.get("Content-Length") or 0)
         except Exception:
             pass
@@ -702,7 +708,7 @@ class Direct(Source):
     def latest(self, abis, j=None):
         size, date = 0, ""
         req = urllib.request.Request(self.url, method="HEAD", headers={"User-Agent": P.UA})
-        with _STRICT.open(req, timeout=15) as r:
+        with _strict().open(req, timeout=15) as r:
             size = int(r.headers.get("Content-Length") or 0)
             lm = r.headers.get("Last-Modified") or ""
         try:
