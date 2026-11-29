@@ -3290,9 +3290,12 @@ EN_PHRASES += [   # Connect TV: the steps, their states and the ADB commands
     # Optimise TV (fling_tvtweaks.py)
     ("Fling — оптимизация ТВ", "Fling — optimise TV"), ("Оптимизация ТВ…", "Optimise TV…"),
     ("Оптимизация ТВ", "Optimise TV"), ("Внимание", "Warning"),
+    ("Все изменения вы вносите на свой риск. Fling и его авторы не несут ответственности "
+     "за последствия любых ваших действий с телевизором, включая сбои в работе и потерю функций.",
+     "You make all changes at your own risk. Fling and its authors accept no liability for the "
+     "consequences of anything you do to your TV, including malfunctions and lost features."),
     ("Fling не проверялся на этом ТВ, возможны сбои. Любое изменение отменяет кнопка «Вернуть всё».",
-     "Fling hasn't been tested on this TV; things may break. “Restore all” undoes any change."
-     "go wrong. Any change can be undone with “Restore all”."),
+     "Fling hasn't been tested on this TV; things may break. “Restore all” undoes any change."),
     ("Fling только отключает приложения (pm disable-user): ничего не удаляет и не стирает данные. Отключается только то, что вы выберете.",
      "Fling only disables apps (pm disable-user) — it uninstalls nothing and wipes no data. It changes "
      "nothing by itself: only what you choose."),

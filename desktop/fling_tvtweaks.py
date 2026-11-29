@@ -1040,6 +1040,8 @@ RISK_HINT = {
     EXPERT: "Системные части, на которые опираются некоторые ТВ. Только если понимаете, что делаете.",
 }
 WARNING = ("Fling не проверялся на этом ТВ, возможны сбои. Любое изменение отменяет кнопка «Вернуть всё».")
+DISCLAIMER = ("Все изменения вы вносите на свой риск. Fling и его авторы не несут ответственности "
+              "за последствия любых ваших действий с телевизором, включая сбои в работе и потерю функций.")
 
 
 def _risk_color(risk: str):
@@ -1108,6 +1110,7 @@ def _make_window_class():
             bt = QVBoxLayout(); bt.setSpacing(3)
             bt.addWidget(F.label("Внимание", 13, T.red, QFont.Weight.Bold))
             bt.addWidget(F.label(WARNING, 12, T.red, QFont.Weight.DemiBold, wrap=True))
+            bt.addWidget(F.label(DISCLAIMER, 11.5, T.red, wrap=True))
             bt.addWidget(F.label("Fling только отключает приложения (pm disable-user): ничего не удаляет и не стирает данные. Отключается только то, что вы выберете.",
                                  11, T.fg_a(0.7), wrap=True))
             bl.addLayout(bt, 1)
@@ -1390,7 +1393,7 @@ def _make_window_class():
             box.setIcon(QMessageBox.Icon.Warning)
             box.setWindowTitle("Fling")
             box.setText(_tr("Отключить на «{tv}»: {n}?").format(tv=det.title, n=len(lines)))
-            box.setInformativeText(_tr(WARNING) + "\n\n" + "\n".join(shown))
+            box.setInformativeText(_tr(WARNING) + "\n" + _tr(DISCLAIMER) + "\n\n" + "\n".join(shown))
             go = box.addButton(_tr("Да, отключить"), QMessageBox.ButtonRole.DestructiveRole)
             cancel = box.addButton(_tr("Отмена"), QMessageBox.ButtonRole.RejectRole)
             box.setDefaultButton(cancel)
