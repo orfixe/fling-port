@@ -58,7 +58,8 @@
   browser, the keyboard or the phone.
 - **Knows what really plays** on the TV (title, artwork, time) over ADB and YouTube's TV link.
 - **LIVE** shows the TV's screen on the PC and the phone, with mouse and keyboard (scrcpy).
-- **Works away from home** over Tailscale, and with **Samsung** TVs and Miracast screens (Smart View).
+- **Works away from home** over Tailscale — through your home computer, so the TV needs nothing
+  installed — and with **Samsung**, **LG**, **Roku**, **Philips** and **Panasonic** TVs and Miracast screens.
 
 ## Download
 
@@ -104,6 +105,10 @@ The computer / phone and the TV must be on the same network (or on one tailnet �
     <td align="center" colspan="2"><img src="docs/screenshots/settings-remote-en.png" width="560" alt="Settings: Remote"><br><sub>Settings → Remote: the TV behind a box, keys and permissions</sub></td>
     <td align="center"><img src="docs/screenshots/android-en.png" alt="Fling for Android"><br><sub>Android</sub></td>
   </tr>
+  <tr>
+    <td align="center" colspan="2"><img src="docs/screenshots/settings-access-en.png" width="560" alt="Settings: Remote access with the step-by-step check"><br><sub>Settings → Remote access: three modes and a checklist that ticks itself</sub></td>
+    <td align="center"><img src="docs/screenshots/tray-remote-en.png" width="240" alt="The tray menu's Remote submenu"><br><sub>The tray icon's menu: the TV without the panel</sub></td>
+  </tr>
 </table>
 
 ## Features
@@ -112,6 +117,11 @@ The computer / phone and the TV must be on the same network (or on one tailnet �
 - Power, app launcher, d-pad, volume, typing on the TV, voice search through the microphone.
 - **Remote modes** under the app grid: Arrows, Touchpad, Numbers, Media; scroll or swipe anywhere = d-pad.
 - **Favourite apps per TV** (pin, reorder, rename, add by package), **scenes** and a **sleep timer**.
+- **App tiles** above the remote with the TV's own icons; **typing in any alphabet** (Cyrillic too)
+  through Fling's small keyboard on the TV.
+- **Arrange the panel** (the pencil): three presets, block order, hidden blocks, tiles per row, key size.
+- **The tray icon's menu** (right-click): turn the TV on or off, volume, mute and LIVE without
+  opening the panel; system-wide TV keys in any program (Windows, optional).
 - The laptop as a **Bluetooth LE remote** when the network remote isn't paired (Linux).
 - **Settings → Remote → Keys and permissions…**: forget the remote pairing with one TV or all,
   forget Samsung permissions, or make a new ADB key — without resetting the app.
@@ -125,7 +135,8 @@ The computer / phone and the TV must be on the same network (or on one tailnet �
 
 ### LIVE — the TV's screen
 - The TV's own screen with mouse and keyboard (scrcpy): inside the panel on Windows, in a scrcpy
-  window on Linux and macOS, hardware-decoded on Android — at home or over Tailscale.
+  window on Linux and macOS, hardware-decoded on Android — at home or over Tailscale. The TV
+  encodes in its hardware codec (H.265 on boxes whose H.264 is software: 40–60 frames/s instead of 8–19).
 - TV screenshots and APK installs over ADB; the **Tools** window finds and updates adb / scrcpy,
   the **Catalog** installs official TV apps (VLC, Kodi, Jellyfin, Moonlight, Tailscale…).
 
@@ -133,16 +144,31 @@ The computer / phone and the TV must be on the same network (or on one tailnet �
 - Samsung TVs: the network remote, apps and DLNA; screen mirroring over Miracast, also over
   Wi‑Fi Direct without a shared network. See [docs/smart-view.md](docs/smart-view.md).
 
-### Android TV box on a Samsung TV
-- A box (Mi TV Stick and the like) plugged into a Samsung TV gets **two volume sliders, each under
-  the device's own name**: the **TV's own volume (0–100)**, set over the network, and **the box's
-  own volume** (its steps). Samsung TVs ignore volume from a box over HDMI‑CEC, so Fling talks to
-  the TV directly (*Settings → Remote → Volume of the TV behind the box*; Windows, Linux).
+### LG, Roku, Philips, Panasonic
+- **LG webOS**, **Roku** TVs and boxes, **Philips** without Android TV (JointSpace) and **Panasonic
+  Viera** over their own network remotes: found on the network with the others or added by address;
+  keys, typing, apps, a file or a stream from the computer, power. Not yet tried on real sets.
+
+### Android TV box on a TV
+- A box (Mi TV Stick and the like) plugged into a TV gets **two volume sliders, each under the
+  device's own name**: the **TV's own volume (0–100)**, set over the network, and **the box's own
+  volume** (its steps). Many TVs ignore volume from a box over HDMI‑CEC, so Fling talks to the TV
+  directly: Samsung, LG, Philips, Panasonic, Roku and UPnP TVs (*Settings → Remote → Volume of the
+  TV behind the box*; Windows, Linux).
+- **Optimise TV** switches off the maker's ad and telemetry apps (switch-off only, *Restore all*
+  brings them back). See [docs/tv-cleanup.md](docs/tv-cleanup.md).
+
+### Away from home (Tailscale)
+- *Settings → Remote access* has three modes: **Home only**, **Through this computer** (Tailscale
+  only on the computer and the phone; the computer forwards the TV's ports inside your tailnet, so
+  the TV needs nothing installed) and **Directly to the TV** (Tailscale on the TV itself). A
+  checklist under the modes ticks each step by itself and says what's missing. See
+  [docs/tailscale.md](docs/tailscale.md).
 
 ### Everywhere
-- English / Russian UI, themes (11 on the PC, Material You on Android), first-run welcome tour.
-- Remote access over **Tailscale** (remote, ADB, LIVE). Signed releases; on Windows `fling-guard`
-  checks Fling's files against the signed list.
+- English / Russian UI, themes (11 on the PC with Material You tones, Material You on Android),
+  first-run welcome tour. Windows fit the screen at any display scaling.
+- Signed releases; on Windows `fling-guard` checks Fling's files against the signed list.
 
 <details>
 <summary><b>Full feature matrix</b></summary>
@@ -171,8 +197,13 @@ The computer / phone and the TV must be on the same network (or on one tailnet �
 | Settings with themes and a live preview | ✓ 11 themes | ✓ 11 themes | ✓ incl. Material You | ✓ options |
 | **LIVE** — the TV's screen with mouse and keyboard (scrcpy) | ✓ in the panel | ✓ scrcpy window | ✓ ⁴ | — |
 | Remote access over **Tailscale** (remote, ADB, LIVE away from home) | ✓ | ✓ | ✓ | — |
+| **This computer as a gateway** to the TV over Tailscale (no Tailscale on the TV) | ✓ | ✓ | uses it | — |
+| TV remote from the **tray icon's menu** (power, volume, LIVE) | ✓ | ✓ | — | — |
+| **Arrange the panel**: presets, block order, tiles per row, key size | ✓ | ✓ | ✓ | — |
+| **LG webOS, Roku, Philips, Panasonic** over their network remotes ⁶ | ✓ | ✓ | Roku, Philips, Panasonic | — |
 | **Smart View**: Samsung TVs (remote, apps, DLNA) and Miracast mirroring, incl. Wi‑Fi Direct | ✓ ⁵ | ✓ mirroring via GNOME Network Displays ⁵ | ✓ Samsung; mirroring via the system Cast screen ⁵ | — |
-| Android TV box on a Samsung TV: the TV's and the box's volume | ✓ | ✓ | — | — |
+| Android TV box on a TV: the TV's and the box's volume | ✓ | ✓ | Samsung | — |
+| **Optimise TV**: switch off the maker's ad / telemetry apps | ✓ | ✓ | — | — |
 | First-run welcome: language, then a short animated tour (skippable) | ✓ | ✓ | ✓ language + tips | — |
 | **Tools** window: find, install and update adb / scrcpy | ✓ | ✓ | — | — |
 | **Catalog**: official TV apps, checked before install | ✓ | ✓ | — | — |
@@ -184,7 +215,8 @@ The computer / phone and the TV must be on the same network (or on one tailnet �
 <sub>¹ when the extension casts the tab. ² Windows doesn't let apps act as a Bluetooth keyboard / remote.
 ³ several shared files play one after another. ⁴ since 0.4.1, not yet tested on many devices.
 ⁵ since 0.5.0; see [docs/smart-view.md](docs/smart-view.md). Mirroring over Wi‑Fi Direct was tested on a
-Samsung hotel TV; the Samsung network remote and DLNA were tested against a protocol simulator, not a real TV yet.</sub>
+Samsung hotel TV; the Samsung network remote and DLNA were tested against a protocol simulator, not a real TV yet.
+⁶ since 0.7.9; not yet tried on real sets.</sub>
 
 </details>
 
@@ -197,7 +229,7 @@ Samsung hotel TV; the Samsung network remote and DLNA were tested against a prot
 | **macOS** | 14 or newer | — |
 | **Android** | 8.0+ | Android 17 |
 | **Browsers** | Chrome, Edge, Brave, Opera, Vivaldi, Yandex; Firefox 128+; Safari 17+ | Edge, Chrome (Firefox and Safari not yet) |
-| **TVs** | Chromecast, Google TV, Android TV; Samsung (Smart View); Miracast screens | a Google TV set |
+| **TVs** | Chromecast, Google TV, Android TV; Samsung (Smart View); LG webOS, Roku, Philips, Panasonic Viera; Miracast screens | a Google TV box in a Samsung TV |
 
 ## Install
 

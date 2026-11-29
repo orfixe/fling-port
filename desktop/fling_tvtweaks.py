@@ -1080,8 +1080,7 @@ def _make_window_class():
             self._rows: dict[str, tuple] = {}          # pkg → (checkbox, state label)
             self.anim_box = None
             self.setWindowTitle(_tr("Fling — оптимизация ТВ"))
-            self.setMinimumWidth(560)
-            self.resize(640, 760)
+            _F.fit_window(self, 620, 700, 540)
             pal = self.palette(); pal.setColor(self.backgroundRole(), T.bg); self.setPalette(pal)
             self.setAutoFillBackground(True)
             outer = QVBoxLayout(self); outer.setContentsMargins(0, 0, 0, 0); outer.setSpacing(0)

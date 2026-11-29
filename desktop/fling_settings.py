@@ -743,8 +743,7 @@ class SettingsWindow(QWidget):
         self.setWindowIcon(F.tray_icon())
         pal = self.palette(); pal.setColor(self.backgroundRole(), T.bg); self.setPalette(pal)
         self.setAutoFillBackground(True)
-        self.resize(900, 690)
-        self.setMinimumSize(840, 560)
+        F.fit_window(self, 860, 640, 720, 460)      # smaller screens / bigger scaling: it shrinks, pages scroll
 
         root = QHBoxLayout(self); root.setContentsMargins(0, 0, 0, 0); root.setSpacing(0)
         # sidebar

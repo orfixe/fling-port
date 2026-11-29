@@ -10,6 +10,31 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Added (Windows, Linux)
+
+- **This computer as a gateway to the TV over Tailscale.** Tailscale on the TV is no longer
+  needed: Fling on the home computer forwards the TV's ports (ADB, remote, Cast, Samsung, LG,
+  Roku, Philips, Panasonic) from the computer's Tailscale address, and a phone or laptop away from
+  home adds the TV by that address. It listens only on the Tailscale address, lets in only
+  tailnet addresses, and on Windows offers one firewall rule limited to the TV ports and
+  `100.64.0.0/10`. Measured: under 0.05 ms added per key press, over 100 MB/s.
+- **Remote access modes with a step-by-step check** in *Settings → Remote access*: Home only,
+  Through this computer, Directly to the TV. Each step (Tailscale installed, signed in, TVs
+  chosen, firewall, the TV answering through the gateway) ticks itself and says what's missing;
+  the check through the gateway runs by itself.
+- **The TV from the tray icon's menu**: a *Remote* submenu (TV on / off, volume, mute, LIVE) and
+  the gateway switch, without opening the panel.
+
+### Changed (Windows, Linux)
+
+- **Windows fit the screen at any display scaling**: Settings, Tools, Optimise TV, Connect TV,
+  the guide and the ADB console never open taller or wider than the free screen area (1366×768
+  at 125 % included), and Settings opens smaller (860×640).
+- Welcome tour: plainer wording; the tray page mentions the new menu.
+- README, Tailscale guide and screenshots brought up to date (the TVs added in 0.7.9, the panel
+  layout, the TV behind a box of any maker, Optimise TV, the gateway). Screenshots of the new
+  windows come from `docs/screenshots/shoot.py` on demo data.
+
 ## [0.7.9] - 2026-11-29
 
 ### Added (Android)

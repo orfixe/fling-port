@@ -1812,8 +1812,7 @@ class ToolsWindow(QWidget):
         import fling_catalog                       # imports this module: load it lazily
         T = _F.T
         self.setWindowTitle(_tr("Fling — инструменты"))
-        self.setMinimumWidth(540)
-        self.resize(620, 760)
+        _F.fit_window(self, 600, 700, 520)
         pal = self.palette(); pal.setColor(self.backgroundRole(), T.bg); self.setPalette(pal)
         self.setAutoFillBackground(True)
         outer = QVBoxLayout(self); outer.setContentsMargins(0, 0, 0, 0); outer.setSpacing(0)

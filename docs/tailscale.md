@@ -6,7 +6,44 @@ With [Tailscale](https://tailscale.com), Fling controls your TV from anywhere: f
 trip or your phone on mobile data. Fling contains no VPN code. It relies on the official
 Tailscale apps and only **reads** the computer's Tailscale status (`tailscale status --json`,
 `tailscale ping`). It never runs `tailscale up`, `down`, `set` or `logout`, never changes your
-tailnet's settings, opens nothing to the internet and forwards no ports.
+tailnet's settings and opens nothing to the internet. The gateway mode (below), when you turn it
+on, forwards the TV's ports only inside your tailnet.
+
+## Two ways to reach the TV
+
+Pick one in **Settings → Remote access**. Under the modes a checklist ticks each step by itself
+(Tailscale installed, signed in, TVs chosen, the firewall, the TV answering) and says what's missing.
+
+| | **Through this computer** (recommended) | **Directly to the TV** |
+|---|---|---|
+| Tailscale on | this computer and the phone / laptop | the TV and the phone / laptop |
+| The computer at home | has to be on | not needed |
+| Which TVs | any TV Fling controls at home: Android / Google TV, Samsung, LG, Roku, Philips, Panasonic | Android / Google TV that can install Tailscale |
+
+### Through this computer (the gateway)
+
+Fling on the home computer forwards the TV's ports from the computer's Tailscale address to the TV:
+
+```
+phone (tailnet) ──► 100.x.y.z:5555 (home computer) ──► 192.0.2.20:5555 (the TV)
+```
+
+1. Install Tailscale on the computer and sign in.
+2. *Settings → Remote access → Through this computer*, and tick the TVs to serve.
+3. Windows: **Allow in the firewall** (one rule, Windows asks for administrator approval). The rule
+   lets in only the TV ports and only Tailscale addresses (`100.64.0.0/10`).
+4. On the phone or laptop: install Tailscale with the same account, then add the TV in Fling by
+   the **computer's** Tailscale address (the checklist shows it; select it to copy).
+
+What it forwards: ADB 5555 (to the TV's own ADB port), the remote 6466 / 6467, Cast 8008 / 8009;
+Samsung 8001 / 8002 / 9197; LG 3000 / 3001; Roku 8060; Philips 1925; Panasonic 55000. Each TV keeps
+its standard ports, so Fling elsewhere finds them by itself. Two TVs of the same kind need the same
+ports and can't share one computer address: the second one's clashing ports are shown, not taken.
+
+Safety: the gateway listens **only on the computer's Tailscale address** (never on the home network
+or the internet), accepts only tailnet addresses, and no other program can take over its ports.
+It adds well under a millisecond per key press. With the computer asleep or off, the TV can't be
+reached this way.
 
 ## 1. Install Tailscale (official sources only)
 

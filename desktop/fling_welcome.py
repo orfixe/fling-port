@@ -42,16 +42,17 @@ PAGES = [
       "code — type it once and Fling won't ask again. Add another TV by IP or over Tailscale.")),
     ("mirror",
      ("Smart View для Samsung", "Smart View for Samsung"),
-     ("Весь экран компьютера на Samsung — в один клик, даже в отеле без общей сети: по Wi‑Fi Direct. "
+     ("Весь экран компьютера на Samsung по Wi‑Fi Direct — и в отеле, где нет общей сети. "
       "Fling сам подберёт разрешение, чтобы картинка не растягивалась.",
-      "Your whole screen on a Samsung in one click, even in a hotel with no shared network, over "
-      "Wi‑Fi Direct. Fling picks the resolution so the picture isn't stretched.")),
+      "Your whole screen on a Samsung over Wi‑Fi Direct, even in a hotel with no shared network. "
+      "Fling picks the resolution so the picture isn't stretched.")),
     ("tray",
      ("Fling живёт в трее", "Fling lives in the tray"),
-     ("Значок у часов открывает панель, а сочетание клавиш — откуда угодно. В «Настройках» — темы, "
-      "язык и всё, что можно скрыть или вернуть.",
-      "The icon by the clock opens the panel, and so does the shortcut, from anywhere. Settings has "
-      "themes, the language and everything you can hide or bring back.")),
+     ("Значок у часов открывает панель, а правый щелчок по нему — включение ТВ, громкость и LIVE "
+      "без панели. В «Настройках» — темы, язык и всё, что можно скрыть или вернуть.",
+      "The icon by the clock opens the panel; a right-click on it turns the TV on, sets the volume "
+      "and opens LIVE without the panel. Settings has themes, the language and everything you can "
+      "hide or bring back.")),
 ]
 
 UI = {

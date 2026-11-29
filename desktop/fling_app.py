@@ -50,6 +50,8 @@ import fling_catalog                   # extra modules from official sources (th
 import fling_devices as D              # the TV chooser window (search animation, cards, add by IP)
 import fling_tailscale as TS           # remote access over Tailscale: tailnet TVs, keep-alive, settings page
 TS.F = sys.modules[__name__]
+import fling_gateway as GW           # this PC as a gateway to the TVs over Tailscale (no Tailscale on the TV)
+GW.F = sys.modules[__name__]
 import fling_samsung as SV           # Smart View for Samsung TVs: mirroring, remote, apps, DLNA
 import fling_tvaudio as TA           # the TV behind an Android TV box: its volume, not the box's
 import fling_fastkeys as FK          # ADB keys over one open scrcpy control session
@@ -3261,6 +3263,11 @@ EN_PHRASES += fling_catalog.EN_PHRASES
 EN_PHRASES += M.PHRASES          # formats, queues, slideshows (fling_media.py)
 EN_PHRASES += D.PHRASES + [("Найти ТВ…", "Find TVs…")]   # the TV chooser (fling_devices.py)
 EN_PHRASES += TS.PHRASES   # remote access over Tailscale (fling_tailscale.py)
+TRAY_PHRASES = [
+    ("Громкость: громче", "Volume: up"), ("Громкость: тише", "Volume: down"),
+    ("Экран ТВ вживую (LIVE)", "TV screen live (LIVE)"),
+]
+EN_PHRASES += GW.PHRASES + TRAY_PHRASES   # the gateway (fling_gateway.py), the tray remote
 EN_PHRASES += SV.PHRASES   # Smart View for Samsung TVs (fling_samsung.py)
 EN_PHRASES.sort(key=lambda kv: -len(kv[0]))
 EN_REGEX = [(re.compile(r"(\d+) с\b"), r"\1s")]
@@ -3458,6 +3465,21 @@ def label(text="", px=12.5, color=None, weight=QFont.Weight.Normal, wrap=False):
     l.setStyleSheet(f"color:{Theme.css(color or T.fg)};background:transparent")
     l.setWordWrap(wrap)
     return l
+
+def fit_window(w, width, height, min_w=0, min_h=0, frac=0.86):
+    """Size a window for the screen it opens on (the one under the mouse), whatever the
+    Windows scaling: never more than `frac` of the free area, minimums shrunk to match —
+    1366×768 at 125 % leaves only 1093×614 logical pixels. Content pages scroll."""
+    from PyQt6.QtGui import QCursor
+    scr = QGuiApplication.screenAt(QCursor.pos()) or w.screen() or QGuiApplication.primaryScreen()
+    av = scr.availableGeometry() if scr else None
+    W, H = width, height
+    if av is not None:
+        W, H = min(W, int(av.width() * frac)), min(H, int(av.height() * frac))
+    if min_w or min_h:
+        w.setMinimumSize(min(min_w, W), min(min_h, H))
+    w.resize(W, H)
+
 
 def plain(l):
     """Untrusted text (page / media titles, TV names, TV and network errors): never as rich
@@ -5921,7 +5943,7 @@ class AdbConsole(QWidget):
         self.hpos = len(self.hist)
         self.setWindowTitle(tr("Fling — ADB-консоль"))
         install_file_drop(self, state)
-        self.resize(760, 520)
+        fit_window(self, 720, 500)
         pal = self.palette(); pal.setColor(self.backgroundRole(), T.bg); self.setPalette(pal)
         self.setAutoFillBackground(True)
         v = QVBoxLayout(self); v.setContentsMargins(14, 12, 14, 12); v.setSpacing(8)
@@ -8186,8 +8208,7 @@ class SetupWindow(QWidget):
         from PyQt6.QtWidgets import QScrollArea
         self.state = state
         self.setWindowTitle(tr("Fling — подключение ТВ"))
-        self.setMinimumWidth(540)
-        self.resize(570, 640)
+        fit_window(self, 560, 620, 500)
         self.auto = False                 # "Find and connect everything" is running
         self._searched = False            # a search ran since the window opened
         self._was_scanning = False
@@ -8905,7 +8926,7 @@ class HelpWindow(QWidget):
         from PyQt6.QtWidgets import QScrollArea
         import fling_help                                    # texts live in their own file
         self.setWindowTitle(tr("Fling — как пользоваться"))
-        self.resize(520, 680)
+        fit_window(self, 500, 640)
         pal = self.palette(); pal.setColor(self.backgroundRole(), T.bg); self.setPalette(pal)
         self.setAutoFillBackground(True)
         outer = QVBoxLayout(self); outer.setContentsMargins(0, 0, 0, 0)
@@ -9040,6 +9061,20 @@ class Tray(QObject):
         sub = st.get("subtitle") or st.get("app") or ""
         notify_send(f"Сейчас на ТВ: {title}" + (f" — {sub}" if sub else ""))
 
+    def _remote_menu(self, rm):
+        """The few TV keys worth a menu: power, volume, the live screen. Arrows live in the panel
+        and in the system-wide keys."""
+        s = self.state
+        rx = R.controller(s)
+        rm.addAction("Включить ТВ", rx.tv_on)
+        rm.addAction("Выключить ТВ", rx.tv_off)
+        rm.addSeparator()
+        for title, code in (("Громкость: громче", 24), ("Громкость: тише", 25), ("Без звука", 164)):
+            rm.addAction(title, lambda c=code: s.tv_key(c))
+        rm.addSeparator()
+        rm.addAction("Экран ТВ вживую (LIVE)", lambda: open_live(s))
+        rm.setEnabled(bool(s.device))
+
     def toggle_notify(self):
         s = self.state
         s.conf["notify_track"] = not s.conf.get("notify_track", True)
@@ -9070,6 +9105,7 @@ class Tray(QObject):
         # the TV and its tools
         dm = m.addMenu("Телевизор" + (f" — {s.device['name']}" if s.device else ""))
         fill_device_menu(dm, s, None)
+        self._remote_menu(m.addMenu("Пульт"))
         R.tray_menu(m, s, self.panel)            # scenes and the sleep timer
         m.addAction("Сделать снимок", s.tv_screenshot)
         tm = m.addMenu("ADB")
@@ -9078,6 +9114,8 @@ class Tray(QObject):
         a = tm.addAction("Мышь на ТВ без картинки", lambda: s.screen.toggle("mouse"))
         a.setCheckable(True); a.setChecked(s.screen.running("mouse"))
         tm.addAction("ADB-консоль…", lambda: open_adb_console(self.panel, s))
+        ga = m.addAction(GW.tray_label(s), lambda: GW.toggle(s))
+        ga.setCheckable(True); ga.setChecked(s.gateway.on)
         m.addSeparator()
         # options
         na = m.addAction("Уведомлять о смене видео", self.toggle_notify)
@@ -9445,6 +9483,7 @@ def main():
     state._panel_ref = panel
     state.panel_visible = panel.isVisible
     tray = Tray(state, panel)
+    GW.attach(state)                               # forwards nothing until switched on
     if "auto" in (conf0.get("theme", "auto"), conf0.get("accent", "auto")):
         follow_system_scheme(app)
     # Restarted by Settings (theme, accent, language): show the panel in its new look, not

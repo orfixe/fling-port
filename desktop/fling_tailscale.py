@@ -81,9 +81,9 @@ PHRASES = [
     # security
     ("ADB через Tailscale — полный доступ к ТВ", "ADB over Tailscale is full access to the TV"),
     ("Разрешите в правилах доступа (ACL) Tailscale подключаться к портам ТВ 5555, 6466 и 6467 "
-     "только своим устройствам. Fling ничего не открывает в интернет и не пробрасывает порты.",
+     "только своим устройствам. Fling ничего не открывает в интернет; шлюз, если он включён, открывает порты ТВ только внутри вашей сети Tailscale.",
      "In your Tailscale access rules (ACLs), let only your own devices reach the TV's ports "
-     "5555, 6466 and 6467. Fling opens nothing to the internet and forwards no ports."),
+     "5555, 6466 and 6467. Fling opens nothing to the internet; the gateway, when it is on, opens the TV's ports only inside your tailnet."),
     ("Скопировать пример ACL", "Copy an example ACL"),
     ("Скопировано", "Copied"),
     ("Понятно", "Got it"),
@@ -667,7 +667,7 @@ class SecurityNote(QFrame):
         v.setSpacing(4)
         v.addWidget(F.label("ADB через Tailscale — полный доступ к ТВ", 12, T.fg, QFont.Weight.DemiBold))
         v.addWidget(F.label("Разрешите в правилах доступа (ACL) Tailscale подключаться к портам ТВ 5555, 6466 и 6467 "
-                            "только своим устройствам. Fling ничего не открывает в интернет и не пробрасывает порты.",
+                            "только своим устройствам. Fling ничего не открывает в интернет; шлюз, если он включён, открывает порты ТВ только внутри вашей сети Tailscale.",
                             11, T.fg_a(0.7), wrap=True))
         row = QHBoxLayout()
         row.setContentsMargins(0, 4, 0, 0)
@@ -894,6 +894,8 @@ def settings_page(win) -> QWidget:
     T = F.T
     w, v = win._page()
     v.addWidget(S.heading("Удалённый доступ"))
+    import fling_gateway
+    fling_gateway.mode_section(win, v)         # mode (home only / through this PC / direct) + the guide
 
     box, lay = S.card()
     top = QHBoxLayout()
@@ -936,7 +938,7 @@ def settings_page(win) -> QWidget:
     box, lay = S.card()
     lay.addWidget(F.label("ADB через Tailscale — полный доступ к ТВ", 12.5, weight=QFont.Weight.DemiBold))
     lay.addWidget(S.note("Разрешите в правилах доступа (ACL) Tailscale подключаться к портам ТВ 5555, 6466 и 6467 "
-                         "только своим устройствам. Fling ничего не открывает в интернет и не пробрасывает порты."))
+                         "только своим устройствам. Fling ничего не открывает в интернет; шлюз, если он включён, открывает порты ТВ только внутри вашей сети Tailscale."))
     lay.addWidget(S.note("Пометьте ТВ тегом tag:tv в консоли Tailscale (Machines → ТВ → Edit ACL tags) и вставьте "
                          "правило ниже. Если в ваших правилах есть «всё всем» (src \"*\" → dst \"*:*\"), уберите его, "
                          "иначе ТВ видят все устройства сети."))

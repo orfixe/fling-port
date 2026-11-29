@@ -667,6 +667,11 @@ def fill_more_menu(m: QMenu, state, panel, tray=False):
         m.addAction(tr("Выключить ТВ"), rx.tv_off)
     if F.P.IS_WIN:
         m.addSeparator()
+        _hotkey_items(m, state)
+
+
+def _hotkey_items(m: QMenu, state):
+    if F.P.IS_WIN:
         for key, title, tip in (
                 ("tv_hotkeys", "Клавиши пульта в любой программе",
                  "Ctrl+Alt+Shift и стрелки, Enter, Backspace, Home — пульт; Page Up / Page Down — громкость; "
