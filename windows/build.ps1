@@ -23,6 +23,12 @@
 # Copyright (c) 2026 orfixe and the Fling port contributors
 # Unofficial port of Fling by Damion Rashford and Tatiana - see CREDITS.md and NOTICE
 param([switch]$Sign, [switch]$Official)
+# Windows PowerShell 5.1 started from PowerShell 7 inherits its PSModulePath and then loads PS 7's
+# Microsoft.PowerShell.Archive (Expand-Archive fails: no ExtractToDirectory overload): keep 5.1's own.
+if ($PSVersionTable.PSVersion.Major -lt 6) {
+  $env:PSModulePath = ($env:PSModulePath -split ';' | Where-Object {
+      $_ -and $_ -notmatch 'microsoft\.powershell_|\\Documents\\PowerShell\\|\\Program Files\\PowerShell\\' }) -join ';'
+}
 $ErrorActionPreference = 'Stop'
 $Repo  = Split-Path -Parent $PSScriptRoot
 $Work  = Join-Path $Repo 'build\windows'
