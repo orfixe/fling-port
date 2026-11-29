@@ -1232,6 +1232,15 @@ def adb_now_playing(ip: str) -> dict | None:
     if cached in ("unauthorized", "closed", "missing", "offline"):
         return None                       # do not `adb connect` again — that re-prompts the TV
     serial = _adb_serial(ip)
+    lk = AG.link_for(_ADB, serial)
+    if lk is not None and lk.has("now"):
+        try:
+            d = AG.now_playing(lk.now())
+        except AG.AgentError:
+            d = None
+        if d is not None:
+            _adb_good(ip)
+            return d
     def sh(cmd, t=6):
         return P.run([_ADB, "-s", serial, "shell", cmd], capture_output=True, text=True, timeout=t,
                      encoding="utf-8", errors="replace")
@@ -1636,6 +1645,7 @@ class State(QObject):
                 if AG.installed_code(adb, ip) < AG.VERSION_CODE:     # Play Protect may ask on the TV's screen
                     P.notify(tr("Установка Fling Agent на ТВ. Если появится окно Play Protect — подтвердите пультом."))
                 st = AG.ensure(adb, ip)
+                AG.forget_link(_adb_serial(ip))
                 print(f"agent: {ip} install {st}", flush=True)
             res = AG.health(adb, ip, (lambda a: TI.run_agent(adb, ip, a)) if allowed and TI.available() else None)
             if not res:
@@ -1758,6 +1768,7 @@ class State(QObject):
             return
         self._tvm_busy = True
         def work():
+            self._agent_push(ip)
             d = adb_now_playing(ip)
             if d and d.get("title"):
                 d.update(youtube_lookup(d["title"], d.get("artist")))
@@ -1769,6 +1780,24 @@ class State(QObject):
                 self.tvm = d
                 self.changed.emit()
         self.bg(work, done)
+
+    def _agent_push(self, ip: str):
+        """Fling Agent 6+ tells when the app in front or what plays changes: read now-playing then
+        (worker thread)."""
+        lk = AG.link_for(_ADB, _adb_serial(ip))
+        if lk is None or not lk.has("sub") or lk.subs:
+            return
+        lk.on_event = lambda ev: ev.get("ev") in ("fg", "media") and self.bridge.call.emit(
+            lambda: ip == self.ip and self.poll_tvm())
+        try:
+            lk.subscribe(("fg", "media"))
+        except AG.AgentError:
+            pass
+
+    @property
+    def agent_push(self) -> bool:
+        lk = AG._links.get(_adb_serial(self.ip)) if self.ip else None
+        return bool(lk and lk.alive and "media" in lk.subs)
 
     @property
     def status(self):
@@ -2408,6 +2437,13 @@ class State(QObject):
             ip, v = self.ip, self.volume
 
             def work():
+                lk = AG.link_for(_ADB, _adb_serial(ip))
+                if lk is not None and lk.has("volume"):
+                    try:
+                        lk.volume(set=round(v * lk.volume()["max"] / 100))
+                        return
+                    except AG.AgentError:
+                        pass
                 r = adb_cmd(ip, ["shell", "cmd", "media_session", "volume", "--stream", "3", "--get"], timeout=8)
                 m = re.search(r"range \[0\.\.(\d+)\]", r.stdout or "")
                 if not m:
@@ -9396,7 +9432,9 @@ class Tray(QObject):
         # playing, every 6 s is enough to notice a video that starts. While it plays: every 4 s —
         # the clock runs on by itself between reads (State.status), and Fling's own pause / seek
         # ask for a read right away.
-        if not st.yt_live and st.tv_on is not False and (not visible or self._tick % (2 if playing else 3) == 0):
+        # With Fling Agent's push only a check now and then.
+        every = 15 if st.agent_push else 2 if playing else 3
+        if not st.yt_live and st.tv_on is not False and (not visible or self._tick % every == 0):
             st.poll_tvm()
         if st.yt_live:
             st.changed.emit()

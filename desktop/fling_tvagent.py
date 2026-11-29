@@ -27,7 +27,7 @@ PKG = "app.fling.tv"
 APK = "tv-agent.apk"
 URI = "content://app.fling.tv.state/health"
 SERVICE = PKG + "/.AgentService"
-VERSION_CODE = 5                    # android/tvagent/AndroidManifest.xml versionCode
+VERSION_CODE = 6                    # android/tvagent/AndroidManifest.xml versionCode
 _ROW = re.compile(r"Row: \d+ key=(.*?), value=(.*)$")
 
 # code → (Russian text, English text); {d} is the agent's detail ("120 MB", "-81 dBm", "88 °C")
@@ -133,8 +133,14 @@ def ensure(adb, ip: str, sdk: int | None = None) -> str:
         if "Success" not in out:
             m = re.search(r"(INSTALL_[A-Z_]+|Failure \[[^\]]+\])", out)
             return m[1] if m else (out.strip()[-120:] or "install failed")
+    if sdk is None:
+        r = adb(ip, ["shell", "getprop ro.build.version.sdk"], 8)
+        sdk = int((r.stdout or "").strip()) if (r.stdout or "").strip().isdigit() else None
     adb(ip, ["shell", f"pm grant {PKG} android.permission.WRITE_SECURE_SETTINGS"], 12)
     adb(ip, ["shell", f"appops set {PKG} SYSTEM_ALERT_WINDOW allow"], 12)      # the exact cursor in LIVE
+    adb(ip, ["shell", f"appops set {PKG} GET_USAGE_STATS allow"], 12)          # the app in front (AgentLink)
+    if (sdk or 0) >= 27:                                                        # what plays (AgentLink)
+        adb(ip, ["shell", f"cmd notification allow_listener {PKG}/{PKG}.MediaListener"], 12)
     if (sdk or 0) >= 33:
         adb(ip, ["shell", f"pm grant {PKG} android.permission.POST_NOTIFICATIONS"], 12)
     start = "start-foreground-service" if (sdk or 26) >= 26 else "startservice"
@@ -297,3 +303,238 @@ class CursorFeed:
             except Exception:
                 pass
             self.port = 0
+
+
+# ---------------------------------------------------------------- the control link (agent 6+)
+
+LINK_SOCKET = "fling-agent"
+PROTO = 1
+LINK_SINCE = 6                      # versionCode that has the link; older agents: ADB shell ways
+EVENTS = ("fg", "media", "volume", "screen", "apps")
+
+
+class AgentError(Exception):
+    pass
+
+
+class AgentLink:
+    """Fling's control link to the agent (android/tvagent/Link.java): adb forward to the abstract
+    socket "fling-agent", one JSON object per line. The agent opens with
+    {"ev": "hello", "proto": 1, "code": 6, "features": [...], "perm": {...}}; requests carry an "id"
+    and get {"id", "ok", ...} or {"id", "ok": false, "err"}; after subscribe() it pushes
+    {"ev": "fg" | "media" | "volume" | "screen" | "apps", ...} to `on_event(msg)` (reader thread).
+
+    Features are named by the agent (has("launch")); a newer agent may add ops and fields, never
+    change these. An agent before LINK_SINCE has no socket: open() says False."""
+
+    def __init__(self, adb_exe: str | None, serial: str, on_event=None, port: int = 0):
+        import threading
+        self.adb_exe, self.serial, self.on_event = adb_exe, serial, on_event
+        self.port, self._own_port = port, not port
+        self.sock = None
+        self.hello: dict = {}
+        self.subs: tuple = ()
+        self._id = 0
+        self._lock = threading.Lock()
+        self._wait: dict = {}
+
+    def _adb(self, *args):
+        import subprocess
+        return subprocess.run([self.adb_exe, "-s", self.serial, *args], capture_output=True, text=True,
+                              timeout=5, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+
+    def open(self, timeout: float = 2.0) -> bool:
+        import json
+        import socket
+        import threading
+        try:
+            if not self.port:
+                r = self._adb("forward", "tcp:0", f"localabstract:{LINK_SOCKET}")
+                self.port = int((r.stdout or "0").strip() or 0)
+                if not self.port:
+                    return False
+            s = socket.create_connection(("127.0.0.1", self.port), timeout=timeout)
+            s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            f = s.makefile("rb")
+            hello = json.loads(f.readline().decode("utf-8") or "{}")     # an old agent: adb closes at once
+            if hello.get("ev") != "hello" or int(hello.get("proto") or 0) < 1:
+                s.close()
+                self.close()
+                return False
+            s.settimeout(None)
+            self.sock, self.hello = s, hello
+            threading.Thread(target=self._read, args=(s, f), daemon=True, name="fling-agent-link").start()
+            return True
+        except Exception:
+            self.close()
+            return False
+
+    @property
+    def alive(self) -> bool:
+        return self.sock is not None
+
+    @property
+    def code(self) -> int:
+        return int(self.hello.get("code") or 0)
+
+    def has(self, feature: str) -> bool:
+        return feature in (self.hello.get("features") or ())
+
+    def perm(self, name: str) -> bool:
+        return bool((self.hello.get("perm") or {}).get(name))
+
+    def _read(self, s, f):
+        import json
+        try:
+            for raw in f:
+                try:
+                    msg = json.loads(raw.decode("utf-8"))
+                except ValueError:
+                    continue
+                if "ev" in msg and "id" not in msg:
+                    cb = self.on_event
+                    if cb is not None:
+                        try:
+                            cb(msg)
+                        except Exception:
+                            pass
+                    continue
+                w = self._wait.pop(msg.get("id"), None)
+                if w is not None:
+                    w[1] = msg
+                    w[0].set()
+        except (OSError, ValueError):
+            pass
+        if self.sock is s:
+            self.close()
+
+    def call(self, op: str, timeout: float = 4.0, **args) -> dict:
+        """One request; the agent's answer, or AgentError (its "err", or "closed" / "timeout")."""
+        import json
+        import threading
+        s = self.sock
+        if s is None:
+            raise AgentError("closed")
+        with self._lock:
+            self._id += 1
+            rid = self._id
+        w = [threading.Event(), None]
+        self._wait[rid] = w
+        try:
+            s.sendall((json.dumps(dict(args, id=rid, op=op)) + "\n").encode("utf-8"))
+        except OSError:
+            self._wait.pop(rid, None)
+            self.close()
+            raise AgentError("closed")
+        if not w[0].wait(timeout):
+            self._wait.pop(rid, None)
+            raise AgentError("timeout")
+        r = w[1]
+        if r is None:
+            raise AgentError("closed")
+        if not r.get("ok"):
+            raise AgentError(str(r.get("err") or "failed"))
+        return r
+
+    def ping(self) -> float:
+        """Round trip to the agent and back in ms (ADB's link included)."""
+        t0 = time.perf_counter()
+        self.call("ping", timeout=3)
+        return (time.perf_counter() - t0) * 1000
+
+    def now(self) -> dict:
+        """{"fg": package | None, "screen": bool, "volume": {...}, "sessions": [...] | None, "uptime": ms}."""
+        return self.call("now")
+
+    def launch(self, pkg: str = "", uri: str = "") -> str | None:
+        """Opens an app (its TV launcher entry) or a link; None, or the agent's reason
+        ("missing", "no_activity", "denied", "bad_pkg", "closed", "timeout")."""
+        try:
+            self.call("launch", timeout=8, **{k: v for k, v in (("pkg", pkg), ("uri", uri)) if v})
+            return None
+        except AgentError as e:
+            return str(e)
+
+    def volume(self, set: int | None = None, delta: int | None = None, mute: bool | None = None,
+               ui: bool = False) -> dict:
+        """The music stream: {"level", "max", "muted", "fixed"} after the change, if any."""
+        args = {k: v for k, v in (("set", set), ("delta", delta), ("mute", mute)) if v is not None}
+        return self.call("volume", ui=ui, **args)["volume"]
+
+    def subscribe(self, events=EVENTS):
+        self.call("sub", events=list(events))
+        self.subs = tuple(events)
+
+    def close(self):
+        s, self.sock = self.sock, None
+        if s is not None:
+            try:
+                s.close()
+            except OSError:
+                pass
+        for w in list(self._wait.values()):
+            w[0].set()
+        self._wait.clear()
+        if self.port and self._own_port and self.adb_exe:
+            try:
+                self._adb("forward", "--remove", f"tcp:{self.port}")
+            except Exception:
+                pass
+        if self._own_port:
+            self.port = 0
+
+
+_links: dict = {}
+_link_miss: dict = {}
+
+
+def link_for(adb_exe: str, serial: str, retry: float = 60.0) -> AgentLink | None:
+    """The open link to this TV's agent, opened on first use; None (for `retry` s) when the agent
+    is older, not running or ADB is off. Worker threads only."""
+    lk = _links.get(serial)
+    if lk is not None and lk.alive:
+        return lk
+    if time.monotonic() - _link_miss.get(serial, -retry) < retry:
+        return None
+    lk = AgentLink(adb_exe, serial)
+    if lk.open():
+        _links[serial] = lk
+        _link_miss.pop(serial, None)
+        return lk
+    _links.pop(serial, None)
+    _link_miss[serial] = time.monotonic()
+    return None
+
+
+def forget_link(serial: str):
+    """After a (re)install: try the link again at once."""
+    _link_miss.pop(serial, None)
+    lk = _links.pop(serial, None)
+    if lk is not None:
+        lk.close()
+
+
+_STATE = {3: "PLAYING", 6: "BUFFERING", 2: "PAUSED"}
+
+
+def now_playing(now: dict) -> dict | None:
+    """The agent's `now` → the same dict as fling_app.adb_now_playing; None without media access
+    (then dumpsys media_session still can). Playing beats buffering beats paused; Cast's
+    mediashell only when nothing else plays."""
+    ss = now.get("sessions")
+    if ss is None:
+        return None
+    rank = {3: 0, 6: 1, 2: 2}
+    live = [x for x in ss if x.get("state") in rank and x.get("title")]
+    if not live:
+        return {"state": "IDLE"}
+    live.sort(key=lambda x: (rank[x["state"]], x.get("pkg") == "com.google.android.apps.mediashell"))
+    x = live[0]
+    pos = (x.get("pos") or 0) / 1000
+    if x["state"] == 3 and x.get("upd"):
+        pos += max(0, (now.get("uptime") or 0) - x["upd"]) / 1000 * (x.get("speed") or 1.0)
+    out = {"state": _STATE[x["state"]], "elapsed": max(0.0, pos), "title": x["title"],
+           "artist": x.get("artist"), "package": x.get("pkg")}
+    if x.get("dur"):
+        out["duration"] = x["dur"] / 1000
+    return out

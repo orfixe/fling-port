@@ -60,5 +60,154 @@ class CatalogBuilds(unittest.TestCase):
             self.C.fdroid_pick(entry, ["armeabi-v7a"], sdk=19)
 
 
+class FakeAgent:
+    """Fling Agent's control link (android/tvagent/Link.java) on 127.0.0.1, protocol 1."""
+
+    def __init__(self, hello=True):
+        import socket
+        import threading
+        self.srv = socket.socket()
+        self.srv.bind(("127.0.0.1", 0))
+        self.srv.listen(4)
+        self.port = self.srv.getsockname()[1]
+        self.hello, self.level, self.seen = hello, 3, []
+        threading.Thread(target=self._serve, daemon=True).start()
+
+    def _serve(self):
+        import json
+        while True:
+            try:
+                c, _ = self.srv.accept()
+            except OSError:
+                return
+            if not self.hello:                      # an agent before 6: adb accepts, nobody answers
+                c.close()
+                continue
+            f = c.makefile("rwb")
+
+            def send(o):
+                f.write((json.dumps(o) + "\n").encode())
+                f.flush()
+            send({"ev": "hello", "proto": 1, "code": 6, "features": ["ping", "now", "launch", "volume", "sub"],
+                  "perm": {"usage": True, "media": True}})
+            for raw in f:
+                req = json.loads(raw)
+                self.seen.append(req)
+                op, rid = req["op"], req["id"]
+                if op == "ping":
+                    send({"id": rid, "ok": True, "t": 1})
+                elif op == "launch":
+                    if req.get("pkg") == "com.example.none":
+                        send({"id": rid, "ok": False, "err": "missing"})
+                    else:
+                        send({"id": rid, "ok": True})
+                elif op == "volume":
+                    if "set" in req:
+                        self.level = req["set"]
+                    send({"id": rid, "ok": True, "volume": {"level": self.level, "max": 15, "muted": False}})
+                elif op == "sub":
+                    send({"id": rid, "ok": True})
+                    send({"ev": "fg", "pkg": "com.example.player"})
+                elif op == "now":
+                    send({"id": rid, "ok": True, "fg": "com.example.player", "uptime": 10000, "sessions": [
+                        {"pkg": "com.example.player", "state": 3, "pos": 5000, "speed": 1.0, "upd": 8000,
+                         "title": "Song", "artist": "Band", "dur": 200000}]})
+                else:
+                    send({"id": rid, "ok": False, "err": "unknown_op"})
+
+    def close(self):
+        self.srv.close()
+
+
+class Link(unittest.TestCase):
+    def setUp(self):
+        self.agent = FakeAgent()
+        self.events = []
+        self.lk = AG.AgentLink(None, "fake", on_event=self.events.append, port=self.agent.port)
+        self.assertTrue(self.lk.open())
+
+    def tearDown(self):
+        self.lk.close()
+        self.agent.close()
+
+    def test_hello_and_features(self):
+        self.assertEqual(self.lk.code, 6)
+        self.assertTrue(self.lk.has("launch"))
+        self.assertFalse(self.lk.has("text"))
+        self.assertTrue(self.lk.perm("media"))
+
+    def test_requests(self):
+        self.assertLess(self.lk.ping(), 3000)
+        self.assertIsNone(self.lk.launch(pkg="com.example.player"))
+        self.assertEqual(self.lk.launch(pkg="com.example.none"), "missing")
+        self.assertIsNone(self.lk.launch(uri="example://watch/1"))
+        self.assertEqual(self.agent.seen[-1], {"id": self.agent.seen[-1]["id"], "op": "launch", "uri": "example://watch/1"})
+        self.assertEqual(self.lk.volume(set=9)["level"], 9)
+        with self.assertRaises(AG.AgentError):
+            self.lk.call("text", s="x")
+
+    def test_events(self):
+        import time
+        self.lk.subscribe(("fg", "media"))
+        for _ in range(50):
+            if self.events:
+                break
+            time.sleep(0.02)
+        self.assertEqual(self.events, [{"ev": "fg", "pkg": "com.example.player"}])
+        self.assertEqual(self.lk.subs, ("fg", "media"))
+
+    def test_now_playing(self):
+        d = AG.now_playing(self.lk.now())
+        self.assertEqual((d["state"], d["title"], d["artist"], d["package"]), ("PLAYING", "Song", "Band", "com.example.player"))
+        self.assertAlmostEqual(d["elapsed"], 7.0)
+        self.assertEqual(d["duration"], 200)
+
+    def test_closed(self):
+        self.agent.close()
+        self.lk.close()
+        self.assertFalse(self.lk.alive)
+        with self.assertRaises(AG.AgentError):
+            self.lk.ping()
+
+
+class LinkCompat(unittest.TestCase):
+    def test_old_agent(self):
+        a = FakeAgent(hello=False)
+        try:
+            self.assertFalse(AG.AgentLink(None, "fake", port=a.port).open())
+        finally:
+            a.close()
+
+    def test_now_playing_rules(self):
+        self.assertIsNone(AG.now_playing({"sessions": None}))           # no media access: dumpsys
+        self.assertEqual(AG.now_playing({"sessions": []}), {"state": "IDLE"})
+        d = AG.now_playing({"uptime": 0, "sessions": [
+            {"pkg": "com.google.android.apps.mediashell", "state": 3, "pos": 0, "title": "Cast"},
+            {"pkg": "com.example.a", "state": 2, "pos": 1000, "title": "Paused"},
+            {"pkg": "com.example.b", "state": 3, "pos": 0, "title": "Live"}]})
+        self.assertEqual(d["package"], "com.example.b")
+
+    def test_link_for_backs_off(self):
+        tries = []
+
+        class Never(AG.AgentLink):
+            def open(self, timeout=2.0):
+                tries.append(self.serial)
+                return False
+        old = AG.AgentLink
+        AG.AgentLink = Never
+        try:
+            AG.forget_link("s1")
+            self.assertIsNone(AG.link_for("adb", "s1"))
+            self.assertIsNone(AG.link_for("adb", "s1"))
+            self.assertEqual(tries, ["s1"])
+            AG.forget_link("s1")
+            self.assertIsNone(AG.link_for("adb", "s1"))
+            self.assertEqual(tries, ["s1", "s1"])
+        finally:
+            AG.AgentLink = old
+            AG.forget_link("s1")
+
+
 if __name__ == "__main__":
     unittest.main()

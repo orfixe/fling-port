@@ -16,7 +16,7 @@ final class TvAgent {
 
     static final String PKG = "app.fling.tv";
     /** android/tvagent/AndroidManifest.xml versionCode. */
-    static final int VERSION_CODE = 5;
+    static final int VERSION_CODE = 6;
     private static final String APK = "/data/local/tmp/fling-agent.apk";
     private static final Pattern CODE = Pattern.compile("versionCode=(\\d+)");
 
@@ -47,6 +47,8 @@ final class TvAgent {
             try { sdk = Integer.parseInt(link.shell("getprop ro.build.version.sdk", 5000).trim()); } catch (NumberFormatException ignored) {}
             link.shell("pm grant " + PKG + " android.permission.WRITE_SECURE_SETTINGS", 12000);
             link.shell("appops set " + PKG + " SYSTEM_ALERT_WINDOW allow", 12000);
+            link.shell("appops set " + PKG + " GET_USAGE_STATS allow", 12000);
+            if (sdk >= 27) link.shell("cmd notification allow_listener " + PKG + "/" + PKG + ".MediaListener", 12000);
             if (sdk >= 33) link.shell("pm grant " + PKG + " android.permission.POST_NOTIFICATIONS", 12000);
             link.shell("am " + (sdk >= 26 || sdk == 0 ? "start-foreground-service" : "startservice") + " -n " + PKG + "/.AgentService", 12000);
         }

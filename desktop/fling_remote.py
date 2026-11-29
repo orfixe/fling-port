@@ -258,6 +258,19 @@ def adb_launch_args(app: dict) -> list[list[str]]:
     return out
 
 
+def agent_launch(ip: str, app: dict) -> str | None:
+    """Opens the app through Fling Agent 6+: None (opened), "missing", or why not (then ADB's ways)."""
+    pkg, link = app.get("pkg") or "", app.get("link") or ""
+    lk = F.AG.link_for(F._ADB, F._adb_serial(ip))
+    if lk is None or not lk.has("launch"):
+        return "no-agent"
+    if PKG_RE.fullmatch(pkg):
+        return lk.launch(pkg=pkg)
+    if "://" in link:
+        return lk.launch(uri=link)
+    return "no-target"
+
+
 def parse_launcher_apps(text: str) -> list[str]:
     """`cmd package query-activities --brief …` / `pm list packages` → package names."""
     pkgs = []
@@ -316,6 +329,9 @@ class Remote(QObject):
             ip, ways = s.ip, adb_launch_args(app)
 
             def work():
+                err = agent_launch(ip, app)
+                if err in (None, "missing"):
+                    return err
                 for args in ways:
                     r = F.adb_cmd(ip, args, timeout=12)
                     out = (r.stdout or "") + (r.stderr or "")
