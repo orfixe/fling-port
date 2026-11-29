@@ -182,8 +182,8 @@ final class MouseGestures {
     /** Finger travel in px over dt ms → pointer counts, with acceleration by finger speed. */
     private void move(float dxPx, float dyPx, long dt) {
         float dx = dxPx / density, dy = dyPx / density;
-        float speed = (float) Math.hypot(dx, dy) / Math.max(1, dt);
-        float t = Math.max(0f, Math.min(1f, (speed - SPEED_SLOW) / (SPEED_FAST - SPEED_SLOW)));
+        float finger = (float) Math.hypot(dx, dy) / Math.max(1, dt);     // dp per ms (not `speed`: that's the person's)
+        float t = Math.max(0f, Math.min(1f, (finger - SPEED_SLOW) / (SPEED_FAST - SPEED_SLOW)));
         float gain = accel ? GAIN_SLOW + (GAIN_FAST - GAIN_SLOW) * t * t * (3 - 2 * t) : GAIN_SLOW;
         float k = gain * sens * speed * scale;
         resX += dx * k;

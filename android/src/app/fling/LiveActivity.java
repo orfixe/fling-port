@@ -275,6 +275,8 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
                 // in hardware (40-57 frames/s, half the delay): use the TV's hardware codec
                 String codec = hwCodec(host);
                 if (codec != null) o.codec = codec;
+                pointerW = pointerWidth(host);                          // the mouse: counts per picture dp
+                h.post(this::rescaleMouse);
                 boolean soft = codec == null;                          // unknown or software: keep it small
                 if (soft && !getSharedPreferences("fling", MODE_PRIVATE).getBoolean("live_sharp", false))
                     o.maxSize = Math.min(o.maxSize == 0 ? 800 : o.maxSize, 800);
@@ -322,6 +324,36 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         } catch (Exception e) { return null; }                       // ask again next time
         p.edit().putString(key, found).apply();
         return found.isEmpty() ? null : found;
+    }
+
+    /** The width the TV's mouse pointer moves in: its display's physical pixels (`wm size`), not
+     *  the UI's 1920 — on a 4K box one HID count is half a UI pixel. Asked once per TV. */
+    private int pointerWidth(String tv) {
+        android.content.SharedPreferences p = getSharedPreferences("fling", MODE_PRIVATE);
+        String key = "live_pw:" + tv;
+        int known = p.getInt(key, 0);
+        if (known > 0) return known;
+        try {
+            String out = new Adb(this).shell(tv, "wm size");
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("Physical size: (\\d+)x(\\d+)").matcher(out);
+            if (m.find()) {
+                int w = Math.max(Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)));   // a TV is landscape
+                if (w >= 640 && w <= 8192) {
+                    p.edit().putInt(key, w).apply();
+                    Diag.log("live", "TV pointer moves in " + w + " px across");
+                    return w;
+                }
+            }
+        } catch (Exception ignored) {}
+        return 1920;
+    }
+
+    private volatile int pointerW = 1920;
+
+    private void rescaleMouse() {
+        if (frame == null || mouse == null) return;
+        float wDp = frame.getWidth() / getResources().getDisplayMetrics().density;
+        if (wDp > 50) mouse.scale = pointerW / wDp;
     }
 
     private static boolean phoneDecodes(String mime) {
@@ -945,7 +977,10 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         // a slow finger moves the pointer as far as it moves over the picture (the TV: 1920 logical px)
         frame.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             float wDp = (r - l) / getResources().getDisplayMetrics().density;
-            if (wDp > 50) mouse.scale = 1920f / wDp;
+            if (wDp > 50 && Math.abs(mouse.scale - pointerW / wDp) > 0.01f) {
+                mouse.scale = pointerW / wDp;
+                Diag.log("live", "mouse: picture " + Math.round(wDp) + " dp wide, " + mouse.scale + " counts per dp");
+            }
         });
         // upright: the keys live in a column under the video (filled by arrange())
         below = new LinearLayout(this);
