@@ -170,12 +170,10 @@ def child(lang: str, shots: list[str]):
                 QObject.__init__(t)
                 t.state, t.panel = state, panel
                 t.menu = QMenu()
+                type(state).panel = property(lambda self: "casting")   # a video Fling sent plays: its keys show
                 t.build_menu()
-                rm = next(a.menu() for a in t.menu.actions() if a.menu() and a.text() in ("Пульт", "Remote"))
                 t.menu.popup(panel.screen().availableGeometry().center())
-                QTimer.singleShot(300, lambda: rm.popup(t.menu.geometry().topRight()))
-                QTimer.singleShot(900, lambda: (save(t.menu, "tray-menu"), save(rm, "tray-remote"),
-                                                rm.hide(), t.menu.hide(), step()))
+                QTimer.singleShot(900, lambda: (save(t.menu, "tray-menu"), t.menu.hide(), step()))
                 return
         except Exception as e:
             import traceback

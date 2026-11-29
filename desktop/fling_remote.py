@@ -7,7 +7,7 @@
   * modes under the app grid: Arrows (the round d-pad), Touchpad (drag = arrows,
     click = OK), Numbers (digits, channels, input, guide…) and Media keys;
   * scenes ("Movie night": turn on the TV → open an app → volume 20 %) — also from the
-    tray menu and the command line (`fling scene "Movie night"`);
+    panel's ⋯ menu and the command line (`fling scene "Movie night"`);
   * a sleep timer (turn the TV off in N minutes), explicit Turn on / Turn off;
   * optional system-wide TV keys (Windows RegisterHotKey, off by default).
 
@@ -703,20 +703,6 @@ def fill_scenes_menu(sm: QMenu, state, panel):
         em = sm.addMenu(tr("Изменить"))
         for i, sc in enumerate(scenes):
             em.addAction(sc["name"], lambda i=i: open_scene_editor(state, panel, i))
-
-
-def tray_menu(m: QMenu, state, panel):
-    """Scenes and the sleep timer in the tray menu: no need to open the panel at night."""
-    rx = controller(state)
-    sm = m.addMenu(tr("Сцены"))
-    fill_scenes_menu(sm, state, panel)
-    left = rx.sleep_left
-    tm = m.addMenu(tr("Таймер сна") + (" — " + tr(f"{max(1, math.ceil(left / 60))} мин") if left is not None else ""))
-    for mins in SLEEP_CHOICES:
-        tm.addAction(tr(f"{mins} мин"), lambda n=mins: rx.set_sleep(n))
-    if rx.sleep_left is not None:
-        tm.addSeparator()
-        tm.addAction(tr("Отменить таймер"), lambda: rx.set_sleep(None))
 
 
 def more_button(panel) -> QPushButton:

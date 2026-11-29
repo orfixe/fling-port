@@ -107,7 +107,7 @@ The computer / phone and the TV must be on the same network (or on one tailnet �
   </tr>
   <tr>
     <td align="center" colspan="2"><img src="docs/screenshots/settings-access-en.png" width="560" alt="Settings: Remote access with the step-by-step check"><br><sub>Settings → Remote access: three modes and a checklist that ticks itself</sub></td>
-    <td align="center"><img src="docs/screenshots/tray-remote-en.png" width="240" alt="The tray menu's Remote submenu"><br><sub>The tray icon's menu: the TV without the panel</sub></td>
+    <td align="center"><img src="docs/screenshots/tray-menu-en.png" width="260" alt="The tray icon's menu with the quick keys on top"><br><sub>The tray icon's menu: power, pause and mute on top</sub></td>
   </tr>
 </table>
 
@@ -120,8 +120,8 @@ The computer / phone and the TV must be on the same network (or on one tailnet �
 - **App tiles** above the remote with the TV's own icons; **typing in any alphabet** (Cyrillic too)
   through Fling's small keyboard on the TV.
 - **Arrange the panel** (the pencil): three presets, block order, hidden blocks, tiles per row, key size.
-- **The tray icon's menu** (right-click): turn the TV on or off, volume, mute and LIVE without
-  opening the panel; system-wide TV keys in any program (Windows, optional).
+- **Quick keys in the tray icon's menu** (right-click): TV power, pause and mute as icons, without
+  opening the panel; everything else about the TV stays in the panel.
 - The laptop as a **Bluetooth LE remote** when the network remote isn't paired (Linux).
 - **Settings → Remote → Keys and permissions…**: forget the remote pairing with one TV or all,
   forget Samsung permissions, or make a new ADB key — without resetting the app.
@@ -199,7 +199,7 @@ The computer / phone and the TV must be on the same network (or on one tailnet �
 | **LIVE** — the TV's screen with mouse and keyboard (scrcpy) | ✓ in the panel | ✓ scrcpy window | ✓ ⁴ | — |
 | Remote access over **Tailscale** (remote, ADB, LIVE away from home) | ✓ | ✓ | ✓ | — |
 | **This computer as a gateway** to the TV over Tailscale (no Tailscale on the TV) | ✓ | ✓ | uses it | — |
-| TV remote from the **tray icon's menu** (power, volume, LIVE) | ✓ | ✓ | — | — |
+| **Quick keys** in the tray icon's menu (power, pause, mute) | ✓ | ✓ | — | — |
 | **Arrange the panel**: presets, block order, tiles per row, key size | ✓ | ✓ | ✓ | — |
 | **LG webOS, Roku, Philips, Panasonic** over their network remotes ⁶ | ✓ | ✓ | Roku, Philips, Panasonic | — |
 | **Smart View**: Samsung TVs (remote, apps, DLNA) and Miracast mirroring, incl. Wi‑Fi Direct | ✓ ⁵ | ✓ mirroring via GNOME Network Displays ⁵ | ✓ Samsung; mirroring via the system Cast screen ⁵ | — |

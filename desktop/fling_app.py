@@ -3264,8 +3264,7 @@ EN_PHRASES += M.PHRASES          # formats, queues, slideshows (fling_media.py)
 EN_PHRASES += D.PHRASES + [("Найти ТВ…", "Find TVs…")]   # the TV chooser (fling_devices.py)
 EN_PHRASES += TS.PHRASES   # remote access over Tailscale (fling_tailscale.py)
 TRAY_PHRASES = [
-    ("Громкость: громче", "Volume: up"), ("Громкость: тише", "Volume: down"),
-    ("Экран ТВ вживую (LIVE)", "TV screen live (LIVE)"),
+    ("Включить или выключить ТВ", "Turn the TV on or off"), ("Продолжить", "Resume"),
 ]
 EN_PHRASES += GW.PHRASES + TRAY_PHRASES   # the gateway (fling_gateway.py), the tray remote
 EN_PHRASES += SV.PHRASES   # Smart View for Samsung TVs (fling_samsung.py)
@@ -9061,19 +9060,55 @@ class Tray(QObject):
         sub = st.get("subtitle") or st.get("app") or ""
         notify_send(f"Сейчас на ТВ: {title}" + (f" — {sub}" if sub else ""))
 
-    def _remote_menu(self, rm):
-        """The few TV keys worth a menu: power, volume, the live screen. Arrows live in the panel
-        and in the system-wide keys."""
+    def _remote_row(self, m):
+        """The urgent TV keys as a row of icons at the top of the tray menu: power, pause, mute.
+        No words — the panel's own line icons, each named by its tooltip. Everything else about
+        the TV is in the panel."""
+        from PyQt6.QtWidgets import QToolButton, QWidgetAction
         s = self.state
         rx = R.controller(s)
-        rm.addAction("Включить ТВ", rx.tv_on)
-        rm.addAction("Выключить ТВ", rx.tv_off)
-        rm.addSeparator()
-        for title, code in (("Громкость: громче", 24), ("Громкость: тише", 25), ("Без звука", 164)):
-            rm.addAction(title, lambda c=code: s.tv_key(c))
-        rm.addSeparator()
-        rm.addAction("Экран ТВ вживую (LIVE)", lambda: open_live(s))
-        rm.setEnabled(bool(s.device))
+        ink = m.palette().color(m.foregroundRole())
+        row = QWidget()
+        h = QHBoxLayout(row); h.setContentsMargins(6, 4, 6, 4); h.setSpacing(2)
+
+        def power():
+            if s.tv_on is False:
+                rx.tv_on()
+            elif s.tv_on is True:
+                rx.tv_off()
+            else:
+                s.tv_key(26)                       # state unknown: the TV's own power key
+
+        casting = s.panel == "casting"
+        playing = s.is_playing if casting else True
+
+        def pause():
+            if casting:
+                s.toggle_play()                    # what Fling sent
+            else:
+                s.tv_key(85)                       # whatever plays on the TV: its play / pause key
+
+        # only the keys you need at once: power, pause, mute. Volume, LIVE and the rest: the panel
+        keys = [("power", "Включить или выключить ТВ", power, True),
+                ("pause" if playing else "play", "Пауза" if playing else "Продолжить", pause, True),
+                ("spk_slash", "Без звука", lambda: s.tv_key(164), True)]
+        hover = QColor(ink); hover.setAlphaF(0.12)
+        from PyQt6.QtWidgets import QSizePolicy as _SP
+        for name, tip, fn, closes in keys:
+            b = QToolButton()
+            b.setIcon(glyph(name, 20, ink, 1.7)); b.setIconSize(QSize(20, 20))
+            b.setMinimumSize(38, 34)
+            b.setSizePolicy(_SP.Policy.Expanding, _SP.Policy.Fixed)   # the row fills the menu's width
+            b.setAutoRaise(True)
+            b.setToolTip(tip)
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.setStyleSheet(f"QToolButton{{border:none;border-radius:6px;background:transparent}}"
+                            f"QToolButton:hover{{background:{Theme.css(hover)}}}")
+            b.clicked.connect(lambda _=False, f=fn, c=closes: (f(), m.close() if c else None))
+            h.addWidget(b)
+        wa = QWidgetAction(m)
+        wa.setDefaultWidget(row)
+        m.addAction(wa)
 
     def toggle_notify(self):
         s = self.state
@@ -9084,36 +9119,22 @@ class Tray(QObject):
     def build_menu(self):
         s, m = self.state, self.menu
         m.clear()
+        if s.device:                                     # the TV's keys first, as icons
+            self._remote_row(m)
+            m.addSeparator()
         casting = s.panel == "casting"
         castable = s.panel == "idle_castable" or casting
         a = m.addAction("Отправить эту вкладку вместо текущего видео" if casting else "Отправить эту вкладку", s.cast_tab)
-        a.setShortcut(QKeySequence(GLOBAL_SHORTCUT)); a.setEnabled(castable)
+        a.setText(a.text() + "\t" + SHORTCUT_LABEL)   # Qt names the Windows key "Meta": show "Win+Shift+C"
+        a.setEnabled(castable)
         a.setVisible(not s.conf.get("hide_tabs"))
         m.addAction("Отправить скопированную ссылку", s.cast_clipboard)
         M.fill_tray_menu(m.addMenu("Файлы с компьютера на ТВ"), s)
         m.addSeparator()
-        # playback of what's on the TV now
-        m.addAction("Пауза" if s.is_playing else "Играть", s.toggle_play).setEnabled(casting)
-        m.addAction(f"Назад {SEEK} с", lambda: s.seek(-SEEK)).setEnabled(casting)
-        m.addAction(f"Вперёд {SEEK} с", lambda: s.seek(SEEK)).setEnabled(casting)
-        vm = m.addMenu(f"Громкость — {s.volume}%")
-        for lvl in range(0, 101, 10):
-            va = vm.addAction(f"{lvl}%", lambda l=lvl: s.set_volume(l))
-            va.setCheckable(True); va.setChecked(abs(s.volume - lvl) < 5)
-        a = m.addAction("Остановить трансляцию", s.stop); a.setEnabled(casting)
-        m.addSeparator()
-        # the TV and its tools
+        # which TV; the rest of the remote (scenes, sleep timer, screenshots, ADB) is in the panel —
+        # the right-click menu keeps only the quick keys above
         dm = m.addMenu("Телевизор" + (f" — {s.device['name']}" if s.device else ""))
         fill_device_menu(dm, s, None)
-        self._remote_menu(m.addMenu("Пульт"))
-        R.tray_menu(m, s, self.panel)            # scenes and the sleep timer
-        m.addAction("Сделать снимок", s.tv_screenshot)
-        tm = m.addMenu("ADB")
-        a = tm.addAction("Экран ТВ в отдельном окне", lambda: s.screen.toggle("screen"))
-        a.setCheckable(True); a.setChecked(s.screen.running("screen"))
-        a = tm.addAction("Мышь на ТВ без картинки", lambda: s.screen.toggle("mouse"))
-        a.setCheckable(True); a.setChecked(s.screen.running("mouse"))
-        tm.addAction("ADB-консоль…", lambda: open_adb_console(self.panel, s))
         ga = m.addAction(GW.tray_label(s), lambda: GW.toggle(s))
         ga.setCheckable(True); ga.setChecked(s.gateway.on)
         m.addSeparator()

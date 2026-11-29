@@ -48,11 +48,10 @@ PAGES = [
       "Fling picks the resolution so the picture isn't stretched.")),
     ("tray",
      ("Fling живёт в трее", "Fling lives in the tray"),
-     ("Значок у часов открывает панель, а правый щелчок по нему — включение ТВ, громкость и LIVE "
-      "без панели. В «Настройках» — темы, язык и всё, что можно скрыть или вернуть.",
-      "The icon by the clock opens the panel; a right-click on it turns the TV on, sets the volume "
-      "and opens LIVE without the panel. Settings has themes, the language and everything you can "
-      "hide or bring back.")),
+     ("Значок у часов открывает панель. Правый щелчок по нему — быстрые кнопки: питание ТВ, пауза "
+      "и без звука. В «Настройках» — темы, язык и всё, что можно скрыть или вернуть.",
+      "The icon by the clock opens the panel. Right-click it for the quick keys: TV power, pause "
+      "and mute. Settings has themes, the language and everything you can hide or bring back.")),
 ]
 
 UI = {

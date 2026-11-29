@@ -28,8 +28,14 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
   duration, why the TV didn't answer); the whole state as JSON for a report. The firewall rule
   follows the ports and the network.
 - **`fling gateway on | off | status`** from the command line (status prints JSON).
-- **The TV from the tray icon's menu**: a *Remote* submenu (TV on / off, volume, mute, LIVE) and
-  the gateway switch, without opening the panel.
+- **Quick keys in the tray icon's menu**: TV power, pause and mute as a row of icons on top (a
+  tooltip names each), and the gateway switch.
+
+### Changed (Windows, Linux) — the tray icon's menu
+
+- Shorter: the TV's tools (scenes, sleep timer, screenshot, ADB) and the playback / volume lines
+  left it for the panel; the menu now fits one column at any scaling. The cast-tab line shows
+  *Win+Shift+C* instead of Qt's *Meta+Shift+C*.
 
 ### Fixed (Windows)
 

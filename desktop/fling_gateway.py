@@ -625,7 +625,7 @@ def tray_label(state) -> str:
     snap = gw.snapshot()
     if snap["error"] == "no-tailnet":
         return "Шлюз ждёт Tailscale"
-    return "Шлюз: " + snap["host"] + (f" · {snap['active']}" if snap["active"] else "")
+    return "Шлюз: " + snap["host"]
 
 
 def toggle(state):
