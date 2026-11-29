@@ -10,16 +10,11 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
-### Changed (desktop)
-- **The remote's Touchpad tab is gone** (dragging the computer's mouse to make arrows was awkward): Arrows,
-  the keyboard's arrows, the wheel over the panel and the new Mouse tab do it better. Its speed setting
-  in Settings → Remote went with it.
+## [0.8.5] - 2026-11-30
 
 ### Added (desktop)
 - A **Catalog & tools** button in the panel's footer, next to the Android mark: opens the Catalog of TV
   apps (the Tools tab is next to it). Before, it was only in the icon menu.
-
-### Added (desktop)
 - **ezMod in the Catalog** (a store of apps and mods for Android TV), from ezmod.ru's own link. The site
   publishes no checksum or version, so this source is checked by the developer's pinned signing key only
   (a file signed by anyone else is refused) — the card says so and shows the file's date on the site.
@@ -29,23 +24,28 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
   Aurora Store, Fossify Gallery (F-Droid's signed index).
 - Catalog cards show real icons: ezMod's ships with Fling (with a ♥ — its developer helps the project),
   other apps show the TV's own icon once they are on it.
-
-### Added (desktop)
-- **Mouse mode in the remote** (Arrows · Touchpad · **Mouse** · Numbers · Media): a click on the pad hands
+- **Mouse mode in the remote** (Arrows · **Mouse** · Numbers · Media): a click on the pad hands
   the computer's mouse to the TV — a real mouse is plugged into the TV over the fast-keys scrcpy session
   (UHID, as the Android app), Android TV shows its pointer; left clicks, right is Back, the wheel scrolls.
   Alt or Esc (or closing the panel) gives the mouse back and unplugs the TV's mouse. Right-click the pad
   for the pointer speed (0.5×–2×). Needs ADB. Checked on a Mi TV Stick.
 
-### Removed (desktop)
-- "Mouse on the TV, no video" — the separate scrcpy window in the ADB menu: the remote's Mouse tab does it
-  without a window. `fling mouse` now opens the panel on that tab.
+### Changed (desktop)
+- **The remote's Touchpad tab is gone** (dragging the computer's mouse to make arrows was awkward): Arrows,
+  the keyboard's arrows, the wheel over the panel and the new Mouse tab do it better. Its speed setting
+  in Settings → Remote went with it.
+- **What plays takes one row:** ⏮ ⏪ ⏯ ⏩ ⏭ ■ and "cast this tab" as round keys like the remote's,
+  instead of five text rows and two more under them (the words are in the tooltips). Previous / next
+  show only for a YouTube queue.
 
 ### Fixed (desktop)
+- **The browser bridge never gets in another program's way.** Fling takes its port exclusively and skips a
+  port another program already answers on, moving to the next free one (47613–47622; a `bridge_port` set by
+  hand is used alone). The browser extension now sends a tab's address only after the program on the port
+  says it is Fling (`/v1/ping` → `"app": "fling"`) and finds Fling on that range by itself — before, a tab's
+  address could go to whatever listened on 47613. Checked with a web server holding 47613.
 - The remote's tab (Arrows / Touchpad…) and Remote access (off / gateway / direct) shared one setting:
   switching the tab overwrote Remote access. The tab now lives in its own setting.
-
-### Fixed (desktop)
 - **The panel no longer jumps when it opens from the tray.** It is laid out before it shows, the
   "keyboard drives the TV" line is there from the first frame, and the TV / box volume sliders keep
   their last level for 10 minutes instead of vanishing for a moment while a fresh one is read.
@@ -53,10 +53,24 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
   being pushed up and cut off at the bottom by Windows. With a paired remote the wheel still moves
   the TV's menus; the scrollbar scrolls the panel.
 
-### Changed (desktop)
-- **What plays takes one row:** ⏮ ⏪ ⏯ ⏩ ⏭ ■ and "cast this tab" as round keys like the remote's,
-  instead of five text rows and two more under them (the words are in the tooltips). Previous / next
-  show only for a YouTube queue.
+### Removed (desktop)
+- "Mouse on the TV, no video" — the separate scrcpy window in the ADB menu: the remote's Mouse tab does it
+  without a window. `fling mouse` now opens the panel on that tab.
+- Unused code on the computer: helpers nothing called (catalog "open on TV", Miracast support probe,
+  queue state), write-only fields, translations of removed buttons and an unused import.
+
+### Added (Android)
+- **Analog remote** as an option (*Settings → Analog remote*, off by default): a stick in place of
+  the arrow keys. A press near the edge is that arrow at once and repeats while held; a drag leans
+  the stick, further for faster repeats (420 ms down to 100 ms at speed 1×); in the middle circle a
+  tap is OK, a long press is Back. Back and Home stay as keys under it.
+- **Held keys repeat.** A paired Android TV gets the key down and up, so it repeats the key itself
+  as with its own remote (a held OK is a long press); other TVs get presses every 110 ms after
+  0.4 s. The volume keys repeat too. Before, a held key repeated only over the ADB channel.
+- **Vibration** on the remote's keys; *Settings → Vibration* now switches it for the remote and the
+  gamepad together.
+- **Fling Agent from the phone**: "⋯" → *Install Fling Agent* (or *Update*) puts the agent on the TV
+  over ADB, grants what it needs and starts it. Before, only Fling on the computer could.
 
 ### Changed (Android)
 - **The microphone key types by voice.** Hold it and speak (or tap, speak, pause): the phone's own
@@ -84,25 +98,9 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
   (the pencil); there a tap on an own key opens its menu. With no own keys the block isn't shown.
 - **First tips** point at the newer parts one by one: app tiles, Buttons / Touchpad / Mouse, volume,
   typing and the microphone, own keys, arranging the remote.
-
-### Added (Android)
-- **Analog remote** as an option (*Settings → Analog remote*, off by default): a stick in place of
-  the arrow keys. A press near the edge is that arrow at once and repeats while held; a drag leans
-  the stick, further for faster repeats (420 ms down to 100 ms at speed 1×); in the middle circle a
-  tap is OK, a long press is Back. Back and Home stay as keys under it.
-- **Held keys repeat.** A paired Android TV gets the key down and up, so it repeats the key itself
-  as with its own remote (a held OK is a long press); other TVs get presses every 110 ms after
-  0.4 s. The volume keys repeat too. Before, a held key repeated only over the ADB channel.
-- **Vibration** on the remote's keys; *Settings → Vibration* now switches it for the remote and the
-  gamepad together.
-- **Fling Agent from the phone**: "⋯" → *Install Fling Agent* (or *Update*) puts the agent on the TV
-  over ADB, grants what it needs and starts it. Before, only Fling on the computer could.
-
-### Changed (Android)
 - **scrcpy-server is inside the APK** (0.7 MB, the official 5.0.1 file, checked against its pinned
   SHA-256): LIVE, the mouse, the gamepad and fast keys start without a download from GitHub. The
   download stays as the fallback. The APK is 1.4 MB instead of 0.7 MB.
-
 - **Calmer by default**: the stick, touchpad and mouse speed starts at 0.8× instead of 1× (a speed
   already chosen in Settings is kept); the same slider now sets the stick's repeat rate.
 
@@ -112,14 +110,6 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - **Samsung had no volume scale.** A Samsung TV chosen directly now shows its own level 0–100 (read
   over UPnP every 3 s) and the scale sets it at once.
 - Samsung: the play / pause / stop keys under *Turn the TV on over the network* were flattened ovals.
-
-### Removed (Android)
-- Unused code: seven members nothing called (now-playing shortcut, Cast mute, a media-server check,
-  the LIVE rotate key's handler, an old TV menu label, gamepad colours, a Samsung helper) and seven
-  unused imports.
-- The TV voice session of the remote protocol (it worked on no tested TV).
-
-### Fixed (Android)
 - The token window of the updater no longer says the Fling repository is private: it says GitHub
   didn't give the update without a token, which happens with a private copy of the repository.
 - English texts that said more or less than the Russian ones (update download, own keys, mouse
@@ -127,6 +117,10 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
   which duplicate entry was read last.
 
 ### Removed (Android)
+- Unused code: seven members nothing called (now-playing shortcut, Cast mute, a media-server check,
+  the LIVE rotate key's handler, an old TV menu label, gamepad colours, a Samsung helper) and seven
+  unused imports.
+- The TV voice session of the remote protocol (it worked on no tested TV).
 - Five strings nothing showed any more and 22 duplicate entries in the translation table.
 
 ### Docs
@@ -135,10 +129,6 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
   infrared remote); the Android build is Gradle with AndroidX and Material, platform android-37.
 - docs/development.md: the Android version lives in `build.gradle.kts`, the release APK is built
   by `windows\android-key.ps1 -Build`.
-
-### Removed (desktop)
-- Unused code on the computer: helpers nothing called (catalog "open on TV", Miracast support probe,
-  queue state), write-only fields, translations of removed buttons and an unused import.
 
 ## [0.8.4] - 2026-11-29
 
