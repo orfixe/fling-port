@@ -10,6 +10,19 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Added (Android)
+
+- **More TVs over their own network remote**, found on the Wi‑Fi like the others and listed
+  under their real names. None of them has been tried on a real set yet.
+  - **Roku TVs** (TCL, Hisense, Sharp, Philips and others sold as "Roku TV") and Roku boxes:
+    keys, typing, the TV's own apps as tiles with their icons, YouTube links, a file or a
+    stream from the phone, power.
+  - **Philips TVs without Android TV** (JointSpace): keys, the volume as a slider, standby,
+    on over Wake-on-LAN.
+  - **Panasonic Viera**: keys, the volume as a slider, a file or a stream from the phone.
+    Sets that ask for a code on the screen first (2018 and later) are not supported yet.
+  - A TV that also has Android TV keeps Fling's normal remote.
+
 ## [0.7.8] - 2026-11-29
 
 ### Added (Android)
