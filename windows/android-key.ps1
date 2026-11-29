@@ -22,7 +22,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
 # Unofficial port of Fling by Damion Rashford and Tatiana - see CREDITS.md and NOTICE
-param([switch]$Create, [switch]$Build, [switch]$CopyPassword, [switch]$Fingerprint, [string]$Backup = '')
+param([switch]$Create, [switch]$Build, [switch]$Agent, [switch]$CopyPassword, [switch]$Fingerprint, [string]$Backup = '')
 $ErrorActionPreference = 'Stop'
 $Repo  = Split-Path -Parent $PSScriptRoot
 $Dir   = Join-Path $env:LOCALAPPDATA 'Fling-release\android'
@@ -101,6 +101,20 @@ Restore: copy these files to %LOCALAPPDATA%\Fling-release\android and recreate p
   ConvertTo-SecureString '<password>' -AsPlainText -Force | Export-Clixml password.xml
 "@ | Set-Content -Encoding ASCII (Join-Path $Backup 'README.txt')
   Write-Host "==> backed up to $Backup (the password is NOT in it)" -ForegroundColor Green
+}
+
+if ($Agent) {
+  # Fling Agent (app.fling.tv, android/tvagent) with the same release key: the TV can tell it is Fling's
+  if (-not (Test-Path $Ks)) { throw "no release key yet: run with -Create" }
+  $env:FLING_ANDROID_KS = $Ks
+  $env:FLING_ANDROID_KS_PASS = Get-Password
+  try {
+    $bash = Join-Path $env:ProgramFiles 'Git\bin\bash.exe'
+    & $bash (Join-Path $Repo 'android\tvagent\build.sh')
+    if ($LASTEXITCODE -ne 0) { throw "android/tvagent/build.sh failed ($LASTEXITCODE)" }
+  } finally {
+    Remove-Item Env:FLING_ANDROID_KS_PASS -ErrorAction SilentlyContinue
+  }
 }
 
 if ($Build) {

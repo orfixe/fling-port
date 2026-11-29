@@ -50,6 +50,7 @@ import fling_catalog                   # extra modules from official sources (th
 import fling_devices as D              # the TV chooser window (search animation, cards, add by IP)
 import fling_tailscale as TS           # remote access over Tailscale: tailnet TVs, keep-alive, settings page
 TS.F = sys.modules[__name__]
+import fling_tvagent as AG            # Fling Agent (app.fling.tv) on the TV: state and problems
 import fling_keepawake as KA           # the box stays reachable asleep; Wake-on-LAN
 import fling_gateway as GW           # this PC as a gateway to the TVs over Tailscale (no Tailscale on the TV)
 GW.F = sys.modules[__name__]
@@ -71,6 +72,7 @@ SEEK = 30
 GLOBAL_SHORTCUT = P.GLOBAL_SHORTCUT
 SHORTCUT_LABEL = P.SHORTCUT_LABEL
 VERSION = "0.8.0"
+P.UA = P.user_agent(VERSION)              # every request Fling makes introduces itself this way
 
 # ---------------------------------------------------------------- config
 
@@ -1280,7 +1282,7 @@ def youtube_lookup(title: str, artist: str | None) -> dict:
     try:
         q = urllib.parse.quote(f"{title} {artist or ''}".strip())
         req = urllib.request.Request(f"https://www.youtube.com/results?search_query={q}",
-                                     headers={"User-Agent": "Mozilla/5.0", "Accept-Language": "en"})
+                                     headers={"User-Agent": P.UA, "Accept-Language": "en"})
         html = urllib.request.urlopen(req, timeout=6).read().decode("utf-8", "ignore")
         m = re.search(r'"videoRenderer":\{"videoId":"([\w-]{11})"', html)
         if m:
@@ -1365,6 +1367,12 @@ class State(QObject):
         self.media = M.Media(self)       # queue / slideshow / resume / recent (fling_media.py)
         self.tailnet = TS.KeepAlive(self)
         _ADB_UP.append(self._on_adb_up)      # the box stays reachable while it sleeps (fling_keepawake)
+        self.tv_health: dict = {}            # ip → Fling Agent's last report (fling_tvagent.health)
+        self._agent_told: dict = {}          # ip → problem codes already told this run
+        self._agent_timer = QTimer(interval=15 * 60 * 1000)     # Fling Agent: every 15 min while ADB is up
+        self._agent_timer.timeout.connect(lambda: self.ip and self.adb_ok() and threading.Thread(
+            target=self._agent_check, args=(self.ip,), daemon=True).start())
+        self._agent_timer.start()
         self.sv = SV.Hub(self)               # Samsung / Miracast TVs: remote, apps, DLNA, mirroring
         self.tva = TA.TvAudio(self)          # the TV behind an Android TV box: its own volume 0–100
         self.online: dict[str, bool | None] = {}   # ip → answers right now (the green / red dots)
@@ -1579,8 +1587,44 @@ class State(QObject):
                 done = KA.keep(lambda a, t: adb_cmd(ip, a, timeout=t), ip)
                 print(f"keepawake: {ip} {done or 'nothing to change'}", flush=True)
             self.bridge.call.emit(lambda: save_conf(self.conf))
+            self._agent_check(ip, install=True)
         except Exception as e:
             print("keepawake:", e, flush=True)
+
+    def _agent_check(self, ip: str, install: bool = False):
+        """Fling Agent (worker thread): install / start it where the TV helper is allowed, read
+        the TV's state, tell the person about new problems (once per problem and TV per run)."""
+        import fling_tvicons as TI
+        try:
+            adb = lambda i, a, t: adb_cmd(i, a, timeout=t)
+            allowed = TI.allowed(self.conf)
+            sdk = None
+            if install and allowed:
+                if AG.installed_code(adb, ip) < AG.VERSION_CODE:     # Play Protect may ask on the TV's screen
+                    P.notify(tr("Ставлю Fling Agent на ТВ. Если на экране ТВ появится окно Play Protect — "
+                                "подтвердите установку пультом."))
+                st = AG.ensure(adb, ip)
+                print(f"agent: {ip} install {st}", flush=True)
+            res = AG.health(adb, ip, (lambda a: TI.run_agent(adb, ip, a)) if allowed and TI.available() else None)
+            if not res:
+                return
+            sdk = res["kv"].get("sdk")
+            if install and allowed and sdk and sdk.isdigit() and int(sdk) >= 33 and res.get("source") == "app":
+                adb(ip, ["shell", f"pm grant {AG.PKG} android.permission.POST_NOTIFICATIONS"], 12)
+            self.tv_health[ip] = res
+            told = self._agent_told.setdefault(ip, set())
+            for code, detail in res["problems"]:
+                if code in AG.FIXABLE and self.conf.get("tv_keep_net", True):
+                    KA.keep(lambda a, t: adb_cmd(ip, a, timeout=t), ip)     # fix it now over ADB too
+                    continue
+                if code not in told:
+                    told.add(code)
+                    notify_send(AG.describe(code, detail))
+            print(f"agent: {ip} {res.get('source')} problems={[c for c, _ in res['problems']]} "
+                  f"fixed={res['fixed']}", flush=True)
+            self.bridge.call.emit(self.changed.emit)
+        except Exception as e:
+            print("agent:", e, flush=True)
 
     def adb_ok(self) -> bool:
         """True when this TV recently answered as an authorized ADB device."""
@@ -3306,7 +3350,7 @@ EN_PHRASES += TS.PHRASES   # remote access over Tailscale (fling_tailscale.py)
 TRAY_PHRASES = [
     ("Включить или выключить ТВ", "Turn the TV on or off"), ("Продолжить", "Resume"),
 ]
-EN_PHRASES += GW.PHRASES + TRAY_PHRASES + KA.PHRASES   # the gateway (fling_gateway.py), the tray remote
+EN_PHRASES += GW.PHRASES + TRAY_PHRASES + KA.PHRASES + AG.PHRASES   # the gateway (fling_gateway.py), the tray remote
 EN_PHRASES += SV.PHRASES   # Smart View for Samsung TVs (fling_samsung.py)
 EN_PHRASES.sort(key=lambda kv: -len(kv[0]))
 EN_REGEX = [(re.compile(r"(\d+) с\b"), r"\1s")]

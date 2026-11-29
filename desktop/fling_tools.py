@@ -45,7 +45,7 @@ import fling_platform as P
 ROOT = P.DATA                                        # Fling's tools live in ROOT/<tool.dir>
 STORE = os.path.join(os.path.dirname(P.CONF), "tools.json")   # which copy to use, latest versions
 MARK = ".fling-tool.json"                            # written into every folder Fling installed
-UA = "Fling-toolkit"
+# requests use P.UA (fling_platform.user_agent): "FlingPort/<version> (<OS>; desktop; +<project page>)"
 MAX_DOWNLOAD = 300 << 20                             # sanity limit for one archive
 LATEST_TTL = 6 * 3600                                # how long a "latest version" answer is reused
 
@@ -165,7 +165,7 @@ _OPENER = urllib.request.build_opener(_HttpsOnly)
 def _open(url: str, timeout: float = 30, headers: dict | None = None):
     if urlparse(url).scheme != "https":
         raise ToolError("загрузка возможна только по HTTPS")
-    req = urllib.request.Request(url, headers={"User-Agent": UA, **(headers or {})})
+    req = urllib.request.Request(url, headers={"User-Agent": P.UA, **(headers or {})})
     try:
         return _OPENER.open(req, timeout=timeout)
     except urllib.error.HTTPError as e:

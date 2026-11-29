@@ -140,6 +140,10 @@ done
 for dex in "$SRC/desktop/tv-icons.dex" "$SRC/android/assets/tv-icons.dex"; do
     [[ -f $dex ]] && { install -m 644 "$dex" "$DATA/"; break; }
 done
+# Fling Agent (app.fling.tv), installed on the TV over ADB after "Helper on the TV" is allowed
+for apk in "$SRC/desktop/tv-agent.apk" "$SRC/android/assets/tv-agent.apk"; do
+    [[ -f $apk ]] && { install -m 644 "$apk" "$DATA/"; break; }
+done
 install -m 755 "$HERE/fling" "$HERE/fling-tui" "$BIN/"
 icon=video-display
 for f in "$HERE/fling.png" "$SRC/docs/screenshots/logo.png"; do

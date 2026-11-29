@@ -81,7 +81,7 @@ enum ADBGlue {
         c.queryItems = [URLQueryItem(name: "search_query", value: q)]
         guard let url = c.url else { return nil }
         var req = URLRequest(url: url, timeoutInterval: 6)
-        req.setValue("Mozilla/5.0", forHTTPHeaderField: "User-Agent")
+        req.setValue(FlingUserAgent.value, forHTTPHeaderField: "User-Agent")
         req.setValue("en", forHTTPHeaderField: "Accept-Language")
         guard let (data, _) = try? await URLSession.shared.data(for: req),
               let html = String(data: data, encoding: .utf8),

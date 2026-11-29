@@ -1,0 +1,141 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 orfixe and the Fling port contributors
+"""Fling Agent (app.fling.tv) — Fling's small companion on the TV, and what Fling makes of it.
+
+The agent (android/tvagent) keeps the TV reachable while it sleeps (puts back Low Power Standby
+and the Wi-Fi sleep policy when an update resets them), watches storage, memory, heat, Wi-Fi and
+ADB, and posts a notification on the TV when a person has to act. Fling installs it over ADB
+(only after "Helper on the TV" was allowed), grants it WRITE_SECURE_SETTINGS (and notifications),
+starts it, and reads its state:
+
+    adb shell content query --uri content://app.fling.tv.state/health
+
+A TV that can't take the app (an install refused, an old firmware) is still checked: the one-off
+`app_process … app.fling.tv.Agent health` from tv-icons.dex reports the same rows, read-only.
+Java only, no native code: one APK for every processor (ARM 32 / 64, x86), Android 5.0 and later.
+
+No Qt here: fling_app calls ensure() / health() from a worker thread and words the problems with
+`describe()`."""
+from __future__ import annotations
+
+import os
+import re
+import sys
+
+PKG = "app.fling.tv"
+APK = "tv-agent.apk"
+URI = "content://app.fling.tv.state/health"
+SERVICE = PKG + "/.AgentService"
+VERSION_CODE = 1                    # android/tvagent/AndroidManifest.xml versionCode
+_ROW = re.compile(r"Row: \d+ key=(.*?), value=(.*)$")
+
+# code → (Russian text, English text); {d} is the agent's detail ("120 MB", "-81 dBm", "88 °C")
+PROBLEMS = {
+    "net_standby_off": ("ТВ отключает сеть во сне (Low Power Standby) — его не включить с компьютера.",
+                        "The TV turns its network off in standby (Low Power Standby), so it can't be turned on from here."),
+    "vendor_suspend": ("Приставка уходит в глубокий сон и пропадает из сети.",
+                       "The box goes into deep sleep and drops off the network."),
+    "wifi_sleeps": ("Wi‑Fi на ТВ засыпает вместе с экраном.", "The TV's Wi‑Fi sleeps with the screen."),
+    "disk_low": ("На ТВ мало места: свободно {d}. Приложения могут не обновиться.",
+                 "Little storage left on the TV: {d} free. Apps may fail to update."),
+    "ram_low": ("На ТВ мало свободной памяти ({d}): приложения закрываются, LIVE может подтормаживать.",
+                "Little free memory on the TV ({d}): apps get closed, LIVE may stutter."),
+    "hot": ("ТВ сильно нагрелся: {d}.", "The TV is hot: {d}."),
+    "wifi_weak": ("Слабый Wi‑Fi на ТВ ({d}): пульт и LIVE могут подтормаживать.",
+                  "Weak Wi‑Fi on the TV ({d}): the remote and LIVE may lag."),
+    "adb_off": ("На ТВ выключена отладка по сети: Fling не видит приложения, файлы и LIVE.",
+                "Network debugging is off on the TV: Fling can't reach apps, files and LIVE."),
+}
+PHRASES = [
+    ("Ставлю Fling Agent на ТВ. Если на экране ТВ появится окно Play Protect — подтвердите установку пультом.",
+     "Installing Fling Agent on the TV. If a Play Protect window appears on the TV, confirm the install with the remote."),
+] + [(ru, en) for ru, en in PROBLEMS.values()]
+FIXABLE = ("net_standby_off", "vendor_suspend", "wifi_sleeps")   # the agent (or Fling over ADB) fixes these
+
+
+def apk_path() -> str | None:
+    here = os.path.dirname(os.path.abspath(__file__))
+    for p in (os.path.join(getattr(sys, "_MEIPASS", "") or here, "assets", APK),
+              os.path.join(os.path.dirname(sys.executable), "assets", APK),
+              os.path.join(here, APK),
+              os.path.join(here, "..", "android", "assets", APK)):
+        if os.path.isfile(p):
+            return p
+    return None
+
+
+def parse_rows(out: str) -> dict:
+    """`content query` or `Agent health` output → {"kv": {...}, "problems": [(code, detail)], "fixed": [..]}."""
+    kv, problems, fixed = {}, [], []
+    for line in (out or "").splitlines():
+        line = line.rstrip("\r")
+        m = _ROW.match(line)
+        if m:
+            k, v = m[1], m[2]
+        elif "\t" in line:
+            k, v = line.split("\t", 1)
+        else:
+            continue
+        if k == "problem":
+            code, _, detail = v.partition("\t")
+            problems.append((code.strip(), detail.strip()))
+        elif k == "fixed":
+            fixed.append(v.strip())
+        else:
+            kv[k.strip()] = v.strip()
+    return {"kv": kv, "problems": problems, "fixed": fixed}
+
+
+def installed_code(adb, ip: str) -> int:
+    """The agent's versionCode on the TV, 0 when it isn't there."""
+    r = adb(ip, ["shell", f"dumpsys package {PKG} | grep -m1 versionCode="], 12)
+    m = re.search(r"versionCode=(\d+)", r.stdout or "")
+    return int(m[1]) if m else 0
+
+
+def ensure(adb, ip: str, sdk: int | None = None) -> str:
+    """Install (or update) Fling Agent, grant what it needs, start it. "ok", or why not.
+    `adb(ip, args, timeout)` → CompletedProcess (fling_app.adb_cmd)."""
+    apk = apk_path()
+    if not apk:
+        return "no-apk"
+    if installed_code(adb, ip) < VERSION_CODE:
+        r = adb(ip, ["install", "-r", apk], 120)
+        out = (r.stdout or "") + (r.stderr or "")
+        if "INSTALL_FAILED_UPDATE_INCOMPATIBLE" in out:            # an agent signed by someone else
+            adb(ip, ["uninstall", PKG], 30)
+            r = adb(ip, ["install", apk], 120)
+            out = (r.stdout or "") + (r.stderr or "")
+        if "Success" not in out:
+            m = re.search(r"(INSTALL_[A-Z_]+|Failure \[[^\]]+\])", out)
+            return m[1] if m else (out.strip()[-120:] or "install failed")
+    adb(ip, ["shell", f"pm grant {PKG} android.permission.WRITE_SECURE_SETTINGS"], 12)
+    if (sdk or 0) >= 33:
+        adb(ip, ["shell", f"pm grant {PKG} android.permission.POST_NOTIFICATIONS"], 12)
+    start = "start-foreground-service" if (sdk or 26) >= 26 else "startservice"
+    adb(ip, ["shell", f"am {start} -n {SERVICE}"], 12)
+    return "ok"
+
+
+def health(adb, ip: str, run_dex=None) -> dict | None:
+    """The TV's state from the agent app, else from the one-off dex (run_dex(args) → output)."""
+    r = adb(ip, ["shell", f"content query --uri {URI}"], 15)
+    out = r.stdout or ""
+    if "Row:" in out:
+        res = parse_rows(out)
+        res["source"] = "app"
+        return res
+    if run_dex is not None:
+        try:
+            res = parse_rows(run_dex("health"))
+        except Exception:
+            return None
+        if res["kv"]:
+            res["source"] = "dex"
+            return res
+    return None
+
+
+def describe(code: str, detail: str, lang: str = "ru") -> str:
+    ru, _ = PROBLEMS.get(code, (code, code))
+    return ru.replace("{d}", detail or "")          # P.notify words it in English through tr()

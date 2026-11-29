@@ -45,7 +45,7 @@ def ver(s: str) -> tuple:
 
 
 def _get(url: str, timeout=20, follow=True, accept="application/vnd.github+json"):
-    req = urllib.request.Request(url, headers={"User-Agent": "Fling-desktop", "Accept": accept})
+    req = urllib.request.Request(url, headers={"User-Agent": P.UA, "Accept": accept})
     if not follow:
         class NoRedirect(urllib.request.HTTPRedirectHandler):
             def redirect_request(self, *a, **k):
@@ -88,7 +88,7 @@ def _download(url: str, out: str, tries=6) -> None:
     for attempt in range(1, tries + 1):
         have = os.path.getsize(out) if os.path.exists(out) else 0
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "Fling-desktop", "Accept": "application/octet-stream",
+            req = urllib.request.Request(url, headers={"User-Agent": P.UA, "Accept": "application/octet-stream",
                                                        **({"Range": f"bytes={have}-"} if have else {})})
             with urllib.request.urlopen(req, timeout=30) as r:
                 mode = "ab" if have and r.status == 206 else "wb"

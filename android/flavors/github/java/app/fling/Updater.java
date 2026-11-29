@@ -237,7 +237,7 @@ final class Updater {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(10000); c.setReadTimeout(20000);
         c.setRequestProperty("Accept", accept);
-        c.setRequestProperty("User-Agent", "Fling-Android");
+        c.setRequestProperty("User-Agent", UserAgent.VALUE);
         c.setRequestProperty("X-GitHub-Api-Version", "2022-11-28");
         if (!token(prefs).isEmpty()) c.setRequestProperty("Authorization", "Bearer " + token(prefs));
         return c;
@@ -323,7 +323,7 @@ final class Updater {
             c = (HttpURLConnection) u.openConnection();
             c.setInstanceFollowRedirects(false);
             c.setConnectTimeout(15000); c.setReadTimeout(30000);
-            c.setRequestProperty("User-Agent", "Fling-Android");
+            c.setRequestProperty("User-Agent", UserAgent.VALUE);
             c.setRequestProperty("Accept", "application/octet-stream");
             if (u.getHost().equals("api.github.com")) {
                 c.setRequestProperty("X-GitHub-Api-Version", "2022-11-28");
@@ -544,7 +544,7 @@ final class Updater {
             HttpURLConnection c = (HttpURLConnection) new URL(WEB + "/releases/latest").openConnection();
             c.setInstanceFollowRedirects(false);
             c.setConnectTimeout(10000); c.setReadTimeout(20000);
-            c.setRequestProperty("User-Agent", "Fling-Android");
+            c.setRequestProperty("User-Agent", UserAgent.VALUE);
             int code = c.getResponseCode();
             String loc = c.getHeaderField("Location");
             c.disconnect();

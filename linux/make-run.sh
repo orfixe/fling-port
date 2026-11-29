@@ -19,6 +19,7 @@ mkdir -p "$P/desktop" "$P/linux"
 cp "$REPO"/desktop/*.py "$P/desktop/"
 cp "$REPO/android/assets/tv-keyboard.apk" "$P/desktop/"     # typing in any alphabet over ADB
 cp "$REPO/android/assets/tv-icons.dex" "$P/desktop/"        # names and icons of the TV's apps (the tiles)
+cp "$REPO/android/assets/tv-agent.apk" "$P/desktop/"        # Fling Agent (app.fling.tv) for the TV
 cp "$REPO"/linux/{install.sh,fling,fling-tui,bt_remote.py,requirements.txt} "$P/linux/"
 cp "$REPO/docs/screenshots/logo.png" "$P/linux/fling.png"
 cp "$REPO"/{LICENSE,NOTICE,CREDITS.md,THIRD-PARTY-NOTICES.md} "$P/"

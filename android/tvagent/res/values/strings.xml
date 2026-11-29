@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<resources>
+    <string name="app_name">Fling Agent</string>
+    <string name="ch_status">Fling Agent</string>
+    <string name="ch_problems">TV problems</string>
+    <string name="running">Keeps the TV reachable for Fling</string>
+    <string name="disk_low">Little storage left on the TV (%1$s free). Apps may fail to update.</string>
+    <string name="ram_low">Little memory free on the TV (%1$s). Close apps you don\'t use.</string>
+    <string name="hot">The TV is hot (%1$s). Give it some air.</string>
+    <string name="wifi_weak">Weak Wi‑Fi on the TV (%1$s). The remote and LIVE may lag.</string>
+    <string name="adb_off">Network debugging is off on the TV: Fling can\'t reach apps, files and LIVE.</string>
+    <string name="fixed">Fling put back the settings that keep the TV reachable while it sleeps.</string>
+</resources>

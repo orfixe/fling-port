@@ -382,7 +382,7 @@ final class Adb {
             java.net.HttpURLConnection c = (java.net.HttpURLConnection)
                     new java.net.URL("https://www.youtube.com/results?search_query=" + q).openConnection();
             c.setConnectTimeout(5000); c.setReadTimeout(6000);
-            c.setRequestProperty("User-Agent", "Mozilla/5.0");
+            c.setRequestProperty("User-Agent", UserAgent.VALUE);
             c.setRequestProperty("Accept-Language", "en");
             String html = new String(Cast.readAll(c.getInputStream()), StandardCharsets.UTF_8);
             Matcher m = VID.matcher(html);

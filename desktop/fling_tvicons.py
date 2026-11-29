@@ -115,6 +115,14 @@ def _run(adb, ip: str, args: str, timeout: int) -> str:
     return out
 
 
+def run_agent(adb, ip: str, args: str = "health", timeout: int = 20) -> str:
+    """The one-off Fling Agent check (app.fling.tv.Agent in the same dex): the TV's state and
+    problems for a TV without the Fling Agent app. Reads only."""
+    _run(adb, ip, "info", 15)                      # pushes the dex when the TV has another one
+    r = adb(ip, ["shell", f"CLASSPATH={DEVICE_PATH} app_process / app.fling.tv.Agent {args}"], timeout)
+    return r.stdout or ""
+
+
 def _save(out: str, only=None) -> list[str]:
     """"pkg TAB label TAB png" lines → files and names; the packages that came with an icon."""
     global version

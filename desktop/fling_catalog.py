@@ -250,7 +250,7 @@ def _get_strict(url: str, limit: int = 1 << 20) -> bytes:
     """GET from exactly this HTTPS host — for checksums, which must not come from a mirror."""
     if urlparse(url).scheme != "https":
         raise ToolError("загрузка возможна только по HTTPS")
-    req = urllib.request.Request(url, headers={"User-Agent": K.UA})
+    req = urllib.request.Request(url, headers={"User-Agent": P.UA})
     try:
         with _STRICT.open(req, timeout=20) as r:
             data = r.read(limit + 1)
@@ -284,11 +284,19 @@ class Source:
         return self.latest(abis)
 
 
+NO_UNIVERSAL = "!universal"     # in abis: the one-APK-for-all build failed on this TV, skip it
+
+
 def _pick_abi(abis: list[str], have: dict) -> str | None:
-    """The TV's first processor the publisher has a build for; "" = one APK for all."""
-    if "" in have:
+    """The build for the TV's own processor first (smaller, and the one some old TVs need: a
+    "universal" APK may carry libraries or a size they refuse), in the TV's order; the one APK for
+    all ("") only when there is no such build, or when NO_UNIVERSAL says it already failed."""
+    own = next((a for a in abis if a in have and a), None)
+    if own:
+        return own
+    if "" in have and NO_UNIVERSAL not in abis:
         return ""
-    return next((a for a in abis if a in have), None)
+    return None
 
 
 class GitHub(Source):
@@ -589,22 +597,26 @@ def fdroid_package(index_path: str, pkg: str) -> dict:
     return obj
 
 
-def fdroid_pick(pkg_entry: dict, abis: list[str]) -> tuple[dict, str]:
-    """The newest stable version that runs on one of the TV's processors."""
+def fdroid_pick(pkg_entry: dict, abis: list[str], sdk: int = 0) -> tuple[dict, str]:
+    """The newest stable version that runs on one of the TV's processors and on its Android
+    (sdk: the TV's API level; 0 = unknown, then any)."""
     best = None
     for v in pkg_entry["versions"].values():
         man = v.get("manifest") or {}
         if v.get("releaseChannels"):                       # beta channel
             continue
+        need = int(((man.get("usesSdk") or {}).get("minSdkVersion")) or 0)
+        if sdk and need > sdk:                             # an old TV: an older version of the app
+            continue
         native = man.get("nativecode") or []
-        abi = "" if not native else next((a for a in abis if a in native), None)
+        abi = "" if not native else next((a for a in abis if a and a in native), None)
         if abi is None:
             continue
         code = int(man.get("versionCode") or 0)
         if best is None or code > best[0]:
             best = (code, v, abi)
     if not best:
-        raise ToolError("у издателя нет сборки для процессора этого ТВ")
+        raise ToolError("у издателя нет сборки для процессора и версии Android этого ТВ")
     return best[1], best[2]
 
 
@@ -617,7 +629,7 @@ class FDroid(Source):
         self.page = f"https://f-droid.org/packages/{pkg}/"
 
     def latest(self, abis, j=None):
-        v, abi = fdroid_pick(fdroid_package(_fdroid_index(j), self.pkg), abis)
+        v, abi = fdroid_pick(fdroid_package(_fdroid_index(j), self.pkg), abis, getattr(self, "sdk", 0))
         man, file = v.get("manifest") or {}, v.get("file") or {}
         name = str(file.get("name") or "")
         sha = _hex64(file.get("sha256"))
@@ -637,7 +649,7 @@ class FDroid(Source):
         name = f"{self.pkg}_{v.get('versionCode')}.apk"
         size = 0
         try:
-            req = urllib.request.Request(f"{FDROID_REPO}/{name}", method="HEAD", headers={"User-Agent": K.UA})
+            req = urllib.request.Request(f"{FDROID_REPO}/{name}", method="HEAD", headers={"User-Agent": P.UA})
             with _STRICT.open(req, timeout=15) as r:
                 size = int(r.headers.get("Content-Length") or 0)
         except Exception:
@@ -668,7 +680,7 @@ class Tailscale(Source):
             raise ToolError("издатель не дал контрольную сумму — устанавливать не буду")
         size = 0
         try:
-            req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": K.UA})
+            req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": P.UA})
             with _STRICT.open(req, timeout=15) as r:
                 size = int(r.headers.get("Content-Length") or 0)
         except Exception:
@@ -875,6 +887,7 @@ class TvInfo:
     adb: bool = False                 # an authorised ADB link right now
     abis: list = field(default_factory=list)
     android: str = ""
+    sdk: int = 0                      # the TV's API level (ro.build.version.sdk)
     installed: dict = field(default_factory=dict)      # pkg → versionName ("" if unknown)
     error: str = ""
 
@@ -894,13 +907,15 @@ def tv_probe(info: TvInfo) -> TvInfo:
     if not info.ip or not info.adb:
         return info
     r = ADB(info.ip, ["shell", "getprop ro.product.cpu.abilist; echo @; getprop ro.product.cpu.abi; echo @; "
-                      "getprop ro.build.version.release; echo @; pm list packages"], 20)
+                      "getprop ro.build.version.release; echo @; pm list packages; echo @; "
+                      "getprop ro.build.version.sdk"], 20)
     if r.returncode != 0:
         info.error = "ТВ не ответил по ADB"
         return info
     parts = (r.stdout or "").replace("\r", "").split("@\n")
-    while len(parts) < 4:
+    while len(parts) < 5:
         parts.append("")
+    info.sdk = int(parts[4].strip()) if parts[4].strip().isdigit() else 0
     abis = [a.strip() for a in parts[0].strip().split(",") if a.strip()] or \
         ([parts[1].strip()] if parts[1].strip() else [])
     info.abis = [a for a in abis if a in ABIS]
@@ -991,46 +1006,72 @@ def _install_worker(app: TvApp) -> Callable[[K.Job], str]:
         if err:
             raise ToolError(err)
         info = tv_probe(TvInfo(ip, ip, True))
-        rel = app.source.latest(info.abis or DEFAULT_ABIS, j)
-        rel.name = f"{app.key}-{os.path.basename(rel.name)}"
-        part, _sha = K._download(rel, j)                     # checksum verified here
-        K.step(j, "sign")
-        work_dir = os.path.join(K.ROOT, f".work-tv-{app.key}-{os.getpid()}-{int(time.time() * 1000)}")
-        os.makedirs(work_dir)
-        try:
+        abis = list(info.abis or DEFAULT_ABIS)
+        app.source.sdk = info.sdk                       # F-Droid: a version this Android runs
+        for attempt in range(4):
             try:
-                apk = check_apk(app, part, rel)
-            except ToolError:
-                for p in (part, part + ".json"):
-                    try:
-                        os.remove(p)
-                    except OSError:
-                        pass
-                raise
-            path = os.path.join(work_dir, app.pkg + ".apk")  # adb wants the .apk ending
-            os.replace(part, path)
-            try:
-                os.remove(part + ".json")
-            except OSError:
-                pass
-            K.step(j, "tv")
-            r = ADB(ip, ["install", "-r", path], 900)
-            out = f"{r.stdout}\n{r.stderr}"
-            if r.returncode != 0 or "Success" not in out:
-                m = re.search(r"(INSTALL_[A-Z_]+)", out)
-                last = next((l.strip() for l in reversed(out.splitlines()) if l.strip()), "нет ответа")
-                raise ToolError("ТВ не установил приложение: " + (_APK_ERRORS.get(m[1], m[1]) if m else last))
-            K.step(j, "tv-check")
-            r = ADB(ip, ["shell", f"pm list packages {app.pkg}"], 20)
-            if f"package:{app.pkg}" not in (r.stdout or "").split():
-                raise ToolError("ТВ сообщил об успехе, но приложения на нём нет")
-        finally:
-            shutil.rmtree(work_dir, ignore_errors=True)
-        print(f"catalog: {app.pkg} {apk.version_name} signer {apk.signers[0]} ({apk.scheme}) "
-              f"sha256 {rel.sha256} from {rel.url}", flush=True)
-        j.message = "Установлено на ТВ: {name} {version}. Подпись разработчика проверена."
-        return short_version(apk.version_name) or rel.version
+                return _install_once(app, j, ip, abis)
+            except _WrongBuild as e:
+                # the TV refused this build's processor: the next of its processors, then the one
+                # APK for all (or the per-processor builds, when the one for all was refused)
+                abis = [a for a in abis if a != e.abi] if e.abi else abis + [NO_UNIVERSAL]
+                if attempt == 3 or not [a for a in abis if a and a != NO_UNIVERSAL]:
+                    raise ToolError("ТВ не установил приложение: " + _APK_ERRORS["INSTALL_FAILED_NO_MATCHING_ABIS"])
+                print(f"catalog: {app.pkg} build for {e.abi or 'all'} refused, trying {abis}", flush=True)
+        raise ToolError("ТВ не установил приложение")
     return work
+
+
+class _WrongBuild(Exception):
+    def __init__(self, abi: str):
+        super().__init__(abi)
+        self.abi = abi
+
+
+def _install_once(app: TvApp, j: K.Job, ip: str, abis: list[str]) -> str:
+    """One build: pick it for these processors, download, check its signature, install it.
+    _WrongBuild when the TV refuses the build's processor."""
+    rel = app.source.latest(abis, j)
+    rel.name = f"{app.key}-{os.path.basename(rel.name)}"
+    part, _sha = K._download(rel, j)                     # checksum verified here
+    K.step(j, "sign")
+    work_dir = os.path.join(K.ROOT, f".work-tv-{app.key}-{os.getpid()}-{int(time.time() * 1000)}")
+    os.makedirs(work_dir)
+    try:
+        try:
+            apk = check_apk(app, part, rel)
+        except ToolError:
+            for p in (part, part + ".json"):
+                try:
+                    os.remove(p)
+                except OSError:
+                    pass
+            raise
+        path = os.path.join(work_dir, app.pkg + ".apk")  # adb wants the .apk ending
+        os.replace(part, path)
+        try:
+            os.remove(part + ".json")
+        except OSError:
+            pass
+        K.step(j, "tv")
+        r = ADB(ip, ["install", "-r", path], 900)
+        out = f"{r.stdout}\n{r.stderr}"
+        if r.returncode != 0 or "Success" not in out:
+            m = re.search(r"(INSTALL_[A-Z_]+)", out)
+            if m and m[1] == "INSTALL_FAILED_NO_MATCHING_ABIS":
+                raise _WrongBuild(rel.abi or "")
+            last = next((l.strip() for l in reversed(out.splitlines()) if l.strip()), "нет ответа")
+            raise ToolError("ТВ не установил приложение: " + (_APK_ERRORS.get(m[1], m[1]) if m else last))
+        K.step(j, "tv-check")
+        r = ADB(ip, ["shell", f"pm list packages {app.pkg}"], 20)
+        if f"package:{app.pkg}" not in (r.stdout or "").split():
+            raise ToolError("ТВ сообщил об успехе, но приложения на нём нет")
+    finally:
+        shutil.rmtree(work_dir, ignore_errors=True)
+    print(f"catalog: {app.pkg} {apk.version_name} signer {apk.signers[0]} ({apk.scheme}) "
+          f"sha256 {rel.sha256} from {rel.url}", flush=True)
+    j.message = "Установлено на ТВ: {name} {version}. Подпись разработчика проверена."
+    return short_version(apk.version_name) or rel.version
 
 
 def _remove_worker(app: TvApp) -> Callable[[K.Job], str]:

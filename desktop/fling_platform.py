@@ -23,6 +23,29 @@ FROZEN = bool(getattr(sys, "frozen", False))      # PyInstaller build (windows/b
 
 HOME = os.path.expanduser("~")
 OS_NAME = "Windows" if IS_WIN else "macOS" if IS_MAC else "Linux"
+
+# How Fling introduces itself to servers (GitHub, F-Droid, the tools' sites, YouTube): one format on
+# every platform, the project's public page and nothing about the person. fling_app sets the version
+# right after it is defined: P.UA = P.user_agent(VERSION).
+PROJECT_URL = "https://github.com/orfixe/fling-port"
+
+
+def os_label() -> str:
+    """"Windows 11", "Windows 10", "Linux", "macOS" — no build numbers, no machine names."""
+    if IS_WIN:
+        try:
+            return "Windows 11" if sys.getwindowsversion().build >= 22000 else "Windows 10"
+        except Exception:
+            return "Windows"
+    return OS_NAME
+
+
+def user_agent(version: str = "", component: str = "desktop") -> str:
+    """FlingPort/0.8.1 (Windows 11; desktop; +https://github.com/orfixe/fling-port)"""
+    return f"FlingPort{'/' + version if version else ''} ({os_label()}; {component}; +{PROJECT_URL})"
+
+
+UA = user_agent()
 CLIENT_NAME = f"Fling ({OS_NAME})"                  # how the TV lists this remote
 
 # ---------------------------------------------------------------- paths

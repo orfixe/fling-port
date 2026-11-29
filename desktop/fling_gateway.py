@@ -573,6 +573,20 @@ def attach(state):
 
     gw = state.gateway = Gateway(state.conf, resolve, tailnet_ip, changed)
     gw.start()
+    if IS_WIN:                                    # no idle sleep while the gateway serves (on mains)
+        from PyQt6.QtCore import QTimer
+        held = {"on": False}
+
+        def check():
+            want = awake_wanted(state)[0]
+            if want != held["on"]:
+                held["on"] = stay_awake(want)
+                print("gateway: the computer", "stays awake" if want else "may sleep", flush=True)
+        state._awake_timer = QTimer(interval=30000)
+        state._awake_timer.timeout.connect(check)
+        state._awake_timer.start()
+        state.awake_check = check
+        QTimer.singleShot(0, check)
     return gw
 
 
@@ -607,6 +621,38 @@ def interfaces() -> list[dict]:
     except Exception as e:
         print("gateway: interfaces:", e, flush=True)
     return sorted(out, key=lambda d: (not d["vpn"], d["name"].lower()))
+
+
+# ---------------------------------------------------------------- the computer stays awake
+
+_ES_CONTINUOUS, _ES_SYSTEM_REQUIRED = 0x80000000, 0x00000001
+
+
+def stay_awake(on: bool) -> bool:
+    """Windows: keep the computer out of idle sleep (the screen still turns off) while the
+    gateway serves. Must be called from the same long-lived thread (the Qt one): the request
+    belongs to the thread. Closing the lid still sleeps. Returns whether it is held now."""
+    if not IS_WIN:
+        return False
+    import ctypes
+    flags = _ES_CONTINUOUS | (_ES_SYSTEM_REQUIRED if on else 0)
+    try:
+        ctypes.windll.kernel32.SetThreadExecutionState(ctypes.c_uint32(flags))
+    except Exception:
+        return False
+    return on
+
+
+def awake_wanted(state) -> tuple[bool, str]:
+    """(hold the computer awake?, why) — gateway on, the switch on, on mains power."""
+    gw = getattr(state, "gateway", None)
+    if not gw or not gw.on:
+        return False, "off"
+    if not state.conf.get("gateway_no_sleep", True):
+        return False, "switched-off"
+    if P.on_battery():
+        return False, "battery"
+    return True, "held"
 
 
 def save(state):
@@ -660,6 +706,14 @@ PHRASES += [
     ("Удалённый доступ выключен. Выберите режим выше, Fling проведёт по шагам.",
      "Remote access is off. Pick a mode above and Fling walks you through it."),
     ("Не нужно на этой системе", "Not needed on this system"),
+    ("Компьютер не засыпает, пока работает шлюз", "The computer stays awake while the gateway serves"),
+    ("На зарядке компьютер не уснёт сам; экран гаснет как обычно. Закрытая крышка всё равно усыпит.",
+     "On mains power the computer won't fall asleep by itself; the screen still turns off. Closing the lid "
+     "still puts it to sleep."),
+    ("От батареи компьютер может уснуть — подключите зарядку.",
+     "On battery the computer may sleep; plug in the charger."),
+    ("Выключено: когда компьютер уснёт, ТВ станет недоступен.",
+     "Off: once the computer sleeps, the TV can't be reached."),
     ("Адрес шлюза", "Gateway address"),
     ("Tailscale (автоматически)", "Tailscale (automatic)"),
     ("Пускает только из сети ", "Lets in only from the network "),
@@ -700,6 +754,7 @@ def set_mode(state, mode: str):
     if gw.on and not gw.tvs() and state.device and not _is_tailnet_dev(state.device):
         gw.cfg["tvs"] = [state.device["ip"]]
     save(state)
+    getattr(state, "awake_check", lambda: None)()
 
 
 def _is_tailnet_dev(d) -> bool:
@@ -992,6 +1047,15 @@ def mode_section(win, v):
                     S.button("Скачать Tailscale", lambda: QDesktopServices.openUrl(QUrl(TS.DOWNLOAD)), primary=True))
     st_login = _Step(lay, "Вход в Tailscale выполнен", S.button("Открыть Tailscale", _open_tailscale_app, primary=True))
     st_tvs = _Step(lay, "ТВ для шлюза выбраны")
+    awake_sw = S.Toggle(state.conf.get("gateway_no_sleep", True))
+
+    def set_awake(on):
+        state.conf["gateway_no_sleep"] = bool(on)
+        F.save_conf(state.conf)
+        getattr(state, "awake_check", lambda: None)()
+        render()
+    awake_sw.toggled.connect(set_awake)
+    st_awake = _Step(lay, "Компьютер не засыпает, пока работает шлюз", awake_sw)
     tv_box = QWidget(); tv_lay = QVBoxLayout(tv_box); tv_lay.setContentsMargins(28, 0, 0, 4); tv_lay.setSpacing(4)
     lay.addWidget(tv_box)
     st_fw = _Step(lay, "Брандмауэр пускает устройства Tailscale",
@@ -1006,7 +1070,7 @@ def mode_section(win, v):
     st_added = _Step(lay, "ТВ добавлен в Fling")
     v.addWidget(gbox)
 
-    gw_steps = (st_tvs, st_fw, st_test, st_phone)
+    gw_steps = (st_tvs, st_awake, st_fw, st_test, st_phone)
     direct_steps = (st_tvts, st_added)
     info = {"net": None, "fw": None, "test": None}
     tv_rows: dict = {}
@@ -1089,6 +1153,15 @@ def mode_section(win, v):
             for ip, lab in tv_rows.items():
                 lab.setText(_port_line(ip, snap) if ip in chosen else "")
                 lab.setVisible(bool(lab.text()))
+            want, why = awake_wanted(state)
+            if not IS_WIN:
+                st_awake.w.hide()
+            else:
+                st_awake.set(True if want else (None if why == "battery" else False), {
+                    "held": "На зарядке компьютер не уснёт сам; экран гаснет как обычно. Закрытая крышка всё равно усыпит.",
+                    "battery": "От батареи компьютер может уснуть — подключите зарядку.",
+                    "switched-off": "Выключено: когда компьютер уснёт, ТВ станет недоступен."}.get(why, ""),
+                    show_btn=True)
             fw = info["fw"]
             if not IS_WIN:
                 st_fw.set(True, "Не нужно на этой системе", show_btn=False)

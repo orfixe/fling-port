@@ -25,12 +25,15 @@ import fling_platform as P
 
 IS_WIN = sys.platform == "win32"
 
-# Each is tried, a failure is fine (an older Android has no Low Power Standby).
+# Each is tried, a failure is fine. Checked on a Mi TV Stick (Android 14): Low Power Standby is on
+# by default and cuts the network 5 s after the screen goes off (`cmd power` has no switch for it
+# there, the global setting works: dumpsys shows mIsEnabled=false at once); Xiaomi boxes also go
+# into suspend when asleep unless sleep_mode_mitv_go_suspend is 0 — set only where it exists.
 KEEP_CMDS = (
-    # Android 13+: Low Power Standby cuts the network of a TV device in standby
-    ["shell", "cmd", "power", "set-low-power-standby-enabled", "false"],
-    # Wi-Fi stays on while the screen is off (honoured by many TV builds)
+    ["shell", "settings", "put", "global", "low_power_standby_enabled", "0"],
     ["shell", "settings", "put", "global", "wifi_sleep_policy", "2"],
+    ["shell", 'v=$(settings get global sleep_mode_mitv_go_suspend); '
+              '[ "$v" = "1" ] && settings put global sleep_mode_mitv_go_suspend 0; echo ok'],
 )
 WAKE_WAIT = 60.0          # seconds to wait for the box after Wake-on-LAN
 _MAC_RX = re.compile(r"([0-9a-f]{2}(?:[-:][0-9a-f]{2}){5})", re.I)
@@ -125,8 +128,8 @@ PHRASES = [
     ("Не знаю MAC-адрес приставки — включите её пультом один раз, Fling его запомнит.",
      "I don't know the box's MAC address. Turn it on with its remote once and Fling remembers it."),
     ("Не терять связь со спящим ТВ", "Stay connected while the TV sleeps"),
-    ("Приставка не отключает сеть во сне (Android: Low Power Standby, сон Wi‑Fi), поэтому её можно "
-     "включить с компьютера или телефона. Во сне она потребляет чуть больше.",
-     "The box keeps its network on while asleep (Android: Low Power Standby, Wi‑Fi sleep), so it can "
-     "be turned on from the computer or the phone. It uses a little more power while asleep."),
+    ("Приставка не отключает сеть во сне (Android: Low Power Standby, сон Wi‑Fi, глубокий сон Xiaomi), "
+     "поэтому её можно включить с компьютера или телефона. Во сне она потребляет чуть больше.",
+     "The box keeps its network on while asleep (Android: Low Power Standby, Wi‑Fi sleep, Xiaomi's deep "
+     "sleep), so it can be turned on from the computer or the phone. It uses a little more power asleep."),
 ]
