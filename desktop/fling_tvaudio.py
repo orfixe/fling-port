@@ -37,15 +37,26 @@ _POLL_MS = 2500               # the level while the panel is open
 _STALE = 12.0                 # s: a level older than this no longer counts
 
 
-def _soap(ip: str, action: str, timeout: float = 2.5) -> str:
+def _soap(ip: str, action: str, timeout: float = 2.5, extra: str = "") -> str:
     body = ('<?xml version="1.0"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" '
             's:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body>'
-            f'<u:{action} xmlns:u="{_RC}"><InstanceID>0</InstanceID><Channel>Master</Channel>'
+            f'<u:{action} xmlns:u="{_RC}"><InstanceID>0</InstanceID><Channel>Master</Channel>{extra}'
             f'</u:{action}></s:Body></s:Envelope>')
     req = urllib.request.Request(f"http://{ip}:{_RC_PORT}{_RC_PATH}", body.encode(), {
         "Content-Type": 'text/xml; charset="utf-8"', "SOAPACTION": f'"{_RC}#{action}"'})
     with urllib.request.urlopen(req, timeout=timeout) as r:      # noqa: S310 (LAN TV, fixed scheme)
         return r.read(8192).decode("utf-8", "replace")
+
+
+def set_volume_direct(ip: str, level: int) -> bool:
+    """UPnP SetVolume: the TV's level at once. True when the TV took it (read back). Some
+    sets refuse it on some inputs ("Action Failed") — then the caller steps with keys."""
+    level = max(0, min(100, int(level)))
+    try:
+        _soap(ip, "SetVolume", extra=f"<DesiredVolume>{level}</DesiredVolume>")
+        return read_volume(ip)[0] == level
+    except (OSError, ValueError):
+        return False
 
 
 def read_volume(ip: str) -> tuple[int, bool]:
@@ -538,9 +549,28 @@ class TvAudio(QObject):
             return
         self.want = max(0, min(100, int(target)))
         self._steps_left = 2 * abs(self.want - (self.level or 0)) + 6
-        if not self._stepping:
-            self._stepping = True
-            self._step(t)
+        if self._stepping or getattr(self, "_direct_busy", False):
+            return                              # the running set picks up the newest `want`
+        # UPnP SetVolume first: the level at once, no stream of remote keys (a long walk of
+        # KEY_VOLDOWN could stall, and a stray key opens apps in the TV's menu). Keys only
+        # when the TV refuses it.
+        self._direct_busy = True
+        want, ip = self.want, t["ip"]
+
+        def done(ok):
+            self._direct_busy = False
+            if ok is True:
+                self.level, self._read_at = want, time.monotonic()
+                if self.want == want:
+                    self.want = None
+                    self.s.changed.emit()
+                else:                           # the slider moved on meanwhile
+                    self.set_level(self.want)
+                return
+            if self.want is not None and not self._stepping:
+                self._stepping = True
+                self._step(t)
+        self.bridge.run(lambda: set_volume_direct(ip, want), done)
 
     def _step(self, t):
         if not self._stepping or self.want is None:
