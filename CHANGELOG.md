@@ -10,6 +10,30 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Added
+
+- **Fling Agent on the TV** (`app.fling.tv`, signed with Fling's release key). Fling installs it over
+  ADB once "Helper on the TV" is allowed (a Play Protect window on the TV may ask to confirm). It
+  starts with the TV, puts back the standby settings that keep the TV reachable when an update
+  resets them, and watches storage, memory, heat, Wi‑Fi and ADB: a notification on the TV when a
+  person has to act, and Fling on the computer says it too. Java only — one APK for every
+  processor (ARM 32 / 64, x86) — and Android 5.0 on. TVs that can't take the app get the same
+  check over ADB, read-only.
+- **The TV stays reachable while it sleeps** (*Settings → Remote → Stay connected while the TV
+  sleeps*, on by default): Low Power Standby and Xiaomi's deep sleep are switched off over ADB.
+  Checked on a Mi TV Stick (Android 14): ADB answered 24 times out of 24 over 12 minutes of standby.
+  *Turn on* sends Wake-on-LAN to the box and to the TV it is plugged into when the box doesn't answer.
+- **The computer stays awake while the gateway serves** (on mains power; a step in Remote access).
+
+### Changed
+
+- **Catalog on old and 32-bit TVs**: the build for the TV's own processor comes before the
+  universal APK (many boxes run 32-bit Android on a 64-bit chip), F-Droid versions are picked for
+  the TV's Android version, and a build the TV refuses is retried with the next one.
+- **One User-Agent everywhere**: `FlingPort/<version> (<system>; desktop|app; +https://github.com/orfixe/fling-port)`
+  on Windows, Linux, Android and macOS; no more pretending to be a browser.
+- The TV helper (names and icons of the TV's apps) now runs on Android 5.0 and later.
+
 ## [0.8.0] - 2026-11-29
 
 > **Not tested on real devices.** The gateway, the remote access modes and the tray menu were

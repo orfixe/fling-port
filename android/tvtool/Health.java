@@ -57,11 +57,10 @@ public final class Health {
             kv(out, "interactive", ((PowerManager) ctx.getSystemService(Context.POWER_SERVICE)).isInteractive() ? "1" : "0");
         } catch (Throwable ignored) {}
 
-        String lps = global(cr, "low_power_standby_enabled");
+        // Android 13+: apps may not read this hidden setting any more (null) — PowerManager tells
+        String lps = lowPowerStandby(ctx, cr);
         kv(out, "low_power_standby", lps);
-        if (Build.VERSION.SDK_INT >= 33 && !"0".equals(lps)) {
-            problem(out, "net_standby_off", "low_power_standby_enabled=" + (lps == null ? "default" : lps));
-        }
+        if ("1".equals(lps)) problem(out, "net_standby_off", "low_power_standby_enabled=1");
         String suspend = global(cr, "sleep_mode_mitv_go_suspend");
         kv(out, "vendor_suspend", suspend);
         if ("1".equals(suspend)) problem(out, "vendor_suspend", "sleep_mode_mitv_go_suspend=1");
@@ -133,8 +132,9 @@ public final class Health {
         List<String> done = new ArrayList<>();
         ContentResolver cr = ctx.getContentResolver();
         for (String[] k : KEEP) {
-            String have = global(cr, k[0]);
+            String have = k[0].equals("low_power_standby_enabled") ? lowPowerStandby(ctx, cr) : global(cr, k[0]);
             if (k[0].startsWith("sleep_mode_mitv") && have == null) continue;   // not a Xiaomi box
+            if (k[0].equals("low_power_standby_enabled") && have.isEmpty()) continue;   // none on this TV
             if (k[1].equals(have)) continue;
             try {
                 if (Settings.Global.putString(cr, k[0], k[1])) done.add(k[0] + "=" + k[1]);
@@ -143,6 +143,18 @@ public final class Health {
             } catch (Throwable ignored) {}
         }
         return done;
+    }
+
+    /** "1" / "0" for Low Power Standby, "" when the TV has none or it can't be told. */
+    static String lowPowerStandby(Context ctx, ContentResolver cr) {
+        if (Build.VERSION.SDK_INT < 33) return "";
+        try {
+            Object pm = ctx.getSystemService(Context.POWER_SERVICE);
+            Object on = pm.getClass().getMethod("isLowPowerStandbyEnabled").invoke(pm);
+            return Boolean.TRUE.equals(on) ? "1" : "0";
+        } catch (Throwable ignored) {}
+        String v = global(cr, "low_power_standby_enabled");     // the shell (app_process) may read it
+        return v == null ? "" : v;
     }
 
     static int wifiRssi() {

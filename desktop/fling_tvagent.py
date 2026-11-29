@@ -26,7 +26,7 @@ PKG = "app.fling.tv"
 APK = "tv-agent.apk"
 URI = "content://app.fling.tv.state/health"
 SERVICE = PKG + "/.AgentService"
-VERSION_CODE = 1                    # android/tvagent/AndroidManifest.xml versionCode
+VERSION_CODE = 3                    # android/tvagent/AndroidManifest.xml versionCode
 _ROW = re.compile(r"Row: \d+ key=(.*?), value=(.*)$")
 
 # code → (Russian text, English text); {d} is the agent's detail ("120 MB", "-81 dBm", "88 °C")

@@ -103,7 +103,16 @@ public final class AgentService extends Service {
             if (!fixed.isEmpty()) break;
         }
         if (!fixed.isEmpty()) {
-            rows = Health.collect(this);             // the state after the fix
+            // Android applies some of these a moment later: report the fixed problems as gone now
+            List<String[]> kept = new ArrayList<>();
+            for (String[] r : Health.collect(this)) {
+                boolean gone = false;
+                if ("problem".equals(r[0])) {
+                    for (String f : Health.FIXABLE) if (r[1].startsWith(f + "\t")) gone = true;
+                }
+                if (!gone) kept.add(r);
+            }
+            rows = kept;
             fixedLast = fixed;
         }
         last = rows;
