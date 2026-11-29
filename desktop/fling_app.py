@@ -3129,8 +3129,10 @@ EN_PHRASES += [   # Connect TV: the steps, their states and the ADB commands
     ("Всё подключено", "All connected"), ("Готово {0} из {1}", "{0} of {1} done"),
     ("1. Телевизор в сети", "1. TV on the network"), ("2. Пульт по сети", "2. Network remote"),
     ("3. ADB: что играет, снимки, команды", "3. ADB: what's playing, screenshots, commands"),
-    ("Ищу Chromecast, Google TV и Samsung в сети… (до 10 с)",
-     "Looking for Chromecast, Google TV and Samsung on the network… (up to 10 s)"),
+    ("Ищу телевизоры в сети… (до 10 с)", "Looking for TVs on the network… (up to 10 s)"),
+    ("Открыть список ТВ…", "Open the TV list…"), ("Найти и выбрать ТВ…", "Find and choose a TV…"),
+    ("Не находится — добавьте ТВ по IP в том же окне: Настройки → Сеть на ТВ.",
+     "Not found — add the TV by IP in the same window: Settings → Network on the TV."),
     ("Выбрать другой ТВ…", "Choose another TV…"), ("Выбрать из списка…", "Choose from the list…"),
     ("Найти ТВ", "Find the TV"), ("Добавить по IP…", "Add by IP…"),
     ("ТВ ещё не выбран. Fling найдёт его в вашей сети.", "No TV chosen yet. Fling finds it on your network."),
@@ -8324,25 +8326,26 @@ class SetupWindow(QWidget):
             self._fit_later()
 
     def _find_view(self) -> dict:
+        # One window finds and chooses the TV (fling_devices.DevicePicker: the list fills in
+        # while it searches, add by address, Tailscale TVs); this step only opens it.
         s = self.state
-        picker = ("Выбрать другой ТВ…", self._picker, "tv")
         if s.scanning:
-            return dict(st="run", info="Ищу Chromecast, Google TV и Samsung в сети… (до 10 с)")
+            return dict(st="run", info="Ищу телевизоры в сети… (до 10 с)",
+                        extras=(("Открыть список ТВ…", self._picker, "tv"),))
         if s.device:
             d, n = s.device, len(s.devices)
             what = " · ".join(x for x in (d.get("model"), d["ip"] if _is_ipv4(d.get("ip", "")) else None) if x)
-            return dict(st="ok", info=f"{d['name']}" + (f" — {what}" if what else "") +
+            return dict(st="ok", info=f"{TA.clean_name(d['name'])}" + (f" — {what}" if what else "") +
                         (f" · найдено {n}" if n > 1 else ""),
-                        extras=(picker, ("Искать снова", self.find, "search")))
+                        extras=(("Выбрать другой ТВ…", self._picker, "tv"),))
         if self._searched:
             return dict(st="fail", info="Ничего не нашлось.",
                         help_lines=("Компьютер и ТВ должны быть в одной сети Wi‑Fi (или по кабелю в том же роутере).",
                                     "ТВ включён, а не в глубоком сне.",
-                                    "Не находится — добавьте ТВ по IP: Настройки → Сеть на ТВ."),
-                        primary=("Искать снова", self.find, "search"),
-                        extras=(("Добавить по IP…", self._picker, "tv_plus"),))
+                                    "Не находится — добавьте ТВ по IP в том же окне: Настройки → Сеть на ТВ."),
+                        primary=("Найти и выбрать ТВ…", self._picker, "search"))
         return dict(st="off", info="ТВ ещё не выбран. Fling найдёт его в вашей сети.",
-                    primary=("Найти ТВ", self.find, "search"), extras=(("Выбрать из списка…", self._picker, "tv"),))
+                    primary=("Найти и выбрать ТВ…", self._picker, "search"))
 
     def _remote_view(self) -> dict:
         s = self.state
@@ -8458,6 +8461,9 @@ class SetupWindow(QWidget):
         self._fit_h = self.height()
 
     def _picker(self):
+        """The one TV window: it searches (the list fills in as TVs answer), lists, adds by
+        address and shows Tailscale TVs; the same window the panel's "Choose" opens."""
+        self._searched = True
         D.open_picker(sys.modules[__name__], getattr(self.state, "_panel_ref", None) or self)
 
     # ---- ADB: connect, allow on the TV, pair by code
