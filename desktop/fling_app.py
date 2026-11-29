@@ -2373,7 +2373,7 @@ class State(QObject):
         if SV.is_sv(self.device):                 # Samsung: its own network remote
             self.sv.key(code)
             return
-        if code in (24, 25, 164) and self.tva.key(code):   # a box on a Samsung: the TV's volume
+        if code in (24, 25, 164) and self.tva.key(code):   # a box on a TV Fling drives: the TV's volume
             return
         # Same path as upstream Fling: Android TV Remote / BT — not ADB keyevents
         if self.tv_paired and self.ip and self.atv.retrying(self.ip) and self.adb_ok():
@@ -2943,15 +2943,7 @@ EN_PHRASES += [   # the TV behind a box (fling_tvaudio), keys and permissions
     ('Громкость телевизора за приставкой', 'Volume of the TV behind the box'),
     ('Громкость самой приставки (её шаги). Обычно на максимуме, а громкость меняют на телевизоре.',
      'The box’s own volume (its steps). Usually kept at the top; the volume is changed on the TV.'),
-    ('Для приставок Android TV (Mi TV Stick и т. п.), вставленных в телевизор Samsung.',
-     'For Android TV boxes (Mi TV Stick and the like) plugged into a Samsung TV.'),
     ('Выключено: − / + меняют громкость самой приставки.', 'Off: − / + change the volume of the box itself.'),
-    ('Ползунок и − / + меняют громкость телевизора «%s» (0–100) по сети. '
-     'По HDMI-CEC телевизоры Samsung громкость от приставки не принимают.',
-     'The slider and − / + change the volume of the TV “%s” (0–100) over the network. '
-     'Samsung TVs ignore volume from a box over HDMI-CEC.'),
-    ('Телевизор не найден: один раз подключите Samsung в «Подключение ТВ…», чтобы управлять его громкостью.',
-     'No TV found: connect the Samsung once in “Connect TV…” to control its volume.'),
     ('Выкл. — громкость приставки', 'Off — the box’s volume'),
     ('Выкл.', 'Off'),
     ('Текст не ушёл на ТВ: ', 'The text did not reach the TV: '),
@@ -2972,6 +2964,26 @@ EN_PHRASES += [   # the TV behind a box (fling_tvaudio), keys and permissions
      'This computer’s ADB key is deleted and made anew. Every TV asks “Allow debugging?” again — tick '
      '“Always allow”. The key is shared by all programs that use adb on this computer.'),
     ('Громкость телевизора: ТВ Samsung не ответил по сети.', 'TV volume: the Samsung TV did not answer over the network.'),
+    ('Громкость телевизора: ТВ не ответил по сети.', 'TV volume: the TV did not answer over the network.'),
+    ('Для приставок Android TV (Mi TV Stick и т. п.), вставленных в телевизор.',
+     'For Android TV boxes (Mi TV Stick and the like) plugged into a TV.'),
+    ('По сети: ползунок и − / + меняют громкость телевизора «%s» (0–100).',
+     'Over the network: the slider and − / + change the volume of the TV “%s” (0–100).'),
+    ('По HDMI-CEC телевизоры Samsung громкость от приставки не принимают.',
+     'Samsung TVs ignore volume from a box over HDMI-CEC.'),
+    ('По сети: − / + и «без звука» уходят на телевизор «%s». Уровень он не сообщает, '
+     'поэтому ползунок — только у самой приставки.',
+     'Over the network: − / + and mute go to the TV “%s”. It doesn’t report its level, '
+     'so the only slider is the box’s own.'),
+    ('По HDMI-CEC: − / + уходят на приставку, а она передаёт их телевизору. Уровня громкости '
+     'по CEC не видно, поэтому ползунка нет.',
+     'Over HDMI-CEC: − / + go to the box, and the box passes them to the TV. CEC shows no '
+     'volume level, so there is no slider.'),
+    ('Телевизор не найден: один раз подключите его в «Подключение ТВ…», чтобы управлять его '
+     'громкостью по сети.',
+     'No TV found: connect it once in “Connect TV…” to control its volume over the network.'),
+    ('Если у телевизора нет управления по сети, громкость пойдёт по HDMI-CEC.',
+     'If the TV has no network control, the volume goes over HDMI-CEC.'),
 ]
 EN_PHRASES += [   # guard
     ("Защита Fling (fling-guard.exe) не найдена или не запускается, поэтому Fling не запущен. "
@@ -4410,10 +4422,13 @@ def small_button(text, on):
 def tv_volume_known(s: "State"):
     """The TV's own volume, if the paired TV reports one ({"level", "max", "muted"}).
     Not every TV does (sound through a soundbar / receiver, some makers) — then None.
-    An Android TV box plugged into a Samsung: that TV's own 0–100 (fling_tvaudio)."""
+    An Android TV box plugged into a TV Fling drives: that TV's own 0–100 (fling_tvaudio);
+    None when the TV gets only − / + (a Roku, HDMI-CEC forwarding): the keys, no slider."""
     tva = getattr(s, "tva", None)
     if tva is not None and tva.active():
         return tva.volume()
+    if tva is not None and tva.keys_only():
+        return None
     v = s.tv_volume
     return v if (s.tv_paired and v and v.get("max")) else None
 
@@ -7281,11 +7296,13 @@ class Panel(QWidget):
         tv_vol = tv_volume_known(s) is not None
         self.r_vol.setVisible(tv_vol)
         both = tv_vol and s.tva.active() and s.tva.box_volume() is not None
+        # a TV that takes − / + but tells no level (Roku): its keys, and the box's own slider
+        box_only = not tv_vol and s.tva.mode() == "keys" and s.tva.box_volume() is not None
         # each slider under its device's real name: the TV's and the box's
         self.r_vol.caption(s.tva.volume().get("tv") if both else None)
-        self.r_vol_box.caption((s.device or {}).get("name") if both else None)
-        self.r_vol_box.setVisible(both)
-        if both:
+        self.r_vol_box.caption((s.device or {}).get("name") if both or box_only else None)
+        self.r_vol_box.setVisible(both or box_only)
+        if both or box_only:
             self.r_vol_box.sync()
         self.vol_keys.setVisible(not tv_vol)
         if tv_vol:
