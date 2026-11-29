@@ -2696,10 +2696,9 @@ EN_PHRASES = [  # longest first is applied automatically
     ("Отправка файла", "Sending a file"), ("Файл не скопировался на ТВ: ", "The file wasn't copied to the TV: "),
     ("Файл на ТВ: Download/", "File on the TV: Download/"), ("Копирую на ТВ: ", "Copying to the TV: "),
     # TV screen (scrcpy), ADB console
-    ("Экран ТВ в отдельном окне", "TV screen in its own window"), ("Мышь на ТВ без видео", "Mouse on the TV, no video"),
-    ("Курсор на ТВ", "Cursor on the TV"),
+    ("Экран ТВ в отдельном окне", "TV screen in its own window"),
     ("ADB-консоль…", "ADB console…"), ("Журнал Fling", "Fling log"),
-    ("Fling — экран ТВ", "Fling — TV screen"), ("Fling — курсор: щёлкните здесь, Alt — вернуть мышь", "Fling — cursor: click here, Alt gives the mouse back"),
+    ("Fling — экран ТВ", "Fling — TV screen"),
     ("Fling — ADB-консоль", "Fling — ADB console"),
     ("LIVE — экран ТВ вживую, управление мышью", "LIVE — the TV screen live, control it with the mouse"),
     ("Щёлкните по экрану ТВ — мышь станет курсором на ТВ. Alt — вернуть мышь. Клавиатура в окне печатает на ТВ.",
@@ -4800,9 +4799,9 @@ LOW_LATENCY = "priority:int=0,latency:int=1"
 class TvScreen(QObject):
     """The TV's screen in a window (scrcpy), the computer mouse as a real pointer on the TV.
 
-    mode "screen": video + mouse;  mode "mouse": no video, a small window that captures
-    the mouse and keyboard for the TV. --mouse=uhid makes Android show its own cursor;
-    TVs without UHID fall back to taps (--mouse=sdk)."""
+    mode "screen": video + mouse in a window of its own; mode "live": inside LiveWindow.
+    --mouse=uhid makes Android show its own cursor; TVs without UHID fall back to taps
+    (--mouse=sdk). The mouse without video is the remote's Mouse tab (fling_remote.MousePad)."""
     changed = pyqtSignal()
 
     def __init__(self, state: "State"):
@@ -4857,7 +4856,7 @@ class TvScreen(QObject):
         if self.busy:
             return
         self.busy = True
-        what = "Курсор на ТВ" if mode == "mouse" else "Экран ТВ"
+        what = "Экран ТВ"
 
         def work():
             if not _adb_quick(ip):               # already connected: no `adb connect` round
@@ -4872,7 +4871,7 @@ class TvScreen(QObject):
                                                      fling_tools.open_window()))
                 exe = scrcpy_download()
             r = {"exe": exe}
-            if mode != "mouse" and ip not in (s.conf.get("live_enc") or {}):
+            if ip not in (s.conf.get("live_enc") or {}):
                 r["enc"] = _probe_encoders(ip)   # first picture from this TV: which codec it has in hardware
             return r
 
@@ -4895,7 +4894,7 @@ class TvScreen(QObject):
     def _start(self, exe, ip, mode, mouse, h264=False):
         """h264=True: the TV's H.265 encoder just failed, use H.264 this time."""
         from PyQt6.QtCore import QProcess, QProcessEnvironment
-        title = tr("Fling — курсор: щёлкните здесь, Alt — вернуть мышь") if mode == "mouse" else tr("Fling — экран ТВ")
+        title = tr("Fling — экран ТВ")
         if mode == "live":                       # a unique title: LiveWindow finds the window by it
             title = f"fling-live-{os.getpid()}-{int(time.monotonic() * 1000)}"
         audio = mode == "live" and self.live_audio
@@ -4927,8 +4926,6 @@ class TvScreen(QObject):
             x, y, w, h = self.live_geom or (100, 100, 960, 540)
             args += ["--window-borderless", f"--window-x={x}", f"--window-y={y}",
                      f"--window-width={w}", f"--window-height={h}"]
-        elif mode == "mouse":
-            args += ["--no-video", "--window-width=440", "--window-height=120"]
         p = QProcess(self)
         env = QProcessEnvironment.systemEnvironment()
         if os.path.isfile(_ADB):
@@ -7486,7 +7483,6 @@ class Panel(QWidget):
                 ("Домой", "home"),
                 ("Снимок экрана", "screenshot"),
                 ("Экран ТВ в отдельном окне", "screen"),
-                ("Мышь на ТВ без видео", "mouse"),
                 ("ADB-консоль…", "console"),
                 (None, None),
                 ("Настройки", "settings"),
@@ -7506,7 +7502,7 @@ class Panel(QWidget):
                     m.addAction(title, lambda: (self.hide(), self.open_setup()))
                 elif act == "tools":
                     m.addAction(title, lambda: (self.hide(), fling_tools.open_window()))
-                elif act in ("screen", "mouse"):
+                elif act == "screen":
                     a = m.addAction(title, lambda a=act: self.state.screen.toggle(a))
                     a.setCheckable(True); a.setChecked(self.state.screen.running(act))
                 elif act in ("console", "apk", "reboot"):
@@ -9792,8 +9788,12 @@ def main():
             open_settings(panel, c.partition(":")[2] or None)
         elif c == "about":                                   # `fling about`
             open_settings(panel, "about")
-        elif c in ("screen", "mouse"):                       # `fling screen` / `fling mouse`
+        elif c == "screen":                                  # `fling screen`
             state.screen.toggle(c)
+        elif c == "mouse":                                   # `fling mouse`: the remote's Mouse tab
+            panel.show_panel()
+            if getattr(panel, "modes", None) is not None:
+                panel.modes.set_mode("mouse")
         elif c == "adb":                                     # `fling adb`: the ADB console
             open_adb_console(panel, state)
         elif c == "tools":                                   # `fling tools`: adb / scrcpy

@@ -17,6 +17,10 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
   Alt or Esc (or closing the panel) gives the mouse back and unplugs the TV's mouse. Right-click the pad
   for the pointer speed (0.5×–2×). Needs ADB. Checked on a Mi TV Stick.
 
+### Removed (desktop)
+- "Mouse on the TV, no video" — the separate scrcpy window in the ADB menu: the remote's Mouse tab does it
+  without a window. `fling mouse` now opens the panel on that tab.
+
 ### Fixed (desktop)
 - The remote's tab (Arrows / Touchpad…) and Remote access (off / gateway / direct) shared one setting:
   switching the tab overwrote Remote access. The tab now lives in its own setting.
