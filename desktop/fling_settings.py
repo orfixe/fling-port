@@ -86,8 +86,8 @@ PHRASES = [
     ("Fling перезапустится на выбранном языке.", "Fling restarts in the chosen language."),
     ("Запускать при входе в систему", "Start at login"),
     ("Fling работает в области уведомлений, открывается по клику или Win+Shift+C.",
-     "Fling waits in the notification area and opens with a click or Win+Shift+C."),
-    ("Fling работает в трее, открывается по клику.", "Fling waits in the tray and opens with a click."),
+     "Fling runs in the notification area and opens with a click or Win+Shift+C."),
+    ("Fling работает в трее, открывается по клику.", "Fling runs in the tray and opens with a click."),
     ("Компактная панель", "Compact panel"),
     ("Отправка вкладок браузера", "Casting browser tabs"),
     ("Кнопка «Отправить эту вкладку» и подсказка про расширение для Chrome и Edge.",
@@ -144,7 +144,7 @@ PHRASES = [
     ("У вас последняя версия.", "You have the latest version."),
     ("Доступна версия ", "Version available: "), ("Скачать", "Download"),
     ("Репозиторий пока закрыт, автопроверка недоступна. Проверьте «Выпуски» на GitHub.",
-     "The repository is private for now, so there's nothing to check automatically. See Releases on GitHub."),
+     "The repository is private for now; automatic checks are unavailable. See “Releases” on GitHub."),
     ("Не удалось связаться с GitHub.", "Couldn't reach GitHub."),
     ("Скопировать сведения", "Copy details"), ("Скопировано", "Copied"),
     ("Версия Fling, системы, Python и Qt — для сообщения о проблеме.",
@@ -1300,9 +1300,9 @@ class SettingsWindow(QWidget):
         v.addWidget(box)
 
         row = QHBoxLayout(); row.setSpacing(8)
-        row.addWidget(button("Как пользоваться", lambda: F.open_help(self.holder or self)))
+        row.addWidget(button("Как пользоваться…", lambda: F.open_help(self.holder or self)))
         row.addWidget(button("Журнал Fling", lambda: F.P.open_path(F.P.LOG)))
-        row.addWidget(button("Отчёт для разработчика", lambda: F.make_report(self.state)))
+        row.addWidget(button("Отчёт для разработчика…", lambda: F.make_report(self.state)))
         row.addWidget(button("Папка настроек", lambda: F.P.open_path(os.path.dirname(F.CONF))))
         row.addStretch(1)
         v.addLayout(row)

@@ -119,14 +119,14 @@ PHRASES = [
     ("ТВ не отвечает через Tailscale. Fling переподключится, когда связь восстановится.",
      "The TV isn't answering over Tailscale. Fling reconnects by itself once the connection is back."),
     ("Через Tailscale — 960 px · 30 к/с. Качество — справа вверху.",
-     "Via Tailscale: 960 px · 30 fps. The quality is at the top right."),
+     "Via Tailscale: 960 px · 30 fps. Quality: top right."),
     # adding
     ("Проверяю {ip} через Tailscale…", "Checking {ip} over Tailscale…"),
     ("По адресу {ip} не отвечают ни Cast, ни пульт, ни ADB. Включён ли Tailscale на ТВ?",
      "Neither Cast, the remote nor ADB answers at {ip}. Is Tailscale running on the TV?"),
     ("Не нашёл «{name}» ни в сети Tailscale, ни в DNS.", "Couldn't find “{name}” on the tailnet or in DNS."),
     ("Порт Cast на ТВ не отвечает через Tailscale, трансляция недоступна. Пульт, приложения и ADB работают.",
-     "This TV was added via Tailscale and its Cast port doesn't answer, so casting isn't available. "
+     "The TV's Cast port doesn't answer over Tailscale; casting is unavailable. "
      "The remote, apps and ADB work."),
     ("Установка Tailscale на ТВ появится в каталоге приложений. Пока установите его "
      "из Google Play на ТВ.",

@@ -101,7 +101,7 @@ EN = [
     ("приложение не найдено на ТВ", "the app isn't on the TV"),
     ("%s не установлено на ТВ.", "%s isn't installed on the TV."),
     ("%s открывается через ADB — включите на ТВ «Для разработчиков» → «Отладка по сети».",
-     "%s opens over ADB — turn on Developer options → Network debugging on the TV."),
+     "%s opens over ADB — turn on “Developer options” → “Network debugging” on the TV."),
     # tiles
     ("Перетащите плитку, чтобы переставить", "Drag a tile to move it"),
     ("Щелчок — открыть на ТВ, долгое нажатие — изменить", "Click: open on the TV · long press: arrange"),

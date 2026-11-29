@@ -25,28 +25,28 @@ PAGES = [
     ("cast",
      ("Видео и вкладки — на телевизор", "Videos and tabs, on the TV"),
      ("Откройте видео в Chrome или Edge и нажмите «Отправить эту вкладку»: оно продолжится на ТВ с того же места. Так же отправляются ссылки, файлы, папки и фото.",
-      "Open a video in Chrome or Edge and press Cast this tab — it carries on on the TV from the same "
-      "moment. Links, files, folders and photos go to the TV in one step too.")),
+      "Open a video in Chrome or Edge and press “Cast this tab”: it continues on the TV from the same "
+      "spot. Links, files, folders and photos are sent the same way.")),
     ("remote",
-     ("Пульт прямо в компьютере", "The remote, right on your computer"),
+     ("Пульт в компьютере", "The remote on your computer"),
      ("Стрелки, громкость, приложения и набор текста — с клавиатуры и мыши. Голосовой поиск — через микрофон. «LIVE» показывает экран ТВ в окне.",
-      "Arrows, volume, apps and typing from the keyboard and mouse. Say what to look for into the mic, "
-      "and LIVE shows the TV's screen in a window.")),
+      "Arrows, volume, apps and typing from the keyboard and mouse. Voice search through the mic. "
+      "“LIVE” shows the TV's screen in a window.")),
     ("pair",
      ("Подключите телевизор один раз", "Connect your TV once"),
      ("Fling находит Chromecast и Google TV в этой сети. Для пульта ТВ покажет код — его нужно ввести один раз. Другой ТВ можно добавить по IP или через Tailscale.",
-      "Fling finds Chromecast and Google TV on this network by itself. For the remote, the TV shows a "
-      "code — type it once and Fling won't ask again. Add another TV by IP or over Tailscale.")),
+      "Fling finds Chromecast and Google TV on this network. For the remote, the TV shows a code — "
+      "type it once. Add another TV by IP or over Tailscale.")),
     ("mirror",
      ("Smart View для Samsung", "Smart View for Samsung"),
      ("Экран компьютера на Samsung по Wi‑Fi Direct, в том числе без общей сети (например, в отеле). Fling подбирает разрешение ТВ, чтобы изображение не растягивалось.",
       "Your whole screen on a Samsung over Wi‑Fi Direct, even in a hotel with no shared network. "
       "Fling picks the resolution so the picture isn't stretched.")),
     ("tray",
-     ("Fling живёт в трее", "Fling lives in the tray"),
+     ("Fling работает в трее", "Fling runs in the tray"),
      ("Значок у часов открывает панель. Правый щелчок по нему — быстрые кнопки: питание ТВ, пауза и без звука. В «Настройках» — темы, язык и показ или скрытие элементов.",
       "The icon by the clock opens the panel. Right-click it for the quick keys: TV power, pause "
-      "and mute. Settings has themes, the language and everything you can hide or bring back.")),
+      "and mute. “Settings” has themes, the language and what to show or hide.")),
 ]
 
 UI = {

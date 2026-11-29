@@ -13,10 +13,10 @@ HELP = {
  "ru": [
   [
    "С чего начать",
-   "• Fling живёт у часов. Наберите `fling` в терминале или откройте его из меню приложений.\n"
+   "• Fling работает в трее у часов. Наберите `fling` в терминале или откройте его из меню приложений.\n"
    "• Клик по значку — панель. Правый клик — меню: сверху три быстрые кнопки (питание ТВ, пауза, "
    "без звука), ниже отправка видео, файлы и настройки.\n"
-   "• В первый раз откройте «Подключение ТВ…» — Fling проведёт по шагам.\n"
+   "• В первый раз откройте «Подключение ТВ…»: три шага.\n"
    "• «?» в панели — эта справка."
   ],
   [
@@ -67,8 +67,8 @@ HELP = {
   ],
   [
    "Fling Agent на телевизоре",
-   "• Маленькое приложение Fling на ТВ (app.fling.tv). Ставится само, когда разрешён «Помощник на ТВ». "
-   "Play Protect на экране ТВ может попросить подтвердить — нажмите «Установить».\n"
+   "• Приложение Fling на ТВ (app.fling.tv). Ставится само, когда разрешён «Помощник на ТВ». "
+   "Если Play Protect на ТВ попросит подтвердить — нажмите «Установить».\n"
    "• Держит ТВ на связи во сне и возвращает нужные настройки, если прошивка их сбросит.\n"
    "• Следит за местом, памятью, нагревом, Wi‑Fi и отладкой. Проблема — уведомление на ТВ; то же видно "
    "в Fling: «Настройки → Пульт».\n"
@@ -124,10 +124,10 @@ HELP = {
  "en": [
   [
    "Getting started",
-   "• Fling lives by the clock. Type `fling` in a terminal or open it from the app menu.\n"
+   "• Fling runs in the tray by the clock. Type `fling` in a terminal or open it from the app menu.\n"
    "• Click the icon for the panel. Right-click for the menu: three quick keys on top (TV power, pause, "
    "mute), then casting, files and settings.\n"
-   "• The first time, open “Connect TV…” — Fling walks you through it.\n"
+   "• The first time, open “Connect TV…”: three steps.\n"
    "• “?” in the panel opens this guide."
   ],
   [
@@ -154,10 +154,10 @@ HELP = {
   ],
   [
    "Remote",
-   "• Arrows, OK, Back, Home, volume. While the panel is open, the keyboard's keys work too.\n"
-   "• Modes: Arrows, Mouse, Numbers, Media. The mouse wheel over the panel moves through the TV's menus too.\n"
-   "• Mouse: a click on the pad hands the computer's mouse to the TV — a pointer shows there, the left "
-   "button clicks, the right one is Back, the wheel scrolls. Alt or Esc gives the mouse back. Needs debugging (step 3).\n"
+   "• Arrows, OK, “Back”, “Home”, volume. While the panel is open, the keyboard's keys work too.\n"
+   "• Modes: “Arrows”, “Mouse”, “Numbers”, “Media”. The mouse wheel over the panel moves through the TV's menus too.\n"
+   "• “Mouse”: a click on the pad hands the computer's mouse to the TV — a pointer shows there, the left "
+   "button clicks, the right one is “Back”, the wheel scrolls. Alt or Esc gives the mouse back. Needs debugging (step 3).\n"
    "• Tiles open the TV's apps, with the TV's own icons.\n"
    "• The keyboard in the panel types on the TV in any language; the mic is voice search.\n"
    "• “Turn on TV” works while the TV sleeps too: Fling wakes it over the network."
@@ -166,10 +166,10 @@ HELP = {
    "LIVE — the TV's screen on the computer",
    "• The “● LIVE” tab at the top of the panel. The video comes from the TV (via scrcpy; Fling downloads "
    "it), the mouse and keyboard control the TV. Needs debugging (step 3).\n"
-   "• Quality is the button at the top right: frame size, fps and bit rate. Auto (1280 px · 60 fps) "
+   "• Quality is the button at the top right: frame size, fps and bit rate. “Auto” (1280 px · 60 fps) "
    "steps down to 960 px · 30 fps when the network can't keep up. The quickest response is 960 px · 60 fps.\n"
-   "• Mouse: Mouse clicks exactly where it points. TV cursor shows the cursor on the TV itself; with "
-   "Fling Agent it sits right under the mouse. View only — no control.\n"
+   "• Mouse: “Mouse” clicks exactly where it points. “TV cursor” shows the cursor on the TV itself; with "
+   "Fling Agent it sits right under the mouse. “Just watch” — no control.\n"
    "• In the line at the top: response — how many ms the video in the window is behind the TV (Fling "
    "Agent measures it), ping — the network alone.\n"
    "• “LIVE diagnostics…” in the quality menu: response, ping, fps, codec and a tip.\n"
@@ -177,11 +177,11 @@ HELP = {
   ],
   [
    "Fling Agent on the TV",
-   "• A small Fling app on the TV (app.fling.tv). It installs itself once “Helper on the TV” is "
+   "• The Fling app on the TV (app.fling.tv). It installs itself once “Helper on the TV” is "
    "allowed. Play Protect on the TV may ask to confirm — press “Install”.\n"
    "• Keeps the TV reachable while it sleeps and puts the needed settings back if the firmware resets them.\n"
    "• Watches storage, memory, heat, Wi‑Fi and debugging. A problem means a notification on the TV; "
-   "Fling shows the same in Settings → Remote.\n"
+   "Fling shows the same in “Settings → Remote”.\n"
    "• Draws the exact cursor in LIVE and measures the response time."
   ],
   [
@@ -193,12 +193,12 @@ HELP = {
   ],
   [
    "Away from home",
-   "• Settings → Remote access, the modes:\n"
+   "• “Settings → Remote access”, the modes:\n"
    "  - “Through this computer”: Tailscale only on the computer and the phone. The computer at home "
    "opens the way to the TV, only for devices in your tailnet. It has to stay on — while the gateway "
    "serves, Fling keeps it from sleeping.\n"
    "  - “Directly to the TV”: Tailscale on the TV itself, no computer needed.\n"
-   "• Under the mode, steps tick themselves and say what's missing."
+   "• Under the mode: steps. They tick themselves and show what is missing."
   ],
   [
    "Bluetooth remote",
@@ -208,8 +208,8 @@ HELP = {
   ],
   [
    "Settings and commands",
-   "• The gear in the panel: appearance, language, remote, casting, remote access, About.\n"
-   "• “Tools…” in the icon menu: adb and scrcpy, and on the Catalog tab VLC, Kodi, Tailscale and other "
+   "• The gear in the panel: appearance, language, remote, casting, remote access, “About”.\n"
+   "• “Tools…” in the icon menu: adb and scrcpy, and on the “Catalog” tab VLC, Kodi, Tailscale and other "
    "TV apps from official sources.\n"
    "• Commands:\n"
    "  - `fling` — the panel, `fling setup` — Connect TV\n"
@@ -238,11 +238,11 @@ HELP = {
 WINDOWS = {
  "ru": {
   "С чего начать":
-   "• Fling живёт у часов. Откройте его из меню Пуск или наберите `fling` в PowerShell.\n"
+   "• Fling работает в трее у часов. Откройте его из меню Пуск или наберите `fling` в PowerShell.\n"
    "• Значка не видно — нажмите стрелку ^ у часов и перетащите его на панель задач.\n"
    "• Клик по значку — панель. Правый клик — меню: сверху три быстрые кнопки (питание ТВ, пауза, "
    "без звука), ниже отправка видео, файлы и настройки.\n"
-   "• В первый раз откройте «Подключение ТВ…» — Fling проведёт по шагам.\n"
+   "• В первый раз откройте «Подключение ТВ…»: три шага.\n"
    "• «?» в панели — эта справка.",
   "Отправить видео на ТВ":
    "• Поставьте расширение Fling в браузер (Chrome, Edge, Firefox). Оно сообщает Fling, какая вкладка "
@@ -270,19 +270,19 @@ WINDOWS = {
  },
  "en": {
   "Getting started":
-   "• Fling lives by the clock. Open it from the Start menu or type `fling` in PowerShell.\n"
+   "• Fling runs in the tray by the clock. Open it from the Start menu or type `fling` in PowerShell.\n"
    "• Can't see the icon? Click the ^ arrow by the clock and drag it onto the taskbar.\n"
    "• Click the icon for the panel. Right-click for the menu: three quick keys on top (TV power, pause, "
    "mute), then casting, files and settings.\n"
-   "• The first time, open “Connect TV…” — Fling walks you through it.\n"
+   "• The first time, open “Connect TV…”: three steps.\n"
    "• “?” in the panel opens this guide.",
   "Cast video to TV":
    "• Add the Fling extension to the browser (Chrome, Edge, Firefox). It tells Fling which tab is open "
    "and continues the video on the TV from the same spot.\n"
    "• “Cast this tab” in the panel or the Fling button in the browser. From any app: Win+Shift+C "
-   "(if taken, Ctrl+Alt+Shift+C — the panel says which one works).\n"
+   "(if taken, Ctrl+Alt+Shift+C; the panel says which one works).\n"
    "• “Cast copied link” — YouTube, direct files (mp4, mkv, mp3, m3u8) and most video sites.\n"
-   "• Files and folders: drag them onto the panel, or in Explorer right-click → Send to → “Fling - to "
+   "• Files and folders: drag them onto the panel, or in Explorer right-click → “Send to” → “Fling - to "
    "the TV”. Videos, music and photos play one after another, an APK installs.\n"
    "• Netflix and the like can't go this way — their video is protected. Open the app with its tile and "
    "use the remote.",
