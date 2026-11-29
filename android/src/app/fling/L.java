@@ -128,7 +128,7 @@ final class L {
         e("Готово", "Done");
         e("Полная инструкция", "Full guide");
         e("Ваш телевизор", "Your TV");
-        e("Fling сам находит ТВ в той же сети Wi‑Fi. «Сменить» — другой ТВ или добавить по IP.", "Fling finds the TV on the same Wi‑Fi by itself. “Switch” picks another TV or adds one by IP.");
+        e("Fling находит ТВ в той же сети Wi‑Fi. «Сменить» — другой ТВ или добавить по IP.", "Fling finds TVs on the same Wi‑Fi. “Switch” picks another TV or adds one by IP.");
         e("Нажмите, и на ТВ появится код из 6 символов. После этого работают пауза, приложения и стрелки.", "Tap it and the TV shows a 6‑character code. Then pause, apps and the d‑pad work.");
         e("Пульт", "Remote");
         e("Отправить видео", "Cast a video");
@@ -296,7 +296,6 @@ final class L {
         e("ТВ выключен", "TV is off");
         e("Подключаюсь…", "Connecting…");
         e("Главный экран", "Home screen");
-        e("Устройство не найдено", "No device found");
         e("Пауза на ТВ", "Pause on TV");
         e("ТВ", "TV");
         e("Откройте Fling", "Open Fling");
@@ -321,8 +320,7 @@ final class L {
         e("Отправляю файлы на ТВ (%d)…", "Sending %d files to the TV…");
         e("На телефоне нет приложения для выбора файлов.", "This phone has no app for picking files.");
         e("Файл с телефона", "File from this phone");
-        e("Этот файл не видео, не музыка и не фото.", "This file isn't a video, music or a photo.");
-        e("Телефон не в той же сети, что и ТВ.", "The phone isn't on the same network as the TV.");
+        e("На ТВ уходят только видео, музыка и фото.", "Only video, music and photos go to the TV.");
         e("Не удалось прочитать фото.", "Couldn't read the photo.");
         e("Таймер сна", "Sleep timer");
         e("Выключить таймер", "Cancel the timer");
@@ -497,8 +495,8 @@ final class L {
         e("Спросить ещё раз", "Ask again");
         e("Названия и иконки приложений ТВ.", "Names and icons of the TV's apps.");
         e("Янтарный", "Amber");
-        e("Телефон не в Wi‑Fi.", "The phone isn't on Wi‑Fi.");
-        e("Телефон в другой сети Wi‑Fi, не там, где ТВ.", "The phone is on another Wi‑Fi than the TV.");
+        e("Телефон не подключён к Wi‑Fi.", "The phone isn't connected to Wi‑Fi.");
+        e("Телефон и ТВ в разных сетях Wi‑Fi.", "The phone and the TV are on different Wi‑Fi networks.");
         e("ТВ не отвечает: выключен или спит.", "The TV doesn't answer: off or asleep.");
         e("ТВ не отвечает через Tailscale.", "The TV doesn't answer over Tailscale.");
         e("Без помощника", "Skip the helper");

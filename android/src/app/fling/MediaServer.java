@@ -83,9 +83,9 @@ final class MediaServer {
         } catch (Exception ignored) {}
         if (name == null) name = uri.getLastPathSegment();
         String mime = mimeOf(cr.getType(uri), typeHint, name);
-        if (mime == null) throw new IOException(L.t("Этот файл не видео, не музыка и не фото."));
+        if (mime == null) throw new IOException(L.t("На ТВ уходят только видео, музыка и фото."));
         String ip = localIp(tvHost);
-        if (ip == null) throw new IOException(L.t("Телефон не в той же сети, что и ТВ."));
+        if (ip == null) throw new IOException(L.t("Телефон и ТВ в разных сетях Wi‑Fi."));
         int port = start(ctx);
         Item it;
         synchronized (MediaServer.class) { it = new Item(Integer.toString(++seq), uri, mime); }

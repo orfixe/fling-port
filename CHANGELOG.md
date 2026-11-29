@@ -35,6 +35,10 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - **Pin keeps the remote in place instead of freezing the page.** Pinned, the remote stays at the
   spot on the screen where it was left: when cards above it appear or go and when Fling is opened
   again. The page still scrolls; where the person scrolls the remote to becomes its new place.
+- **"Switch" (another TV) is at the top**, on the line with the TV's name and dot; the card at the
+  bottom is gone.
+- Network messages reworded: "The phone and the TV are on different Wi‑Fi networks.", "The phone
+  isn't connected to Wi‑Fi."
 - **First tips** point at the newer parts one by one: app tiles, Buttons / Touchpad / Mouse, volume,
   typing and the microphone, own keys, arranging the remote.
 

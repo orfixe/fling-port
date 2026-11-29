@@ -287,8 +287,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private FrameLayout micKey;
     private ImageView micIcon;
     private TextView listening;
-    private View devDot;
-    private TextView devNameView;
+    private LinearLayout tvRow;
     private TextView liveKey, pathChip;
 
     // path to the TV (header chip): measured with a TCP connect to the remote port
@@ -939,7 +938,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                     if (same) return L.t("ТВ не отвечает: выключен или спит.");   // same network: it's the TV
                 }
             }
-            return wifi ? L.t("Телефон в другой сети Wi‑Fi, не там, где ТВ.") : L.t("Телефон не в Wi‑Fi.");
+            return wifi ? L.t("Телефон и ТВ в разных сетях Wi‑Fi.") : L.t("Телефон не подключён к Wi‑Fi.");
         } catch (Exception e) { return m; }
     }
 
@@ -3163,7 +3162,16 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         header.addView(gear, ui.margins(Ui.lp(ui.dp(36), ui.dp(36)), 8, 0, 0, 0));
         headerBox.addView(header);
         headerBox.addView(subtitleHeader);
-        headerBox.addView(pathChip, pc);
+        tvRow = ui.row();
+        tvRow.setGravity(Gravity.CENTER_VERTICAL);
+        tvRow.addView(pathChip, Ui.lpW(1));
+        TextView sw = ui.text(L.t("Сменить"), 15, ui.accent, true);
+        sw.setPadding(ui.dp(12), ui.dp(8), ui.dp(4), ui.dp(8));
+        sw.setBackground(ui.rippleRound(0, 10));
+        sw.setOnClickListener(v -> openPicker());
+        tvRow.addView(sw);
+        pc.width = ViewGroup.LayoutParams.MATCH_PARENT;
+        headerBox.addView(tvRow, pc);
         root.addView(headerBox);
 
         buildNowCard();
@@ -3625,23 +3633,6 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     }
 
     private void buildFooter() {
-        LinearLayout f = ui.card();
-        LinearLayout r = ui.row();
-        r.setPadding(ui.dp(12), ui.dp(6), ui.dp(4), ui.dp(6));
-        devDot = new View(this);
-        r.addView(devDot, Ui.lp(ui.dp(8), ui.dp(8)));
-        devNameView = ui.text("", 15, ui.fg, false);
-        devNameView.setPadding(ui.dp(10), 0, 0, 0);
-        devNameView.setSingleLine(true);
-        devNameView.setEllipsize(TextUtils.TruncateAt.END);
-        r.addView(devNameView, Ui.lpW(1));
-        TextView sw = ui.text(L.t("Сменить"), 15, ui.accent, true);
-        sw.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10));
-        sw.setBackground(ui.rippleRound(0, 10));
-        sw.setOnClickListener(v -> openPicker());
-        r.addView(sw);
-        f.addView(r);
-        root.addView(f, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 8));
         TextView hint = ui.text(L.t("Fling для Android"), 12, ui.fgA(0.3f), false);
         hint.setGravity(Gravity.CENTER);
         root.addView(hint, ui.margins(Ui.lp(-1, -2), 0, 6, 0, 0));
@@ -4280,8 +4271,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     /** Short tips, one at a time, over the real screen (Tour); the long guide stays one tap away. */
     private void startTour() {
         List<Tour.Step> steps = new ArrayList<>();
-        steps.add(new Tour.Step((View) devNameView.getParent().getParent(), L.t("Ваш телевизор"),   // the whole footer card
-                L.t("Fling сам находит ТВ в той же сети Wi‑Fi. «Сменить» — другой ТВ или добавить по IP.")));
+        steps.add(new Tour.Step(tvRow, L.t("Ваш телевизор"),
+                L.t("Fling находит ТВ в той же сети Wi‑Fi. «Сменить» — другой ТВ или добавить по IP.")));
         steps.add(new Tour.Step(setupBox, L.t("Связать с ТВ"),
                 L.t("Нажмите, и на ТВ появится код из 6 символов. После этого работают пауза, приложения и стрелки.")));
         steps.add(new Tour.Step(blocks.get("apps"), L.t("Приложения"),
@@ -4547,8 +4538,6 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         // footer
         android.graphics.drawable.GradientDrawable g = ui.oval(host == null || reachable == null ? ui.fgA(0.3f)
                 : reachable ? ui.green : ui.red);
-        devDot.setBackground(g);
-        devNameView.setText(host == null ? L.t("Устройство не найдено") : nz(devName, host));
         irSync();
     }
 
