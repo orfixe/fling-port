@@ -6913,17 +6913,7 @@ class Panel(QWidget):
         self.sv_mirror = MenuRow("Зеркалировать экран", icon="play_on_tv", accented=True,
                                  on=lambda: (self.hide(), state.sv.mirror()))
         sb.addWidget(self.sv_mirror)
-        if P.IS_WIN:
-            lay = QHBoxLayout(); lay.setContentsMargins(14, 2, 14, 6); lay.setSpacing(6)
-            self.sv_layout = {}
-            for title, mode, tip in (("Только ТВ", "external", "Экран только на ТВ, в его разрешении"),
-                                     ("Расширить", "extend", "ТВ — второй экран, в его разрешении"),
-                                     ("Дублировать", "clone", "Одна картинка на обоих экранах (на ТВ может растянуться)")):
-                b = small_button(title, lambda _=False, m=mode: state.sv.layout(m))
-                b.setToolTip(tip)
-                self.sv_layout[mode] = b
-                lay.addWidget(b, 1)
-            sb.addLayout(lay)
+        # TV only / extend / duplicate is Windows' own Win+P: Fling doesn't repeat it
         v.addWidget(self.sv_box)
         self.shot_row = MenuRow("Сделать снимок", icon="camera", on=state.tv_screenshot)
         v.addWidget(self.shot_row)

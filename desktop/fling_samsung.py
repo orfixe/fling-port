@@ -145,8 +145,7 @@ PHRASES = [
      "Over Wi‑Fi Direct only screen mirroring works — press Mirror screen."),
     ("На Samsung можно отправить видео, музыку или фото.", "You can send videos, music or photos to a Samsung."),
     ("Экран на ТВ", "Screen on the TV"),
-    ("Картинка на ТВ: {w}×{h}, без растяжения.", "Picture on the TV: {w}×{h}, not stretched."),
-    ("Только ТВ", "TV only"), ("Расширить", "Extend"), ("Дублировать", "Duplicate"),
+    ("Экран ТВ: {w}×{h}, без растяжения.", "The TV's screen: {w}×{h}, not stretched."),
     ("Экран только на ТВ, в его разрешении", "Screen on the TV only, at its own resolution"),
     ("ТВ — второй экран, в его разрешении", "The TV as a second screen, at its own resolution"),
     ("Одна картинка на обоих экранах (на ТВ может растянуться)",
@@ -443,12 +442,6 @@ def fix_new_tv_display(before: set) -> tuple | None:
         if dev not in before:
             return fix_display(dev)
     return None
-
-
-def display_switch(mode: str) -> None:
-    """Windows' own Win+P: 'external' (TV only), 'extend' or 'clone'."""
-    exe = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "DisplaySwitch.exe")
-    P.popen([exe, f"/{mode}"])
 
 
 # Picks the TV in Windows' Cast panel (opened by Win+K) through UI Automation, so mirroring
@@ -1006,6 +999,7 @@ class Hub(QObject):
         self.state = state
         conf = state.conf.setdefault("samsung", {})
         conf.setdefault("tokens", {})
+        conf.pop("layout", None)       # the old TV only / extend / duplicate choice: that's Win+P's now
         self.conf = conf
         self.bridge = _Bridge()
         self.server = FileServer()
@@ -1434,26 +1428,15 @@ class Hub(QObject):
                 if isinstance(res, tuple):
                     self.tv_dev = res[0]
                     if res[3]:
-                        self._say(_t("Картинка на ТВ: {w}×{h}, без растяжения.", w=res[1], h=res[2]))
+                        self._say(_t("Экран ТВ: {w}×{h}, без растяжения.", w=res[1], h=res[2]))
                     else:
                         self._clear()
-                    if self.conf.get("layout"):
-                        self.layout(self.conf["layout"], remember=False)
                     self.state.changed.emit()
                     return
                 if tries["n"] < 60:                       # up to 2 minutes
                     QTimer.singleShot(2000, poll)
             self.bridge.run(lambda: fix_new_tv_display(before), done)
         QTimer.singleShot(2000, poll)
-
-    def layout(self, mode, remember=True):
-        if remember:
-            self.conf["layout"] = mode                    # applied by itself after the next Mirror
-            self._save()
-        display_switch(mode)
-        dev = self.tv_dev
-        if dev and mode != "clone":                       # the switch may bring back a 4:3 mode
-            QTimer.singleShot(2500, lambda: self.bridge.run(lambda: fix_display(dev), lambda _r: None))
 
     def close(self):
         self.samsung.close()
