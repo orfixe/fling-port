@@ -54,8 +54,8 @@ HELP = {
    "LIVE — экран ТВ на компьютере",
    "• Вкладка «● LIVE» вверху панели. Видео идёт с ТВ (через scrcpy, Fling скачает его сам), мышь и "
    "клавиатура управляют ТВ. Нужна отладка (шаг 3).\n"
-   "• Качество — кнопка справа вверху. «Авто» само снижается при плохой сети, «Быстро» — самый быстрый "
-   "отклик, «Чётко» — 1920 px, «Экономно» — для медленной сети.\n"
+   "• Качество — кнопка справа вверху: размер кадра, кадры/с и поток. «Авто» (1280 px · 60 к/с) само "
+   "снижается до 960 px · 30 к/с, если сеть не успевает. Самый быстрый отклик — 960 px · 60 к/с.\n"
    "• Мышь: «Мышь» — щелчок ровно туда, куда наведено. «Курсор ТВ» — курсор виден и на самом ТВ; с "
    "Fling Agent он стоит точно под мышью. «Только смотреть» — без управления.\n"
    "• В строке сверху: отклик — на сколько мс видео в окне отстаёт от ТВ (замеряет Fling Agent), "
@@ -162,8 +162,8 @@ HELP = {
    "LIVE — the TV's screen on the computer",
    "• The “● LIVE” tab at the top of the panel. The video comes from the TV (via scrcpy; Fling downloads "
    "it), the mouse and keyboard control the TV. Needs debugging (step 3).\n"
-   "• Quality is the button at the top right. Auto lowers itself on a poor network, Fast responds "
-   "quickest, Clear is 1920 px, Saver is for a slow network.\n"
+   "• Quality is the button at the top right: frame size, fps and bit rate. Auto (1280 px · 60 fps) "
+   "steps down to 960 px · 30 fps when the network can't keep up. The quickest response is 960 px · 60 fps.\n"
    "• Mouse: Mouse clicks exactly where it points. TV cursor shows the cursor on the TV itself; with "
    "Fling Agent it sits right under the mouse. View only — no control.\n"
    "• In the line at the top: response — how many ms the video in the window is behind the TV (Fling "

@@ -2701,69 +2701,76 @@ EN_PHRASES = [  # longest first is applied automatically
     ("Отправка файла", "Sending a file"), ("Файл не скопировался на ТВ: ", "The file wasn't copied to the TV: "),
     ("Файл на ТВ: Download/", "File on the TV: Download/"), ("Копирую на ТВ: ", "Copying to the TV: "),
     # TV screen (scrcpy), ADB console
-    ("Экран ТВ в отдельном окне", "TV screen in its own window"), ("Мышь на ТВ без картинки", "Mouse on the TV, no picture"),
+    ("Экран ТВ в отдельном окне", "TV screen in its own window"), ("Мышь на ТВ без видео", "Mouse on the TV, no video"),
     ("Курсор на ТВ", "Cursor on the TV"),
     ("ADB-консоль…", "ADB console…"), ("Журнал Fling", "Fling log"),
     ("Fling — экран ТВ", "Fling — TV screen"), ("Fling — курсор: щёлкните здесь, Alt — вернуть мышь", "Fling — cursor: click here, Alt gives the mouse back"),
     ("Fling — ADB-консоль", "Fling — ADB console"),
     ("LIVE — экран ТВ вживую, управление мышью", "LIVE — the TV screen live, control it with the mouse"),
-    ("Щёлкните по картинке — мышь станет курсором на ТВ. Alt — вернуть мышь. Клавиатура в окне печатает на ТВ.",
-     "Click the picture — the mouse becomes a pointer on the TV. Alt gives it back. The keyboard types on the TV."),
-    ("Перезапустить картинку", "Restart the picture"), ("Подключаюсь к экрану ТВ…", "Connecting to the TV screen…"),
-    ("Экран ТВ не появился. Нажмите «Перезапустить картинку».",
-     "The TV screen didn't appear. Click “Restart the picture”."),
+    ("Щёлкните по экрану ТВ — мышь станет курсором на ТВ. Alt — вернуть мышь. Клавиатура в окне печатает на ТВ.",
+     "Click the TV screen — the mouse becomes a pointer on the TV. Alt gives it back. The keyboard types on the TV."),
+    ("Перезапустить видео", "Restart the video"), ("Подключаюсь к экрану ТВ…", "Connecting to the TV screen…"),
+    ("Экран ТВ не появился. Нажмите «Перезапустить видео».",
+     "The TV screen didn't appear. Click “Restart the video”."),
     ("Экран ТВ закрыт.", "The TV screen is closed."),
-    ("Нажмите «Перезапустить картинку».", "Click “Restart the picture”."),
+    ("Нажмите «Перезапустить видео».", "Click “Restart the video”."),
     ("Питание ТВ", "TV power"), ("Тише", "Volume down"), ("Громче", "Volume up"),
     ("Закрыть  (Esc)", "Close  (Esc)"), ("Меньше", "Smaller"), ("Больше", "Larger"),
-    ("ADB подключён · картинка идёт", "ADB connected · the picture is live"),
-    ("Звук ТВ пойдёт на этот компьютер; на самом ТВ он может пропасть, пока открыта картинка. Переключение перезапускает картинку.",
-     "The TV's sound goes to this computer; the TV itself may go quiet while the picture is open. Switching restarts the picture."),
+    ("ADB подключён · видео идёт", "ADB connected · the video is live"),
+    ("Звук ТВ пойдёт на этот компьютер; на самом ТВ он может пропасть, пока открыт LIVE. Переключение перезапускает видео.",
+     "The TV's sound goes to this computer; the TV itself may go quiet while LIVE is open. Switching restarts the video."),
     ("Звук с этого ТВ не передаётся", "This TV doesn't send its sound"), ("Звук на ПК", "Sound on PC"),
     ("Щёлкните в окне — мышь станет курсором на ТВ. Alt — вернуть мышь компьютеру.",
      "Click in the window — the mouse becomes a pointer on the TV. Alt gives the mouse back."),
     ("Щелчки в окне — нажатия на ТВ.", "Clicks in the window tap the TV."),
     ("Экран ТВ закрылся: ", "The TV screen closed: "),
     ("Касания", "Taps"), ("Только смотреть", "Just watch"), ("Мышь", "Mouse"), ("Курсор ТВ", "TV cursor"),
-    ("Курсор компьютера над картинкой: щелчок попадает ровно туда, куда наведён. Правая кнопка — «Назад», колёсико — прокрутка.",
-     "The computer's pointer over the picture: a click lands exactly where it points. Right button — Back, wheel — scroll."),
-    ("Курсор виден и на самом ТВ — ровно там, куда наведена мышь (его рисует Fling Agent). Без Fling Agent ТВ рисует свой курсор: он может уплывать от картинки.",
-     "The cursor shows on the TV itself too, exactly where the mouse points (Fling Agent draws it). Without Fling Agent the TV draws its own cursor, which may drift from the picture."),
-    ("Качество: авто", "Quality: auto"), ("Чётко", "Sharp"), ("Плавно", "Smooth"), ("Экономно", "Saver"),
-    ("Быстро", "Fast"), ("сеть", "network"),
+    ("Курсор компьютера над экраном ТВ: щелчок попадает ровно туда, куда наведён. Правая кнопка — «Назад», колёсико — прокрутка.",
+     "The computer's pointer over the TV screen: a click lands exactly where it points. Right button — Back, wheel — scroll."),
+    ("Курсор виден и на самом ТВ — ровно там, куда наведена мышь (его рисует Fling Agent). Без Fling Agent ТВ рисует свой курсор: он может уплывать от мыши.",
+     "The cursor shows on the TV itself too, exactly where the mouse points (Fling Agent draws it). Without Fling Agent the TV draws its own cursor, which may drift from the mouse."),
+    ("Авто: 1280 px · 60 к/с · 6 Мбит/с", "Auto: 1280 px · 60 fps · 6 Mbit/s"),
+    ("1920 px · 30 к/с · 8 Мбит/с", "1920 px · 30 fps · 8 Mbit/s"),
+    ("960 px · 60 к/с · 4 Мбит/с", "960 px · 60 fps · 4 Mbit/s"),
+    ("960 px · 30 к/с · 2 Мбит/с", "960 px · 30 fps · 2 Mbit/s"),
+    ("авто", "auto"), ("1920 px · 30 к/с", "1920 px · 30 fps"), ("960 px · 60 к/с", "960 px · 60 fps"), ("960 px · 30 к/с", "960 px · 30 fps"),
+    ("Если сеть не успевает, само снижается до 960 px · 30 к/с", "If the network can't keep up, steps down to 960 px · 30 fps by itself"),
+    ("Больше деталей, отклик выше", "More detail, slower response"),
+    ("Самый быстрый отклик", "The quickest response"), ("Для медленной сети", "For a slow network"),
+    ("сеть", "network"),
     ("До 1280 px, 60 кадров/с — само снижается, если сеть или ТВ не успевают", "Up to 1280 px, 60 frames/s — steps down by itself if the network or the TV can't keep up"),
     ("1920 px, 30 кадров/с — чётче, но задержка больше", "1920 px, 30 frames/s — sharper, but more delay"),
     ("960 px, 60 кадров/с — самая маленькая задержка, для игр", "960 px, 60 frames/s — the least delay, for games"),
     ("960 px, 2 Мбит/с — когда сеть медленная", "960 px, 2 Mbit/s — for a slow network"),
-    ("Это только задержка сети. Картинка ещё ждёт, пока телевизор сожмёт кадр — обычно 50–150 мс, сколько именно, ТВ не сообщает. Меньше всего — в «Быстро».",
-     "This is the network delay only. The picture also waits for the TV to compress each frame — usually 50–150 ms, which the TV doesn't report. The least in “Fast”."),
+    ("Это только задержка сети. Видео ещё ждёт, пока телевизор сожмёт кадр — обычно 50–150 мс, сколько именно, ТВ не сообщает. Меньше всего — при 960 px · 60 к/с.",
+     "This is the network delay only. The video also waits for the TV to compress each frame — usually 50–150 ms, which the TV doesn't report. The least at 960 px · 60 fps."),
     ("Начинает с хорошего и само снижается, если сеть не успевает",
      "Starts at high quality and steps down by itself when the network can't keep up"),
     ("1920 px, 8 Мбит/с — для быстрой сети", "1920 px, 8 Mbit/s — for a fast network"),
     ("60 кадров/с — для игр и прокрутки", "60 frames/s — for games and scrolling"),
-    ("960 px, 2 Мбит/с — когда картинка запаздывает", "960 px, 2 Mbit/s — when the picture lags"),
+    ("960 px, 2 Мбит/с — когда видео запаздывает", "960 px, 2 Mbit/s — when the video lags"),
     ("Проверяю связь с ТВ…", "Checking the link to the TV…"),
     ("ТВ не отвечает по сети", "the TV doesn't answer on the network"),
     ("сеть теряет пакеты", "the network is losing packets"), ("большая задержка сети", "high network latency"),
     ("кадры не успевают", "frames can't keep up"), ("Сеть до ТВ", "Network to the TV"), ("нет ответа", "no answer"),
     ("потеряно", "lost"), ("Кадров", "Frames"), ("пропущено", "skipped"),
     ("(экран ТВ не меняется — это нормально)", "(the TV screen isn't changing — that's fine)"),
-    ("Как идёт картинка", "How the picture is doing"), ("Нажмите — выбрать качество.", "Click to choose the quality."),
-    ("Картинка может запаздывать: ", "The picture may lag: "), ("Включаю «Экономно»…", "Switching to “Saver”…"),
-    ("Попробуйте качество «Экономно».", "Try the “Saver” quality."),
+    ("Как идёт видео", "How the video is doing"), ("Нажмите — выбрать качество.", "Click to choose the quality."),
+    ("Видео может запаздывать: ", "The video may lag: "), ("Снижаю до 960 px · 30 к/с…", "Stepping down to 960 px · 30 fps…"),
+    ("Попробуйте 960 px · 30 к/с.", "Try 960 px · 30 fps."),
     ("Это уже самое лёгкое качество — проверьте Wi-Fi.", "This is already the lightest quality — check the Wi-Fi."),
-    ("Сеть не успевала — включил «Экономно». Качество можно выбрать справа вверху.",
-     "The network couldn't keep up — switched to “Saver”. Choose the quality at the top right."),
+    ("Сеть не успевала — снизил до 960 px · 30 к/с. Качество — справа вверху.",
+     "The network couldn't keep up — stepped down to 960 px · 30 fps. The quality is at the top right."),
 
     ("Пульт и что играет", "The remote and what's playing"),
     ("Экран ТВ вживую, управление мышью", "The TV screen live, control it with the mouse"),
     ("Маленькое окно", "Small window"), ("Среднее окно", "Medium window"), ("Большое окно", "Large window"),
     ("Во весь экран", "Full screen"), ("Без звука", "Mute"), ("Домой", "Home"),
     ("Пульт: стрелки, OK, громкость", "Remote: arrows, OK, volume"),
-    ("Звук на ПК — звук ТВ пойдёт на этот компьютер; на самом ТВ он может пропасть, пока открыта картинка. "
-     "Переключение перезапускает картинку.",
-     "Sound on PC — the TV's sound comes to this computer; the TV itself may go quiet while the picture "
-     "is open. Switching restarts the picture."),
+    ("Звук на ПК — звук ТВ пойдёт на этот компьютер; на самом ТВ он может пропасть, пока открыт LIVE. "
+     "Переключение перезапускает видео.",
+     "Sound on PC — the TV's sound comes to this computer; the TV itself may go quiet while LIVE "
+     "is open. Switching restarts the video."),
     ("Клавиатура: на ТВ — нажмите, чтобы оставить её у компьютера",
      "Keyboard: to the TV — click to keep it on the computer"),
     ("Клавиатура: у компьютера — нажмите, чтобы передавать на ТВ",
@@ -2771,15 +2778,15 @@ EN_PHRASES = [  # longest first is applied automatically
     ("Мышь: курсор на ТВ", "Mouse: pointer on the TV"), ("Мышь: касания", "Mouse: taps"),
     ("Мышь: только смотреть", "Mouse: just watch"),
     ("Клавиатура: на ТВ", "Keyboard: to the TV"), ("Клавиатура: у компьютера", "Keyboard: stays on the PC"),
-    ("Щёлкните по картинке — мышь станет курсором на ТВ. Alt — вернуть мышь.",
-     "Click the picture — the mouse becomes a pointer on the TV. Alt gives it back."),
-    ("Щёлкните по картинке — мышь станет курсором на ТВ. Уведите её за край картинки (или Alt) — она вернётся.",
-     "Click the picture — the mouse becomes a pointer on the TV. Move it past the picture's edge (or press Alt) "
+    ("Щёлкните по экрану ТВ — мышь станет курсором на ТВ. Alt — вернуть мышь.",
+     "Click the TV screen — the mouse becomes a pointer on the TV. Alt gives it back."),
+    ("Щёлкните по экрану ТВ — мышь станет курсором на ТВ. Уведите её за край экрана ТВ (или Alt) — она вернётся.",
+     "Click the TV screen — the mouse becomes a pointer on the TV. Move it past the TV screen's edge (or press Alt) "
      "and it comes back."),
-    ("Мышь не захватывается: щелчок по картинке — нажатие в этом месте ТВ.",
-     "The mouse isn't captured: a click on the picture taps the TV there."),
-    ("Только картинка: мышь и клавиатура остаются у компьютера.",
-     "Just the picture: the mouse and keyboard stay with the computer."),
+    ("Мышь не захватывается: щелчок по экрану ТВ — нажатие в этом месте ТВ.",
+     "The mouse isn't captured: a click on the TV screen taps the TV there."),
+    ("Только видео: мышь и клавиатура остаются у компьютера.",
+     "Just the video: the mouse and keyboard stay with the computer."),
     ("Клавиатура в окне печатает на ТВ.", "The keyboard in the window types on the TV."),
     ("Клавиатура не передаётся на ТВ.", "The keyboard isn't sent to the TV."),
     ("Экран ТВ: scrcpy не запустился — ", "TV screen: scrcpy didn't start — "),
@@ -5268,13 +5275,13 @@ class LiveWindow(QWidget):
     # with Android's acceleration — it can't stay in step with the picture, so it's the option
     # for apps that need a real Android cursor.
     MOUSE = (("sdk", "tap", "Мышь",
-              "Курсор компьютера над картинкой: щелчок попадает ровно туда, куда наведён. "
+              "Курсор компьютера над экраном ТВ: щелчок попадает ровно туда, куда наведён. "
               "Правая кнопка — «Назад», колёсико — прокрутка."),
              ("uhid", "cursor", "Курсор ТВ",
               "Курсор виден и на самом ТВ — ровно там, куда наведена мышь (его рисует Fling Agent). "
-              "Без Fling Agent ТВ рисует свой курсор: он может уплывать от картинки."),
+              "Без Fling Agent ТВ рисует свой курсор: он может уплывать от мыши."),
              ("view", "eye", "Только смотреть",
-              "Только картинка: мышь и клавиатура остаются у компьютера."))
+              "Только видео: мышь и клавиатура остаются у компьютера."))
 
     def __init__(self, state: "State"):
         super().__init__(None, Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint |
@@ -5378,10 +5385,10 @@ class LiveWindow(QWidget):
         bl.addWidget(self.kb_btn)
         self.audio_btn = self._seg("sound_pc", lambda: self._toggle_audio(not self.state.conf.get("live_audio")))
         self.audio_btn.setToolTip("Звук на ПК — звук ТВ пойдёт на этот компьютер; на самом ТВ он может "
-                                  "пропасть, пока открыта картинка. Переключение перезапускает картинку.")
+                                  "пропасть, пока открыт LIVE. Переключение перезапускает видео.")
         bl.addWidget(self.audio_btn)
         bl.addWidget(self._sep())
-        bl.addWidget(self._tool("restart", "Перезапустить картинку", self.restart))
+        bl.addWidget(self._tool("restart", "Перезапустить видео", self.restart))
         root.addWidget(bar)
         # one quiet line: what a click on the picture does right now / what's going on
         self.hint = label("", 10.5, T.fg_a(0.5))
@@ -5505,10 +5512,13 @@ class LiveWindow(QWidget):
             self.restart()
 
     # --- picture quality and how it's doing
-    QUALITY_NAMES = (("auto", "Качество: авто", "До 1280 px, 60 кадров/с — само снижается, если сеть или ТВ не успевают"),
-                     ("clear", "Чётко", "1920 px, 30 кадров/с — чётче, но задержка больше"),
-                     ("smooth", "Быстро", "960 px, 60 кадров/с — самая маленькая задержка, для игр"),
-                     ("saver", "Экономно", "960 px, 2 Мбит/с — когда сеть медленная"))
+    # Each name is what the quality is: size, frame rate, bit rate (fling_live.QUALITY).
+    QUALITY_NAMES = (("auto", "Авто: 1280 px · 60 к/с · 6 Мбит/с", "Если сеть не успевает, само снижается до 960 px · 30 к/с"),
+                     ("clear", "1920 px · 30 к/с · 8 Мбит/с", "Больше деталей, отклик выше"),
+                     ("smooth", "960 px · 60 к/с · 4 Мбит/с", "Самый быстрый отклик"),
+                     ("saver", "960 px · 30 к/с · 2 Мбит/с", "Для медленной сети"))
+    # the short form in the line at the top
+    QUALITY_SHORT = {"auto": "авто", "clear": "1920 px · 30 к/с", "smooth": "960 px · 60 к/с", "saver": "960 px · 30 к/с"}
 
     def _quality(self) -> str:
         q = self.state.conf.get("live_quality", "auto")
@@ -5563,7 +5573,7 @@ class LiveWindow(QWidget):
             if rtt is not None and rtt > 40:
                 tip = tr("Совет: сеть до ТВ медленная — ближе к роутеру или по кабелю.")
             elif ms > 100 and self._quality() != "smooth":
-                tip = tr("Совет: меньше отклик — в режиме «Быстро».")
+                tip = tr("Совет: быстрее отклик — при 960 px · 60 к/с.")
             else:
                 tip = tr("Всё в порядке.")
             line = " · ".join(parts) + ". " + tip
@@ -5631,8 +5641,7 @@ class LiveWindow(QWidget):
         delay = getattr(self, "_delay_ms", None)
         label_ = ((tr("отклик") + f" ≈{delay:.0f} {_ms}" + (" · " + tr("пинг") + f" {rtt:.0f} {_ms}" if rtt is not None else ""))
                   if delay is not None else (tr("пинг") + f" {rtt:.0f} {_ms}" if rtt is not None else "—"))
-        qname = next(t for k, t, _ in self.QUALITY_NAMES if k == self._quality())
-        self.health.setText(f"{label_}  ·  {tr(qname)}")
+        self.health.setText(f"{label_}  ·  {tr(self.QUALITY_SHORT[self._quality()])}")
         details = ([tr("Отклик") + f": ≈{delay:.0f} {_ms}"] if delay is not None else []) + \
                   [tr("Пинг до ТВ") + ": " + (f"{rtt:.0f} {_ms}" if rtt is not None else tr("нет ответа"))
                    + (f", {tr('потеряно')} {lost}/{len(self._pings)}" if lost else "")]
@@ -5644,22 +5653,22 @@ class LiveWindow(QWidget):
                                (tr("Отклик замерил Fling Agent: курсор в углу ТВ и время, когда он появился здесь.")
                                 if delay is not None else
                                 tr("Это только пинг. Видео ещё ждёт, пока телевизор сожмёт кадр — "
-                                   "обычно 50–150 мс; без Fling Agent замерить это нельзя. Меньше всего — в «Быстро»."))
+                                   "обычно 50–150 мс; без Fling Agent замерить это нельзя. Меньше всего — при 960 px · 60 к/с."))
                                + "\n" + tr("Нажмите — выбрать качество."))
         self._paint_health_dot(col)
         self._bad = self._bad + 1 if level == 2 else 0
         if level == 2 and self._bad >= 2:
-            msg = tr("Картинка может запаздывать: ") + ", ".join(why) + "."
+            msg = tr("Видео может запаздывать: ") + ", ".join(why) + "."
             if self._quality() == "auto" and self.state.screen.live_quality != "saver":
                 self.state.conf["live_quality_auto_step"] = True
-                self._status(msg + " " + tr("Включаю «Экономно»…"))
+                self._status(msg + " " + tr("Снижаю до 960 px · 30 к/с…"))
                 self._bad = 0
                 QTimer.singleShot(1500, lambda: self._restart_saver())
             else:
                 saver = self.state.screen.live_quality == "saver"     # what runs now, auto included
                 self._status(msg + " " + (tr("Это уже самое лёгкое качество — проверьте Wi-Fi.") if saver
-                                          else tr("Попробуйте качество «Экономно».")))
-        elif level < 2 and self.status_text.startswith(tr("Картинка может запаздывать: ")):
+                                          else tr("Попробуйте 960 px · 30 к/с.")))
+        elif level < 2 and self.status_text.startswith(tr("Видео может запаздывать: ")):
             self._status("")
 
     def _restart_saver(self):
@@ -5869,8 +5878,7 @@ class LiveWindow(QWidget):
                                                        or TS.prefers_saver(self.state)) else q)   # tailnet: start light
         self._pings, self._fps, self._fps_seen, self._bad = [], [], 0, 0
         self._health_details = ""
-        self.health.setIcon(QIcon()); self.health.setText(tr("Качество: авто") if q == "auto" else
-                                                          tr(next(t for k, t, _ in self.QUALITY_NAMES if k == q)))
+        self.health.setIcon(QIcon()); self.health.setText(tr(self.QUALITY_SHORT[q]))
         sc.open("live", on_started=self._started)
 
     def restart(self):
@@ -5908,7 +5916,7 @@ class LiveWindow(QWidget):
             if self._tries < 500:                 # ~20 s; looked for often: the picture is up the moment it exists
                 QTimer.singleShot(40, self._find)
             else:
-                self.msg.setText(tr("Экран ТВ не появился. Нажмите «Перезапустить картинку»."))
+                self.msg.setText(tr("Экран ТВ не появился. Нажмите «Перезапустить видео»."))
             return
         GWLP_HWNDPARENT = -8                      # owner: above this window, minimised with it
         ctypes.windll.user32.SetWindowLongPtrW(ctypes.c_void_p(hwnd), GWLP_HWNDPARENT,
@@ -5918,9 +5926,9 @@ class LiveWindow(QWidget):
         QTimer.singleShot(100, self._focus_picture)   # the keyboard goes to the TV from the start
         saver_auto = self.state.screen.live_quality == "saver" and self._quality() == "auto"
         self._status("" if not saver_auto else
-                     tr("Через Tailscale — качество «Экономно». Другое можно выбрать справа вверху.")
+                     tr("Через Tailscale — 960 px · 30 к/с. Качество — справа вверху.")
                      if TS.prefers_saver(self.state) and not getattr(self, "_auto_saver", False) else
-                     tr("Сеть не успевала — включил «Экономно». Качество можно выбрать справа вверху."))
+                     tr("Сеть не успевала — снизил до 960 px · 30 к/с. Качество — справа вверху."))
         self.health_timer.start()
         QTimer.singleShot(300, self._check_health)
         self._delay_ms = None
@@ -6006,7 +6014,7 @@ class LiveWindow(QWidget):
         self.state.bg(lambda: AG.measure_delay(_ADB, _adb_serial(ip), lambda: P.window_pixels(hwnd)), done)
 
     def _feed_tick(self):
-        """60 times a second: the mouse over the picture → Fling Agent's cursor on the TV."""
+        """60 times a second: the mouse over the TV screen → Fling Agent's cursor on the TV."""
         f = self._feed
         if f is None or f.sock is None:
             self._cursor_off()
@@ -6042,7 +6050,7 @@ class LiveWindow(QWidget):
             self._drop_container()
             err = self.state.last_error or ""
             self.msg.setText(tr("Экран ТВ закрыт.") + ("\n" + tr(err) if err else "") +
-                             "\n" + tr("Нажмите «Перезапустить картинку»."))
+                             "\n" + tr("Нажмите «Перезапустить видео»."))
             self.msg.show()
             self._status(tr("Экран ТВ закрыт."))
 
@@ -7477,7 +7485,7 @@ class Panel(QWidget):
                 ("Домой", "home"),
                 ("Снимок экрана", "screenshot"),
                 ("Экран ТВ в отдельном окне", "screen"),
-                ("Мышь на ТВ без картинки", "mouse"),
+                ("Мышь на ТВ без видео", "mouse"),
                 ("ADB-консоль…", "console"),
                 (None, None),
                 ("Настройки", "settings"),

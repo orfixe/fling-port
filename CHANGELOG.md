@@ -10,6 +10,11 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Changed
+- **LIVE quality is named by what it is**: "Auto: 1280 px · 60 fps · 6 Mbit/s", "1920 px · 30 fps · 8 Mbit/s",
+  "960 px · 60 fps · 4 Mbit/s", "960 px · 30 fps · 2 Mbit/s" instead of Sharp / Fast / Saver; the line at the top and
+  every message use the same numbers. LIVE texts say "video" / "TV screen" instead of "picture".
+
 ## [0.8.1] - 2026-11-29
 
 > Checked with the real TV box (Mi TV Stick behind a Samsung): the agent, standby, CEC, the
