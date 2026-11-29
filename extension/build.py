@@ -46,6 +46,10 @@ BASE = {
     "permissions": ["tabs", "activeTab", "scripting", "storage", "contextMenus", "alarms"],
     # the Fling desktop app on this computer — nothing else
     "host_permissions": ["http://127.0.0.1/*"],
+    # only if the person turns on "Offer to cast YouTube videos" (the popup asks the browser then):
+    # a small "Cast to <TV>?" card on YouTube's video pages
+    "optional_host_permissions": ["https://www.youtube.com/*", "https://m.youtube.com/*",
+                                  "https://music.youtube.com/*"],
     # Only "cast-tab" gets a default key (fewer clashes with sites and other extensions);
     # the rest are assigned on the browser's shortcuts page, which the options page opens.
     "commands": {

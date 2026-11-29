@@ -118,3 +118,7 @@ footer { display: flex; align-items: center; gap: 7px; padding: 6px 14px 2px; }
 .row.recent { flex-direction: column; align-items: stretch; gap: 0; padding: 3px 8px; }
 .row.recent span { flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rhost { font-size: 10.5px; }
+
+/* the one-line offer to turn on the YouTube card */
+.offer { display: flex; align-items: center; gap: 8px; padding: 4px 14px 6px; color: var(--muted); }
+.offer span { flex: 1; }

@@ -8,7 +8,8 @@
 "use strict";
 
 const api = globalThis.browser ?? globalThis.chrome;
-const DEFAULTS = { port: 47613, shareTabs: true, pauseAfterCast: true, keepRecent: true, recent: [] };
+const DEFAULTS = { port: 47613, shareTabs: true, pauseAfterCast: true, keepRecent: true, recent: [],
+                   askYoutube: true, ytOfferDismissed: false };
 const RECENT_MAX = 8;
 const VOL_STEP = 5;
 
@@ -172,7 +173,162 @@ function reportSoon() {
 api.tabs.onActivated.addListener(reportSoon);
 api.tabs.onUpdated.addListener((id, info, tab) => {
   if (tab.active && (info.url || info.title || info.status === "complete")) reportSoon();
+  if (tab.active && (info.url || info.status === "complete")) offerYoutubeSoon(id);
 });
+api.tabs.onRemoved.addListener((id) => askedYt.delete(id));
+
+// ------------------------------------------------------------ YouTube: "Cast to <TV>?" on the page
+// Only with the optional youtube.com permission (the popup's "Offer to cast YouTube videos" asks for
+// it). Once per video per tab, never in private windows, only when Fling answers and has a TV. The
+// card names the TV and, with several, lets you pick one; it lives in a closed shadow root, so the
+// page's styles and scripts don't reach it, and it goes away by itself after 20 s.
+
+const YT_ORIGINS = ["https://www.youtube.com/*", "https://m.youtube.com/*", "https://music.youtube.com/*"];
+const askedYt = new Map();               // tabId → the video id already offered there
+const ytTimers = new Map();
+
+function ytVideo(raw) {
+  try {
+    const u = new URL(raw);
+    if (u.hostname.replace(/^(www|m|music)\./, "") !== "youtube.com") return null;
+    if (u.pathname === "/watch") return u.searchParams.get("v");
+    const m = /^\/(shorts|live)\/([\w-]{6,})/.exec(u.pathname);
+    return m ? m[2] : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+async function ytAllowed() {
+  try { return !!(api.permissions && await api.permissions.contains({ origins: YT_ORIGINS })); }
+  catch (e) { return false; }
+}
+
+function offerYoutubeSoon(tabId) {
+  clearTimeout(ytTimers.get(tabId));
+  ytTimers.set(tabId, setTimeout(() => offerYoutube(tabId), 1500));   // YouTube settles its page first
+}
+
+async function offerYoutube(tabId) {
+  let tab;
+  try { tab = await api.tabs.get(tabId); } catch (e) { return; }
+  const vid = tab && tab.active && !tab.incognito ? ytVideo(tab.url) : null;
+  if (!vid || askedYt.get(tabId) === vid) return;
+  const s = await settings();
+  if (!s.askYoutube || !(await ytAllowed())) return;
+  askedYt.set(tabId, vid);
+  const st = await fling("/v1/status");
+  if (!st || !st.ok || !st.device) return;
+  const now = st.status && String(st.status.url || st.status.content_id || "");
+  if (st.panel === "casting" && now.includes(vid)) return;          // this video already plays on the TV
+  const msg = (k, ...a) => api.i18n.getMessage(k, a);
+  const devices = (Array.isArray(st.devices) ? st.devices : []).slice(0, 12)
+    .map((d) => ({ name: String(d.name || d.ip).slice(0, 60), ip: String(d.ip || "") }));
+  try {
+    await api.scripting.executeScript({
+      target: { tabId },
+      func: ytCard,
+      args: [{
+        to: msg("ytTo"), cast: msg("ytCast"), later: msg("ytLater"), never: msg("ytNever"),
+        device: { name: String(st.device.name || st.device.ip).slice(0, 60), ip: String(st.device.ip || "") },
+        devices,
+      }],
+    });
+  } catch (e) { /* the tab went away or isn't YouTube any more */ }
+}
+
+// Runs in the YouTube page (an isolated world): builds the card, answers through runtime messages.
+function ytCard(t) {
+  const api = globalThis.browser ?? globalThis.chrome;
+  const old = document.getElementById("fling-yt-offer");
+  if (old) old.remove();
+  const host = document.createElement("div");
+  host.id = "fling-yt-offer";
+  host.style.cssText = "position:fixed;top:72px;right:24px;z-index:2147483647";
+  const root = host.attachShadow({ mode: "closed" });
+  const style = document.createElement("style");
+  style.textContent = `
+    .c{font:14px/1.4 "Segoe UI",Roboto,Arial,sans-serif;color:#e8eaed;background:#1f2229;border:1px solid #3a3f4a;
+       border-radius:14px;padding:14px 14px 10px;width:300px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+    .h{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px}
+    .h svg{flex:none}
+    .x{margin-left:auto;background:none;border:0;color:#9aa0a8;font-size:18px;cursor:pointer;padding:0 2px}
+    .d{margin:8px 0 10px;display:flex;align-items:center;gap:8px;color:#9aa0a8;font-size:13px}
+    .d b{color:#e8eaed;font-weight:600}
+    select{flex:1;background:#2a2e37;color:#e8eaed;border:1px solid #3a3f4a;border-radius:8px;padding:5px 6px;font:inherit}
+    .b{display:flex;gap:8px}
+    button.p{flex:1;background:#3d7bfd;color:#fff;border:0;border-radius:9px;padding:8px 10px;font:600 14px/1 inherit;cursor:pointer}
+    button.s{background:#2a2e37;color:#e8eaed;border:0;border-radius:9px;padding:8px 12px;font:inherit;cursor:pointer}
+    .n{display:block;margin-top:8px;background:none;border:0;color:#8a9099;font-size:12px;cursor:pointer;padding:0}`;
+  const c = document.createElement("div");
+  c.className = "c";
+  const head = document.createElement("div");
+  head.className = "h";
+  head.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#3d7bfd" stroke-width="2" ' +
+    'stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8"/></svg>';
+  const title = document.createElement("span");
+  title.textContent = t.cast + "?";
+  const x = document.createElement("button");
+  x.className = "x"; x.textContent = "×"; x.title = t.later;
+  head.append(title, x);
+  const dev = document.createElement("div");
+  dev.className = "d";
+  let pick = null;
+  if (t.devices.length > 1) {
+    const lab = document.createElement("span");
+    lab.textContent = t.to;
+    pick = document.createElement("select");
+    for (const d of t.devices) {
+      const o = document.createElement("option");
+      o.value = d.ip; o.textContent = d.name; o.selected = d.ip === t.device.ip;
+      pick.append(o);
+    }
+    dev.append(lab, pick);
+  } else {
+    const lab = document.createElement("span");
+    lab.textContent = t.to + " ";
+    const b = document.createElement("b");
+    b.textContent = t.device.name;
+    lab.append(b);
+    dev.append(lab);
+  }
+  const row = document.createElement("div");
+  row.className = "b";
+  const go = document.createElement("button");
+  go.className = "p"; go.textContent = t.cast;
+  const later = document.createElement("button");
+  later.className = "s"; later.textContent = t.later;
+  row.append(go, later);
+  const never = document.createElement("button");
+  never.className = "n"; never.textContent = t.never;
+  c.append(head, dev, row, never);
+  root.append(style, c);
+  document.documentElement.append(host);
+  const close = () => host.remove();
+  const timer = setTimeout(close, 20000);
+  const hold = () => clearTimeout(timer);                 // the person is choosing: stay
+  c.addEventListener("mouseenter", hold);
+  if (pick) pick.addEventListener("focus", hold);
+  x.addEventListener("click", close);
+  later.addEventListener("click", close);
+  never.addEventListener("click", () => { api.runtime.sendMessage({ type: "ytNever" }); close(); });
+  go.addEventListener("click", () => {
+    api.runtime.sendMessage({ type: "ytCast", body: { ip: pick ? pick.value : t.device.ip } });
+    close();
+  });
+}
+
+async function castFromOffer(tab, ip) {
+  if (!tab) return { ok: false };
+  if (ip) {
+    const st = await fling("/v1/status");
+    if (st && st.ok && st.device && st.device.ip !== ip) {
+      await fling("/v1/action", { action: "select_device", ip });
+      await new Promise((r) => setTimeout(r, 400));      // Fling switches the TV first
+    }
+  }
+  return castTab(tab, "now");
+}
 api.windows.onFocusChanged.addListener((w) => {
   if (w !== api.windows.WINDOW_ID_NONE) reportActiveTab(true);
 });
@@ -489,6 +645,10 @@ api.runtime.onMessage.addListener((msg, sender, reply) => {
       }
       case "clearRecent": await api.storage.local.set({ recent: [] }); return { ok: true };
       case "reportTab": await reportActiveTab(true); return { ok: true };
+      // the YouTube card (it has a sender.tab; the popup and options pages don't)
+      case "ytCast": return sender && sender.tab ? castFromOffer(sender.tab, String(body.ip || "")) : { ok: false };
+      case "ytNever": await api.storage.local.set({ askYoutube: false }); return { ok: true };
+      case "ytAllowed": return { ok: true, allowed: await ytAllowed(), ...(await settings()) };
       default: return { ok: false, error: "unknown message" };
     }
   })().then(reply, (e) => reply({ ok: false, error: String(e) }));

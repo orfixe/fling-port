@@ -4,7 +4,8 @@
 "use strict";
 
 const api = globalThis.browser ?? globalThis.chrome;
-const DEFAULTS = { port: 47613, shareTabs: true, pauseAfterCast: true, keepRecent: true };
+const DEFAULTS = { port: 47613, shareTabs: true, pauseAfterCast: true, keepRecent: true, askYoutube: true };
+const YT_ORIGINS = ["https://www.youtube.com/*", "https://m.youtube.com/*", "https://music.youtube.com/*"];
 const t = (k, ...s) => api.i18n.getMessage(k, s) || k;
 const $ = (id) => document.getElementById(id);
 
@@ -99,6 +100,22 @@ $("editKeys").addEventListener("click", async () => {
       if (k === "keepRecent" && !el.checked) await api.storage.local.set({ recent: [] });
     });
   }
+  // the YouTube card: on = the setting and the browser's youtube.com permission (asked here)
+  const yt = $("askYoutube");
+  let granted = false;
+  try { granted = await api.permissions.contains({ origins: YT_ORIGINS }); } catch (e) { granted = false; }
+  yt.checked = granted && !!s.askYoutube;
+  yt.addEventListener("change", async () => {
+    if (yt.checked) {
+      let ok = false;
+      try { ok = await api.permissions.request({ origins: YT_ORIGINS }); } catch (e) { ok = false; }
+      yt.checked = ok;
+      await api.storage.local.set({ askYoutube: ok });
+    } else {
+      await api.storage.local.set({ askYoutube: false });
+      try { await api.permissions.remove({ origins: YT_ORIGINS }); } catch (e) { /* kept: harmless */ }
+    }
+  });
   $("notify").addEventListener("change", async (e) => {
     const r = await api.runtime.sendMessage({ type: "action", body: { action: "notify_track", on: e.target.checked } })
       .catch(() => null);

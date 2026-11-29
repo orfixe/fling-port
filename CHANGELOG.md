@@ -10,6 +10,14 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Added (browser extension)
+- **"Cast to the TV?" on YouTube.** On a YouTube video page a small card asks whether to cast the video
+  and shows the device it goes to (with several TVs, a list to pick from); Cast switches to that TV and
+  casts from the current moment. Once per video, never in private windows, gone after 20 s; "Don't ask
+  again" turns it off. It needs access to youtube.com, which is optional: the popup's "Offer to cast
+  YouTube videos — Turn on" (or the options page) asks the browser once, so updating the extension asks
+  for nothing new.
+
 ## [0.8.5] - 2026-11-30
 
 ### Added (desktop)

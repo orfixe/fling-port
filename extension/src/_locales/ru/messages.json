@@ -247,5 +247,29 @@
   },
   "optExtId": {
     "message": "ID расширения (для bridge_extension_ids в fling.json):"
+  },
+  "ytTo": {
+    "message": "На устройство:"
+  },
+  "ytCast": {
+    "message": "Отправить на ТВ"
+  },
+  "ytLater": {
+    "message": "Не сейчас"
+  },
+  "ytNever": {
+    "message": "Больше не спрашивать"
+  },
+  "ytOffer": {
+    "message": "Предлагать отправку видео YouTube на ТВ"
+  },
+  "ytOfferOn": {
+    "message": "Включить"
+  },
+  "optAskYoutube": {
+    "message": "Предлагать отправить видео YouTube на ТВ"
+  },
+  "optAskYoutubeHint": {
+    "message": "На странице видео YouTube появляется окошко «Отправить на ТВ?» с выбором устройства. Нужен доступ к youtube.com — браузер спросит один раз; адреса страниц уходят только в Fling на этом компьютере."
   }
 }

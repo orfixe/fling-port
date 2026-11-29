@@ -247,5 +247,29 @@
   },
   "optExtId": {
     "message": "Extension ID (for bridge_extension_ids in fling.json):"
+  },
+  "ytTo": {
+    "message": "To:"
+  },
+  "ytCast": {
+    "message": "Cast to the TV"
+  },
+  "ytLater": {
+    "message": "Not now"
+  },
+  "ytNever": {
+    "message": "Don't ask again"
+  },
+  "ytOffer": {
+    "message": "Offer to cast YouTube videos to the TV"
+  },
+  "ytOfferOn": {
+    "message": "Turn on"
+  },
+  "optAskYoutube": {
+    "message": "Offer to cast YouTube videos to the TV"
+  },
+  "optAskYoutubeHint": {
+    "message": "A small “Cast to the TV?” card shows on YouTube's video pages, with the device to pick. Needs access to youtube.com — the browser asks once; page addresses go only to Fling on this computer."
   }
 }

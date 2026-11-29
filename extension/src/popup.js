@@ -308,6 +308,23 @@ async function tick() {
   try { render(await send("status")); } catch (e) { render(null); }
 }
 
+// the one-line offer: "Offer to cast YouTube videos — Turn on" (asks the browser for youtube.com)
+const YT_ORIGINS = ["https://www.youtube.com/*", "https://m.youtube.com/*", "https://music.youtube.com/*"];
+(async () => {
+  const s = await send("ytAllowed").catch(() => null);
+  $("ytOffer").hidden = !s || s.allowed || s.ytOfferDismissed;
+})();
+$("ytOfferOn").addEventListener("click", async () => {
+  let ok = false;
+  try { ok = await api.permissions.request({ origins: YT_ORIGINS }); } catch (e) { ok = false; }
+  if (ok) await api.storage.local.set({ askYoutube: true });
+  $("ytOffer").hidden = ok;
+});
+$("ytOfferNo").addEventListener("click", async () => {
+  await api.storage.local.set({ ytOfferDismissed: true });
+  $("ytOffer").hidden = true;
+});
+
 (async () => {
   send("reportTab");
   probe = await send("probe").catch(() => null);
