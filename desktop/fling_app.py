@@ -69,7 +69,7 @@ SOCKET = "fling-panel"
 SEEK = 30
 GLOBAL_SHORTCUT = P.GLOBAL_SHORTCUT
 SHORTCUT_LABEL = P.SHORTCUT_LABEL
-VERSION = "0.7.9"
+VERSION = "0.8.0"
 
 # ---------------------------------------------------------------- config
 
@@ -9131,13 +9131,8 @@ class Tray(QObject):
         m.addAction("Отправить скопированную ссылку", s.cast_clipboard)
         M.fill_tray_menu(m.addMenu("Файлы с компьютера на ТВ"), s)
         m.addSeparator()
-        # which TV; the rest of the remote (scenes, sleep timer, screenshots, ADB) is in the panel —
-        # the right-click menu keeps only the quick keys above
-        dm = m.addMenu("Телевизор" + (f" — {s.device['name']}" if s.device else ""))
-        fill_device_menu(dm, s, None)
-        ga = m.addAction(GW.tray_label(s), lambda: GW.toggle(s))
-        ga.setCheckable(True); ga.setChecked(s.gateway.on)
-        m.addSeparator()
+        # Choosing the TV, the gateway and the rest of the remote are in the panel and Settings:
+        # the right-click menu keeps only the quick keys above.
         # options
         na = m.addAction("Уведомлять о смене видео", self.toggle_notify)
         na.setCheckable(True); na.setChecked(s.conf.get("notify_track", True))

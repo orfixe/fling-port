@@ -10,6 +10,12 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-11-29
+
+> **Not tested on real devices.** The gateway, the remote access modes and the tray menu were
+> checked with unit tests and on the network with a stand-in for the TV, but not yet with a real
+> TV and a phone away from home. Please report what doesn't work.
+
 ### Added (Windows, Linux)
 
 - **This computer as a gateway to the TV over Tailscale.** Tailscale on the TV is no longer
@@ -29,12 +35,12 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
   follows the ports and the network.
 - **`fling gateway on | off | status`** from the command line (status prints JSON).
 - **Quick keys in the tray icon's menu**: TV power, pause and mute as a row of icons on top (a
-  tooltip names each), and the gateway switch.
+  tooltip names each).
 
 ### Changed (Windows, Linux) — the tray icon's menu
 
-- Shorter: the TV's tools (scenes, sleep timer, screenshot, ADB) and the playback / volume lines
-  left it for the panel; the menu now fits one column at any scaling. The cast-tab line shows
+- Shorter: choosing the TV, the TV's tools (scenes, sleep timer, screenshot, ADB), the playback /
+  volume lines and the gateway switch left it for the panel and Settings; the menu now fits one column at any scaling. The cast-tab line shows
   *Win+Shift+C* instead of Qt's *Meta+Shift+C*.
 
 ### Fixed (Windows)

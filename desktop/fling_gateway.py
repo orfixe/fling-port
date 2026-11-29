@@ -500,7 +500,6 @@ PHRASES = [
      "Fling слушает только адрес Tailscale этого компьютера и пускает только устройства вашей сети Tailscale.",
      "No Tailscale on the TV needed: a phone or laptop away from home reaches the TV through this computer. "
      "Fling listens only on this computer's Tailscale address and lets in only devices on your tailnet."),
-    ("Шлюз к ТВ через Tailscale", "TV gateway over Tailscale"),
     ("Какие ТВ доступны через шлюз", "Which TVs the gateway serves"),
     ("На телефоне или ноутбуке добавьте ТВ по адресу ", "On the phone or laptop, add the TV by the address "),
     (" — это адрес этого компьютера в Tailscale.", " — that's this computer's Tailscale address."),
@@ -528,9 +527,6 @@ PHRASES = [
     ("порт {port} уже у «{name}»", "port {port} is already used for “{name}”"),
     ("Громкость", "volume"),
     ("Пульт", "remote"),
-    ("Шлюз: ", "Gateway: "),
-    ("Шлюз выключен", "Gateway off"),
-    ("Шлюз ждёт Tailscale", "Gateway waits for Tailscale"),
 ]
 
 
@@ -616,24 +612,6 @@ def interfaces() -> list[dict]:
 def save(state):
     F.save_conf(state.conf)
     state.gateway.apply()
-
-
-def tray_label(state) -> str:
-    gw = getattr(state, "gateway", None)
-    if not gw or not gw.on:
-        return "Шлюз к ТВ через Tailscale"
-    snap = gw.snapshot()
-    if snap["error"] == "no-tailnet":
-        return "Шлюз ждёт Tailscale"
-    return "Шлюз: " + snap["host"]
-
-
-def toggle(state):
-    gw = state.gateway
-    gw.cfg["on"] = not gw.on
-    if gw.on and not gw.tvs() and state.device:          # first switch-on: the current TV
-        gw.cfg["tvs"] = [state.device["ip"]]
-    save(state)
 
 
 # ---------------------------------------------------------------- Settings → Remote access: modes + guide
