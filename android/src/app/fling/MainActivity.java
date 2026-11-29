@@ -343,7 +343,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             rebuildKeys();
             sync();
         }
-        { float sv = sensOf(prefs.getInt("pointer_sens", 50)); Ui.padSens = sv; MouseGestures.sens = sv; }   // Settings: touchpad and mouse speed
+        { float sv = sensOf(prefs.getInt("pointer_sens", SENS_DEFAULT)); Ui.padSens = sv; MouseGestures.sens = sv; }   // Settings: touchpad and mouse speed
         TvRemoteService.foregroundAtv = atv;                          // the notification's keys go through this session
         maybeSetup();
         TvRemoteService.hide(this);                                   // no remote in the shade any more: only the app
@@ -689,6 +689,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private long behindNext;
 
     /** Slider 0–100 → 0.5×…2× (50 = 1×). */
+    static final int SENS_DEFAULT = 30;
+
     static float sensOf(int v) { return (float) (0.5 * Math.pow(4, v / 100.0)); }
 
     /** A device's name as it calls itself (the TV list, Samsung's list), else its address. */
@@ -2678,7 +2680,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         AnalogPad pad = new AnalogPad(this, ui, new AnalogPad.Listener() {
             @Override public void key(int code) { tvKey(code); }
         });
-        int size = ui.dp(Math.min(216 * kf, 264));
+        int size = ui.dp(Math.min(256 * kf, 300));
         dp.addView(pad, Ui.lp(size, size));
         LinearLayout row = ui.row();
         row.setGravity(Gravity.CENTER);

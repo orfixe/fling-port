@@ -18,7 +18,7 @@ final class AnalogPad extends View {
     }
 
     private static final int NONE = 0, STICK = 1;
-    private static final long SLOW = 360, FAST = 70, LONG = 500;
+    private static final long SLOW = 420, FAST = 100, LONG = 500;
 
     private final Ui ui;
     private final Listener l;
@@ -55,13 +55,13 @@ final class AnalogPad extends View {
 
     private float outer() { return Math.min(getWidth(), getHeight()) / 2f; }
     private float inner() { return outer() - ui.dp(2); }
-    private float dead() { return inner() * 0.16f; }
+    private float dead() { return inner() * 0.2f; }
     private float reach() { return inner() * 0.6f; }
 
     private long interval() {
         float t = (float) (Math.hypot(kx, ky) - dead()) / Math.max(1f, reach() - dead());
         t = Math.max(0f, Math.min(1f, t));
-        return (long) (SLOW + (FAST - SLOW) * t * t);
+        return (long) ((SLOW + (FAST - SLOW) * t * t) / Math.max(0.5f, Ui.padSens));
     }
 
     private void fire(int code) {
@@ -121,7 +121,7 @@ final class AnalogPad extends View {
         dir = d;
         removeCallbacks(repeat);
         fire(d);
-        postDelayed(repeat, Math.max(interval(), 260));
+        postDelayed(repeat, Math.max(interval(), 340));
     }
 
     @Override protected void onDraw(Canvas c) {

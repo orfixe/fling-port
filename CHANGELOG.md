@@ -24,7 +24,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ### Added (Android)
 - **Analog remote** in place of the arrow keys: a stick. Drag from any point of the circle for an
-  arrow that way, further for faster repeats (360 ms down to 70 ms); a tap is OK, a long press is
+  arrow that way, further for faster repeats (420 ms down to 100 ms at speed 1×); a tap is OK, a long press is
   Back. Back and Home stay as keys under it; the volume stays in its own blocks (keys and the
   scale). *Settings → Analog remote* off brings the arrow keys back.
 - **Held keys repeat.** A paired Android TV gets the key down and up, so it repeats the key itself
@@ -39,6 +39,9 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - **scrcpy-server is inside the APK** (0.7 MB, the official 5.0.1 file, checked against its pinned
   SHA-256): LIVE, the mouse, the gamepad and fast keys start without a download from GitHub. The
   download stays as the fallback. The APK is 1.4 MB instead of 0.7 MB.
+
+- **Calmer by default**: the stick, touchpad and mouse speed starts at 0.8× instead of 1× (a speed
+  already chosen in Settings is kept); the same slider now sets the stick's repeat rate.
 
 ### Fixed (Android)
 - Samsung: the play / pause / stop keys under *Turn the TV on over the network* were flattened ovals.

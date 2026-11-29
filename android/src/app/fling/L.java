@@ -451,7 +451,7 @@ final class L {
         e("Закрепить пульт", "Pin the remote");
         e("Пульт закреплён", "Remote pinned");
         e("Пульт откреплён", "Remote unpinned");
-        e("Скорость тачпада и мыши", "Touchpad and mouse speed");
+        e("Скорость стика, тачпада и мыши", "Stick, touchpad and mouse speed");
         e("Через отладку: кнопки без задержки.", "Over debugging: keys with no delay.");
         e("Оптимизация ТВ", "Optimise TV");
         e("Отключить выбранное", "Disable selected");

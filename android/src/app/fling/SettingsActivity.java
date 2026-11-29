@@ -272,12 +272,12 @@ public class SettingsActivity extends Activity {
             LinearLayout r = ui.col();
             r.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(8));
             LinearLayout top = ui.row();
-            top.addView(ui.text(L.t("Скорость тачпада и мыши"), 16, ui.fg, false), Ui.lpW(1));
+            top.addView(ui.text(L.t("Скорость стика, тачпада и мыши"), 16, ui.fg, false), Ui.lpW(1));
             TextView num = ui.text("", 14, ui.fgA(0.55f), false);
             top.addView(num);
             r.addView(top);
             Ui.Slider s = ui.new Slider();
-            int v0 = prefs.getInt("pointer_sens", 50);
+            int v0 = prefs.getInt("pointer_sens", MainActivity.SENS_DEFAULT);
             num.setText(String.format(java.util.Locale.ROOT, "%.1f×", MainActivity.sensOf(v0)));
             s.set(v0);
             s.listener = (v, user) -> {
