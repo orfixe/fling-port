@@ -181,6 +181,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private int pinOffset;
     private long pinUserUntil;
     private final Runnable pinSave = () -> prefs.edit().putInt("pin_offset", pinOffset).apply();
+    private final Runnable pinHold = this::holdPin;
 
     private int remoteTop() {
         android.graphics.Rect r = new android.graphics.Rect(0, 0, tvCard.getWidth(), tvCard.getHeight());
@@ -3093,8 +3094,12 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 main.removeCallbacks(pinSave);
                 main.postDelayed(pinSave, 800);
             }
+            @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
+                super.onLayout(changed, l, t, r, b);
+                main.removeCallbacks(pinHold);
+                main.post(pinHold);
+            }
         };
-        scroll.getViewTreeObserver().addOnGlobalLayoutListener(this::holdPin);
         scroll.setBackgroundColor(ui.page);
         scroll.setFillViewport(true);
         scroll.setClipToPadding(true);                              // nothing under the status bar while scrolling

@@ -10,6 +10,11 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Fixed (Android)
+- **The pinned remote lost its place after Fling was closed and opened again.** The place was put
+  back from a layout event that didn't come on every phone; it is now applied on each layout pass
+  of the page. Checked on a phone: restart, mode switches, Settings and back.
+
 ### Changed (Android)
 - **Optimise TV: a liability line.** In red under the warning and in the "Disable…?" window: the
   changes are at the person's own risk, Fling and its authors accept no liability. The same text as
