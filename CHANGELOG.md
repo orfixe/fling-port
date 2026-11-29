@@ -25,7 +25,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
   the TV's volume behind a box for every maker, Optimise TV, APK install, the TV's apps, gamepad,
   infrared remote); the Android build is Gradle with AndroidX and Material, platform android-37.
 - docs/development.md: the Android version lives in `build.gradle.kts`, the release APK is built
-  by `windowsndroid-key.ps1 -Build`.
+  by `windows\android-key.ps1 -Build`.
 
 ### Removed (desktop)
 - Unused code on the computer: helpers nothing called (catalog "open on TV", Miracast support probe,
