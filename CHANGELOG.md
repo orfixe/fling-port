@@ -35,6 +35,10 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - The menu under the TV's name in the panel's footer no longer repeats that TV (with two ticks): it lists
   only the other TVs, then Find TV… and Add TV by IP…
 
+### Fixed (desktop)
+- A fling.json that holds valid JSON but not an object (`[]`, `null`) no longer stops Fling from starting.
+- Two catalog install errors were shown in Russian in the English UI.
+
 ### Added (browser extension)
 - **"Cast to the TV?" on YouTube.** On a YouTube video page a small card asks whether to cast the video
   and shows the device it goes to (with several TVs, a list to pick from); Cast switches to that TV and

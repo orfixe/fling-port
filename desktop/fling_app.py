@@ -80,7 +80,8 @@ P.UA = P.user_agent(VERSION)              # every request Fling makes introduces
 def load_conf() -> dict:
     try:
         with open(CONF, encoding="utf-8") as f:
-            return json.load(f)
+            c = json.load(f)
+        return c if isinstance(c, dict) else {}
     except Exception:
         return {}
 
