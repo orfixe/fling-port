@@ -244,7 +244,7 @@ public class CleanupActivity extends Activity {
         StringBuilder vend = new StringBuilder();
         for (String v : d.vendors) vend.append(vend.length() > 0 ? ", " : "").append(TvCleanup.vendorTitle(v));
         top.addView(ui.text(L.t("Профили: ") + vend, 13, ui.fgA(0.6f), false));
-        TextView warn = ui.text(L.t("Всё, что вы делаете здесь, — на ваш страх и риск. Fling не проверялся на вашем телевизоре, возможны сбои. Любое изменение можно отменить кнопкой «Вернуть всё»."), 13, ui.orange, false);
+        TextView warn = ui.text(L.t("Fling не проверялся на этом ТВ, возможны сбои. Любое изменение отменяет кнопка «Вернуть всё»."), 13, ui.orange, false);
         warn.setPadding(0, ui.dp(8), 0, 0);
         top.addView(warn);
         body.addView(top, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 10));
@@ -369,7 +369,7 @@ public class CleanupActivity extends Activity {
         if (total == 0) return;
         if (total > 12) lines.append("\n").append(L.f("…и ещё %d", total - 12));
         ui.ask(this, L.f("Отключить на «%s»: %d?", d.title(), total),
-                L.t("Всё, что вы делаете здесь, — на ваш страх и риск. Fling не проверялся на вашем телевизоре, возможны сбои. Любое изменение можно отменить кнопкой «Вернуть всё».") + "\n" + lines, null,
+                L.t("Fling не проверялся на этом ТВ, возможны сбои. Любое изменение отменяет кнопка «Вернуть всё».") + "\n" + lines, null,
                 new String[]{L.t("Да, отключить"), L.t("Отмена")}, new Runnable[]{() -> {
                     busy = true;
                     syncButtons();

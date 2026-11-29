@@ -69,7 +69,7 @@ final class L {
         e("Обновление не скачалось", "The update didn't download");
         e("Скачать в браузере", "Download in the browser");
         e("Обновление уже скачивается — ход загрузки в уведомлении.", "The update is already downloading — see the notification.");
-        e("У вас %s. Обновление скачается в фоне — ход загрузки будет в уведомлении, Fling можно закрыть. Связь с ТВ и настройки сохранятся.",
+        e("Установлена %s. Загрузка идёт в фоне, ход — в уведомлении. Связь с ТВ и настройки сохранятся.",
           "You have %s. The update downloads in the background — the progress is in a notification, and you can close Fling. Pairing and settings are kept.");
         e("Чтобы Fling мог поставить своё обновление, разрешите ему «Установку неизвестных приложений». Когда вернётесь, Fling сразу предложит обновиться.",
           "To install its update, Fling needs “Install unknown apps”. Allow it — when you come back, Fling offers the update right away.");
@@ -79,11 +79,11 @@ final class L {
         e("Новая версия вышла, скачана или не скачалась.", "A new version is out, downloaded, or didn't download.");
         e("Загрузка обновления", "Update download");
         e("Ход загрузки новой версии.", "The progress of a new version's download.");
-        e("Доступна версия Fling %s", "Fling %s is available");
-        e("У вас %s. Нажмите «Обновить» — скачается в фоне.", "You have %s. Tap Update — it downloads in the background.");
+        e("Новая версия Fling %s", "New version: Fling %s");
+        e("Установлена %s.", "Installed: %s.");
         e("Обновление скачано", "Update downloaded");
         e("Fling %s скачан", "Fling %s is downloaded");
-        e("Нажмите, чтобы установить.", "Tap to install.");
+        e("Готово к установке.", "Ready to install.");
         e("Подключаюсь к GitHub…", "Connecting to GitHub…");
         e("Обновление Fling", "Fling update");
         e("Обновление Fling %s", "Fling %s update");
@@ -137,7 +137,7 @@ final class L {
         e("Пауза, ±30 секунд и громкость того, что идёт на ТВ.", "Pause, ±30 seconds and volume for whatever is playing on the TV.");
         e("Язык", "Language");
         e("Подсказки", "Tips");
-        e("Эти подсказки всегда можно повторить кнопкой «?».", "Replay these tips any time with the “?” button.");
+        e("Подсказки повторяет кнопка «?».", "The “?” button shows these tips again.");
         e("Как пользоваться", "How to use");
         e("Понятно", "Got it");
         e("по IP", "by IP");
@@ -463,7 +463,7 @@ final class L {
         e("Смотрю, что установлено на ТВ…", "Looking at what's installed on the TV…");
         e("Неизвестный ТВ", "Unknown TV");
         e("Профили: ", "Profiles: ");
-        e("Всё, что вы делаете здесь, — на ваш страх и риск. Fling не проверялся на вашем телевизоре, возможны сбои. Любое изменение можно отменить кнопкой «Вернуть всё».", "Everything you do here is at your own risk. Fling has not been tested on your TV, and things may go wrong. Any change can be undone with “Restore all”.");
+        e("Fling не проверялся на этом ТВ, возможны сбои. Любое изменение отменяет кнопка «Вернуть всё».", "Fling hasn't been tested on this TV; things may break. “Restore all” undoes any change.");
         e("Безопасно", "Safe");
         e("Осторожно", "Caution");
         e("Для опытных", "Expert");
@@ -739,7 +739,7 @@ final class L {
         e("Связь с ТВ прервалась — подключаюсь снова.", "The link to the TV dropped. Connecting again.");
         e("ТВ не ответил вовремя — подключаюсь снова.", "The TV didn't answer in time. Connecting again.");
         e("ТВ не принял подключение. Он включён?", "The TV refused the connection. Is it on?");
-        e("Соберите свои кнопки: любая кнопка пульта, приложение, текст или громкость. Нажмите «+».",
+        e("Свои кнопки: клавиша пульта, приложение, текст или громкость. Добавить — «+».",
                 "Make your own keys: any remote key, an app, text or a volume level. Press “+”.");
         e("Добавить кнопку", "Add a key");
         e("Добавить", "Add");

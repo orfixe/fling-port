@@ -373,7 +373,7 @@ class Remote(QObject):
         if not sent:
             s._set(last_error="Не знаю MAC-адрес приставки — включите её пультом один раз, Fling его запомнит.")
             return False
-        F.P.notify(tr("Бужу ТВ по сети…"))
+        F.P.notify(tr("Включаю ТВ по сети…"))
 
         def work():
             return KA.wait_for(lambda: F.adb_wake_probe(ip))
@@ -382,7 +382,7 @@ class Remote(QObject):
             if s.ip != ip:
                 return
             if ok:
-                F.P.notify(tr("ТВ проснулся"))
+                F.P.notify(tr("ТВ включён"))
                 s.online[ip] = True                     # the green dot at once
                 s.bg(lambda: F.adb_cmd(ip, ["shell", "input", "keyevent", "KEYCODE_WAKEUP"], timeout=8))
                 s.changed.emit()

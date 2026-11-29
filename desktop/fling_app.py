@@ -637,8 +637,7 @@ class ATV(QObject):
         n = type(e).__name__
         print(f"remote: {n}: {e}", flush=True)       # the details go to the log, not to the user
         if n == "InvalidAuth":
-            return ("Телевизор забыл этот компьютер — так бывает после сброса или обновления ТВ. "
-                    "Нажмите «Связать с ТВ» и введите код с экрана телевизора.")
+            return ("ТВ забыл этот компьютер (после сброса или обновления ТВ). Нажмите «Связать с ТВ» и введите код с экрана ТВ.")
         if n == "CannotConnect":
             return "Пульт не отвечает: телевизор выключен или в другой сети. Fling подключится сам, когда ТВ появится."
         if n == "ConnectionClosed":
@@ -1605,8 +1604,7 @@ class State(QObject):
             sdk = None
             if install and allowed:
                 if AG.installed_code(adb, ip) < AG.VERSION_CODE:     # Play Protect may ask on the TV's screen
-                    P.notify(tr("Ставлю Fling Agent на ТВ. Если на экране ТВ появится окно Play Protect — "
-                                "подтвердите установку пультом."))
+                    P.notify(tr("Установка Fling Agent на ТВ. Если появится окно Play Protect — подтвердите пультом."))
                 st = AG.ensure(adb, ip)
                 print(f"agent: {ip} install {st}", flush=True)
             res = AG.health(adb, ip, (lambda a: TI.run_agent(adb, ip, a)) if allowed and TI.available() else None)
@@ -2665,7 +2663,7 @@ EN_PHRASES = [  # longest first is applied automatically
     ("Открыл список приложений", "Opened app list"),
     ("Не вижу активного приложения", "No foreground app found"),
     ("Закрыл ", "Closed "),
-    ("Подключено!", "Connected!"),
+    ("Подключено", "Connected"),
     ("С ТВ: Беспроводная отладка → «IP-адрес и порт». Клик по Android — запрос ADB.",
      "From the TV: Wireless debugging → “IP address & port”. Click the Android to request ADB."),
 
@@ -3100,15 +3098,15 @@ EN_PHRASES += [   # guard
      "Install Fling again from the GitHub releases page and scan the computer for malware."),
 ]
 EN_PHRASES += [   # updates (fling_update)
-    ("Доступна версия Fling %s — Настройки → О программе.", "Fling %s is available — Settings → About."),
+    ("Новая версия Fling %s: Настройки → О программе.", "Fling %s is available — Settings → About."),
     ("Обновление Fling не скачалось: ", "The Fling update didn't download: "),
-    ("Fling обновляется до %s и сейчас перезапустится.", "Fling is updating to %s and will restart now."),
+    ("Обновление до %s, Fling перезапустится.", "Updating to %s, Fling will restart."),
     ("Установить", "Install"), ("Установить сейчас", "Install now"), ("Скачать", "Download"),
     ("Пропустить эту версию", "Skip this version"), ("пропущена", "skipped"), ("Что нового", "What's new"),
     ("Проверять обновления автоматически", "Check for updates automatically"),
     ("Раз в день Fling смотрит, не вышла ли новая версия.", "Once a day Fling looks for a new version."),
     ("Устанавливать обновления автоматически", "Install updates automatically"),
-    ("Новая версия скачивается в фоне, проверяется подписью релиза и ставится, когда панель закрыта и экран ТВ не показывается. Fling перезапустится сам.",
+    ("Новая версия скачивается в фоне, проверяется подписью релиза и ставится, когда панель закрыта и экран ТВ не показывается. Затем Fling перезапускается.",
      "A new version downloads in the background, is checked against the release signature and installs while the panel is closed and the TV screen isn't shown. Fling restarts by itself."),
     ("Скачиваю и проверяю подпись…", "Downloading and checking the signature…"),
     ("Не получилось: ", "Didn't work: "),
@@ -3118,14 +3116,14 @@ EN_PHRASES += [   # the report for the developer (fling_report)
     ("Отчёт для разработчика…", "Report for the developer…"),
     ("Отчёт для разработчика", "Report for the developer"),
     ("Отчёт не получился: ", "The report failed: "),
-    ("Отчёт сохранён в «Загрузки»: %s. Приложите его к сообщению об ошибке на GitHub или отправьте тому, кто попросил.",
+    ("Отчёт сохранён в «Загрузки»: %s. Приложите его к сообщению об ошибке на GitHub.",
      "The report is saved in Downloads: %s. Attach it to an issue on GitHub, or send it to whoever asked for it."),
 ]
 EN_PHRASES += [   # plain-words errors
     ("Телевизор не выбран — нажмите «Выбрать» внизу панели.", "No TV selected — click “Select” at the bottom of the panel."),
     ("Пульт не связан с телевизором. Нажмите «Связать с ТВ» и введите код с экрана ТВ.",
      "The remote isn't paired with the TV. Click “Pair with TV” and type the code from the TV screen."),
-    ("Телевизор забыл этот компьютер — так бывает после сброса или обновления ТВ. Нажмите «Связать с ТВ» и введите код с экрана телевизора.",
+    ("ТВ забыл этот компьютер (после сброса или обновления ТВ). Нажмите «Связать с ТВ» и введите код с экрана ТВ.",
      "The TV has forgotten this computer — it happens after a TV reset or update. Click “Pair with TV” and type the code from the TV screen."),
     ("Пульт не отвечает: телевизор выключен или в другой сети. Fling подключится сам, когда ТВ появится.",
      "The remote isn't answering: the TV is off or on another network. Fling reconnects by itself when the TV is back."),
@@ -3147,7 +3145,7 @@ EN_PHRASES += [   # the TV list by kind, and the switch suggestion
     ("На экране ТВ отметьте «Всегда разрешать с этого компьютера» и нажмите «Разрешить». Fling подключится автоматически.",
      "Look at the TV: press “Allow” and tick “Always allow from this computer”. Fling connects by itself as soon as you do."),
     ("ТВ пока не пускает по ADB.", "The TV doesn't let ADB in yet."),
-    ("Включите на ТВ отладку — Fling заметит это сам:\n1. Настройки → Об устройстве → 7 раз нажмите «Сборка».\n2. Настройки → Для разработчиков → «Отладка по сети» (или «Отладка по USB»).\nНа Android 11+: «Беспроводная отладка» → «Подключить по коду» — код появится на ТВ, впишите его здесь.",
+    ("Включите на ТВ отладку, Fling подключится:\n1. Настройки → Об устройстве → 7 раз нажмите «Сборка».\n2. Настройки → Для разработчиков → «Отладка по сети» (или «Отладка по USB»).\nНа Android 11+: «Беспроводная отладка» → «Подключить по коду», код с ТВ впишите здесь.",
      "Turn on debugging on the TV — Fling notices by itself:\n1. Settings → About → press “Build” 7 times.\n2. Settings → Developer options → “Network debugging” (or “USB debugging”).\nOn Android 11+: “Wireless debugging” → “Pair with pairing code” — the TV shows a code, type it here."),
     ("ТВ показывает код сопряжения.", "The TV shows a pairing code."),
     ("На экране ТВ открыто сопряжение — впишите 6 цифр с экрана и нажмите «Связать».",
@@ -3279,7 +3277,7 @@ EN_PHRASES += [   # Connect TV: the steps, their states and the ADB commands
     ("Android 11+: «Беспроводная отладка» → «Подключить по коду» — Fling увидит код на ТВ и попросит его ввести.",
      "Android 11+: “Wireless debugging” → “Pair device with pairing code” — Fling sees it and asks for the code."),
     ("Открыть настройки на ТВ", "Open settings on the TV"),
-    ("Связь по ADB пропала — Fling переподключится сам, или нажмите «Подключить».",
+    ("Связь по ADB пропала. Fling переподключится, или нажмите «Подключить».",
      "The ADB link dropped — Fling reconnects by itself, or press “Connect”."),
     ("Не подключён. ADB показывает, что играет на ТВ, с названием и обложкой, и открывает команды ниже.",
      "Not connected. ADB shows what the TV is playing, with title and artwork, and opens the commands below."),
@@ -3294,9 +3292,8 @@ EN_PHRASES += [   # Connect TV: the steps, their states and the ADB commands
     # Optimise TV (fling_tvtweaks.py)
     ("Fling — оптимизация ТВ", "Fling — optimise TV"), ("Оптимизация ТВ…", "Optimise TV…"),
     ("Оптимизация ТВ", "Optimise TV"), ("Внимание", "Warning"),
-    ("Всё, что вы делаете здесь, — на ваш страх и риск. Fling не проверялся на вашем телевизоре, "
-     "возможны сбои. Любое изменение можно отменить кнопкой «Вернуть всё».",
-     "Everything you do here is at your own risk. Fling has not been tested on your TV, and things may "
+    ("Fling не проверялся на этом ТВ, возможны сбои. Любое изменение отменяет кнопка «Вернуть всё».",
+     "Fling hasn't been tested on this TV; things may break. “Restore all” undoes any change."
      "go wrong. Any change can be undone with “Restore all”."),
     ("Fling только отключает приложения (pm disable-user): ничего не удаляет и не стирает данные. Отключается только то, что вы выберете.",
      "Fling only disables apps (pm disable-user) — it uninstalls nothing and wipes no data. It changes "
@@ -3341,7 +3338,7 @@ EN_PHRASES += [   # Connect TV: the steps, their states and the ADB commands
     ("Отключено: {ok} из {n}.", "Disabled: {ok} of {n}."), ("Анимации: 0,5.", "Animations: 0.5."),
     ("Анимации: не вышло.", "Animations: failed."), ("Анимации: как было.", "Animations: as before."),
     ("Если что-то работает не так — нажмите «Вернуть всё».", "If something misbehaves, press “Restore all”."),
-    ("Готово, но не всё получилось — смотрите ниже.", "Done, but not everything worked — see below."),
+    ("Выполнено не всё — подробности ниже.", "Not everything worked — see below."),
     ("Готово.", "Done."), ("Fling ничего не менял на этом ТВ.", "Fling hasn't changed anything on this TV."),
     ("Включить обратно всё, что Fling изменил на «{tv}» ({n})?",
      "Turn back on everything Fling changed on “{tv}” ({n})?"),
@@ -8068,7 +8065,7 @@ class AdbBadge(QWidget):
             self.msg.hide()
         else:
             lay.addWidget(self.msg, 1)
-        self.ok = QLabel(tr("Подключено!"))
+        self.ok = QLabel(tr("Подключено"))
         self.ok.setFont(font(12.5 if not compact else 11, QFont.Weight.DemiBold))
         self.ok.setStyleSheet(f"color:{Theme.css(T.green)};background:transparent")
         self.ok.hide()
@@ -8776,7 +8773,7 @@ class SetupWindow(QWidget):
             return dict(st="fail", info=msg or "ТВ пока не пускает по ADB.",
                         primary=("Попробовать снова", self.adb_connect, "refresh"), extras=(manual,))
         if ph == "ok":                                  # it worked, then the link dropped
-            return dict(st="off", info="Связь по ADB пропала — Fling переподключится сам, или нажмите «Подключить».",
+            return dict(st="off", info="Связь по ADB пропала. Fling переподключится, или нажмите «Подключить».",
                         primary=connect, extras=(manual,))
         return dict(st="off", info="Не подключён. ADB показывает, что играет на ТВ, с названием и обложкой, "
                                    "и открывает команды ниже.",
@@ -9358,8 +9355,7 @@ def make_report(state=None):
             P.notify(tr("Отчёт не получился: ") + err)
             return
         fling_report.reveal(path)
-        P.notify(tr("Отчёт сохранён в «Загрузки»: %s. Приложите его к сообщению об ошибке на GitHub "
-                    "или отправьте тому, кто попросил.") % os.path.basename(path))
+        P.notify(tr("Отчёт сохранён в «Загрузки»: %s. Приложите его к сообщению об ошибке на GitHub.") % os.path.basename(path))
 
     def work():
         try:

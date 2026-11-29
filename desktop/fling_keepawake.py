@@ -119,8 +119,8 @@ def wait_for(probe, timeout: float = WAKE_WAIT, every: float = 3.0, stop=None) -
 
 
 PHRASES = [
-    ("Бужу ТВ по сети…", "Waking the TV over the network…"),
-    ("ТВ проснулся", "The TV is awake"),
+    ("Включаю ТВ по сети…", "Turning the TV on over the network…"),
+    ("ТВ включён", "The TV is on"),
     ("ТВ не проснулся по сети. Включите его пультом один раз — Fling настроит его, чтобы он "
      "оставался на связи во сне.",
      "The TV didn't wake over the network. Turn it on with its remote once and Fling sets it up "

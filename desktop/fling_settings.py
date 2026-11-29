@@ -1442,8 +1442,7 @@ class SettingsWindow(QWidget):
             if up.can_install():
                 lay.addWidget(self._hr())
                 lay.addWidget(toggle_row("Устанавливать обновления автоматически",
-                                         "Новая версия скачивается в фоне, проверяется подписью релиза и ставится, "
-                                         "когда панель закрыта и экран ТВ не показывается. Fling перезапустится сам.",
+                                         "Новая версия скачивается в фоне, проверяется подписью релиза и ставится, когда панель закрыта и экран ТВ не показывается. Затем Fling перезапускается.",
                                          conf.get("upd_auto", True), lambda on: self._upd_set("upd_auto", on)))
             up.status.connect(self._upd_status)
             self._upd_status("found" if up.rel else ("ready" if up.ready else ""))

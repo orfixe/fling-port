@@ -2350,7 +2350,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         final int cols = lay.cols == 0 ? (narrow() ? 3 : 4) : narrow() ? Math.min(3, lay.cols) : lay.cols;
         final int ks = Math.round(52 * RemoteLayout.SIZE[lay.size]);
         if (custom.keys.isEmpty()) {
-            TextView hint = ui.text(L.t("Соберите свои кнопки: любая кнопка пульта, приложение, текст или громкость. Нажмите «+»."),
+            TextView hint = ui.text(L.t("Свои кнопки: клавиша пульта, приложение, текст или громкость. Добавить — «+»."),
                     13, ui.fgA(0.55f), false);
             customGrid.addView(hint, ui.margins(Ui.lp(-1, -2), 2, 0, 2, 10));
         }
@@ -4035,7 +4035,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         steps.add(new Tour.Step(gearView, L.t("Настройки"),
                 L.t("Тема, цвет акцента, язык, уведомление с кнопками и кнопки громкости.")));
         steps.add(new Tour.Step(helpView, L.t("Подсказки"),
-                L.t("Эти подсказки всегда можно повторить кнопкой «?».")));
+                L.t("Подсказки повторяет кнопка «?».")));
         Tour.start(this, ui, scroll, steps, () -> Help.show(this, ui));
     }
 

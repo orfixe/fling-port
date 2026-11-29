@@ -48,7 +48,7 @@ PROBLEMS = {
                 "Network debugging is off on the TV: Fling can't reach apps, files and LIVE."),
 }
 PHRASES = [
-    ("Ставлю Fling Agent на ТВ. Если на экране ТВ появится окно Play Protect — подтвердите установку пультом.",
+    ("Установка Fling Agent на ТВ. Если появится окно Play Protect — подтвердите пультом.",
      "Installing Fling Agent on the TV. If a Play Protect window appears on the TV, confirm the install with the remote."),
     ("отклик", "response"),
     ("Отклик", "Response"),

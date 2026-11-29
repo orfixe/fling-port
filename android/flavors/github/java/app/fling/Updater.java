@@ -139,7 +139,7 @@ final class Updater {
     private void offer(Release r, String have) {
         if (!r.hasApk()) { toast(L.f("В версии %s нет файла Fling.apk.", r.version)); return; }
         ui.ask(a, L.f("Доступна версия %s", r.version),
-                L.f("У вас %s. Обновление скачается в фоне — ход загрузки будет в уведомлении, Fling можно закрыть. Связь с ТВ и настройки сохранятся.", have),
+                L.f("Установлена %s. Загрузка идёт в фоне, ход — в уведомлении. Связь с ТВ и настройки сохранятся.", have),
                 null,
                 new String[]{L.t("Обновить"), L.t("Позже"), L.t("Пропустить эту версию")},
                 new Runnable[]{() -> { prefs.edit().remove("upd_skip").apply(); download(r); }, null, () -> skip(a, r.version)});
@@ -451,8 +451,8 @@ final class Updater {
     static void notifyAvailable(Context ctx, Release r) {
         String have = installedVersion(ctx);
         Notification n = note(ctx, CH_UPDATES)
-                .setContentTitle(L.f("Доступна версия Fling %s", r.version))
-                .setContentText(L.f("У вас %s. Нажмите «Обновить» — скачается в фоне.", have))
+                .setContentTitle(L.f("Новая версия Fling %s", r.version))
+                .setContentText(L.f("Установлена %s.", have))
                 .setAutoCancel(true)
                 .addAction(new Notification.Action.Builder(null, L.t("Обновить"), UpdateService.pending(ctx, r)).build())
                 .addAction(new Notification.Action.Builder(null, L.t("Пропустить эту версию"),
@@ -467,7 +467,7 @@ final class Updater {
         int flags = PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT;
         Notification n = note(ctx, CH_UPDATES)
                 .setContentTitle(version == null ? L.t("Обновление скачано") : L.f("Fling %s скачан", version))
-                .setContentText(L.t("Нажмите, чтобы установить."))
+                .setContentText(L.t("Готово к установке."))
                 .setContentIntent(PendingIntent.getActivity(ctx, 1, confirm, flags))
                 .setAutoCancel(true)
                 .build();

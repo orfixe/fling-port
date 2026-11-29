@@ -264,7 +264,7 @@ class Updater(QObject):
         if self.can_install() and self.conf.get("upd_auto", True) and not manual:
             self.download(rel)
         elif not manual:
-            self.notify(F.tr("Доступна версия Fling %s — Настройки → О программе.") % rel["version"])
+            self.notify(F.tr("Новая версия Fling %s: Настройки → О программе.") % rel["version"])
 
     def skip(self):
         if self.rel:
@@ -344,7 +344,7 @@ class Updater(QObject):
             self.status.emit("error:" + str(e))
             return
         print(f"update: installing {v}", flush=True)
-        self.notify(F.tr("Fling обновляется до %s и сейчас перезапустится.") % v)
+        self.notify(F.tr("Обновление до %s, Fling перезапустится.") % v)
         # Before the setup: no new background work, the TV remote session closed politely
         # (a session the TV still holds open makes the new Fling's first connect fail),
         # and every helper Fling started stopped — `Fling.exe --catt scan` children used
