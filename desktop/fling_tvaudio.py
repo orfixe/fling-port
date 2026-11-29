@@ -45,6 +45,14 @@ _RC_PATH = "/upnp/control/RenderingControl1"
 SAMSUNG_CEC_VENDOR = 0x0000F0
 _KEYS = {24: "KEY_VOLUP", 25: "KEY_VOLDOWN", 164: "KEY_MUTE"}
 _STEP_MS = 300                # one volume step: the TV drops keys sent faster than this
+# Holding a volume key (Samsung network remote "Press" … "Release"): measured on a UE50NU7002 behind a
+# box, 1 s held = 13 steps, 2 s = 31 → ~18 steps/s after ~0.28 s. Held for 85 % of a long way, the
+# rest exact; a move of up to _HOLD_FROM steps stays single presses.
+_HOLD_FROM = 4
+_HOLD_RATE = 18.0
+_HOLD_DELAY_MS = 280
+_HOLD_SHARE = 0.85
+_SETTLE_MS = 450
 _POLL_MS = 2500               # the level while the panel is open
 _STALE = 12.0                 # s: a level older than this no longer counts
 
@@ -1031,6 +1039,17 @@ class TvAudio(QObject):
                 self._stepping, self.want = False, None
                 self.s.changed.emit()
                 return
-            self.remote.key("KEY_VOLUP" if self.want > level else "KEY_VOLDOWN")
+            code = "KEY_VOLUP" if self.want > level else "KEY_VOLDOWN"
+            far = abs(self.want - level)
+            if far > _HOLD_FROM:
+                # a big move: hold the key like on the TV's own remote — the TV repeats it at its
+                # own pace (~18 steps/s on a UE50NU7002 vs ~3/s for single presses, which it drops
+                # when faster) — for about 85 % of the way, then exact presses with read-back
+                ms = _HOLD_DELAY_MS + int(far * _HOLD_SHARE / _HOLD_RATE * 1000)
+                self.remote.key(code, "Press")
+                QTimer.singleShot(ms, lambda: (self.remote.key(code, "Release"),
+                                               QTimer.singleShot(_SETTLE_MS, lambda: self._step(t))))
+                return
+            self.remote.key(code)
             QTimer.singleShot(_STEP_MS, lambda: self._step(t))
         self._read(t, got)
