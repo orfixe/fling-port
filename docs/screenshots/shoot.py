@@ -182,6 +182,17 @@ def child(lang: str, shots: list[str]):
             if name == "catalog":
                 import fling_tools
                 w = fling_tools.open_window(tab="catalog")
+                card = os.environ.get("FLING_SHOT_CARD")   # one app's card (catalog-<key>-<lang>.png)
+                if card:
+                    import fling_catalog as CAT
+
+                    def one():
+                        c = next((x for x in w.findChildren(CAT.AppCard) if x.app.key == card), None)
+                        if c is not None:
+                            save(c, f"catalog-{card}")
+                        w.hide(); step()
+                    QTimer.singleShot(1500, one)
+                    return
                 QTimer.singleShot(1200, lambda: (save(w, name), w.hide(), step()))
                 return
             if name == "tray":

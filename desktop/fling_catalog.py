@@ -734,6 +734,7 @@ class TvApp:
     source: Source
     signers: tuple = ()               # SHA-256 of the developer's signing certificate(s)
     tile: tuple = ("?", "#888888")
+    friend: str = ""                  # a ♥ by the name, with this as the tooltip (Russian)
 
     @property
     def source_url(self) -> str:
@@ -837,7 +838,113 @@ add(TvApp(
     source=Direct("ezmod.ru", "https://ezmod.ru/", "https://ezmod.ru/release_build/ezmod.apk"),
     # read from ezmod.apk 2.4.3.9 (2026-11-25) and the same app already on a TV: one key
     signers=("6d9f6c67335a80dc838791970ed2b76b5190a381527e533326920409be9cc751",), tile=("ez", "#7cb342"),
+    friend="Разработчик ezMod помогает проекту Fling",
 ))
+
+add(TvApp(
+    key="smarttube", title="SmartTube", pkg="org.smarttube.stable",
+    purpose="YouTube для Android TV без рекламы, с пропуском спонсорских вставок и выбором качества до 8K.",
+    license="MIT", license_url="https://github.com/yuliskov/SmartTube/blob/master/LICENSE",
+    homepage="https://github.com/yuliskov/SmartTube",
+    source=GitHub("yuliskov/SmartTube", {
+        "arm64-v8a": r"SmartTube_stable_[\d.]+_arm64-v8a\.apk",
+        "armeabi-v7a": r"SmartTube_stable_[\d.]+_armeabi-v7a\.apk",
+        "x86": r"SmartTube_stable_[\d.]+_x86\.apk",
+        "": r"SmartTube_stable_[\d.]+_universal\.apk"}),
+    signers=("109735aa24fe85e2e1623ebb3b1ecc4bf4263f4c6374e4411d646bfa2eda482a",), tile=("ST", "#e53935"),
+))
+
+add(TvApp(
+    key="newpipe", title="NewPipe", pkg="org.schabi.newpipe",
+    purpose="YouTube, SoundCloud и PeerTube без рекламы и аккаунта; фоновое воспроизведение и загрузки.",
+    license="GPL-3.0", license_url="https://github.com/TeamNewPipe/NewPipe/blob/dev/LICENSE",
+    homepage="https://newpipe.net/",
+    source=GitHub("TeamNewPipe/NewPipe", {"": r"NewPipe_v[\d.]+\.apk"}),
+    signers=("cb84069bd68116bafae5ee4ee5b08a567aa6d898404e7cb12f9e756df5cf5cab",), tile=("NP", "#cd201f"),
+))
+
+add(TvApp(
+    key="tvbro", title="TV Bro", pkg="com.phlox.tvwebbrowser",
+    purpose="Браузер для ТВ: управление с пульта, голосовой поиск, блокировка рекламы.",
+    license="Своя (только неизменённые сборки автора)", license_url="https://github.com/truefedex/tv-bro/blob/master/LICENSE.md",
+    homepage="https://github.com/truefedex/tv-bro",
+    source=GitHub("truefedex/tv-bro", {"": r"tvbro-[\d.]+-generic-geckoExcluded\.apk"}),
+    signers=("1e5124be7e7fcb7a6462b47a42a8567863c6fccc6fe7708cd278be4f43047c75",), tile=("TB", "#455a64"),
+))
+
+add(TvApp(
+    key="justplayer", title="Just Player", pkg="com.brouken.player",
+    purpose="Лёгкий видеоплеер на ExoPlayer: аппаратное декодирование, внешние субтитры, звуковые дорожки.",
+    license="Unlicense", license_url="https://github.com/moneytoo/Player/blob/master/LICENSE",
+    homepage="https://github.com/moneytoo/Player",
+    source=GitHub("moneytoo/Player", {"": r"Just\.Player\.v[\d.]+\.apk"}),
+    signers=("3cb97dba57d3d0bc190bae5f1f3a841643bcd9399bc31028ce25775d93d0109d",), tile=("JP", "#2e7d32"),
+))
+
+add(TvApp(
+    key="mpv", title="mpv", pkg="is.xyz.mpv",
+    purpose="Видеоплеер mpv: открывает почти всё, точная картинка и звук, тонкие настройки.",
+    license="MIT", license_url="https://github.com/mpv-android/mpv-android/blob/master/LICENSE",
+    homepage="https://github.com/mpv-android/mpv-android",
+    source=GitHub("mpv-android/mpv-android", {
+        "arm64-v8a": r"app-default-arm64-v8a-release\.apk",
+        "armeabi-v7a": r"app-default-armeabi-v7a-release\.apk",
+        "x86": r"app-default-x86-release\.apk",
+        "": r"app-default-universal-release\.apk"}),
+    signers=("fae7f9d02385cc24d96e88436603e23ea6aec7649ad1250abbb4837daab82fff",), tile=("mpv", "#691f69"),
+))
+
+add(TvApp(
+    key="nova", title="Nova Video Player", pkg="org.courville.nova",
+    purpose="Плеер для домашней коллекции: SMB, UPnP и NFS, обложки и описания фильмов и сериалов.",
+    license="Apache-2.0", license_url="https://github.com/nova-video-player/aos-AVP/blob/nova/LICENSE",
+    homepage="https://github.com/nova-video-player/aos-AVP",
+    source=GitHub("nova-video-player/aos-AVP", {
+        "arm64-v8a": r"org\.courville\.nova-\d+-[\d.]+-[\d.]+-arm64-v8a-release\.apk",
+        "armeabi-v7a": r"org\.courville\.nova-\d+-[\d.]+-[\d.]+-armeabi-v7a-release\.apk",
+        "x86": r"org\.courville\.nova-\d+-[\d.]+-[\d.]+-x86-release\.apk",
+        "x86_64": r"org\.courville\.nova-\d+-[\d.]+-[\d.]+-x86_64-release\.apk",
+        "": r"org\.courville\.nova-\d+-[\d.]+-[\d.]+-universal-release\.apk"}),
+    signers=("05af6804bcad9e7e6d22d2ffc39fca1857a4aeb4385097cad91b11e5bac1f615",), tile=("N", "#f57c00"),
+))
+
+add(TvApp(
+    key="wholphin", title="Wholphin", pkg="com.github.damontecres.wholphin",
+    purpose="Ещё один клиент Jellyfin для ТВ: быстрый интерфейс под пульт, без лишних экранов.",
+    license="GPL-2.0", license_url="https://github.com/damontecres/Wholphin/blob/main/LICENSE",
+    homepage="https://github.com/damontecres/Wholphin",
+    source=GitHub("damontecres/Wholphin", {
+        "arm64-v8a": r"Wholphin-arm64-v8a\.apk",
+        "armeabi-v7a": r"Wholphin-armeabi-v7a\.apk",
+        "x86_64": r"Wholphin-x86_64\.apk",
+        "": r"Wholphin\.apk"}),
+    signers=("e54fda99b452214b3522deb5de14e2dddc06da8de5db1fa7591dce2d80af96a8",), tile=("W", "#00838f"),
+))
+
+add(TvApp(
+    key="retroarch", title="RetroArch", pkg="com.retroarch",
+    purpose="Эмуляторы старых приставок и игровых автоматов в одном приложении; играть с геймпада.",
+    license="GPL-3.0", license_url="https://github.com/libretro/RetroArch/blob/master/COPYING",
+    homepage="https://www.retroarch.com/",
+    source=FDroid("com.retroarch"), tile=("RA", "#212121"),
+))
+
+add(TvApp(
+    key="aurora", title="Aurora Store", pkg="com.aurora.store",
+    purpose="Приложения из Google Play без аккаунта Google — когда на ТВ нет Play Маркета или он урезан.",
+    license="GPL-3.0", license_url="https://gitlab.com/AuroraOSS/AuroraStore/-/blob/master/LICENSE",
+    homepage="https://auroraoss.com/",
+    source=FDroid("com.aurora.store"), tile=("A", "#1565c0"),
+))
+
+add(TvApp(
+    key="gallery", title="Fossify Gallery", pkg="org.fossify.gallery",
+    purpose="Галерея фото и видео: посмотреть на ТВ то, что Fling скопировал в папку Download.",
+    license="GPL-3.0", license_url="https://github.com/FossifyOrg/Gallery/blob/master/LICENSE",
+    homepage="https://www.fossify.org/",
+    source=FDroid("org.fossify.gallery"), tile=("G", "#5e35b1"),
+))
+
 
 add(TvApp(
     key="fdroid", title="F-Droid", pkg="org.fdroid.fdroid",
@@ -1164,6 +1271,28 @@ def install_on_tv(key: str, state=None, on_done: Callable[[bool, str], None] | N
 # ================================================================ texts
 
 EN_PHRASES = [
+    ("Разработчик ezMod помогает проекту Fling", "ezMod's developer helps the Fling project"),
+    ("YouTube для Android TV без рекламы, с пропуском спонсорских вставок и выбором качества до 8K.",
+     "YouTube for Android TV without ads, skipping sponsor segments, quality up to 8K."),
+    ("YouTube, SoundCloud и PeerTube без рекламы и аккаунта; фоновое воспроизведение и загрузки.",
+     "YouTube, SoundCloud and PeerTube without ads or an account; background play and downloads."),
+    ("Браузер для ТВ: управление с пульта, голосовой поиск, блокировка рекламы.",
+     "A browser for the TV: driven by the remote, voice search, ad blocking."),
+    ("Своя (только неизменённые сборки автора)", "Its own (only the author's unmodified builds)"),
+    ("Лёгкий видеоплеер на ExoPlayer: аппаратное декодирование, внешние субтитры, звуковые дорожки.",
+     "A light video player on ExoPlayer: hardware decoding, external subtitles, audio tracks."),
+    ("Видеоплеер mpv: открывает почти всё, точная картинка и звук, тонкие настройки.",
+     "The mpv video player: opens nearly anything, exact picture and sound, fine settings."),
+    ("Плеер для домашней коллекции: SMB, UPnP и NFS, обложки и описания фильмов и сериалов.",
+     "A player for a home collection: SMB, UPnP and NFS, artwork and details of films and shows."),
+    ("Ещё один клиент Jellyfin для ТВ: быстрый интерфейс под пульт, без лишних экранов.",
+     "Another Jellyfin client for the TV: a quick remote-first interface, no extra screens."),
+    ("Эмуляторы старых приставок и игровых автоматов в одном приложении; играть с геймпада.",
+     "Emulators of classic consoles and arcade machines in one app; play with a gamepad."),
+    ("Приложения из Google Play без аккаунта Google — когда на ТВ нет Play Маркета или он урезан.",
+     "Apps from Google Play without a Google account — when the TV has no Play Store or a cut-down one."),
+    ("Галерея фото и видео: посмотреть на ТВ то, что Fling скопировал в папку Download.",
+     "A photo and video gallery: see on the TV what Fling copied to the Download folder."),
     ("Файл на сайте от {d}", "The file on the site is from {d}"), ("файл на сайте от {d}", "the file on the site is from {d}"),
     ("Версию сайт не сообщает", "The site doesn't say the version"), ("Обновить с сайта", "Update from the site"),
     ("Магазин приложений и модов для Android TV и телефонов. Сайт не публикует контрольную сумму — "
@@ -1171,9 +1300,10 @@ EN_PHRASES = [
      "A store of apps and mods for Android TV and phones. The site publishes no checksum — Fling checks "
      "only the developer's signing key."),
     ("Закрытая, есть платная версия", "Closed source, with a paid version"),
-    ("Программы и приложения только из официальных источников. Перед установкой Fling сверяет каждый файл с контрольной суммой издателя или его подписанным каталогом, а у приложений для ТВ проверяет и ключ разработчика.",
-     "Extra modules, from official sources only. Before installing, Fling checks every file against "
-     "the publisher's checksum or signed catalogue, and for TV apps also the developer's signing key."),
+    ("Программы и приложения с сайтов и страниц их авторов. Перед установкой Fling сверяет каждый файл с контрольной суммой издателя или его подписанным каталогом, а у приложений для ТВ проверяет и ключ разработчика. Где издатель не публикует контрольную сумму (ezMod), проверяется только ключ.",
+     "Programs and apps from their authors' own sites and pages. Before installing, Fling checks every file "
+     "against the publisher's checksum or signed catalogue, and for TV apps also the developer's signing key. "
+     "Where the publisher publishes no checksum (ezMod), only the key is checked."),
     ("Приложения для ТВ", "TV apps"),
     ("Программы для компьютера", "Programs for this computer"),
     ("Обновить", "Refresh"),
@@ -1270,13 +1400,53 @@ EN_PHRASES = [
 # ================================================================ UI (Qt)
 
 from PyQt6.QtCore import QSize, Qt, QTimer                                # noqa: E402
-from PyQt6.QtGui import QFont                                             # noqa: E402
+from PyQt6.QtGui import QColor, QFont                                     # noqa: E402
 from PyQt6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QMessageBox,    # noqa: E402
                              QVBoxLayout, QWidget)
 
 
 def _tr(text: str) -> str:
     return K._tr(text)
+
+
+def app_icon(app: TvApp, size: int = 0):
+    """The card's picture: the icon Fling ships (fling_catalog_icons), the TV's own once the app is
+    on it (fling_tvicons), else the lettered tile. Rounded like the tiles, crisp at any scale."""
+    from PyQt6.QtCore import QRectF
+    from PyQt6.QtGui import QGuiApplication, QImage, QPainter, QPainterPath, QPixmap
+    size = size or K.TILE
+    img = QImage()
+    try:
+        import fling_catalog_icons as CI
+        if app.key in CI.ICONS:
+            img.loadFromData(base64.b64decode("".join(CI.ICONS[app.key])))
+    except Exception:
+        pass
+    if img.isNull():
+        try:
+            import fling_tvicons as TI
+            p = os.path.join(TI.DIR, app.pkg + ".png")
+            if os.path.isfile(p):
+                img.load(p)
+        except Exception:
+            pass
+    if img.isNull():
+        return K.tile_pixmap(*app.tile, size=size)
+    scr = QGuiApplication.primaryScreen()
+    dpr = scr.devicePixelRatio() if scr else 1.0
+    px = round(size * dpr)
+    pm = QPixmap(px, px)
+    pm.fill(Qt.GlobalColor.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+    path = QPainterPath()
+    path.addRoundedRect(QRectF(0, 0, px, px), px * 0.22, px * 0.22)
+    p.setClipPath(path)
+    p.drawImage(QRectF(0, 0, px, px), img)
+    p.end()
+    pm.setDevicePixelRatio(dpr)
+    return pm
 
 
 class AppCard(QFrame):
@@ -1291,9 +1461,13 @@ class AppCard(QFrame):
         v = QVBoxLayout(self); v.setContentsMargins(14, 12, 14, 12); v.setSpacing(6)
         top = QHBoxLayout(); top.setSpacing(10)
         self.icon = QLabel(); self.icon.setFixedSize(K.TILE, K.TILE)
-        self.icon.setPixmap(K.tile_pixmap(*app.tile))
+        self.icon.setPixmap(app_icon(app))
         top.addWidget(self.icon, 0, Qt.AlignmentFlag.AlignVCenter)
         top.addWidget(F.label(app.title, 13.5, weight=QFont.Weight.DemiBold), 0, Qt.AlignmentFlag.AlignVCenter)
+        if app.friend:
+            heart = F.label("♥", 14, QColor("#e53950"), QFont.Weight.Bold)
+            heart.setToolTip(_tr(app.friend))
+            top.addWidget(heart, 0, Qt.AlignmentFlag.AlignVCenter)
         top.addStretch(1)
         self.pill_box = QHBoxLayout(); self.pill_box.setContentsMargins(0, 0, 0, 0)
         top.addLayout(self.pill_box)
@@ -1465,7 +1639,7 @@ class CatalogPage(QWidget):
         self._probed_ip = None
         v = QVBoxLayout(self); v.setContentsMargins(18, 6, 18, 16); v.setSpacing(10)
         self.again = F.small_button("Обновить", lambda: self.refresh(fresh=True))
-        v.addWidget(F.label("Программы и приложения только из официальных источников. Перед установкой Fling сверяет каждый файл с контрольной суммой издателя или его подписанным каталогом, а у приложений для ТВ проверяет и ключ разработчика.", 11.5, T.fg_a(0.6), wrap=True))
+        v.addWidget(F.label("Программы и приложения с сайтов и страниц их авторов. Перед установкой Fling сверяет каждый файл с контрольной суммой издателя или его подписанным каталогом, а у приложений для ТВ проверяет и ключ разработчика. Где издатель не публикует контрольную сумму (ezMod), проверяется только ключ.", 11.5, T.fg_a(0.6), wrap=True))
         # the TV strip
         self.strip = QFrame(); self.strip.setObjectName("tvstrip")
         self.strip.setStyleSheet(f"QFrame#tvstrip{{background:{K._css(T.acc_a(0.08))};border-radius:10px}}")

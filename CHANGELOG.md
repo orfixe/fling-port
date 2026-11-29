@@ -15,6 +15,11 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
   publishes no checksum or version, so this source is checked by the developer's pinned signing key only
   (a file signed by anyone else is refused) — the card says so and shows the file's date on the site.
   Installed over the copy on a Mi TV Stick (same key, data kept).
+- **Ten more TV apps in the Catalog**, all free: SmartTube, NewPipe, TV Bro, Just Player, mpv, Nova
+  Video Player, Wholphin (GitHub releases, GitHub's checksum + the developer's pinned key) and RetroArch,
+  Aurora Store, Fossify Gallery (F-Droid's signed index).
+- Catalog cards show real icons: ezMod's ships with Fling (with a ♥ — its developer helps the project),
+  other apps show the TV's own icon once they are on it.
 
 ### Added (desktop)
 - **Mouse mode in the remote** (Arrows · Touchpad · **Mouse** · Numbers · Media): a click on the pad hands
