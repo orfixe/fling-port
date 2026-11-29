@@ -418,6 +418,7 @@ desktop/             shared by Windows and Linux (PyQt6)
   fling_samsung.py   Smart View: Samsung remote, Miracast / Wi-Fi Direct mirroring, DLNA, TV resolution
   fling_tvaudio.py   the Samsung TV behind an Android TV box: its own volume
   fling_fastkeys.py  remote keys over ADB: one open control-only scrcpy session per TV
+  fling_live.py      TV screen (LIVE): the codec the TV encodes in hardware, scrcpy flags
   fling_welcome.py   first-run welcome: language, then an animated tour
 guard/               fling-guard and fling-sign (Rust): signed file list, process allowlist, CPU watchdog
 security/            the release public key (fling-release.pub)

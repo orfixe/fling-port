@@ -52,6 +52,7 @@ TS.F = sys.modules[__name__]
 import fling_samsung as SV           # Smart View for Samsung TVs: mirroring, remote, apps, DLNA
 import fling_tvaudio as TA           # the TV behind an Android TV box: its volume, not the box's
 import fling_fastkeys as FK          # ADB keys over one open scrcpy control session
+import fling_live as LV              # LIVE picture: codec the TV encodes in hardware, scrcpy flags
 import fling_tvtweaks                # Optimise TV: switch off the maker's ad / telemetry preinstalls
 import fling_welcome                 # first run: language, then an animated tour (skippable)
 SV.F = sys.modules[__name__]
@@ -4489,6 +4490,31 @@ def _adb_ready_error(ip: str, what: str) -> str | None:
         st, what + ": ADB не подключён — откройте «Подключение ТВ…».")
 
 
+def _adb_quick(ip: str) -> bool:
+    """The TV already answers over ADB: one `get-state` (~40 ms) instead of a fresh connect (~0.3 s)."""
+    if not ip or not P.adb_available():
+        return False
+    try:
+        return adb_cmd(ip, ["get-state"], timeout=4).stdout.strip() == "device"
+    except Exception:
+        return False
+
+
+def _probe_encoders(ip: str) -> dict | None:
+    """Which video codecs the TV encodes in hardware (fling_live.parse_encoders); None when
+    the TV didn't answer. ~0.3 s, once per TV: the answer is kept in conf "live_enc"."""
+    try:
+        r = adb_cmd(ip, LV.probe_cmd(), timeout=8)
+    except Exception as e:
+        print("live: encoder probe:", e, flush=True)
+        return None
+    if r.returncode != 0:
+        return None
+    enc = LV.parse_encoders(r.stdout or "")
+    print(f"live: {ip} video encoders (hardware?) {enc}", flush=True)
+    return enc
+
+
 def scrcpy_download() -> str:
     """Install the latest scrcpy for this computer into P.SCRCPY_DIR through the toolkit
     (checked against the release's SHA256SUMS.txt; progress shows in the Tools window)
@@ -4503,12 +4529,9 @@ def scrcpy_download() -> str:
     return exe
 
 
-# LIVE picture quality: (max size, max fps, video bit rate). "auto" starts as "clear-ish"
-# and steps down to "saver" by itself when the network can't keep up.
-# (max size, frames/s, bit rate). 60 frames/s where the network allows: the TV's hardware
-# encoder holds a frame or two before it sends them, so twice the frames is about half that wait.
-QUALITY = {"auto": (1280, 60, "6M"), "clear": (1920, 30, "8M"),
-           "smooth": (960, 60, "4M"), "saver": (960, 30, "2M")}
+# LIVE picture quality: (max size, max fps, video bit rate) — see fling_live. "auto" steps
+# down to "saver" by itself when the network can't keep up.
+QUALITY = LV.QUALITY
 # Ask the TV's encoder for low latency: realtime priority and at most one frame held
 # (MediaCodec KEY_PRIORITY / KEY_LATENCY). A TV whose encoder refuses them gets the plain
 # start again, and Fling remembers that TV (conf "live_plain").
@@ -4537,6 +4560,7 @@ class TvScreen(QObject):
         self.live_quality = "auto"   # live picture: auto / clear / smooth / saver (QUALITY)
         self.output = []             # what the running scrcpy printed so far
         self._quiet = set()          # processes we stopped ourselves: their exit is no error
+        self._h265_off = {}          # ip → until when (monotonic) H.265 is skipped: its encoder was busy
 
     def running(self, mode=None) -> bool:
         from PyQt6.QtCore import QProcess
@@ -4577,9 +4601,10 @@ class TvScreen(QObject):
         what = "Курсор на ТВ" if mode == "mouse" else "Экран ТВ"
 
         def work():
-            err = _adb_ready_error(ip, what)
-            if err:
-                return {"error": err}
+            if not _adb_quick(ip):               # already connected: no `adb connect` round
+                err = _adb_ready_error(ip, what)
+                if err:
+                    return {"error": err}
             exe = P.find_scrcpy()
             if not exe:
                 if P.IS_LINUX and not P.scrcpy_asset_prefix():
@@ -4587,7 +4612,10 @@ class TvScreen(QObject):
                 self.state.bridge.call.emit(lambda: (notify_send("Скачиваю scrcpy — ход загрузки в окне «Инструменты»…"),
                                                      fling_tools.open_window()))
                 exe = scrcpy_download()
-            return {"exe": exe}
+            r = {"exe": exe}
+            if mode != "mouse" and ip not in (s.conf.get("live_enc") or {}):
+                r["enc"] = _probe_encoders(ip)   # first picture from this TV: which codec it has in hardware
+            return r
 
         def done(r, e):
             self.busy = False
@@ -4597,12 +4625,16 @@ class TvScreen(QObject):
             if r.get("error"):
                 s._set(last_error=r["error"])
                 return
+            if r.get("enc") is not None:
+                s.conf.setdefault("live_enc", {})[ip] = r["enc"]
+                save_conf(s.conf)
             self.stop()
             self._start(r["exe"], ip, mode, self.live_mouse if mode == "live" else "uhid")
 
         s.bg(work, done)
 
-    def _start(self, exe, ip, mode, mouse):
+    def _start(self, exe, ip, mode, mouse, h264=False):
+        """h264=True: the TV's H.265 encoder just failed, use H.264 this time."""
         from PyQt6.QtCore import QProcess, QProcessEnvironment
         title = tr("Fling — курсор: щёлкните здесь, Alt — вернуть мышь") if mode == "mouse" else tr("Fling — экран ТВ")
         if mode == "live":                       # a unique title: LiveWindow finds the window by it
@@ -4617,11 +4649,14 @@ class TvScreen(QObject):
                 args.append("--keyboard=disabled")
         if not audio:
             args.append("--no-audio")
+        codec = None
         if mode in ("screen", "live"):
-            q = QUALITY.get(self.live_quality if mode == "live" else
-                            ("saver" if TS.prefers_saver(self.state) else "auto"), QUALITY["auto"])
-            # no extra buffering anywhere: --video-buffer=0 shows each frame as soon as it's decoded
-            args += [f"--max-size={q[0]}", f"--max-fps={q[1]}", f"--video-bit-rate={q[2]}", "--video-buffer=0"]
+            q = self.live_quality if mode == "live" else ("saver" if TS.prefers_saver(self.state) else "auto")
+            enc = (self.state.conf.get("live_enc") or {}).get(ip)
+            codec, hw = LV.choose(enc)
+            if codec == "h265" and (h264 or self._h265_off.get(ip, 0) > time.monotonic()):
+                codec, hw = "h264", (enc or {}).get("h264")
+            args += LV.video_flags(q, codec, hw)
             if ip not in self.state.conf.get("live_plain", []):
                 args.append(f"--video-codec-options={LOW_LATENCY}")
         if mode == "live":
@@ -4646,6 +4681,7 @@ class TvScreen(QObject):
         out = []
         self.output = out
         pending = []                             # characters scrcpy couldn't type, waiting to go by the remote
+        shown = [False]                          # the first frame arrived
 
         def flush_text():
             if pending:
@@ -4659,6 +4695,13 @@ class TvScreen(QObject):
             out.append(chunk)
             if len(out) > 600:                   # --print-fps adds a line a second: keep the start + the recent
                 del out[50:350]
+            if codec == "h265" and not shown[0]:
+                if "Texture" in chunk:
+                    shown[0] = True
+                elif "capture/encoding error" in chunk.lower():
+                    # the hardware encoder is taken (e.g. by a 4K video): scrcpy would take
+                    # several more seconds to give up — stop it now, finished() goes H.264
+                    p.kill()
             # scrcpy's keyboard injects ASCII only: Russian letters (and the like) come back as
             # "Could not inject char u+0444". The Android TV remote types any text: send them that way.
             if mode == "live":
@@ -4683,9 +4726,13 @@ class TvScreen(QObject):
                 return
             quick = time.monotonic() - started < 15
             low = any(a.startswith("--video-codec-options=") for a in args)
-            tl = text.lower()
-            if quick and low and ("mediacodec" in tl or "codecexception" in tl or "illegalargument" in tl
-                                  or ("encoder" in tl and "error" in tl)):
+            if codec == "h265" and LV.encoder_failed(text):
+                # the TV's only fast encoder is busy: H.264 now, H.265 again in 10 minutes
+                self._h265_off[ip] = time.monotonic() + 600
+                print("scrcpy: the TV's H.265 encoder failed; H.264 instead", flush=True)
+                self._start(exe, ip, mode, mouse, h264=True)
+                return
+            if quick and low and LV.encoder_failed(text):
                 # this TV's encoder won't take the low-latency options: start it plain, and remember
                 plain = self.state.conf.setdefault("live_plain", [])
                 if ip not in plain:
@@ -5494,9 +5541,23 @@ class LiveWindow(QWidget):
         sc.open("live", on_started=self._started)
 
     def restart(self):
+        """Start again the moment the old scrcpy is gone (it closes in ~0.1 s), not after a fixed wait."""
         self._drop_container()
-        self.state.screen.stop()
-        QTimer.singleShot(700, self.start)
+        sc = self.state.screen
+        old = sc.proc if sc.running() else None
+        sc.stop()
+        if old is None:
+            QTimer.singleShot(0, self.start)
+            return
+        done = [False]
+
+        def go(*_):
+            if not done[0]:
+                done[0] = True
+                if self.isVisible():
+                    self.start()
+        old.finished.connect(go)
+        QTimer.singleShot(1500, go)               # it hangs: start anyway (open() stops it again)
 
     def _started(self, proc, title):
         self.proc, self.title = proc, title
