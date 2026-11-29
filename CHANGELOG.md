@@ -10,6 +10,8 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-11-29
+
 ### Changed
 - **LIVE quality is named by what it is**: "Auto: 1280 px · 60 fps · 6 Mbit/s", "1920 px · 30 fps · 8 Mbit/s",
   "960 px · 60 fps · 4 Mbit/s", "960 px · 30 fps · 2 Mbit/s" instead of Sharp / Fast / Saver; the line at the top and
