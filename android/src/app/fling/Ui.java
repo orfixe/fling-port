@@ -733,6 +733,11 @@ final class Ui {
                     else c.drawPath(a, p);
                     break;
                 }
+                case "edit": {                      // a pencil: arrange the remote
+                    poly(c, true, s, .2f, .8f, .25f, .61f, .63f, .23f, .77f, .37f, .39f, .75f);
+                    c.drawLine(s * .55f, s * .31f, s * .69f, s * .45f, p);
+                    break;
+                }
                 case "moon": {                      // sleep timer
                     Path a = new Path();
                     a.addCircle(m, m, s * .32f, Path.Direction.CW);
