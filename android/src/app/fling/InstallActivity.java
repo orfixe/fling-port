@@ -62,7 +62,9 @@ import java.util.zip.ZipFile;
  *  (.apks / .apkm / .xapk — a zip of several APKs, an .xapk maybe with OBB data).
  *  The file is read on the phone first (name, version, icon), then pushed to the TV and handed
  *  to `pm`. Several files go one after another.
- *  Extras: "host", "port" (5555), or EXTRA_STREAM uris (Share); no uris → the file picker. */
+ *  Extras: "host", "port" (5555), or EXTRA_STREAM uris (Share); no uris → the file picker.
+ *  The activity is exported for Share: "host" / "port" are taken only from Fling's own screens
+ *  (Guard.fromFling), and only other apps' content:// files are read. */
 public class InstallActivity extends Activity {
     private static final int REQ_PICK = 1;
     private static final String TMP = "/data/local/tmp/fling-install.apk";
@@ -107,9 +109,12 @@ public class InstallActivity extends Activity {
         wipe(cache);
         cache.mkdirs();
         Intent i = getIntent();
-        host = i.getStringExtra("host");
+        if (!Guard.genuine(this)) { Guard.showBlocked(this, ui); return; }
+        boolean ours = Guard.fromFling(i);                  // another app can't aim Fling at another address
+        host = ours ? i.getStringExtra("host") : null;
         if (host == null) host = getSharedPreferences("fling", MODE_PRIVATE).getString("host", null);
-        port = i.getIntExtra("port", 5555);
+        port = ours ? i.getIntExtra("port", 5555) : 5555;
+        if (port <= 0 || port > 65535) port = 5555;
         build();
         ArrayList<Uri> uris = shared(i);
         if (!uris.isEmpty()) add(uris);
@@ -118,6 +123,7 @@ public class InstallActivity extends Activity {
 
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
+        if (list == null) return;                           // the "modified copy" screen
         ArrayList<Uri> uris = shared(i);
         if (!uris.isEmpty()) add(uris);
     }
@@ -298,7 +304,7 @@ public class InstallActivity extends Activity {
         } else if (Intent.ACTION_SEND_MULTIPLE.equals(a)) {
             ArrayList<Uri> l = i.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
             if (l != null) for (Uri u : l) if (u != null) out.add(u);
-        } else {
+        } else if (Guard.fromFling(i)) {
             ArrayList<Uri> l = i.getParcelableArrayListExtra(Intent.EXTRA_STREAM);   // started by Fling with files
             if (l != null) {
                 for (Uri u : l) if (u != null) out.add(u);
@@ -313,6 +319,10 @@ public class InstallActivity extends Activity {
                 if (u != null) out.add(u);
             }
         i.removeExtra(Intent.EXTRA_STREAM);   // not again on a new intent
+        // other apps' content only: a file:// URI or Fling's own provider would be read with
+        // Fling's rights (its private files, the reports) and pushed to the TV
+        out.removeIf(u -> !"content".equals(u.getScheme()) || u.getAuthority() == null
+                || u.getAuthority().equals(BuildConfig.APPLICATION_ID + ".files"));
         return out;
     }
 

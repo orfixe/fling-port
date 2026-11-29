@@ -288,17 +288,19 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         ui = new Ui(this);
         prefs = getSharedPreferences("fling", MODE_PRIVATE);
         look = lookNow();
+        if (!Guard.genuine(this)) { blocked = true; Guard.showBlocked(this, ui); return; }   // a repacked APK: no TV
         host = prefs.getString("host", null);
         devName = prefs.getString("name", null);
         tilesId = devName;
         padMode = prefs.getInt("padMode", 0);
+        lay = RemoteLayout.parse(prefs.getString("remote_layout", null));
         cast = new Cast(this, this);
         adb = new Adb(this);
         yt = new YtLounge(this);
         atv = new Atv(this, this);
         links = new TvLinks(this, this);
         sam = links.samsung.sam;
-        tva = new TvAudio(this, sam);
+        tva = new TvAudio(this, links);
         ir = new IrRemote(this);
         fast = new FastKeys(this, ir);
         if (ir.handles(host) && (!ir.available() || ir.set(host) == null)) { host = null; devName = null; }   // gone: pick again
@@ -310,8 +312,12 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         sync();
     }
 
+    /** A repacked APK (Guard): only the message is on screen, nothing talks to a TV. */
+    private boolean blocked;
+
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
+        if (blocked) return;
         setIntent(i);
         handleIntent(i);
         sync();
@@ -319,6 +325,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     @Override protected void onResume() {
         super.onResume();
+        if (blocked) return;
         if (!look.equals(lookNow())) { recreate(); return; }   // back from Settings with a new theme or language
         resumed = true;
         { float sv = sensOf(prefs.getInt("pointer_sens", 50)); Ui.padSens = sv; MouseGestures.sens = sv; }   // Settings: touchpad and mouse speed
@@ -360,6 +367,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     @Override protected void onPause() {
         super.onPause();
+        if (blocked) return;
         resumed = false;
         if (TvRemoteService.foregroundAtv == atv) TvRemoteService.foregroundAtv = null;
         main.removeCallbacks(poll);
@@ -374,6 +382,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     @Override protected void onDestroy() {
         destroyed = true;
+        if (blocked) { super.onDestroy(); return; }
         if (setupDlg != null) setupDlg.dismiss();  // comes back after the restart
         main.removeCallbacksAndMessages(null);    // pending polls, ticks and result posts
         super.onDestroy();
@@ -639,6 +648,11 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     @Override public void onLink(TvLink link, String state, String message) {
         Diag.log(link.id(), state + (message == null || message.isEmpty() ? "" : ": " + message));
         main.post(() -> {
+            if (link != own() && tva.drives(link)) {                  // the TV behind the box: only its volume matters here
+                if ("volume".equals(state)) sync();
+                else if ("waiting".equals(state) && message != null && !message.isEmpty()) say(message);
+                return;
+            }
             if ("apps".equals(state)) { if (link == own()) buildApps(); return; }
             if ("volume".equals(state)) { if (link == own()) sync(); return; }
             if (!"info".equals(state)) samState = state;
@@ -653,7 +667,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     private boolean paired() { return atv.paired(host); }
 
-    /** The Samsung TV the chosen box is plugged into (its CEC says so), or null. */
+    /** The TV the chosen box is plugged into (its CEC says so), or null. */
     private String behind() { return ir.handles(host) ? null : tva.tv(host, prefs.getBoolean("tv_behind", true)); }
 
     private long behindNext;
@@ -746,8 +760,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 }
                 // a key at a time, only on an open link: keys held while it reopens would all
                 // land at once and overshoot
-                if (sam.ready(tv)) sam.key(tv, behindWant > tva.level ? Atv.VOL_UP : Atv.VOL_DOWN);
-                else sam.keep(tv);
+                if (tva.ready(tv)) tva.key(tv, behindWant > tva.level ? Atv.VOL_UP : Atv.VOL_DOWN);
+                else tva.keep(tv);
                 main.postDelayed(() -> stepBehind(tv), 300);
             });
         });
@@ -757,18 +771,20 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private void pollBehind() {
         final String box = host;
         long now = SystemClock.elapsedRealtime();
-        if (box == null || now < behindNext || sam.handles(box) || ir.handles(box)) return;
+        if (box == null || now < behindNext || links.of(box) != null || ir.handles(box)) return;
         behindNext = now + 3000;
         final boolean probe = adbOk() && !tva.knowsVendor(box);
-        if (!probe && behind() == null) return;
+        final boolean on = prefs.getBoolean("tv_behind", true);
+        if (!probe && behind() == null && !tva.needsFind(box, on)) return;
         bg(() -> {
             if (probe) tva.probe(adb, box);
+            if (tva.needsFind(box, on)) tva.find(box);              // another maker's TV: which one, once
             String tv = behind();
             boolean up = tv != null && tva.read(tv);
             main.post(() -> {
                 // the TV's remote stays open while this screen shows: ready for the first key
                 // (Samsung reopens it itself, and asks "Allow?" again only without a token)
-                if (up && box.equals(host) && resumed) sam.keep(tv);
+                if (up && box.equals(host) && resumed) tva.keep(tv);
                 sync();
             });
         });
@@ -781,8 +797,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         if (h == null) return;
         if (ir.handles(h)) { ir.key(h, code); return; }            // an IR TV: the phone's emitter
         if (code == Atv.VOL_UP || code == Atv.VOL_DOWN || code == Atv.MUTE) {
-            String tv = behind();                                   // a box on a Samsung: the TV's own volume
-            if (tv != null) { sam.key(tv, code); behindNext = 0; main.postDelayed(this::pollBehind, 450); return; }
+            String tv = behind();                                   // a box on a TV: the TV's own volume
+            if (tv != null) { tva.key(tv, code); behindNext = 0; main.postDelayed(this::pollBehind, 450); return; }
         }
         if (adbSame > 0) { adbSame = 0; adbNext = Math.min(adbNext, SystemClock.elapsedRealtime() + 1500); }   // it may change what's on
         if (fast.tap(h, code)) return;                              // the open debugging channel: fastest
@@ -1107,7 +1123,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
-        if (req != REQ_FILES || res != RESULT_OK || data == null) return;
+        if (blocked || req != REQ_FILES || res != RESULT_OK || data == null) return;
         ArrayList<Uri> uris = new ArrayList<>();
         if (data.getClipData() != null)
             for (int k = 0; k < data.getClipData().getItemCount(); k++) uris.add(data.getClipData().getItemAt(k).getUri());
@@ -1390,8 +1406,9 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         }
         boolean icons = false;
         for (String[] a : list) if (TvIcons.icon(this, a[2]) != null) { icons = true; break; }
-        final int tileH = ui.dp(44);                              // one height for every tile, "+" too
-        final int cols = (icons ? 3 : 4) - (narrow() ? 1 : 0);   // a big display size: one column less                           // with icons: wider tiles, icon + name in a line
+        final int tileH = ui.dp(Math.max(40, 44 * RemoteLayout.SIZE[lay.size]));   // one height for every tile, "+" too
+        // with icons: wider tiles, icon + name in a line; a big display size: one column less (at most 3)
+        final int cols = lay.cols == 0 ? (icons ? 3 : 4) - (narrow() ? 1 : 0) : narrow() ? Math.min(3, lay.cols) : lay.cols;
         int n = list.size() + (list.size() < MAX_APPS ? 1 : 0);   // + the "+" tile
         LinearLayout r = null;
         for (int i = 0; i < n; i++) {
@@ -1452,7 +1469,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         done.setBackground(ui.rippleRound(ui.accA(ui.dark ? 0.22f : 0.14f), 14));
         done.setOnClickListener(v -> setEditTiles(false));
         bar.addView(done);
-        bar.setVisibility(editTiles ? View.VISIBLE : View.GONE);
+        bar.setVisibility(editTiles && !editLayout ? View.VISIBLE : View.GONE);   // arranging: the remote's own "Готово"
         tileBar = bar;
         appGrid.addView(bar, ui.margins(Ui.lp(-1, -2), 0, 10, 0, 0));
         fetchTileIcons(list);
@@ -1462,7 +1479,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private void setEditTiles(boolean on) {
         editTiles = on;
         for (View b : tileBadges) b.setVisibility(on ? View.VISIBLE : View.GONE);
-        if (tileBar != null) tileBar.setVisibility(on ? View.VISIBLE : View.GONE);
+        if (tileBar != null) tileBar.setVisibility(on && !editLayout ? View.VISIBLE : View.GONE);
     }
 
     private void startTileDrag(View cell, int idx) {
@@ -2091,6 +2108,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     };
 
     @Override public boolean onKeyDown(int code, KeyEvent e) {
+        if (blocked) return super.onKeyDown(code, e);
         if ((code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN) && ir.handles(host) && volKeys()) {
             if (e.getRepeatCount() == 0) ir.down(host, code == KeyEvent.KEYCODE_VOLUME_UP ? Atv.VOL_UP : Atv.VOL_DOWN);   // held: IR repeats
             return true;
@@ -2112,6 +2130,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     }
 
     @Override public boolean onKeyUp(int code, KeyEvent e) {
+        if (blocked) return super.onKeyUp(code, e);
         if ((code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN) && ir.handles(host) && volKeys()) { ir.up(); return true; }
         if ((code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN) && host != null && volKeys()
                 && (paired() || adbOk() || behind() != null || (st != null && st.volume >= 0))) return true;
@@ -2134,7 +2153,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     }
 
     @Override public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
-        if (req == REQ_NOTIFY) return;   // without it the playback controls just stay hidden
+        if (blocked || req == REQ_NOTIFY) return;   // without it the playback controls just stay hidden
         if (req == REQ_MIC && res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) atv.voiceBegin(host);
         else if (req == REQ_MIC) showError(L.t("Без доступа к микрофону голосовой поиск не работает."));
     }
@@ -2236,6 +2255,281 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     // ================================================================ UI construction
 
+    // ================================================================ arranging the remote
+
+    /** The remote as the person arranged it (prefs "remote_layout"); RemoteLayout validates it. */
+    private RemoteLayout lay = new RemoteLayout();
+    /** Arranging now (the pencil): the blocks show their bars, hidden ones stay dimmed. */
+    private boolean editLayout;
+    /** The layout before arranging began: Back puts it back. */
+    private RemoteLayout layBefore;
+    private LinearLayout editPanel, blocksBox, volKeysRow;
+    private final Map<String, Block> blocks = new java.util.HashMap<>();
+    private Block linkBlock;
+    private final List<TextView> presetChips = new ArrayList<>();
+    private Object backCb;
+
+    /** One block of the remote: its bar (only while arranging: name, up, down, shown) over its views. */
+    private final class Block extends LinearLayout {
+        final String id;
+        final LinearLayout bar, body;
+        final View up, down;
+        final Ui.M3Switch shown;
+
+        Block(String id, String title) {
+            super(MainActivity.this);
+            setOrientation(VERTICAL);
+            this.id = id;
+            bar = ui.row();
+            bar.setBackground(ui.round(ui.surfVar, 12));
+            bar.setPadding(ui.dp(12), ui.dp(4), ui.dp(6), ui.dp(4));
+            TextView t = ui.text(title, 13, ui.onSurfVar, true);
+            t.setSingleLine(true);
+            t.setEllipsize(TextUtils.TruncateAt.END);
+            bar.addView(t, Ui.lpW(1));
+            up = ui.key("up", null, 34, false, v -> moveBlock(id, -1));
+            up.setContentDescription(L.t("Выше"));
+            bar.addView(up, ui.margins(Ui.lp(ui.dp(34), ui.dp(34)), 4, 0, 0, 0));
+            down = ui.key("down", null, 34, false, v -> moveBlock(id, 1));
+            down.setContentDescription(L.t("Ниже"));
+            bar.addView(down, ui.margins(Ui.lp(ui.dp(34), ui.dp(34)), 6, 0, 0, 0));
+            shown = ui.new M3Switch(true);
+            shown.setContentDescription(title);
+            shown.onChange = () -> { lay.setHidden(id, !shown.on); applyLayout(); };
+            bar.addView(shown, ui.margins(Ui.lp(-2, -2), 10, 0, 2, 0));
+            bar.setVisibility(View.GONE);
+            bar.setLayoutParams(ui.margins(Ui.lp(-1, -2), 4, 6, 4, 6));
+            if (!id.equals("link")) addView(bar);                     // the link card puts the bar in itself
+            body = new LinearLayout(MainActivity.this) {
+                // while arranging, the keys don't go to the TV; the tiles still drag
+                @Override public boolean onInterceptTouchEvent(MotionEvent e) {
+                    return (editLayout && !id.equals("apps")) || super.onInterceptTouchEvent(e);
+                }
+            };
+            body.setOrientation(VERTICAL);
+            addView(body, Ui.lp(-1, -2));
+        }
+    }
+
+    private Block block(String id, String title) {
+        Block b = new Block(id, title);
+        blocks.put(id, b);
+        blocksBox.addView(b, Ui.lp(-1, -2));
+        return b;
+    }
+
+    /** The d-pad and volume keys: the screen's scale (padScale) times the chosen size, never wider than the card. */
+    private float keyScale() {
+        int w = Math.min(getResources().getConfiguration().screenWidthDp, 508);   // tablets: the 480 dp column
+        float base = padScale(), fit = w <= 0 ? 1f : (w - 76) / 314f;
+        return Math.max(0.6f, Math.min(base * RemoteLayout.SIZE[lay.size], Math.max(base, fit)));
+    }
+
+    private LinearLayout buildDpad(float kf) {
+        LinearLayout dp = ui.col();
+        dp.setGravity(Gravity.CENTER_HORIZONTAL);
+        dp.setPadding(0, ui.dp(6), 0, ui.dp(6));
+        dp.addView(fast.hold(ui.key("up", null, 52 * kf, false, v -> tvKey(Atv.UP)), Atv.UP, () -> host));
+        LinearLayout mid = ui.row();
+        mid.setGravity(Gravity.CENTER);
+        mid.setPadding(0, ui.dp(8), 0, ui.dp(8));
+        mid.addView(fast.hold(ui.key("back", null, 46 * kf, false, v -> tvKey(Atv.BACK)), Atv.BACK, () -> host));
+        mid.addView(new View(this), Ui.lp(ui.dp(14 * kf), 1));
+        mid.addView(fast.hold(ui.key("left", null, 52 * kf, false, v -> tvKey(Atv.LEFT)), Atv.LEFT, () -> host));
+        mid.addView(new View(this), Ui.lp(ui.dp(10 * kf), 1));
+        mid.addView(fast.hold(ui.key(null, "OK", 70 * kf, true, v -> tvKey(Atv.OK)), Atv.OK, () -> host));
+        mid.addView(new View(this), Ui.lp(ui.dp(10 * kf), 1));
+        mid.addView(fast.hold(ui.key("right", null, 52 * kf, false, v -> tvKey(Atv.RIGHT)), Atv.RIGHT, () -> host));
+        mid.addView(new View(this), Ui.lp(ui.dp(14 * kf), 1));
+        mid.addView(fast.hold(ui.key("home", null, 46 * kf, false, v -> tvKey(Atv.HOME)), Atv.HOME, () -> host));
+        dp.addView(mid);
+        dp.addView(fast.hold(ui.key("down", null, 52 * kf, false, v -> tvKey(Atv.DOWN)), Atv.DOWN, () -> host));
+        return dp;
+    }
+
+    private LinearLayout buildVolKeys(float kf) {
+        LinearLayout vk = ui.row();
+        vk.setGravity(Gravity.CENTER);
+        vk.setPadding(ui.dp(6), ui.dp(12), ui.dp(6), ui.dp(4));
+        String[][] vol = {{"spk_minus", "Тише"}, {"spk_slash", "Без звука"}, {"spk_plus", "Громче"}};
+        int[] codes = {Atv.VOL_DOWN, Atv.MUTE, Atv.VOL_UP};
+        for (int i = 0; i < 3; i++) {
+            final int code = codes[i];
+            View k = ui.key(vol[i][0], null, 56 * kf, false, v -> { v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP); tvKey(code); });
+            k.setContentDescription(L.t(vol[i][1]));
+            ir.hold(k, code, () -> host);
+            LinearLayout.LayoutParams kp = Ui.lp(ui.dp(56 * kf), ui.dp(56 * kf));
+            kp.setMargins(ui.dp(i == 0 ? 0 : 14), 0, ui.dp(i == 2 ? 0 : 14), 0);
+            vk.addView(k, kp);
+        }
+        return vk;
+    }
+
+    /** A new key size: the d-pad and the volume keys are made again in their places. */
+    private void rebuildKeys() {
+        if (dpadBox == null || volKeysRow == null) return;
+        float kf = keyScale();
+        LinearLayout p = (LinearLayout) dpadBox.getParent();
+        int i = p.indexOfChild(dpadBox);
+        p.removeView(dpadBox);
+        dpadBox = buildDpad(kf);
+        p.addView(dpadBox, i);
+        p = (LinearLayout) volKeysRow.getParent();
+        i = p.indexOfChild(volKeysRow);
+        p.removeView(volKeysRow);
+        volKeysRow = buildVolKeys(kf);
+        p.addView(volKeysRow, i);
+    }
+
+    private void moveBlock(String id, int dir) {
+        if (id.equals("link")) {
+            lay.linkAbove = dir < 0;
+            lay.preset = "custom";
+        } else if (!lay.move(id, dir)) return;
+        applyLayout();
+        View b = id.equals("link") ? linkCard : blocks.get(id);       // keep the moved block in sight
+        if (b != null) main.post(() -> b.requestRectangleOnScreen(new android.graphics.Rect(0, 0, b.getWidth(), Math.min(b.getHeight(), ui.dp(120))), false));
+    }
+
+    private static void enable(View v, boolean on) { v.setEnabled(on); v.setAlpha(on ? 1f : 0.3f); }
+
+    /** Puts the blocks and the link card where the layout says; the hidden ones go (dimmed while arranging). */
+    private void applyLayout() {
+        if (blocksBox == null) return;
+        blocksBox.removeAllViews();
+        int n = lay.order.size();
+        for (int i = 0; i < n; i++) {
+            Block b = blocks.get(lay.order.get(i));
+            if (b == null) continue;
+            boolean hid = lay.hides(b.id);
+            blocksBox.addView(b);
+            b.setVisibility(hid && !editLayout ? View.GONE : View.VISIBLE);
+            b.bar.setVisibility(editLayout ? View.VISIBLE : View.GONE);
+            b.body.setAlpha(editLayout && hid ? 0.35f : 1f);
+            b.shown.set(!hid, false);
+            enable(b.up, i > 0);
+            enable(b.down, i < n - 1);
+        }
+        if (linkBlock != null) {
+            linkBlock.bar.setVisibility(editLayout ? View.VISIBLE : View.GONE);
+            linkBlock.shown.set(!lay.hides("link"), false);
+            enable(linkBlock.up, !lay.linkAbove);
+            enable(linkBlock.down, lay.linkAbove);
+        }
+        if (root != null && linkCard != null && tvCard != null && nowCard != null && linkCard.getParent() == root) {
+            root.removeView(linkCard);                                  // its margins stay with it
+            root.addView(linkCard, lay.linkAbove ? root.indexOfChild(tvCard) : root.indexOfChild(nowCard) + 1);
+        }
+        editPanel.setVisibility(editLayout ? View.VISIBLE : View.GONE);
+        for (TextView c : presetChips) ui.setChipActive(c, c.getTag().equals(lay.preset));
+        sync();
+    }
+
+    private void setEditLayout(boolean on) {
+        if (on == editLayout) return;
+        if (on) { layBefore = lay.copy(); fillEditPanel(); }
+        editLayout = on;
+        setEditTiles(on);                                              // the tiles drag and lose ✕ as before
+        backWhileEditing(on);
+        if (on) ctlBox.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+        applyLayout();
+    }
+
+    /** "Готово" keeps it; Back puts the layout from before back. */
+    private void finishEdit(boolean save) {
+        if (save) prefs.edit().putString("remote_layout", lay.toString()).apply();
+        else if (layBefore != null) { lay = layBefore; rebuildKeys(); buildApps(); }
+        layBefore = null;
+        setEditLayout(false);
+        if (save) toast(L.t("Пульт сохранён"));
+    }
+
+    /** Another preset, or back to the default: keys, tiles and the panel follow. */
+    private void useLayout(RemoteLayout l) {
+        lay = l;
+        rebuildKeys();
+        buildApps();
+        fillEditPanel();
+        applyLayout();
+    }
+
+    private static String presetName(String id) {
+        switch (id) {
+            case "compact": return L.t("Компактный");
+            case "large": return L.t("Крупные кнопки");
+            default: return L.t("Классический");
+        }
+    }
+
+    private void fillEditPanel() {
+        editPanel.removeAllViews();
+        presetChips.clear();
+        editPanel.addView(ui.label(L.t("Вид пульта")), ui.margins(Ui.lp(-1, -2), 10, 0, 10, 8));
+        LinearLayout pr = ui.row();
+        for (int i = 0; i < RemoteLayout.PRESETS.length; i++) {
+            final String id = RemoteLayout.PRESETS[i];
+            TextView c = ui.chip(presetName(id), v -> useLayout(RemoteLayout.preset(id)));
+            c.setTag(id);
+            c.setSingleLine(false);
+            c.setMaxLines(2);
+            c.setMinHeight(ui.dp(40));
+            presetChips.add(c);
+            LinearLayout.LayoutParams p = Ui.lpW(1);
+            p.setMargins(i == 0 ? 0 : ui.dp(3), 0, i == RemoteLayout.PRESETS.length - 1 ? 0 : ui.dp(3), 0);
+            pr.addView(c, p);
+        }
+        editPanel.addView(pr, ui.margins(Ui.lp(-1, -2), 6, 0, 6, 6));
+        editPanel.addView(optionRow(L.t("Плиток в ряд"), ui.segmentedCompact(new String[]{L.t("Авто"), "3", "4"},
+                lay.cols == 0 ? 0 : lay.cols - 2, i -> { lay.cols = i == 0 ? 0 : i + 2; lay.preset = "custom"; buildApps(); applyLayout(); })));
+        editPanel.addView(optionRow(L.t("Размер кнопок"), ui.segmentedCompact(new String[]{"S", "M", "L"},
+                lay.size, i -> { lay.size = i; lay.preset = "custom"; rebuildKeys(); buildApps(); applyLayout(); })));
+        TextView hint = ui.text(L.t("Стрелки — порядок, переключатель — показать или скрыть"), 12, ui.fgA(0.5f), false);
+        editPanel.addView(hint, ui.margins(Ui.lp(-1, -2), 10, 6, 10, 0));
+        LinearLayout btns = ui.row();
+        btns.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
+        TextView reset = ui.text(L.t("Сбросить"), 14, ui.onTonal, false);
+        reset.setPadding(ui.dp(14), ui.dp(9), ui.dp(14), ui.dp(9));
+        reset.setBackground(ui.rippleRound(ui.tonal, 14));
+        reset.setOnClickListener(v -> useLayout(new RemoteLayout()));
+        btns.addView(reset);
+        TextView done = ui.text(L.t("Готово"), 14, ui.accent, true);
+        done.setPadding(ui.dp(16), ui.dp(9), ui.dp(16), ui.dp(9));
+        done.setBackground(ui.rippleRound(ui.accA(ui.dark ? 0.22f : 0.14f), 14));
+        done.setOnClickListener(v -> finishEdit(true));
+        btns.addView(done, ui.margins(Ui.lp(-2, -2), 8, 0, 0, 0));
+        editPanel.addView(btns, ui.margins(Ui.lp(-1, -2), 6, 8, 6, 4));
+    }
+
+    private LinearLayout optionRow(String title, View control) {
+        LinearLayout r = ui.row();
+        r.setPadding(ui.dp(10), ui.dp(4), ui.dp(6), ui.dp(4));
+        TextView t = ui.text(title, 14, ui.fg, false);
+        t.setPadding(0, 0, ui.dp(8), 0);
+        r.addView(t, Ui.lpW(1));
+        r.addView(control);
+        return r;
+    }
+
+    /** Back while arranging: the layout from before, not leaving the app. */
+    private void backWhileEditing(boolean on) {
+        if (Build.VERSION.SDK_INT < 33) return;                        // onBackPressed below
+        android.window.OnBackInvokedDispatcher d = getOnBackInvokedDispatcher();
+        if (on && backCb == null) {
+            android.window.OnBackInvokedCallback cb = () -> finishEdit(false);
+            backCb = cb;
+            d.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, cb);
+        } else if (!on && backCb != null) {
+            d.unregisterOnBackInvokedCallback((android.window.OnBackInvokedCallback) backCb);
+            backCb = null;
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    @Override public void onBackPressed() {
+        if (editLayout) { finishEdit(false); return; }
+        super.onBackPressed();
+    }
+
     private void buildUi() {
         getWindow().setStatusBarColor(0);
         getWindow().setNavigationBarColor(0);
@@ -2256,9 +2550,9 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         }
 
         getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(ui.page));
-        scroll = new ScrollView(this) {                              // the pin under the remote's header stops it
-            @Override public boolean onInterceptTouchEvent(MotionEvent e) { return !pinned && super.onInterceptTouchEvent(e); }
-            @Override public boolean onTouchEvent(MotionEvent e) { return !pinned && super.onTouchEvent(e); }
+        scroll = new ScrollView(this) {                              // the pin under the remote's header stops it (not while arranging)
+            @Override public boolean onInterceptTouchEvent(MotionEvent e) { return (!pinned || editLayout) && super.onInterceptTouchEvent(e); }
+            @Override public boolean onTouchEvent(MotionEvent e) { return (!pinned || editLayout) && super.onTouchEvent(e); }
         };
         scroll.setBackgroundColor(ui.page);
         scroll.setFillViewport(true);
@@ -2358,6 +2652,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         buildFooter();
         root.removeView(tvCard);                                     // the remote: right under the header
         root.addView(tvCard, root.indexOfChild(header) + 1);
+        applyLayout();
     }
 
     private void addCard(LinearLayout c) { root.addView(c, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 14)); }
@@ -2612,9 +2907,14 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         tvNow = ui.text("", 17, ui.fg, true);
         tvNow.setPadding(0, ui.dp(4), 0, 0);
         hv.addView(tvNow);
+        hv.setOnLongClickListener(v -> { setEditLayout(true); return true; });   // a long press: arrange the remote
         hdr.addView(hv, Ui.lpW(1));
+        final int hk = narrow() ? 36 : 40;                           // four keys beside the name on a small screen
+        View edit = ui.key("edit", null, hk, false, v -> { if (editLayout) finishEdit(true); else setEditLayout(true); });
+        edit.setContentDescription(L.t("Настроить пульт"));
+        hdr.addView(edit, ui.margins(Ui.lp(ui.dp(hk), ui.dp(hk)), 0, 0, 8, 0));
         pinned = prefs.getBoolean("pin_remote", false);
-        final FrameLayout pin = (FrameLayout) ui.key(pinned ? "pin_fill" : "pin", null, 40, false, null);
+        final FrameLayout pin = (FrameLayout) ui.key(pinned ? "pin_fill" : "pin", null, hk, false, null);
         pin.setContentDescription(L.t("Закрепить пульт"));
         pin.setOnClickListener(v -> {
             pinned = !pinned;
@@ -2623,20 +2923,27 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
             toast(pinned ? L.t("Пульт закреплён") : L.t("Пульт откреплён"));
         });
-        hdr.addView(pin, ui.margins(Ui.lp(ui.dp(40), ui.dp(40)), 0, 0, 8, 0));
-        View more = ui.key("more", null, 40, false, v -> showTvInfo());
+        hdr.addView(pin, ui.margins(Ui.lp(ui.dp(hk), ui.dp(hk)), 0, 0, 8, 0));
+        View more = ui.key("more", null, hk, false, v -> showTvInfo());
         more.setContentDescription(L.t("О телевизоре"));
-        hdr.addView(more, ui.margins(Ui.lp(ui.dp(40), ui.dp(40)), 0, 0, 8, 0));
-        hdr.addView(ir.hold(ui.key("power", null, 40, false, v -> tvKey(Atv.POWER)), Atv.POWER, () -> host));
+        hdr.addView(more, ui.margins(Ui.lp(ui.dp(hk), ui.dp(hk)), 0, 0, 8, 0));
+        hdr.addView(ir.hold(ui.key("power", null, hk, false, v -> tvKey(Atv.POWER)), Atv.POWER, () -> host));
         irHide.add(more);
         adbOnly.add(more);
         ctlBox.addView(hdr);
+        // arranging the remote (the pencil or a long press on the header): presets, tiles, key size
+        editPanel = ui.col();
+        editPanel.setVisibility(View.GONE);
+        ctlBox.addView(editPanel, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 6));
+        // the blocks below, in the order the person chose (RemoteLayout)
+        blocksBox = ui.col();
+        ctlBox.addView(blocksBox);
 
         // app grid, 4 per row: the user's own per TV (long press a tile, "+" adds one)
         appGrid = ui.col();
         appGrid.setPadding(ui.dp(6), 0, ui.dp(6), ui.dp(10));
         buildApps();
-        ctlBox.addView(appGrid);
+        block("apps", L.t("Приложения")).body.addView(appGrid);
         irHide.add(appGrid);
 
         LinearLayout segRow = ui.row();
@@ -2659,55 +2966,27 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         pad.setOnClickListener(v -> openGamepad());
         segRow.addView(pad, ui.margins(Ui.lp(ui.dp(40), ui.dp(40)), 10, 0, 0, 0));
         adbOnly.add(pad);
-        ctlBox.addView(segRow, ui.margins(Ui.lp(-1, -2), 0, 4, 0, 8));
+        block("modes", L.t("Кнопки · Тачпад · Мышь")).body.addView(segRow, ui.margins(Ui.lp(-1, -2), 0, 4, 0, 8));
         irHide.add(segRow);
 
         // d-pad: the full size from about 390 dp wide; narrower (a big display size) scales down
         final float kf = padScale();
-        LinearLayout dp = ui.col();
-        dp.setGravity(Gravity.CENTER_HORIZONTAL);
-        dp.setPadding(0, ui.dp(6), 0, ui.dp(6));
-        dp.addView(fast.hold(ui.key("up", null, 52 * kf, false, v -> tvKey(Atv.UP)), Atv.UP, () -> host));
-        LinearLayout mid = ui.row();
-        mid.setGravity(Gravity.CENTER);
-        mid.setPadding(0, ui.dp(8), 0, ui.dp(8));
-        mid.addView(fast.hold(ui.key("back", null, 46 * kf, false, v -> tvKey(Atv.BACK)), Atv.BACK, () -> host));
-        mid.addView(new View(this), Ui.lp(ui.dp(14 * kf), 1));
-        mid.addView(fast.hold(ui.key("left", null, 52 * kf, false, v -> tvKey(Atv.LEFT)), Atv.LEFT, () -> host));
-        mid.addView(new View(this), Ui.lp(ui.dp(10 * kf), 1));
-        mid.addView(fast.hold(ui.key(null, "OK", 70 * kf, true, v -> tvKey(Atv.OK)), Atv.OK, () -> host));
-        mid.addView(new View(this), Ui.lp(ui.dp(10 * kf), 1));
-        mid.addView(fast.hold(ui.key("right", null, 52 * kf, false, v -> tvKey(Atv.RIGHT)), Atv.RIGHT, () -> host));
-        mid.addView(new View(this), Ui.lp(ui.dp(14 * kf), 1));
-        mid.addView(fast.hold(ui.key("home", null, 46 * kf, false, v -> tvKey(Atv.HOME)), Atv.HOME, () -> host));
-        dp.addView(mid);
-        dp.addView(fast.hold(ui.key("down", null, 52 * kf, false, v -> tvKey(Atv.DOWN)), Atv.DOWN, () -> host));
-        dpadBox = dp;
-        ctlBox.addView(dp);
+        Block padB = block("pad", L.t("Стрелки"));
+        dpadBox = buildDpad(keyScale());
+        padB.body.addView(dpadBox);
         padBox = ui.new Touchpad(code -> tvKey(code));
-        ctlBox.addView(padBox);
+        padB.body.addView(padBox);
         mouseBox = new MouseView(ui, kf, this::showError);
-        ctlBox.addView(mouseBox);
+        padB.body.addView(mouseBox);
 
         // volume: round keys with just the symbol, like a remote's
-        LinearLayout vk = ui.row();
-        vk.setGravity(Gravity.CENTER);
-        vk.setPadding(ui.dp(6), ui.dp(12), ui.dp(6), ui.dp(4));
-        String[][] vol = {{"spk_minus", "Тише"}, {"spk_slash", "Без звука"}, {"spk_plus", "Громче"}};
-        int[] codes = {Atv.VOL_DOWN, Atv.MUTE, Atv.VOL_UP};
-        for (int i = 0; i < 3; i++) {
-            final int code = codes[i];
-            View k = ui.key(vol[i][0], null, 56 * kf, false, v -> { v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP); tvKey(code); });
-            k.setContentDescription(L.t(vol[i][1]));
-            ir.hold(k, code, () -> host);
-            LinearLayout.LayoutParams kp = Ui.lp(ui.dp(56 * kf), ui.dp(56 * kf));
-            kp.setMargins(ui.dp(i == 0 ? 0 : 14), 0, ui.dp(i == 2 ? 0 : 14), 0);
-            vk.addView(k, kp);
-        }
-        ctlBox.addView(vk);
+        Block vb = block("volume", L.t("Громкость"));
+        volKeysRow = buildVolKeys(keyScale());
+        vb.body.addView(volKeysRow);
         irPad = new IrUi.Pad(this, ui, ir, kf, () -> host);         // IR TVs: digits, channels, source
         irPad.setVisibility(View.GONE);
-        ctlBox.addView(irPad);
+        vb.body.addView(irPad);
+        Block sb = block("sliders", L.t("Ползунки громкости"));
         // the volume as sliders (like the PC panel): the TV, and under it the box when they differ
         tvVolLabel = ui.text("", 13, ui.fgA(0.6f), false);
         tvVolSlider = ui.new Slider();
@@ -2717,10 +2996,10 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             if (!user) return;
             tvVolNum.setText(String.valueOf(v));
             String tv = behind();
-            if (tv != null) walkBehind(tv, v);                       // the Samsung behind the box: key by key
+            if (tv != null) walkBehind(tv, v);                       // the TV behind the box: at once, else key by key
             else { volPending = v; main.removeCallbacks(sendVolume); main.postDelayed(sendVolume, 180); }
         };
-        ctlBox.addView(tvVolRow, ui.margins(Ui.lp(-1, -2), 0, 10, 0, 0));
+        sb.body.addView(tvVolRow, ui.margins(Ui.lp(-1, -2), 0, 10, 0, 0));
         boxVolSlider = ui.new Slider();
         boxVolNum = ui.text("", 12, ui.fgA(0.45f), false);
         boxVolLabel = ui.text("", 13, ui.fgA(0.6f), false);
@@ -2730,13 +3009,13 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             boxVolNum.setText(tvVolMax > 0 ? String.valueOf(Math.round(v * tvVolMax / 100f)) : "");
             volPending = v; main.removeCallbacks(sendVolume); main.postDelayed(sendVolume, 180);
         };
-        ctlBox.addView(boxVolRow);
+        sb.body.addView(boxVolRow);
         TextView hw = ui.text(L.t("Кнопки громкости телефона тоже управляют ТВ"), 12, ui.fgA(0.35f), false);
         hw.setGravity(Gravity.CENTER);
         hwHint = hw;
-        ctlBox.addView(hwHint, ui.margins(Ui.lp(-1, -2), 0, 2, 0, 6));
+        sb.body.addView(hwHint, ui.margins(Ui.lp(-1, -2), 0, 2, 0, 6));
         sleepRow = ui.row(L.t("Таймер сна"), "moon", "", false, this::showSleepMenu);
-        ctlBox.addView(sleepRow);
+        block("sleep", L.t("Таймер сна")).body.addView(sleepRow);
         irHide.add(sleepRow);
 
         // type + mic
@@ -2754,12 +3033,15 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         micKey = (FrameLayout) ui.key("mic", null, 44, false, v -> toggleVoice());
         micIcon = (ImageView) micKey.getChildAt(0);
         ty.addView(micKey, ui.margins(Ui.lp(ui.dp(44), ui.dp(44)), 8, 0, 0, 0));
-        ctlBox.addView(ty);
+        Block tb = block("type", L.t("Ввод текста"));
+        tb.body.addView(ty);
         irHide.add(ty);
-        irHide.add(linkCard);
         listening = ui.text(L.t("Слушаю — нажмите микрофон ещё раз, когда закончите."), 13, ui.red, false);
-        ctlBox.addView(listening, ui.margins(Ui.lp(-1, -2), 10, 8, 10, 0));
+        tb.body.addView(listening, ui.margins(Ui.lp(-1, -2), 10, 8, 10, 0));
         tvCard.addView(ctlBox);
+        // the link card's own bar while arranging: above or below the remote, shown or not
+        linkBlock = new Block("link", L.t("Ссылка"));
+        linkCard.addView(linkBlock.bar, 0);
 
         // Samsung (Smart View): mirror the phone's screen, turn the TV on, play/pause/stop over DLNA
         samBox = ui.col();
@@ -3608,7 +3890,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         setupBox.setVisibility(idleLike && !paired ? View.VISIBLE : View.GONE);
         ctlBox.setVisibility(idleLike && (paired || (adbOk() && !isSamsung())) ? View.VISIBLE : View.GONE);
         // one volume control: with the remote's − / + on screen the now-playing card shows no slider
-        boolean remoteVol = ctlBox.getVisibility() == View.VISIBLE;
+        boolean remoteVol = ctlBox.getVisibility() == View.VISIBLE && (editLayout || !lay.hides("volume"));
         volSpk.setVisibility(remoteVol ? View.GONE : View.VISIBLE);
         castVol.setVisibility(remoteVol ? View.GONE : View.VISIBLE);
         castVolNum.setVisibility(remoteVol ? View.GONE : View.VISIBLE);
@@ -3628,10 +3910,11 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                     : tvApp != null ? L.f("Сейчас: %s", appName(tvApp)) : Boolean.FALSE.equals(tvOn) ? L.t("ТВ выключен") : tvOn == null ? (Boolean.FALSE.equals(reachable) ? offlineCause() : L.t("Подключаюсь…")) : L.t("Главный экран");
             tvNow.setText(now);
             for (TextView c : chips) ui.setChipActive(c, c.getTag().equals(tvApp));
-            dpadBox.setVisibility(padMode == 0 ? View.VISIBLE : View.GONE);
-            padBox.setVisibility(padMode == 1 ? View.VISIBLE : View.GONE);
-            mouseBox.setVisibility(padMode == 2 ? View.VISIBLE : View.GONE);
-            mouseBox.show(padMode == 2 && resumed, host, adbOk());
+            int pm = lay.hides("modes") && !editLayout ? 0 : padMode;   // no mode switch on screen: the keys
+            dpadBox.setVisibility(pm == 0 ? View.VISIBLE : View.GONE);
+            padBox.setVisibility(pm == 1 ? View.VISIBLE : View.GONE);
+            mouseBox.setVisibility(pm == 2 ? View.VISIBLE : View.GONE);
+            mouseBox.show(pm == 2 && resumed && !lay.hides("pad"), host, adbOk());
             micIcon.setImageDrawable(new Ui.Glyph(voice ? "mic_fill" : "mic", voice ? ui.red : ui.onTonal, 1.3f));
             micKey.setBackground(ui.rippleOval(voice ? Ui.alpha(ui.red, 0.15f) : ui.tonal));
             listening.setVisibility(voice ? View.VISIBLE : View.GONE);
@@ -3641,7 +3924,9 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             int linkVol = ownK == null ? -1 : ownK.volume(host);            // the TV's own remote says it (LG)
             if (linkVol >= 0 && tvb == null) { boxVol = true; boxPct = linkVol; }
             if (tvb != null) {
-                setIfNew(tvVolLabel, deviceName(tvb));
+                String tn = deviceName(tvb);
+                if (tn.equals(tvb) && tva.name(tvb) != null) tn = plainName(tva.name(tvb));
+                setIfNew(tvVolLabel, tn);
                 setIfNew(boxVolLabel, deviceName(host));
                 boolean known = tva.known(tvb);
                 tvVolRow.setVisibility(known ? View.VISIBLE : View.GONE);
@@ -3680,6 +3965,9 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private void irSync() {
         boolean on = ir.handles(host);
         for (View v : irHide) v.setVisibility(on ? View.GONE : View.VISIBLE);
+        boolean linkHidden = lay.hides("link");                      // the person hid it (dimmed while arranging)
+        linkCard.setVisibility(on || (linkHidden && !editLayout) ? View.GONE : View.VISIBLE);
+        linkCard.setAlpha(editLayout && linkHidden ? 0.5f : 1f);
         final boolean noAdb = on || own() != null;
         for (View v : adbOnly) v.setVisibility(noAdb ? View.GONE : View.VISIBLE);
         irPad.setVisibility(on ? View.VISIBLE : View.GONE);

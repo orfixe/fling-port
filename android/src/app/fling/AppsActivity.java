@@ -231,7 +231,7 @@ public class AppsActivity extends Activity {
         // another screen installs APKs; started by name, it may not be in this build
         TextView install = button(L.t("Установить APK"), ui.onPrimC, ui.primC, v -> {
             try {
-                startActivity(new Intent().setClassName(this, "app.fling.InstallActivity").putExtra("host", host).putExtra("port", port));
+                startActivity(Guard.ours(new Intent().setClassName(this, "app.fling.InstallActivity").putExtra("host", host).putExtra("port", port)));
             } catch (Exception e) { toast(L.t("Недоступно в этой версии")); }
         });
         TextView tidy = button(L.t("Оптимизация ТВ"), ui.onTonal, ui.tonal, v ->

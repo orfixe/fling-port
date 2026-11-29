@@ -267,8 +267,12 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
             try {
                 boolean ts = Tailnet.isTailnetHost(host) || Tailnet.routedViaTailnet(host);
                 Scrcpy.Options o = Scrcpy.Options.forNetwork(ts);
-                // the TV's screen capture keeps ~30 fps at 800 px, ~17 at 1280 (measured on a 4K box)
-                if (!getSharedPreferences("fling", MODE_PRIVATE).getBoolean("live_sharp", false))
+                // Many boxes encode H.264 in software only (8-19 frames/s, all cores busy) but H.265
+                // in hardware (40-57 frames/s, half the delay): use the TV's hardware codec
+                String codec = hwCodec(host);
+                if (codec != null) o.codec = codec;
+                boolean soft = codec == null;                          // unknown or software: keep it small
+                if (soft && !getSharedPreferences("fling", MODE_PRIVATE).getBoolean("live_sharp", false))
                     o.maxSize = Math.min(o.maxSize == 0 ? 800 : o.maxSize, 800);
                 for (int i = 0; i < steps; i++) {
                     Scrcpy.Options l = o.lower();
@@ -285,6 +289,43 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         }, "live-connect");
         t.setDaemon(true);
         t.start();
+    }
+
+    /** "h264" or "h265": the codec this TV encodes in hardware (H.264 first: any phone decodes it),
+     *  or null (only software ones, or unknown). Asked once per TV, then remembered; a failed
+     *  H.265 start keeps that TV on small H.264 from then on (see failed()). */
+    private String hwCodec(String tv) {
+        android.content.SharedPreferences p = getSharedPreferences("fling", MODE_PRIVATE);
+        String key = "live_hw:" + tv;
+        if (p.contains(key)) { String v = p.getString(key, ""); return v.isEmpty() ? null : v; }
+        String found = "";
+        try {
+            String out = new Adb(this).shell(tv, "dumpsys media.player");
+            int i = out.indexOf("Encoder infos");
+            boolean avcHw = false, hevcHw = false;
+            if (i >= 0) {
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("Encoder \"([^\"]+)\"").matcher(out.substring(i));
+                while (m.find()) {
+                    String n = m.group(1).toLowerCase(java.util.Locale.ROOT);
+                    boolean soft = n.startsWith("c2.android.") || n.startsWith("omx.google.");
+                    if (soft) continue;
+                    if (n.contains("avc") || n.contains("h264")) avcHw = true;
+                    if (n.contains("hevc") || n.contains("h265")) hevcHw = true;
+                }
+            }
+            found = avcHw ? "h264" : hevcHw && phoneDecodes("video/hevc") ? "h265" : "";
+            Diag.log("live", "TV encoders: h264 hw " + avcHw + ", h265 hw " + hevcHw + " -> " + (found.isEmpty() ? "h264 small" : found));
+        } catch (Exception e) { return null; }                       // ask again next time
+        p.edit().putString(key, found).apply();
+        return found.isEmpty() ? null : found;
+    }
+
+    private static boolean phoneDecodes(String mime) {
+        try {
+            for (android.media.MediaCodecInfo ci : new android.media.MediaCodecList(android.media.MediaCodecList.REGULAR_CODECS).getCodecInfos())
+                if (!ci.isEncoder()) for (String t : ci.getSupportedTypes()) if (t.equalsIgnoreCase(mime)) return true;
+        } catch (Exception ignored) {}
+        return false;
     }
 
     private void started(Scrcpy.Session s, boolean ts) {
@@ -317,6 +358,13 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
 
     private void failed(Exception e, boolean auto) {
         disconnect();
+        {   // a TV whose H.265 encoder refused: small H.264 for it from now on
+            android.content.SharedPreferences p = getSharedPreferences("fling", MODE_PRIVATE);
+            if ("h265".equals(p.getString("live_hw:" + host, null))) {
+                p.edit().putString("live_hw:" + host, "").apply();
+                Diag.log("live", "h265 failed: " + e.getMessage());
+            }
+        }
         lastError = e instanceof VideoDecoder.CodecError
                 ? L.t("Телефон не может показать видео с этого ТВ.") : Scrcpy.message(e);
         if (auto && !(e instanceof VideoDecoder.CodecError)) scheduleReconnect(false);

@@ -13,6 +13,7 @@
 // Signing never reads a password from the repository: the release key comes from
 // FLING_ANDROID_KS / FLING_ANDROID_KS_PASS; without them local builds fall back to the
 // debug keystore in ~/.android (the key the APKs up to 0.5.0 were signed with).
+import java.security.MessageDigest
 import java.time.LocalDate
 
 plugins {
@@ -27,6 +28,15 @@ fun git(vararg args: String): String = try {
 
 val commit: String = git("rev-parse", "--short", "HEAD").ifEmpty { "?" } +
         (if (git("status", "--porcelain", "--untracked-files=no").isNotEmpty()) "+" else "")
+// the files Fling pushes to the TV: Guard.asset checks each against this before it is used
+val assetSums: String = (file("assets").listFiles() ?: emptyArray()).filter { it.isFile }.sortedBy { it.name }
+    .joinToString(";") { f -> f.name + "=" + MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString("") { "%02x".format(it) } }
+// SHA-256 of the GitHub APK's signing certificates (apksigner verify --print-certs android/Fling.apk):
+// the release key "CN=Fling port, O=orfixe" (Android 9+) and the old key every APK up to 0.5.0
+// was signed with (Android 8 checks it). Guard refuses the TV in a release APK signed otherwise.
+// A fork that signs with its own key puts its certificate here (or sets FLING_SIGNERS).
+val githubSigners: String = System.getenv("FLING_SIGNERS")?.takeIf { it.isNotBlank() }
+    ?: "11a4c50e060ce01cb963129d71e17df9d5e2b64f23f84a50f02ee1a6f8009a87,5402aeddf70e5a7eebaad1c5bceb1b87a05d34759d32159e94216c8ba2ba62c5"
 val debugKeystore = file("${System.getProperty("user.home")}/.android/debug.keystore")
 val releaseKs: String? = System.getenv("FLING_ANDROID_KS")?.takeIf { it.isNotBlank() }
 val releaseKsPass: String? = System.getenv("FLING_ANDROID_KS_PASS")?.takeIf { it.isNotBlank() }
@@ -43,6 +53,7 @@ android {
         versionName = "0.8.0"
         buildConfigField("String", "GIT_COMMIT", "\"$commit\"")
         buildConfigField("String", "BUILD_DATE", "\"${LocalDate.now()}\"")
+        buildConfigField("String", "ASSET_SHA256", "\"$assetSums\"")
     }
 
     buildFeatures {
@@ -78,12 +89,14 @@ android {
         create("github") {
             dimension = "store"
             buildConfigField("boolean", "SELF_UPDATE", "true")
+            buildConfigField("String", "SIGNERS", "\"$githubSigners\"")
             // release APKs are signed by build.sh (apksigner, key rotation), not here
             signingConfig = null
         }
         create("play") {
             dimension = "store"
             buildConfigField("boolean", "SELF_UPDATE", "false")
+            buildConfigField("String", "SIGNERS", "\"\"")      // Play signs the app with its own key
             signingConfig = signingConfigs.getByName("upload")
         }
     }

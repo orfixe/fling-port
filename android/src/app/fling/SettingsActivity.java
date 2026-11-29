@@ -255,7 +255,7 @@ public class SettingsActivity extends Activity {
         LinearLayout c = card();
         c.addView(toggle(L.t("Уведомление с кнопками"), L.t("Пауза, перемотка и громкость на экране блокировки."), "notify", true));
         c.addView(ui.separator());
-        if (TvAudio.seenSamsungBox(this)) {                             // only where a box sits on a Samsung
+        if (TvAudio.seenBox(this)) {                                    // only where a box sits on a TV Fling can drive
             c.addView(toggle(L.t("Громкость — на ТВ за приставкой"), L.t("Громкость меняет сам телевизор."), "tv_behind", true));
             c.addView(ui.separator());
         }

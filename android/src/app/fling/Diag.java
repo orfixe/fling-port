@@ -176,10 +176,12 @@ final class Diag {
             Pattern.compile("\\b(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})"),
             Pattern.compile("(?i)\\b(bearer|token)(\\s+|=|:\\s*)[A-Za-z0-9._~+/=-]{8,}"),
             Pattern.compile("(?i)([?&](?:token|key|sig|signature|auth|access_token|code)=)[^&\\s\"']+"),
+            // TV pairings in messages: client-key (LG), loungeIdToken (YouTube), PSK / passcodes
+            Pattern.compile("(?i)(\\b(?:client-key|[a-z]*token|psk|passcode|password|auth_?key)\\b\"?\\s*[:=]\\s*\"?)[^\"&\\s,}]{6,}"),
             Pattern.compile("\\b[\\w.+-]+@[\\w-]+\\.[\\w.-]+\\b"),
             Pattern.compile("\\b((?:[0-9A-Fa-f]{2}[:-]){4})([0-9A-Fa-f]{2}[:-][0-9A-Fa-f]{2})\\b"),
     };
-    private static final String[] REPL = {"<token>", "$1$2<hidden>", "$1<hidden>", "<email>", "xx:xx:xx:xx:$2"};
+    private static final String[] REPL = {"<token>", "$1$2<hidden>", "$1<hidden>", "$1<hidden>", "<email>", "xx:xx:xx:xx:$2"};
     private static final Pattern IP = Pattern.compile("\\b(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\b");
 
     static String clean(String s) {

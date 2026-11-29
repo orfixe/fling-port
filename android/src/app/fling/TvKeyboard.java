@@ -6,7 +6,6 @@ package app.fling;
 import android.content.Context;
 import android.util.Base64;
 
-import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.concurrent.ExecutorService;
@@ -155,7 +154,7 @@ final class TvKeyboard {
     /** Installs or updates the TV keyboard when the TV has another build of it. */
     private void install() throws Exception {
         byte[] apk;
-        try (InputStream in = ctx.getAssets().open("tv-keyboard.apk")) { apk = Samsung.readAll(in, 1 << 20); }
+        apk = Guard.asset(ctx, "tv-keyboard.apk");                       // the checksum from the build
         String sum = hex(MessageDigest.getInstance("SHA-256").digest(apk));
         String have = s.run("pm path " + PKG + " >/dev/null 2>&1 && cat " + APK + ".sha 2>/dev/null", 5000).trim();
         if (!have.equals(sum)) {

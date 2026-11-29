@@ -692,4 +692,31 @@ final class L {
         e("Установка прервана", "Installation aborted");
         e("Файл повреждён", "The file is damaged");
     }
+
+    static {
+        // arranging the remote (MainActivity, RemoteLayout)
+        e("Настроить пульт", "Arrange the remote");
+        e("Вид пульта", "Remote layout");
+        e("Классический", "Classic");
+        e("Компактный", "Compact");
+        e("Крупные кнопки", "Large keys");
+        e("Плиток в ряд", "Tiles per row");
+        e("Размер кнопок", "Key size");
+        e("Стрелки — порядок, переключатель — показать или скрыть", "Arrows: order · switch: show or hide");
+        e("Пульт сохранён", "Remote saved");
+        e("Выше", "Up");
+        e("Ниже", "Down");
+        e("Приложения", "Apps");
+        e("Кнопки · Тачпад · Мышь", "Buttons · Touchpad · Mouse");
+        e("Стрелки", "Arrow keys");
+        e("Громкость", "Volume");
+        e("Ползунки громкости", "Volume sliders");
+        e("Ввод текста", "Typing");
+        // self-check (Guard)
+        e("Эта копия Fling изменена и не работает с ТВ.", "This copy of Fling was modified and won't work with a TV.");
+        e("Скачать Fling с GitHub", "Get Fling from GitHub");
+        e("Файл %s повреждён — переустановите Fling", "The file %s is damaged — reinstall Fling");
+        e("Файл обновления повреждён", "The update file is damaged");
+        e("Файл обновления не от Fling", "The update file isn't from Fling");
+    }
 }
