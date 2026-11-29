@@ -37,7 +37,6 @@ final class Atv {
         void onError(String message);
         /** A background (re)connect failed: the TV is off or away. Shown as status, not as an error. */
         default void onOffline(String message) {}
-        void onVoice(boolean on);
     }
 
     static final int POWER = 26, HOME = 3, BACK = 4, UP = 19, DOWN = 20, LEFT = 21, RIGHT = 22, OK = 23,
@@ -47,7 +46,7 @@ final class Atv {
     /** KEYCODE_0..KEYCODE_9 are 7..16. */
     static int digit(int d) { return 7 + d; }
 
-    private static final long F_PING = 1, F_KEY = 2, F_IME = 4, F_VOICE = 8, F_POWER = 32, F_VOLUME = 64, F_APPLINK = 512;
+    private static final long F_PING = 1, F_KEY = 2, F_IME = 4, F_POWER = 32, F_VOLUME = 64, F_APPLINK = 512;
 
     private final Context ctx;
     private final Listener l;
@@ -58,13 +57,10 @@ final class Atv {
     private OutputStream out;
     private volatile boolean connected;
     private String host;
-    private long features = F_PING | F_KEY | F_IME | F_POWER | F_VOLUME | F_APPLINK | F_VOICE;
+    private long features = F_PING | F_KEY | F_IME | F_POWER | F_VOLUME | F_APPLINK;
     private long imeCounter, imeField;
     private CountDownLatch started;
     private volatile Boolean isOn;
-    private volatile CountDownLatch voiceLatch;
-    private volatile long voiceSession = -1;
-    private volatile long voiceBegun = -1;
 
     private SSLSocket pairSock;
 
@@ -389,13 +385,6 @@ final class Atv {
             imeCounter = a == null ? 0 : a;
             imeField = b == null ? 0 : b;
         }
-        Proto.R vb = m.msg(30);
-        if (vb != null) {
-            Long id = vb.varint(1);
-            voiceBegun = id == null ? 0 : id;
-            CountDownLatch vl = voiceLatch;
-            if (vl != null) vl.countDown();
-        }
     }
 
     private void command(String host, ThrowingSend body) {
@@ -472,48 +461,6 @@ final class Atv {
             if (imeField != 0) b.varint(2, imeField);
             b.msg(3, new Proto.W().varint(1, 1).msg(2, obj));
             send(new Proto.W().msg(21, b).out());
-        });
-    }
-
-    // ------------------------------------------------------------ voice
-
-    void voiceBegin(String host) {
-        TvLink k = link(host);
-        if (k != null) { l.onError(k.noVoice()); return; }
-        command(host, () -> {
-            if ((features & F_VOICE) == 0) throw new IOException(L.t("Этот ТВ не принимает голос — напечатайте запрос."));
-            voiceLatch = new CountDownLatch(1);
-            voiceBegun = -1;
-            send(new Proto.W().msg(10, new Proto.W().varint(1, SEARCH).varint(2, 3)).out());
-            if (!voiceLatch.await(3, TimeUnit.SECONDS)) throw new IOException(L.t("Телевизор не открыл голосовой поиск."));
-            voiceSession = voiceBegun;
-            send(new Proto.W().msg(30, new Proto.W().varint(1, voiceSession)).out());
-            l.onVoice(true);
-        });
-    }
-
-    void voiceChunk(byte[] pcm, int len) {
-        final byte[] chunk = new byte[Math.max(len, 8192)];
-        System.arraycopy(pcm, 0, chunk, 0, len);
-        io.execute(() -> {
-            if (voiceSession < 0) return;
-            try {
-                for (int o = 0; o < chunk.length; o += 20480) {
-                    int n = Math.min(20480, chunk.length - o);
-                    byte[] s = new byte[n];
-                    System.arraycopy(chunk, o, s, 0, n);
-                    send(new Proto.W().msg(31, new Proto.W().varint(1, voiceSession).bytes(2, s)).out());
-                }
-            } catch (Exception e) { l.onError(message(e)); }
-        });
-    }
-
-    void voiceEnd() {
-        io.execute(() -> {
-            long id = voiceSession;
-            voiceSession = -1;
-            try { if (id >= 0) send(new Proto.W().msg(32, new Proto.W().varint(1, id)).out()); } catch (Exception ignored) {}
-            l.onVoice(false);
         });
     }
 

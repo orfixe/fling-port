@@ -109,7 +109,6 @@ final class L {
         e("Включить ТВ по сети", "Turn the TV on over the network");
         e("Выберите телевизор в списке «Smart View»", "Choose the TV in the Smart View list");
         e("На этом телефоне нет экрана трансляции. Откройте Smart View в шторке быстрых настроек.", "This phone has no cast screen. Open Smart View from the quick settings panel.");
-        e("Голосовой поиск на Samsung не поддерживается — напечатайте запрос.", "Voice search doesn't work on Samsung — type your query.");
         e("Нажмите «Разрешить» на экране ТВ", "Press Allow on the TV screen");
         e("Не знаю MAC-адрес ТВ — включите его один раз пультом, чтобы Fling его запомнил.", "Fling doesn't know the TV's MAC address yet — turn the TV on once with its remote so Fling can remember it.");
         e("Связь с ТВ прервалась.", "The connection to the TV was lost.");
@@ -132,7 +131,6 @@ final class L {
         e("Fling сам находит ТВ в той же сети Wi‑Fi. «Сменить» — другой ТВ или добавить по IP.", "Fling finds the TV on the same Wi‑Fi by itself. “Switch” picks another TV or adds one by IP.");
         e("Нажмите, и на ТВ появится код из 6 символов. После этого работают пауза, приложения и стрелки.", "Tap it and the TV shows a 6‑character code. Then pause, apps and the d‑pad work.");
         e("Пульт", "Remote");
-        e("Приложения, стрелки или тачпад, громкость, текст и голос. Кнопки громкости телефона тоже управляют ТВ.", "Apps, d‑pad or touchpad, volume, typing and voice. The phone's volume keys control the TV too.");
         e("Отправить видео", "Cast a video");
         e("В YouTube или браузере: «Поделиться» → «На телевизор». Или скопируйте ссылку и вставьте её здесь.", "In YouTube or a browser: Share → “Cast to TV”. Or copy a link and paste it here.");
         e("Что играет", "Now playing");
@@ -195,8 +193,6 @@ final class L {
         e("Код не совпадает — посмотрите на экран ТВ ещё раз.", "That code doesn't match — check the TV screen again.");
         e("Телевизор закрыл соединение.", "The TV closed the connection.");
         e("Телевизор отклонил код (статус %s). Начните заново.", "The TV rejected the code (status %s). Start over.");
-        e("Этот ТВ не принимает голос — напечатайте запрос.", "This TV doesn't take voice input — type your search instead.");
-        e("Телевизор не открыл голосовой поиск.", "The TV didn't open voice search.");
         e("Код должен состоять из 6 символов", "The code must be 6 characters");
         e("Код состоит из цифр 0–9 и букв A–F", "The code uses digits 0–9 and letters A–F");
         e("Телевизор больше не доверяет этому телефону — свяжите его с ТВ заново.", "The TV no longer trusts this phone — pair with the TV again.");
@@ -209,7 +205,7 @@ final class L {
         e("Телевизор игнорирует паузу по Chromecast (так ведёт себя YouTube на ТВ). Нажмите «Связать с ТВ» ниже — пауза будет работать как кнопка пульта.",
           "The TV ignores pause over Chromecast (YouTube on the TV does that). Tap “Pair with TV” below — pause is sent as a remote button.");
         e("Перемотка этого видео работает только после «Связать с ТВ» — кнопка ниже.", "To skip around in this video, tap “Pair with TV” below.");
-        e("Без доступа к микрофону голосовой поиск не работает.", "Voice search needs microphone access.");
+        e("Без доступа к микрофону голосовой ввод не работает.", "Voice typing needs microphone access.");
         e("Микрофон недоступен.", "The microphone is unavailable.");
         e("Остановить трансляцию", "Stop casting");
         e("Ссылка", "Link");
@@ -222,8 +218,8 @@ final class L {
         e("Введите код с экрана телевизора", "Enter the code from the TV screen");
         e("Связать", "Pair");
         e("Телевизор", "TV");
-        e("Один раз свяжите телефон с ТВ, чтобы открыть приложения, стрелки, ввод текста, голосовой поиск и отправку YouTube-ссылок.",
-          "Pair once with the TV to use apps, the d-pad, typing, voice search and sending YouTube links.");
+        e("Один раз свяжите телефон с ТВ, чтобы открыть приложения, стрелки, ввод текста, голосовой ввод и отправку YouTube-ссылок.",
+          "Pair once with the TV to use apps, the d-pad, typing, voice typing and sending YouTube links.");
         e("Связать с ТВ", "Pair with TV");
         // Settings → Keys and permissions
         e("Ключи и разрешения", "Keys and permissions");
@@ -276,7 +272,13 @@ final class L {
         e("Без звука", "Mute");
         e("Кнопки громкости телефона тоже управляют ТВ", "The phone's volume buttons control the TV too");
         e("Напечатать на ТВ", "Type on TV");
-        e("Слушаю — нажмите микрофон ещё раз, когда закончите.", "Listening — tap the mic again when done.");
+        e("Говорите — текст уйдёт на ТВ.", "Speak — the text goes to the TV.");
+        e("Голосовой ввод", "Voice typing");
+        e("На телефоне нет распознавания речи.", "This phone has no speech recognition.");
+        e("Речь не распознана.", "The speech wasn't recognised.");
+        e("Распознаванию речи нужен интернет.", "Speech recognition needs the internet.");
+        e("Для этого языка на телефоне нет распознавания речи.", "The phone has no speech recognition for this language.");
+        e("Распознавание речи не сработало (код %d).", "Speech recognition failed (code %d).");
         e("Сменить", "Switch");
         e("Fling для Android", "Fling for Android");
         e("Ищу телевизор в сети…", "Looking for a TV on the network…");
@@ -692,7 +694,14 @@ final class L {
         e("Крупные кнопки", "Large keys");
         e("Плиток в ряд", "Tiles per row");
         e("Размер кнопок", "Key size");
-        e("Стрелки — порядок, переключатель — показать или скрыть", "Arrows: order · switch: show or hide");
+        e("Порядок — тяните блок за точки. Переключатель — показать или скрыть.", "Order: drag a block by its dots. Switch: show or hide.");
+        e("Перетащить", "Drag");
+        e("Плитки приложений ТВ. Удерживайте плитку и тяните, чтобы переставить.", "Tiles of the TV's apps. Hold a tile and drag to move it.");
+        e("Тачпад: свайп — стрелки, касание — OK. Мышь: курсор на ТВ, нужна отладка.", "Touchpad: swipe for the arrows, tap for OK. Mouse: a pointer on the TV, needs debugging.");
+        e("Кнопки громкости телефона тоже управляют ТВ.", "The phone's volume keys control the TV too.");
+        e("Текст уходит в поле, открытое на ТВ. Микрофон: удерживайте и говорите.", "The text goes into the field open on the TV. Mic: hold and speak.");
+        e("«+» добавляет клавишу пульта, приложение, текст или уровень громкости.", "“+” adds a remote key, an app, text or a volume level.");
+        e("Порядок блоков, скрытые блоки, плиток в ряд, размер кнопок.", "Block order, hidden blocks, tiles per row, key size.");
         e("Пульт сохранён", "Remote saved");
         e("Выше", "Up");
         e("Ниже", "Down");
@@ -705,7 +714,12 @@ final class L {
         e("пинг %d мс", "ping %d ms");
         e("пинг —", "ping —");
         e("нет ответа", "no answer");
-        e("не установлен — ставит Fling для ПК", "not installed — Fling for the computer installs it");
+        e("не установлен", "not installed");
+        e("Поставить Fling Agent", "Install Fling Agent");
+        e("Обновить Fling Agent", "Update Fling Agent");
+        e("Ставлю Fling Agent. Если ТВ спросит — подтвердите на его экране.", "Installing Fling Agent. If the TV asks, confirm on its screen.");
+        e("Fling Agent работает на ТВ", "Fling Agent is running on the TV");
+        e("Fling Agent не установился: ", "Fling Agent didn't install: ");
         e("мало места", "low storage");
         e("мало памяти", "low memory");
         e("перегрев", "overheating");

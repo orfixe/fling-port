@@ -200,7 +200,6 @@ public class TvRemoteService extends Service {
                 public void onApp(String pkg) { main.post(() -> { app = pkg; update(); }); }
                 public void onPairing(String state, String message) {}
                 public void onError(String message) { Diag.log("remote-notify", message); }
-                public void onVoice(boolean v) {}
             });
         }
         atv.key(h, code);

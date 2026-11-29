@@ -80,6 +80,15 @@ final class RemoteLayout {
         return true;
     }
 
+    boolean place(String id, int index) {
+        int i = order.indexOf(id);
+        if (i < 0 || index < 0 || index >= order.size() || i == index) return false;
+        order.remove(i);
+        order.add(index, id);
+        preset = "custom";
+        return true;
+    }
+
     @Override public String toString() {
         StringBuilder b = new StringBuilder("v1|order=");
         b.append(String.join(",", order)).append("|hide=").append(String.join(",", hidden))

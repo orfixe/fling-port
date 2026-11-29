@@ -90,7 +90,6 @@ public class CastService extends Service implements Cast.Listener {
             public void onApp(String pkg) {}
             public void onPairing(String state, String message) {}
             public void onError(String message) {}
-            public void onVoice(boolean on) {}
         });
         NotificationManager nm = getSystemService(NotificationManager.class);
         NotificationChannel ch = new NotificationChannel(CHANNEL, L.t("Сейчас на ТВ"), NotificationManager.IMPORTANCE_LOW);

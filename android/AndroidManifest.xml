@@ -29,6 +29,7 @@
         <package android:name="com.tailscale.ipn" />
         <!-- Samsung's Smart View screen: "Mirror screen" opens it when the phone has it -->
         <package android:name="com.samsung.android.smartmirroring" />
+        <intent><action android:name="android.speech.RecognitionService" /></intent>
     </queries>
 
     <application

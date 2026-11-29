@@ -70,6 +70,4 @@ interface TvLink {
     /** The TV's volume 0–100 as it last said, or -1. */
     default int volume(String host) { return -1; }
     default void setVolume(String host, int level) {}
-    /** What to say when voice search is asked for. */
-    default String noVoice() { return L.t("Этот ТВ не принимает голос — напечатайте запрос."); }
 }

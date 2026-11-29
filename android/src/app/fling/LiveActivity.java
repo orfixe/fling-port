@@ -848,7 +848,6 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
             @Override public void onApp(String pkg) {}
             @Override public void onPairing(String state, String message) {}
             @Override public void onError(String message) {}
-            @Override public void onVoice(boolean on) {}
         });
         return atv.paired(host) ? atv : null;
     }

@@ -42,7 +42,7 @@ final class Help {
            + "• В углу — пинг до ТВ. Видео YouTube и Netflix может быть чёрным — защита от записи, меню видно.\n"
            + "• «Сделать снимок» — снимок экрана ТВ."},
             {"Fling Agent на телевизоре",
-             "• Маленькое приложение Fling на ТВ. Его ставит Fling для ПК, когда разрешён «Помощник на ТВ».\n"
+             "• Маленькое приложение Fling на ТВ. Ставится с компьютера или с телефона: «⋯» → «Поставить Fling Agent».\n"
            + "• Держит ТВ на связи во сне — поэтому включение работает без пульта.\n"
            + "• Следит за местом, памятью, нагревом и Wi‑Fi: проблема — уведомление на ТВ. Состояние видно и в телефоне: кнопка «⋯» вверху → строка «Fling Agent»."},
             {"Вне дома",
@@ -86,7 +86,7 @@ final class Help {
            + "• The corner shows the ping to the TV. YouTube and Netflix video may be black — copy protection; menus show.\n"
            + "• “Take screenshot” — a picture of the TV screen."},
             {"Fling Agent on the TV",
-             "• A small Fling app on the TV. Fling for PC installs it once “The helper on the TV” is allowed.\n"
+             "• A small Fling app on the TV. Installed from the computer or from the phone: “⋯” → “Install Fling Agent”.\n"
            + "• Keeps the TV reachable while it sleeps — that's why turning it on works without the remote.\n"
            + "• Watches storage, memory, heat and Wi‑Fi: a problem means a notification on the TV. The phone shows it too: the “⋯” key at the top → the “Fling Agent” line."},
             {"Away from home",

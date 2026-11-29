@@ -184,7 +184,7 @@ The computer / phone and the TV must be on the same network (or on one tailnet �
 | Notification when the TV moves to the next video / track (can be turned off) | ✓ | ✓ | — | — |
 | YouTube "Link with TV code" (live video + position) | ✓ | ✓ | ✓ | — |
 | TV remote: power, app launcher, d-pad, volume, typing | ✓ | ✓ | ✓ | ✓ |
-| Voice search through the microphone | ✓ | ✓ | ✓ | — |
+| Voice search through the microphone | ✓ | ✓ | voice typing: the phone recognises the speech and types it on the TV | — |
 | Laptop as a **Bluetooth LE remote** (HID over GATT) | — ² | ✓ | — | — |
 | One-click **Connect TV** window | ✓ | ✓ | ✓ *First steps* | — |
 | Scroll / swipe anywhere = d-pad | ✓ | ✓ | ✓ | ✓ |

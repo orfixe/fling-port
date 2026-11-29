@@ -63,5 +63,4 @@ final class SamsungLink implements TvLink {
     @Override public void powerOff(String host) { sam.key(host, Atv.POWER); }   // the TV is on if it answers
     @Override public void wake(String host) { sam.wake(host); }
     @Override public void play(String host, String url, String title, String mime) throws Exception { sam.play(host, url, title, mime); }
-    @Override public String noVoice() { return L.t("Голосовой поиск на Samsung не поддерживается — напечатайте запрос."); }
 }

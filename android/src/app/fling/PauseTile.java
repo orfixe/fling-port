@@ -21,7 +21,6 @@ public class PauseTile extends TileService {
             public void onApp(String pkg) {}
             public void onPairing(String state, String message) {}
             public void onError(String message) {}
-            public void onVoice(boolean on) {}
         });
         return atv;
     }

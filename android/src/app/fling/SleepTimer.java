@@ -63,7 +63,6 @@ public class SleepTimer extends BroadcastReceiver {
             public void onApp(String pkg) {}
             public void onPairing(String state, String message) {}
             public void onError(String message) {}
-            public void onVoice(boolean on) {}
         });
         if (atv.paired(host)) { atv.powerOff(host, () -> { atv.disconnect(); pr.finish(); }); return; }
         // a TV with its own remote (Samsung, LG webOS): that remote turns it off

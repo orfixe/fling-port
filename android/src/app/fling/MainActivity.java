@@ -13,9 +13,6 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
-import android.media.AudioFormat;
-import android.media.AudioRecord;
-import android.media.MediaRecorder;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -262,8 +259,9 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private static final long PROBE_OK = 10000, PROBE_MIN = 2000, PROBE_MAX = 30000;
     private android.net.ConnectivityManager.NetworkCallback netCb;
 
-    private AudioRecord recorder;
-    private volatile boolean recording;
+    private Dictation dictation;
+    private long micDown;
+    private boolean micWasOn;
     /** Artwork cache bounded by bytes (1/8 of the heap): a plain map grew with every cover ever shown. */
     private final android.util.LruCache<String, Bitmap> images =
             new android.util.LruCache<String, Bitmap>((int) Math.min(Integer.MAX_VALUE, Runtime.getRuntime().maxMemory() / 8)) {
@@ -381,7 +379,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         main.removeCallbacks(probe);
         watchNetwork(false);
         discovery.stop();
-        if (voice) stopVoice();
+        if (dictation != null) dictation.cancel();
         if (mouseBox != null) mouseBox.show(false, null, adbOk());   // unplug the mouse from the TV
         if (fast != null) fast.show(false, null);
     }
@@ -908,14 +906,6 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             pairState = state;
             pairMsg = message == null ? "" : message;
             if (state.equals("idle") && paired()) { pinEdit.setText(""); hideNotice.run(); }
-            sync();
-        });
-    }
-
-    @Override public void onVoice(boolean on) {
-        main.post(() -> {
-            voice = on;
-            if (on) startRecording(); else stopRecording();
             sync();
         });
     }
@@ -2224,68 +2214,53 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     // ================================================================ voice
 
-    private void toggleVoice() {
-        if (voice) { stopVoice(); return; }
-        TvLink k = own();
-        if (k != null) { showError(k.noVoice()); return; }          // before the microphone is asked for
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC);
-            return;
-        }
-        atv.voiceBegin(host);
-    }
-
     @Override public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
         if (blocked || req == REQ_NOTIFY) return;   // without it the playback controls just stay hidden
-        if (req == REQ_MIC && res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) atv.voiceBegin(host);
-        else if (req == REQ_MIC) showError(L.t("Без доступа к микрофону голосовой поиск не работает."));
+        if (req == REQ_MIC && res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) dictation().start();
+        else if (req == REQ_MIC) showError(L.t("Без доступа к микрофону голосовой ввод не работает."));
     }
 
-    private void startRecording() {
-        if (recording) return;
-        try {
-            int min = AudioRecord.getMinBufferSize(8000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
-            recorder = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, 8000, AudioFormat.CHANNEL_IN_MONO,
-                    AudioFormat.ENCODING_PCM_16BIT, Math.max(min, 8192 * 2));
-            recorder.startRecording();
-        } catch (SecurityException | IllegalStateException ex) {
-            showError(L.t("Микрофон недоступен."));
-            atv.voiceEnd();
-            return;
-        }
-        recording = true;
-        final AudioRecord r = recorder;
-        // The mic thread owns the recorder: it stops and releases it after its last read(),
-        // so release() never races a read() still running on this thread.
-        Thread t = new Thread(() -> {
-            byte[] buf = new byte[8192];
-            try {
-                while (recording) {
-                    int off = 0;
-                    while (recording && off < buf.length) {
-                        int n = r.read(buf, off, buf.length - off);
-                        if (n < 0) { recording = false; break; }   // recorder error: stop, don't spin
-                        if (n == 0) break;
-                        off += n;
-                    }
-                    if (off > 0) atv.voiceChunk(buf, off);
-                }
-            } finally {
-                try { r.stop(); } catch (Exception ignored) {}
-                r.release();
+    private Dictation dictation() {
+        if (dictation == null) dictation = new Dictation(this, new Dictation.Listener() {
+            @Override public void onState(boolean on) { voice = on; sync(); }
+            @Override public void onPartial(String text) {
+                typeEdit.setText(text);
+                typeEdit.setSelection(text.length());
             }
-        }, "mic");
-        t.start();
+            @Override public void onText(String text) {
+                typeEdit.setText("");
+                typeOnTv(text);
+            }
+            @Override public void onError(String message) {
+                typeEdit.setText("");
+                showError(message);
+            }
+        });
+        return dictation;
     }
 
-    private void stopRecording() {
-        recording = false;   // the mic thread sees this, sends its last chunk and releases the recorder
-        recorder = null;
-    }
-
-    private void stopVoice() {
-        stopRecording();
-        atv.voiceEnd();
+    /** Hold to talk; a short tap starts it and the recognizer stops at a pause. */
+    private boolean micTouch(View v, MotionEvent e) {
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                v.setPressed(true);
+                v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+                micDown = SystemClock.uptimeMillis();
+                micWasOn = voice;
+                if (voice) { dictation().stop(); return true; }
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC);
+                    return true;
+                }
+                dictation().start();
+                return true;
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+                v.setPressed(false);
+                if (!micWasOn && voice && SystemClock.uptimeMillis() - micDown > 400) dictation().stop();
+                return true;
+        }
+        return true;
     }
 
     // ================================================================ images / oEmbed
@@ -2559,6 +2534,11 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private Block linkBlock;
     private final List<TextView> presetChips = new ArrayList<>();
     private Object backCb;
+    private Block dragBlock;
+    private int dragFrom, dragTo;
+    private float dragY;
+    private boolean dragSettling, dragReady;
+    private View editKey;
 
     /** One block of the remote: its bar (only while arranging: name, up, down, shown) over its views. */
     private final class Block extends LinearLayout {
@@ -2574,6 +2554,13 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             bar = ui.row();
             bar.setBackground(ui.round(ui.surfVar, 12));
             bar.setPadding(ui.dp(12), ui.dp(4), ui.dp(6), ui.dp(4));
+            if (!id.equals("link")) {
+                View grip = ui.key("grip", null, 34, false, null);
+                grip.setBackground(null);
+                grip.setContentDescription(L.t("Перетащить"));
+                grip.setOnTouchListener((v, e) -> gripTouch(this, e));
+                bar.addView(grip, ui.margins(Ui.lp(ui.dp(34), ui.dp(34)), -8, 0, 2, 0));
+            }
             TextView t = ui.text(title, 13, ui.onSurfVar, true);
             t.setSingleLine(true);
             t.setEllipsize(TextUtils.TruncateAt.END);
@@ -2682,6 +2669,91 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         if (b != null) main.post(() -> b.requestRectangleOnScreen(new android.graphics.Rect(0, 0, b.getWidth(), Math.min(b.getHeight(), ui.dp(120))), false));
     }
 
+    private boolean gripTouch(Block b, MotionEvent e) {
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                if (dragBlock != null || dragSettling) return false;
+                b.getParent().requestDisallowInterceptTouchEvent(true);
+                startDrag(b, e.getRawY());
+                return true;
+            case MotionEvent.ACTION_MOVE:
+                if (dragBlock == b) dragMove(e.getRawY());
+                return true;
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+                if (dragBlock == b) endDrag();
+                return true;
+        }
+        return true;
+    }
+
+    /** The blocks fold to their bars, so the whole order fits under the finger. */
+    private void startDrag(Block b, float rawY) {
+        dragBlock = b;
+        dragFrom = dragTo = lay.order.indexOf(b.id);
+        dragY = rawY;
+        dragReady = false;
+        for (Block x : blocks.values()) x.body.setVisibility(View.GONE);
+        b.setTranslationZ(ui.dp(8));
+        b.bar.setBackground(ui.round(ui.tonal, 12));
+        b.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+        blocksBox.getViewTreeObserver().addOnGlobalLayoutListener(new android.view.ViewTreeObserver.OnGlobalLayoutListener() {
+            @Override public void onGlobalLayout() {
+                blocksBox.getViewTreeObserver().removeOnGlobalLayoutListener(this);
+                if (dragBlock == null) return;
+                blocksBox.requestRectangleOnScreen(new android.graphics.Rect(0, 0, blocksBox.getWidth(), blocksBox.getHeight()), true);
+                blocksBox.post(() -> { dragReady = true; dragMove(dragY); });
+            }
+        });
+    }
+
+    private void dragMove(float rawY) {
+        dragY = rawY;
+        Block b = dragBlock;
+        if (b == null || !dragReady) return;
+        int h = b.getHeight(), n = lay.order.size();
+        if (h <= 0) return;
+        int[] loc = new int[2];
+        blocksBox.getLocationOnScreen(loc);
+        float top = Math.max(0, Math.min(rawY - h / 2f - loc[1], (n - 1) * h));
+        b.setTranslationY(top - dragFrom * h);
+        int to = Math.round(top / h);
+        if (to == dragTo) return;
+        dragTo = to;
+        b.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+        for (int i = 0; i < n; i++) {
+            Block x = blocks.get(lay.order.get(i));
+            if (x == null || x == b) continue;
+            float shift = i > dragFrom && i <= to ? -h : i < dragFrom && i >= to ? h : 0;
+            x.animate().translationY(shift).setDuration(120).start();
+        }
+    }
+
+    private void endDrag() {
+        final Block b = dragBlock;
+        if (b == null) return;
+        dragBlock = null;
+        dragSettling = true;
+        final int to = dragTo;
+        b.animate().translationY((to - dragFrom) * b.getHeight()).setDuration(120).withEndAction(() -> {
+            lay.place(b.id, to);
+            settleDrag(b);
+            applyLayout();
+            main.post(() -> b.requestRectangleOnScreen(new android.graphics.Rect(0, 0, b.getWidth(), Math.min(b.getHeight(), ui.dp(120))), false));
+        }).start();
+    }
+
+    private void settleDrag(Block b) {
+        for (Block x : blocks.values()) {
+            x.animate().cancel();
+            x.setTranslationY(0);
+            x.body.setVisibility(View.VISIBLE);
+        }
+        b.setTranslationZ(0);
+        b.bar.setBackground(ui.round(ui.surfVar, 12));
+        dragSettling = false;
+    }
+
     private static void enable(View v, boolean on) { v.setEnabled(on); v.setAlpha(on ? 1f : 0.3f); }
 
     /** Puts the blocks and the link card where the layout says; the hidden ones go (dimmed while arranging). */
@@ -2728,6 +2800,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     /** "Готово" keeps it; Back puts the layout from before back. */
     private void finishEdit(boolean save) {
+        if (dragBlock != null) { Block b = dragBlock; dragBlock = null; settleDrag(b); }
         if (save) prefs.edit().putString("remote_layout", lay.toString()).apply();
         else if (layBefore != null) { lay = layBefore; rebuildKeys(); buildApps(); buildCustom(); }
         layBefore = null;
@@ -2775,7 +2848,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 lay.cols == 0 ? 0 : lay.cols - 2, i -> { lay.cols = i == 0 ? 0 : i + 2; lay.preset = "custom"; buildApps(); buildCustom(); applyLayout(); })));
         editPanel.addView(optionRow(L.t("Размер кнопок"), ui.segmentedCompact(new String[]{"S", "M", "L"},
                 lay.size, i -> { lay.size = i; lay.preset = "custom"; rebuildKeys(); buildApps(); buildCustom(); applyLayout(); })));
-        TextView hint = ui.text(L.t("Стрелки — порядок, переключатель — показать или скрыть"), 12, ui.fgA(0.5f), false);
+        TextView hint = ui.text(L.t("Порядок — тяните блок за точки. Переключатель — показать или скрыть."), 12, ui.fgA(0.5f), false);
         editPanel.addView(hint, ui.margins(Ui.lp(-1, -2), 10, 6, 10, 0));
         LinearLayout btns = ui.row();
         btns.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
@@ -3178,7 +3251,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         setupBox = ui.col();
         TextView lbl = ui.label(L.t("Телевизор"));
         setupBox.addView(lbl, ui.margins(Ui.lp(-1, -2), 10, 0, 10, 8));
-        TextView sx = ui.text(L.t("Один раз свяжите телефон с ТВ, чтобы открыть приложения, стрелки, ввод текста, голосовой поиск и отправку YouTube-ссылок."), 14, ui.fgA(0.55f), false);
+        TextView sx = ui.text(L.t("Один раз свяжите телефон с ТВ, чтобы открыть приложения, стрелки, ввод текста, голосовой ввод и отправку YouTube-ссылок."), 14, ui.fgA(0.55f), false);
         sx.setLineSpacing(0, 1.2f);
         setupBox.addView(sx, ui.margins(Ui.lp(-1, -2), 10, 0, 10, 6));
         Ui.Row pairRow = ui.row(L.t("Связать с ТВ"), "tv_plus", null, true, v -> {
@@ -3204,7 +3277,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         hv.setOnLongClickListener(v -> { setEditLayout(true); return true; });   // a long press: arrange the remote
         hdr.addView(hv, Ui.lpW(1));
         final int hk = narrow() ? 36 : 40;                           // four keys beside the name on a small screen
-        View edit = ui.key("edit", null, hk, false, v -> { if (editLayout) finishEdit(true); else setEditLayout(true); });
+        View edit = editKey = ui.key("edit", null, hk, false, v -> { if (editLayout) finishEdit(true); else setEditLayout(true); });
         edit.setContentDescription(L.t("Настроить пульт"));
         hdr.addView(edit, ui.margins(Ui.lp(ui.dp(hk), ui.dp(hk)), 0, 0, 8, 0));
         pinned = prefs.getBoolean("pin_remote", false);
@@ -3329,13 +3402,15 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             return true;
         });
         ty.addView(typeEdit, Ui.lpW(1));
-        micKey = (FrameLayout) ui.key("mic", null, 44, false, v -> toggleVoice());
+        micKey = (FrameLayout) ui.key("mic", null, 44, false, null);
+        micKey.setOnTouchListener(this::micTouch);
+        micKey.setContentDescription(L.t("Голосовой ввод"));
         micIcon = (ImageView) micKey.getChildAt(0);
         ty.addView(micKey, ui.margins(Ui.lp(ui.dp(44), ui.dp(44)), 8, 0, 0, 0));
         Block tb = block("type", L.t("Ввод текста"));
         tb.body.addView(ty);
         irHide.add(ty);
-        listening = ui.text(L.t("Слушаю — нажмите микрофон ещё раз, когда закончите."), 13, ui.red, false);
+        listening = ui.text(L.t("Говорите — текст уйдёт на ТВ."), 13, ui.red, false);
         tb.body.addView(listening, ui.margins(Ui.lp(-1, -2), 10, 8, 10, 0));
         tvCard.addView(ctlBox);
         // the link card's own bar while arranging: above or below the remote, shown or not
@@ -3905,7 +3980,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         String out;
         try { out = sh(h, "content query --uri content://app.fling.tv.state/health"); }
         catch (Exception e) { return L.t("нет ответа"); }
-        if (out == null || !out.contains("Row:")) return L.t("не установлен — ставит Fling для ПК");
+        if (out == null || !out.contains("Row:")) return L.t("не установлен");
         List<String> probs = new ArrayList<>();
         Matcher m = Pattern.compile("key=problem, value=(\\w+)\\s+([^\\n]*)").matcher(out);
         while (m.find()) {
@@ -3933,7 +4008,10 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             try { m = TvIcons.info(this, adb, h); }
             catch (Exception e) { main.post(() -> { hideNotice.run(); showError(L.t("ТВ не ответил: ") + e.getMessage()); }); return; }
             final Map<String, String> info = m;
-            final String agent = agentStatus(h);                     // Fling Agent (app.fling.tv), if the computer put it there
+            final String agent = agentStatus(h);
+            int code = TvAgent.VERSION_CODE;
+            try { code = TvAgent.installed(adb, h); } catch (Exception ignored) {}
+            final int agentCode = code;
             main.post(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 hideNotice.run();
@@ -3971,6 +4049,10 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 acts.add(() -> ui.ask(this, L.t("Перезагрузить ТВ?"), L.t("Телевизор выключится и включится снова — около минуты."), null,
                         new String[]{L.t("Перезагрузить"), L.t("Отмена")},
                         new Runnable[]{() -> tvShell(h, "reboot", L.t("ТВ перезагружается…")), null}));
+                if (agentCode < TvAgent.VERSION_CODE) {
+                    labels.add(agentCode == 0 ? L.t("Поставить Fling Agent") : L.t("Обновить Fling Agent"));
+                    acts.add(() -> installAgent(h));
+                }
                 labels.add(L.t("Приложения ТВ"));
                 acts.add(() -> {
                     try { startActivity(new Intent().setClassName(this, "app.fling.AppsActivity").putExtra("host", h).putExtra("port", 5555)); }
@@ -3980,6 +4062,19 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 acts.add(null);
                 ui.ask(this, nz(devName, L.t("Телевизор")), null, col, labels.toArray(new String[0]), acts.toArray(new Runnable[0]));
             });
+        });
+    }
+
+    private void installAgent(String h) {
+        say(L.t("Ставлю Fling Agent. Если ТВ спросит — подтвердите на его экране."));
+        bg(() -> {
+            try {
+                TvAgent.install(this, adb, h);
+                main.post(() -> { hideNotice.run(); toast(L.t("Fling Agent работает на ТВ")); });
+            } catch (Exception e) {
+                Diag.log("agent", String.valueOf(e));
+                main.post(() -> { hideNotice.run(); showError(L.t("Fling Agent не установился: ") + e.getMessage()); });
+            }
         });
     }
 
@@ -4032,8 +4127,18 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 L.t("Fling сам находит ТВ в той же сети Wi‑Fi. «Сменить» — другой ТВ или добавить по IP.")));
         steps.add(new Tour.Step(setupBox, L.t("Связать с ТВ"),
                 L.t("Нажмите, и на ТВ появится код из 6 символов. После этого работают пауза, приложения и стрелки.")));
-        steps.add(new Tour.Step(ctlBox, L.t("Пульт"),
-                L.t("Приложения, стрелки или тачпад, громкость, текст и голос. Кнопки громкости телефона тоже управляют ТВ.")));
+        steps.add(new Tour.Step(blocks.get("apps"), L.t("Приложения"),
+                L.t("Плитки приложений ТВ. Удерживайте плитку и тяните, чтобы переставить.")));
+        steps.add(new Tour.Step(blocks.get("modes"), L.t("Кнопки · Тачпад · Мышь"),
+                L.t("Тачпад: свайп — стрелки, касание — OK. Мышь: курсор на ТВ, нужна отладка.")));
+        steps.add(new Tour.Step(blocks.get("volume"), L.t("Громкость"),
+                L.t("Кнопки громкости телефона тоже управляют ТВ.")));
+        steps.add(new Tour.Step(blocks.get("type"), L.t("Ввод текста"),
+                L.t("Текст уходит в поле, открытое на ТВ. Микрофон: удерживайте и говорите.")));
+        steps.add(new Tour.Step(blocks.get("custom"), L.t("Свои кнопки"),
+                L.t("«+» добавляет клавишу пульта, приложение, текст или уровень громкости.")));
+        steps.add(new Tour.Step(editKey, L.t("Настроить пульт"),
+                L.t("Порядок блоков, скрытые блоки, плиток в ряд, размер кнопок.")));
         steps.add(new Tour.Step(linkCard, L.t("Отправить видео"),
                 L.t("В YouTube или браузере: «Поделиться» → «На телевизор». Или скопируйте ссылку и вставьте её здесь.")));
         steps.add(new Tour.Step(nowCard, L.t("Что играет"),

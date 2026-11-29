@@ -10,6 +10,25 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Changed (Android)
+- **The microphone key types by voice.** Hold it and speak (or tap, speak, pause): the phone's own
+  speech recognition turns the speech into text, the words appear in the field as they are
+  recognised, and the text goes to the TV when the key is released. It works with every TV that
+  takes text, Samsung and LG included. The key used to open the TV's voice search over the remote
+  protocol; a Mi TV Stick opens it only for its own remote, so nothing happened.
+- **Arranging the remote: drag a block by its dots.** While a block is held, all blocks fold to
+  their title bars, so the whole order fits on the screen; the others move aside under the finger.
+  The arrows stay.
+- **First tips** point at the newer parts one by one: app tiles, Buttons / Touchpad / Mouse, volume,
+  typing and the microphone, own keys, arranging the remote.
+
+### Added (Android)
+- **Fling Agent from the phone**: "⋯" → *Install Fling Agent* (or *Update*) puts the agent on the TV
+  over ADB, grants what it needs and starts it. Before, only Fling on the computer could.
+
+### Removed (Android)
+- The TV voice session of the remote protocol (it worked on no tested TV).
+
 ### Fixed (Android)
 - The token window of the updater no longer says the Fling repository is private: it says GitHub
   didn't give the update without a token, which happens with a private copy of the repository.

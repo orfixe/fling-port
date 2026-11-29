@@ -594,6 +594,13 @@ final class Ui {
                     c.drawCircle(s * .74f, m, r, p);
                     break;
                 }
+                case "grip": {
+                    p.setStyle(Paint.Style.FILL);
+                    float r = s * .065f;
+                    for (float x : new float[]{.38f, .62f})
+                        for (float y : new float[]{.26f, .5f, .74f}) c.drawCircle(s * x, s * y, r, p);
+                    break;
+                }
                 case "power":
                     c.drawArc(new RectF(s * .2f, s * .22f, s * .8f, s * .82f), -60, 300, false, p);
                     c.drawLine(m, s * .14f, m, s * .5f, p);
