@@ -51,6 +51,7 @@ import fling_devices as D              # the TV chooser window (search animation
 import fling_tailscale as TS           # remote access over Tailscale: tailnet TVs, keep-alive, settings page
 TS.F = sys.modules[__name__]
 import fling_tvagent as AG            # Fling Agent (app.fling.tv) on the TV: state and problems
+import fling_cec as CEC              # the box and the TV as one over HDMI-CEC (profile, put back over ADB)
 import fling_keepawake as KA           # the box stays reachable asleep; Wake-on-LAN
 import fling_gateway as GW           # this PC as a gateway to the TVs over Tailscale (no Tailscale on the TV)
 GW.F = sys.modules[__name__]
@@ -1586,6 +1587,9 @@ class State(QObject):
             if self.conf.get("tv_keep_net", True):
                 done = KA.keep(lambda a, t: adb_cmd(ip, a, timeout=t), ip)
                 print(f"keepawake: {ip} {done or 'nothing to change'}", flush=True)
+            if self.conf.get("tv_cec_profile", True):
+                done = CEC.apply(lambda a: adb_cmd(ip, a, timeout=10))
+                print(f"cec: {ip} {done or 'as it should be'}", flush=True)
             self.bridge.call.emit(lambda: save_conf(self.conf))
             self._agent_check(ip, install=True)
         except Exception as e:

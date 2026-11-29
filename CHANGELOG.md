@@ -23,6 +23,8 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
   sleeps*, on by default): Low Power Standby and Xiaomi's deep sleep are switched off over ADB.
   Checked on a Mi TV Stick (Android 14): ADB answered 24 times out of 24 over 12 minutes of standby.
   *Turn on* sends Wake-on-LAN to the box and to the TV it is plugged into when the box doesn't answer.
+- **HDMI-CEC profile for boxes**, taken from a box where it works well: CEC on, the box wakes → the TV turns on (one touch play), the box sleeps → the TV goes off, routing on, the TV doesn't change the box's language, and no CEC volume to a Samsung (it ignores it). Fling puts it back over ADB when it differs; Android TV sets are left alone. With the TV reachable asleep, *Turn on* from the computer turns the TV on through the box.
+- **LIVE: the TV cursor no longer drifts.** In the TV-cursor mode Fling Agent draws the cursor on the TV exactly where the mouse points (checked to a pixel at four spots) and clicks go to the same place; Android's pointer acceleration and the smaller picture made the old cursor drift.
 - **The computer stays awake while the gateway serves** (on mains power; a step in Remote access).
 
 ### Changed
