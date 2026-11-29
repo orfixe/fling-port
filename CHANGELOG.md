@@ -17,6 +17,10 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
   whenever its window is activated, which closed the menu just opened; it now waits while a menu is open
   and gives the keyboard back to the TV when the menu closes.
 
+### Changed
+- LIVE: the line under the keys says plainly what each mouse mode does ("A click taps the TV at that
+  point…", "The mouse and keyboard don't control the TV."), and it is translated in English too.
+
 ## [0.8.2] - 2026-11-29
 
 ### Changed

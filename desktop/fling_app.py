@@ -2725,10 +2725,10 @@ EN_PHRASES = [  # longest first is applied automatically
     ("Щелчки в окне — нажатия на ТВ.", "Clicks in the window tap the TV."),
     ("Экран ТВ закрылся: ", "The TV screen closed: "),
     ("Касания", "Taps"), ("Только смотреть", "Just watch"), ("Мышь", "Mouse"), ("Курсор ТВ", "TV cursor"),
-    ("Курсор компьютера над экраном ТВ: щелчок попадает ровно туда, куда наведён. Правая кнопка — «Назад», колёсико — прокрутка.",
-     "The computer's pointer over the TV screen: a click lands exactly where it points. Right button — Back, wheel — scroll."),
-    ("Курсор виден и на самом ТВ — ровно там, куда наведена мышь (его рисует Fling Agent). Без Fling Agent ТВ рисует свой курсор: он может уплывать от мыши.",
-     "The cursor shows on the TV itself too, exactly where the mouse points (Fling Agent draws it). Without Fling Agent the TV draws its own cursor, which may drift from the mouse."),
+    ("Щелчок — нажатие на ТВ в этой точке. Правая кнопка — «Назад», колёсико — прокрутка.",
+     "A click taps the TV at that point. Right button — Back, wheel — scroll."),
+    ("Курсор виден на ТВ. Без Fling Agent может не совпадать с мышью.",
+     "The cursor shows on the TV. Without Fling Agent it may not match the mouse."),
     ("Авто: 1280 px · 60 к/с · 6 Мбит/с", "Auto: 1280 px · 60 fps · 6 Mbit/s"),
     ("1920 px · 30 к/с · 8 Мбит/с", "1920 px · 30 fps · 8 Mbit/s"),
     ("960 px · 60 к/с · 4 Мбит/с", "960 px · 60 fps · 4 Mbit/s"),
@@ -2785,9 +2785,8 @@ EN_PHRASES = [  # longest first is applied automatically
      "and it comes back."),
     ("Мышь не захватывается: щелчок по экрану ТВ — нажатие в этом месте ТВ.",
      "The mouse isn't captured: a click on the TV screen taps the TV there."),
-    ("Только видео: мышь и клавиатура остаются у компьютера.",
-     "Just the video: the mouse and keyboard stay with the computer."),
-    ("Клавиатура в окне печатает на ТВ.", "The keyboard in the window types on the TV."),
+    ("Мышь и клавиатура не управляют ТВ.", "The mouse and keyboard don't control the TV."),
+    ("Клавиатура печатает на ТВ.", "The keyboard types on the TV."),
     ("Клавиатура не передаётся на ТВ.", "The keyboard isn't sent to the TV."),
     ("Экран ТВ: scrcpy не запустился — ", "TV screen: scrcpy didn't start — "),
     (" работает через ADB — включите его: «Подключение ТВ…» → ADB.",
@@ -5275,13 +5274,11 @@ class LiveWindow(QWidget):
     # with Android's acceleration — it can't stay in step with the picture, so it's the option
     # for apps that need a real Android cursor.
     MOUSE = (("sdk", "tap", "Мышь",
-              "Курсор компьютера над экраном ТВ: щелчок попадает ровно туда, куда наведён. "
-              "Правая кнопка — «Назад», колёсико — прокрутка."),
+              "Щелчок — нажатие на ТВ в этой точке. Правая кнопка — «Назад», колёсико — прокрутка."),
              ("uhid", "cursor", "Курсор ТВ",
-              "Курсор виден и на самом ТВ — ровно там, куда наведена мышь (его рисует Fling Agent). "
-              "Без Fling Agent ТВ рисует свой курсор: он может уплывать от мыши."),
+              "Курсор виден на ТВ. Без Fling Agent может не совпадать с мышью."),
              ("view", "eye", "Только смотреть",
-              "Только видео: мышь и клавиатура остаются у компьютера."))
+              "Мышь и клавиатура не управляют ТВ."))
 
     def __init__(self, state: "State"):
         super().__init__(None, Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint |
@@ -5489,10 +5486,10 @@ class LiveWindow(QWidget):
         audio = bool(c.get("live_audio"))
         self.audio_btn.setChecked(audio)
         self.audio_btn.setIcon(live_icon("sound_pc" if audio else "sound_pc_off", 18, T.fg_a(0.85)))
-        tip = next(t for k, _, _, t in self.MOUSE if k == mouse)
+        tip = tr(next(t for k, _, _, t in self.MOUSE if k == mouse))
         if mouse != "view":
-            tip += " " + ("Клавиатура в окне печатает на ТВ." if kb_on else "Клавиатура не передаётся на ТВ.")
-        self.mode_text = tr(tip)
+            tip += " " + tr("Клавиатура печатает на ТВ." if kb_on else "Клавиатура не передаётся на ТВ.")
+        self.mode_text = tip
         self._hint()
 
     def _hint(self):
