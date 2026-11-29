@@ -22,6 +22,12 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
   Through this computer, Directly to the TV. Each step (Tailscale installed, signed in, TVs
   chosen, firewall, the TV answering through the gateway) ticks itself and says what's missing;
   the check through the gateway runs by itself.
+- **Expert gateway settings** (folded by default): listen on another VPN's address (ZeroTier,
+  NetBird, Headscale, WireGuard, OpenVPN) and let in only that network; own forwards
+  (`15555 → 192.0.2.21:5555`, e.g. a second Android TV); a connection log (who, port, data,
+  duration, why the TV didn't answer); the whole state as JSON for a report. The firewall rule
+  follows the ports and the network.
+- **`fling gateway on | off | status`** from the command line (status prints JSON).
 - **The TV from the tray icon's menu**: a *Remote* submenu (TV on / off, volume, mute, LIVE) and
   the gateway switch, without opening the panel.
 

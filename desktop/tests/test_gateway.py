@@ -3,6 +3,7 @@
 
 A fake "TV" is an echo server on 127.0.0.1; the gateway listens on 127.0.0.2 (loopback) —
 the source check is relaxed for loopback by patching is_tailnet_ip in the forward module."""
+import json
 import os
 import socket
 import sys
@@ -174,6 +175,85 @@ class GatewaySync(unittest.TestCase):
         self.assertTrue(conf["gateway"]["on"])
         gw.set_tv("192.0.2.20", False)
         self.assertEqual(gw.tvs(), [])
+
+
+class Advanced(unittest.TestCase):
+    def test_parse_extra(self):
+        want = {"listen": 15555, "tv": "192.0.2.21", "port": 5555}
+        for t in ("15555 → 192.0.2.21:5555", "15555->192.0.2.21:5555", "15555 192.0.2.21 5555",
+                  " 15555=192.0.2.21:5555 "):
+            self.assertEqual(GW.parse_extra(t), want, t)
+        for bad in ("", "abc", "70000 → 192.0.2.21:5555", "15555 → 127.0.0.1:5555", "15555 → 0.0.0.0:1",
+                    "15555 → 192.0.2.300:5555", "15555 → 192.0.2.21:0"):
+            self.assertIsNone(GW.parse_extra(bad), bad)
+
+    def test_in_net(self):
+        import ipaddress
+        self.assertTrue(GW.in_net("100.70.1.2", None))
+        self.assertFalse(GW.in_net("192.0.2.5", None))
+        zt = ipaddress.IPv4Network("10.147.17.0/24")
+        self.assertTrue(GW.in_net("10.147.17.9", zt))
+        self.assertFalse(GW.in_net("10.147.18.9", zt))
+        self.assertFalse(GW.in_net("100.70.1.2", zt))      # another VPN's network: refused
+
+    def test_extra_forwards_and_clash(self):
+        import ipaddress
+        conf = {"gateway": {"on": True, "tvs": ["192.0.2.20"],
+                            "extra": [{"listen": 15555, "tv": "192.0.2.21", "port": 5555},
+                                      {"listen": 5555, "tv": "192.0.2.22", "port": 5555},
+                                      {"listen": "bad"}]}}
+        gw = GW.Gateway(conf, lambda ip: ("Living room", "androidtv", 5555),
+                        lambda: ("10.147.17.5", ipaddress.IPv4Network("10.147.17.0/24")))
+        made = {}
+
+        class Fake(GW.Forward):
+            def start(self):
+                made[self.port] = (self.tv_ip, self.tv_port, self.label)
+                self.sock = object()
+                return True
+
+            def stop(self):
+                self.sock = None
+        orig, GW.Forward = GW.Forward, Fake
+        try:
+            gw._sync()
+        finally:
+            GW.Forward = orig
+        self.assertEqual(made[15555], ("192.0.2.21", 5555, "Свой"))
+        self.assertEqual(made[5555][0], "192.0.2.20")           # the chosen TV keeps its port
+        self.assertIn(("192.0.2.22", 5555, "Living room"), gw.clashes)
+        self.assertEqual(len(gw.extra()), 2)                      # the broken entry is ignored
+        self.assertTrue(gw.allowed("10.147.17.77"))
+        self.assertFalse(gw.allowed("100.70.1.2"))
+        ports, net = GW.firewall_spec(gw)
+        self.assertIn("15555", ports.split(","))
+        self.assertEqual(net, "10.147.17.0/24")
+        js = json.loads(gw.status_json())
+        self.assertEqual(js["network"], "10.147.17.0/24")
+        self.assertEqual(js["iface"], "tailscale")
+        gw.remove_extra(15555)
+        self.assertEqual([e["listen"] for e in gw.extra()], [5555])
+
+    def test_log_records_connections(self):
+        GW_is = GW.is_tailnet_ip
+        tv, tv_port = echo_server()
+        gw = GW.Gateway({"gateway": {}}, lambda ip: None, lambda: "")
+        GW.is_tailnet_ip = lambda ip: ip.startswith("127.")
+        try:
+            lp = free_port()
+            f = GW.Forward(gw, "127.0.0.1", lp, "127.0.0.1", tv_port, "ADB")
+            self.assertTrue(f.start())
+            with socket.create_connection(("127.0.0.1", lp), timeout=3) as c:
+                c.sendall(b"abc"); c.recv(8)
+            time.sleep(0.3)
+            f.stop()
+            last = gw.log[-1]
+            self.assertEqual(last["port"], lp)
+            self.assertEqual(last["bytes"], 6)                    # 3 there, 3 back
+            self.assertEqual(last["error"], "")
+        finally:
+            GW.is_tailnet_ip = GW_is
+            tv.close()
 
 
 if __name__ == "__main__":

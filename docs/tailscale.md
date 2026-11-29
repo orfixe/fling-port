@@ -45,6 +45,22 @@ or the internet), accepts only tailnet addresses, and no other program can take 
 It adds well under a millisecond per key press. With the computer asleep or off, the TV can't be
 reached this way.
 
+### Expert settings
+
+*Expert* under the checklist (folded by default):
+
+- **Gateway address**: Tailscale (automatic), or the address of another VPN on this computer —
+  ZeroTier, NetBird, Headscale, WireGuard, OpenVPN. The gateway then listens on that address and
+  lets in only that VPN's network; the firewall rule follows it (press *Allow in the firewall* again).
+- **Own forwards**: `port → TV address:port`, e.g. `15555 → 192.0.2.21:5555` for a second Android TV
+  (`adb connect <computer>:15555`). Type it and press Enter; ✕ removes it.
+- **Connection log**: the last connections — who, which port, how much data, how long, or why the
+  TV didn't answer. **Copy the state (JSON)** puts the whole gateway state on the clipboard for a
+  problem report.
+
+From the command line (for scripts and the Task Scheduler): `fling gateway on`, `fling gateway off`,
+`fling gateway status` (prints the same JSON).
+
 ## 1. Install Tailscale (official sources only)
 
 | Device | Where to get it |

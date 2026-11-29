@@ -162,8 +162,9 @@ The computer / phone and the TV must be on the same network (or on one tailnet �
 - *Settings → Remote access* has three modes: **Home only**, **Through this computer** (Tailscale
   only on the computer and the phone; the computer forwards the TV's ports inside your tailnet, so
   the TV needs nothing installed) and **Directly to the TV** (Tailscale on the TV itself). A
-  checklist under the modes ticks each step by itself and says what's missing. See
-  [docs/tailscale.md](docs/tailscale.md).
+  checklist under the modes ticks each step by itself and says what's missing. *Expert*: another
+  VPN (ZeroTier, NetBird, WireGuard…), own port forwards, a connection log, `fling gateway on|off|status`.
+  See [docs/tailscale.md](docs/tailscale.md).
 
 ### Everywhere
 - English / Russian UI, themes (11 on the PC with Material You tones, Material You on Android),

@@ -9239,8 +9239,16 @@ def send_to_running(cmd: str) -> bool:
     # The server answers "ok" once it has handled the command. No answer means the other
     # Fling is shutting down (after a theme / language restart): don't hand the command to a
     # dying process — start this one instead.
-    answered = sock.waitForReadyRead(1500) and b"ok" in bytes(sock.readAll())
+    data = b""
+    if sock.waitForReadyRead(1500):
+        data = bytes(sock.readAll())
+        while not data.endswith(b"ok\n") and sock.waitForReadyRead(300):
+            data += bytes(sock.readAll())
     sock.disconnectFromServer()
+    answered = data.endswith(b"ok\n") or b"ok" in data
+    reply = data[:-3].decode("utf-8", "replace").strip() if data.endswith(b"ok\n") else ""
+    if reply and sys.stdout:                       # `fling gateway status`: the answer, for scripts
+        print(reply, flush=True)
     return answered
 
 
@@ -9436,6 +9444,8 @@ def main():
         cmd = "\t".join(["install-apk", *(os.path.abspath(a) for a in sys.argv[2:])])
     if cmd == "send":                              # `fling send file…` (also Explorer's Send to)
         cmd = "\t".join(["send", *(os.path.abspath(a) for a in sys.argv[2:])])
+    if cmd == "gateway":                           # `fling gateway on|off|status`
+        cmd = "\t".join(["gateway", (sys.argv[2] if len(sys.argv) > 2 else "status").lower()])
     if cmd in ("scene", "sleep-timer"):            # `fling scene "Movie night"`, `fling sleep-timer 30`
         cmd = "\t".join([cmd, " ".join(sys.argv[2:])])
     if cmd in ("play", "slideshow"):               # `fling play file|folder|playlist|link…`, `fling slideshow folder [s]`
@@ -9540,6 +9550,12 @@ def main():
             R.controller(state).set_sleep(int(arg) if arg.isdigit() else None)
         elif c in ("tv-on", "tv-off"):
             (R.controller(state).tv_on if c == "tv-on" else R.controller(state).tv_off)()
+        elif c.startswith("gateway\t"):
+            arg = c.split("\t", 1)[1]
+            gw = state.gateway
+            if arg in ("on", "off"):
+                GW.set_mode(state, "gateway" if arg == "on" else "off")
+            return gw.status_json() if arg == "status" else None
         elif c == "quit":
             app.quit()
 
@@ -9559,7 +9575,9 @@ def main():
         def read():
             data = bytes(conn.readAll())
             if data:
-                handle(data.decode(errors="ignore"))
+                reply = handle(data.decode(errors="ignore"))
+                if isinstance(reply, str):         # a command with an answer (`fling gateway status`)
+                    conn.write(reply.encode("utf-8") + b"\n")
                 conn.write(b"ok\n")
                 conn.flush()
         conn.readyRead.connect(read)

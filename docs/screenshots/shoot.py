@@ -39,7 +39,9 @@ def conf_for(lang: str) -> dict:
     tvs = DEMO_TVS if lang == "ru" else DEMO_TVS_EN
     return {"lang": lang, "theme": "dark", "accent": "blue", "welcome_done": "9.9.9",
             "devices": tvs, "device": tvs[0], "remote_mode": "gateway",
-            "gateway": {"on": True, "tvs": ["192.0.2.20", "192.0.2.30"]},
+            "gateway": {"on": True, "tvs": ["192.0.2.20", "192.0.2.30"],
+                        "extra": [{"listen": 15555, "tv": "192.0.2.21", "port": 5555}]},
+            "gateway_advanced": os.environ.get("FLING_SHOT_ADVANCED") == "1",
             "check_updates": False, "notify_track": True}
 
 
@@ -72,6 +74,13 @@ def child(lang: str, shots: list[str]):
     TS.tailnet = lambda cli=None: demo_net
     TS.ping = lambda *a, **k: {"ms": 18.0, "direct": True, "relay": ""}
     GW.firewall_rule_exists = lambda: True
+    GW.firewall_current = lambda gw: True
+    GW.test = lambda gw, port: 12.0                 # the self-check through the gateway: passed
+    import ipaddress
+    GW.interfaces = lambda: [
+        {"name": "Tailscale", "ip": "100.64.0.10", "net": ipaddress.IPv4Network("100.64.0.0/10"), "vpn": True},
+        {"name": "ZeroTier One", "ip": "10.147.17.5", "net": ipaddress.IPv4Network("10.147.17.0/24"), "vpn": True},
+        {"name": "Ethernet", "ip": "192.0.2.10", "net": ipaddress.IPv4Network("192.0.2.0/24"), "vpn": False}]
 
     import fling_samsung as SV                     # no real Miracast / Wi-Fi Direct names in a picture
     SV.miracast_sinks = lambda *a, **k: []
@@ -97,10 +106,20 @@ def child(lang: str, shots: list[str]):
             f = GW.Forward(gw, gw.host, lp, ip, tp, label)
             f.sock = object()
             gw.forwards[lp] = f
+    for e in gw.extra():
+        f = GW.Forward(gw, gw.host, e["listen"], e["tv"], e["port"], "Свой")
+        f.sock = object()
+        gw.forwards[e["listen"]] = f
     gw.forwards[6466].active, gw.forwards[6466].total = 1, 14
     gw.forwards[6466].last_peer = "100.64.0.31"
     import time as _t
     gw.forwards[6466].last_at = _t.time() - 60
+    for i, (peer, port, tv, b, secs, err) in enumerate((
+            ("100.64.0.31", 6466, "192.0.2.20:6466", 18_400, 312.0, ""),
+            ("100.64.0.31", 5555, "192.0.2.20:5555", 48_300_000, 95.2, ""),
+            ("100.64.0.44", 8001, "192.0.2.30:8001", 0, 4.0, "timed out"))):
+        gw.log.appendleft({"at": _t.time() - 120 * (i + 1), "peer": peer, "port": port, "tv": tv,
+                           "bytes": b, "secs": secs, "error": err})
 
     outdir = os.environ.get("FLING_SHOT_DIR") or HERE
     out = lambda name: os.path.join(outdir, f"{name}-{lang}.png")

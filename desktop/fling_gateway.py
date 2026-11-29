@@ -22,6 +22,9 @@ Pure sockets and threads, no Qt: `Gateway` is driven by fling_app (start / apply
 read by the UI through `snapshot()`. The settings card and the tray item are at the bottom."""
 from __future__ import annotations
 
+import collections
+import ipaddress
+import json
 import socket
 import sys
 import threading
@@ -60,6 +63,33 @@ def is_tailnet_ip(ip: str) -> bool:
     return a == 100 and 64 <= b <= 127
 
 
+def in_net(ip: str, net: "ipaddress.IPv4Network | None") -> bool:
+    """`ip` inside the listening network; None means the tailnet (100.64.0.0/10)."""
+    if net is None:
+        return is_tailnet_ip(ip)
+    try:
+        return ipaddress.IPv4Address(ip) in net
+    except ValueError:
+        return False
+
+
+def parse_extra(text: str) -> dict | None:
+    """'15555 → 192.0.2.21:5555' (also '15555 192.0.2.21 5555', '15555=192.0.2.21:5555')
+    → {"listen", "tv", "port"}; None when it isn't one."""
+    import re
+    m = re.fullmatch(r"\s*(\d{1,5})\s*(?:→|->|=|\s)\s*(\d{1,3}(?:\.\d{1,3}){3})\s*[: ]\s*(\d{1,5})\s*", text or "")
+    if not m:
+        return None
+    lp, ip, tp = int(m[1]), m[2], int(m[3])
+    try:
+        addr = ipaddress.IPv4Address(ip)
+    except ValueError:
+        return None
+    if not (1 <= lp <= 65535 and 1 <= tp <= 65535) or addr.is_loopback or addr.is_unspecified:
+        return None
+    return {"listen": lp, "tv": ip, "port": tp}
+
+
 def _tune(s: socket.socket):
     for opt in ((socket.IPPROTO_TCP, socket.TCP_NODELAY, 1), (socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1),
                 (socket.SOL_SOCKET, socket.SO_RCVBUF, BUF), (socket.SOL_SOCKET, socket.SO_SNDBUF, BUF)):
@@ -69,7 +99,7 @@ def _tune(s: socket.socket):
             pass
 
 
-def _pump(src: socket.socket, dst: socket.socket, counter: list):
+def _pump(src: socket.socket, dst: socket.socket, counter: list, conn: list | None = None):
     """src → dst until src closes; then half-close dst so the other direction can finish."""
     try:
         while True:
@@ -78,6 +108,8 @@ def _pump(src: socket.socket, dst: socket.socket, counter: list):
                 break
             dst.sendall(data)
             counter[0] += len(data)
+            if conn is not None:
+                conn[0] += len(data)
     except OSError:
         pass
     finally:
@@ -136,31 +168,41 @@ class Forward:
                 c, addr = self.sock.accept()
             except OSError:
                 return
-            if not is_tailnet_ip(addr[0]):        # only the tailnet: belt and braces
+            ok = self.gw.allowed(addr[0]) if self.gw else is_tailnet_ip(addr[0])
+            if not ok:                            # only the VPN's own network: belt and braces
                 c.close()
+                if self.gw:
+                    self.gw.note(self, addr[0], 0, 0.0, "не из сети VPN — отклонено")
                 continue
             threading.Thread(target=self._serve, args=(c, addr[0]), daemon=True).start()
 
     def _serve(self, c: socket.socket, peer: str):
         self.last_peer, self.last_at = peer, time.time()
+        t0 = time.monotonic()
         try:
             t = socket.create_connection((self.tv_ip, self.tv_port), timeout=CONNECT_TIMEOUT)
         except OSError as e:
             self.fail = str(e.strerror or e)
             c.close()
+            if self.gw:
+                self.gw.note(self, peer, 0, time.monotonic() - t0, self.fail)
             return
         self.fail = ""
         t.settimeout(None)
         _tune(c); _tune(t)
         self.active += 1
         self.total += 1
+        moved = [0]
+        entry = self.gw.note(self, peer, 0, None, "") if self.gw else None   # open: shown at once
         try:
-            back = threading.Thread(target=_pump, args=(t, c, self.bytes), daemon=True)
+            back = threading.Thread(target=_pump, args=(t, c, self.bytes, moved), daemon=True)
             back.start()
-            _pump(c, t, self.bytes)
+            _pump(c, t, self.bytes, moved)
             back.join()
         finally:
             self.active -= 1
+            if entry is not None:
+                entry.update(bytes=moved[0], secs=round(time.monotonic() - t0, 2))
             for s in (c, t):
                 try:
                     s.close()
@@ -173,7 +215,7 @@ def _bind_error(e: OSError) -> str:
     if code in (10048, 98, 48):
         return "порт занят другой программой"
     if code in (10049, 99, 49):
-        return "нет адреса Tailscale"
+        return "нет такого адреса"
     if code in (10013, 13):
         return "доступ к порту запрещён"
     return str(e.strerror or e)
@@ -190,8 +232,10 @@ def ports_for(kind: str, adb_port: int = 5555):
 class Gateway:
     """The forwards for the chosen TVs, kept in step with the conf and the tailnet address.
 
-    conf["gateway"] = {"on": bool, "tvs": [ip, …]}. `resolve(ip)` → (name, kind, adb port)
-    or None comes from fling_app (the TV list); `tailnet_ip()` → this computer's 100.x or ""."""
+    conf["gateway"] = {"on": bool, "tvs": [ip, …], "iface": "tailscale" | "<IPv4 of a VPN
+    interface>", "extra": [{"listen", "tv", "port"}, …]}. `resolve(ip)` → (name, kind, adb port)
+    or None comes from fling_app (the TV list); `tailnet_ip()` → this computer's 100.x or "", or
+    (address, network) for another VPN — only that network may connect."""
 
     def __init__(self, conf: dict, resolve, tailnet_ip, on_change=None):
         self.conf = conf
@@ -202,6 +246,8 @@ class Gateway:
         self.forwards: dict[int, Forward] = {}
         self.clashes: list[tuple[str, int, str]] = []     # (tv ip, port, other tv's name)
         self.error = ""
+        self.net = None                                    # None: the tailnet; else the VPN's network
+        self.log: collections.deque = collections.deque(maxlen=200)
         self._lock = threading.RLock()
         self._wake = threading.Event()
         self._thread = None
@@ -218,6 +264,20 @@ class Gateway:
 
     def tvs(self) -> list[str]:
         return list(self.cfg.get("tvs") or [])
+
+    def extra(self) -> list[dict]:
+        return [e for e in (self.cfg.get("extra") or []) if isinstance(e, dict) and parse_extra(
+            f"{e.get('listen')} {e.get('tv')}:{e.get('port')}")]
+
+    def allowed(self, ip: str) -> bool:
+        return in_net(ip, self.net)
+
+    def note(self, f: "Forward", peer: str, moved: int, secs: float | None, error: str) -> dict:
+        """One line of the connection log; secs None while the connection is still open."""
+        e = {"at": time.time(), "peer": peer, "port": f.port, "tv": f"{f.tv_ip}:{f.tv_port}",
+             "bytes": moved, "secs": None if secs is None else round(secs, 2), "error": error}
+        self.log.append(e)
+        return e
 
     # lifecycle
     def start(self):
@@ -249,13 +309,16 @@ class Gateway:
             self.on_change()
 
     def _sync(self):
-        if not self.on or not self.tvs():
+        if not self.on or not (self.tvs() or self.extra()):
             self.error = ""
             self.stop()
             self.host = ""
             return
-        host = self.tailnet_ip() or ""
-        self.error = "" if host else "no-tailnet"
+        got = self.tailnet_ip() or ""
+        host, net = (got if isinstance(got, tuple) else (got, None))
+        self.net = net
+        self.error = "" if host else ("no-tailnet" if (self.cfg.get("iface") or "tailscale") == "tailscale"
+                                      else "no-address")
         want: dict[int, tuple] = {}
         clashes = []
         names = {}
@@ -270,6 +333,12 @@ class Gateway:
                     clashes.append((ip, lp, names.get(want[lp][0], want[lp][0])))
                     continue
                 want[lp] = (ip, tp, label)
+        for e in self.extra():                               # the person's own forwards
+            lp = int(e["listen"])
+            if lp in want:
+                clashes.append((e["tv"], lp, names.get(want[lp][0], want[lp][0])))
+                continue
+            want[lp] = (e["tv"], int(e["port"]), "Свой")
         self.clashes = clashes
         with self._lock:
             if host != self.host:            # the address changed: start over
@@ -301,7 +370,25 @@ class Gateway:
                 "active": f.active, "total": f.total, "fail": f.fail, "bytes": f.bytes[0],
                 "peer": f.last_peer, "at": f.last_at})
         return {"on": self.on, "host": self.host, "error": self.error, "tvs": tvs,
-                "clashes": list(self.clashes), "active": sum(f.active for f in fw)}
+                "clashes": list(self.clashes), "active": sum(f.active for f in fw),
+                "network": str(self.net) if self.net else TAILNET_CIDR}
+
+    def status_json(self) -> str:
+        """Everything about the gateway in one JSON (Copy state, `fling gateway status`)."""
+        snap = self.snapshot()
+        snap.update(iface=self.cfg.get("iface") or "tailscale", extra=self.extra(), tv_list=self.tvs(),
+                    log=list(self.log)[-30:])
+        return json.dumps(snap, ensure_ascii=False, indent=1)
+
+    def add_extra(self, e: dict) -> bool:
+        ex = [x for x in self.extra() if int(x["listen"]) != int(e["listen"])]
+        self.cfg["extra"] = ex + [e]
+        self.apply()
+        return True
+
+    def remove_extra(self, listen: int):
+        self.cfg["extra"] = [x for x in self.extra() if int(x["listen"]) != int(listen)]
+        self.apply()
 
     def set_on(self, on: bool):
         self.cfg["on"] = bool(on)
@@ -351,6 +438,26 @@ def test(gw: "Gateway", port: int) -> float | None:
 
 # ---------------------------------------------------------------- Windows Firewall
 
+def firewall_spec(gw: "Gateway | None") -> tuple[str, str]:
+    """(ports, remote network) the rule has to cover for the gateway as it is set now."""
+    ports = set(ALL_PORTS)
+    net = TAILNET_CIDR
+    if gw is not None:
+        ports |= {int(e["listen"]) for e in gw.extra()}
+        if gw.net is not None:
+            net = str(gw.net)
+    return ",".join(str(p) for p in sorted(ports)), net
+
+
+def firewall_current(gw: "Gateway") -> bool | None:
+    """The rule is there and covers today's ports and network (what Fling allowed is remembered)."""
+    have = firewall_rule_exists()
+    if have is None or not have:
+        return have
+    spec = "|".join(firewall_spec(gw))
+    return gw.cfg.get("fw", spec if not gw.extra() and gw.net is None else "") == spec
+
+
 def firewall_rule_exists() -> bool | None:
     if not IS_WIN:
         return None
@@ -362,16 +469,22 @@ def firewall_rule_exists() -> bool | None:
     return r.returncode == 0 and FIREWALL_RULE in (r.stdout or "")
 
 
-def firewall_allow() -> bool:
-    """One inbound rule, made with the user's consent (UAC): TCP to the known TV ports, only
-    from tailnet addresses. Returns True when the elevated netsh was started."""
+def firewall_allow(gw: "Gateway | None" = None) -> bool:
+    """One inbound rule, made with the user's consent (UAC): TCP to the TV ports (and the
+    person's own forwards), only from the VPN's network (the tailnet by default). Returns True
+    when the elevated netsh was started."""
     if not IS_WIN:
         return False
     import ctypes
-    ports = ",".join(str(p) for p in ALL_PORTS)
+    ports, net = firewall_spec(gw)
+    ipaddress.IPv4Network(net)                      # nothing but a network goes into the command
+    if not all(p.isdigit() for p in ports.split(",")):
+        return False
+    if gw is not None:
+        gw.cfg["fw"] = f"{ports}|{net}"
     cmd = (f'/c netsh advfirewall firewall delete rule name="{FIREWALL_RULE}" >nul 2>&1 & '
            f'netsh advfirewall firewall add rule name="{FIREWALL_RULE}" dir=in action=allow '
-           f'protocol=TCP localport={ports} remoteip={TAILNET_CIDR} profile=any')
+           f'protocol=TCP localport={ports} remoteip={net} profile=any')
     try:
         rc = ctypes.windll.shell32.ShellExecuteW(None, "runas", "cmd.exe", cmd, None, 0)
     except Exception:
@@ -445,6 +558,12 @@ def attach(state):
         return d.get("name") or ip, kind, adb
 
     def tailnet_ip():
+        want = (state.conf.get("gateway") or {}).get("iface") or "tailscale"
+        if want != "tailscale":                       # another VPN: its address, its network only
+            for it in interfaces():
+                if it["ip"] == want:
+                    return it["ip"], it["net"]
+            return ""
         try:
             net = TS.tailnet()
         except Exception:
@@ -459,6 +578,39 @@ def attach(state):
     gw = state.gateway = Gateway(state.conf, resolve, tailnet_ip, changed)
     gw.start()
     return gw
+
+
+_VPN_HINTS = ("tailscale", "zerotier", "netbird", "wireguard", "wg", "openvpn", "tap", "tun", "vpn",
+              "headscale", "nebula", "hamachi", "radmin")
+
+
+def interfaces() -> list[dict]:
+    """IPv4 addresses on this computer that could carry a VPN: [{"name", "ip", "net", "vpn"}].
+    Loopback and link-local are left out; VPN-looking adapters first."""
+    out = []
+    try:
+        from PyQt6.QtNetwork import QAbstractSocket, QNetworkInterface
+        for it in QNetworkInterface.allInterfaces():
+            if not (it.flags() & QNetworkInterface.InterfaceFlag.IsUp):
+                continue
+            name = it.humanReadableName() or it.name()
+            for e in it.addressEntries():
+                a = e.ip()
+                if a.protocol() != QAbstractSocket.NetworkLayerProtocol.IPv4Protocol or a.isLoopback():
+                    continue
+                ip = a.toString()
+                if ip.startswith("169.254."):
+                    continue
+                plen = e.prefixLength() if e.prefixLength() > 0 else 32
+                if plen >= 31:          # point-to-point (WireGuard, Tailscale report /32): its /24
+                    plen = 10 if is_tailnet_ip(ip) else 24
+                net = ipaddress.IPv4Network(f"{ip}/{plen}", strict=False)
+                low = name.lower()
+                vpn = is_tailnet_ip(ip) or any(h in low for h in _VPN_HINTS)
+                out.append({"name": name, "ip": ip, "net": net, "vpn": vpn})
+    except Exception as e:
+        print("gateway: interfaces:", e, flush=True)
+    return sorted(out, key=lambda d: (not d["vpn"], d["name"].lower()))
 
 
 def save(state):
@@ -530,6 +682,27 @@ PHRASES += [
     ("Удалённый доступ выключен. Выберите режим выше, Fling проведёт по шагам.",
      "Remote access is off. Pick a mode above and Fling walks you through it."),
     ("Не нужно на этой системе", "Not needed on this system"),
+    ("Адрес шлюза", "Gateway address"),
+    ("Tailscale (автоматически)", "Tailscale (automatic)"),
+    ("Пускает только из сети ", "Lets in only from the network "),
+    ("Этого адреса сейчас нет на компьютере — шлюз ждёт, пока VPN подключится.",
+     "This address isn't on the computer right now; the gateway waits for the VPN to connect."),
+    ("Свои пробросы", "Own forwards"),
+    ("порт → адрес ТВ:порт и Enter, например 15555 → 192.0.2.21:5555",
+     "port → TV address:port and Enter, e.g. 15555 → 192.0.2.21:5555"),
+    ("Не понял. Нужно так: 15555 → 192.0.2.21:5555", "Didn't get that. Like this: 15555 → 192.0.2.21:5555"),
+    ("Нет. Пригодится, например, для второго Android TV: 15555 → его адрес:5555.",
+     "None. Handy for a second Android TV, for example: 15555 → its address:5555."),
+    ("Журнал подключений", "Connection log"),
+    ("Скопировать состояние (JSON)", "Copy the state (JSON)"),
+    ("Подключений пока не было.", "No connections yet."),
+    ("открыто", "open"),
+    ("не из сети VPN — отклонено", "not from the VPN's network, refused"),
+    ("нет такого адреса", "no such address"),
+    ("Убрать", "Remove"),
+    ("Свой", "Own"),
+    ("Порты или сеть шлюза поменялись — обновите правило.",
+     "The gateway's ports or network changed; update the rule."),
 ]
 
 
@@ -603,6 +776,184 @@ class _Step:
             self.btn.setVisible(bool(not ok) if show_btn is None else bool(show_btn))
 
 
+class _Advanced:
+    """"For advanced users", folded by default: the VPN address the gateway listens on, the
+    person's own forwards, the connection log and the state as JSON. One link opens it."""
+
+    def __init__(self, state, lay, render):
+        from PyQt6.QtCore import Qt
+        from PyQt6.QtGui import QGuiApplication
+        from PyQt6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QMenu, QPushButton, QVBoxLayout, QWidget
+        import fling_settings as S
+        T, css = F.T, F.Theme.css
+        self.state, self.render = state, render
+        self.link = S.link_button("Для опытных", self.flip, icon_name="gear")
+        lay.addWidget(self.link, 0, Qt.AlignmentFlag.AlignLeft)
+        self.box = QWidget()
+        v = QVBoxLayout(self.box); v.setContentsMargins(28, 0, 0, 0); v.setSpacing(6)
+        lay.addWidget(self.box)
+
+        # where the gateway listens
+        row = QHBoxLayout(); row.setSpacing(10)
+        row.addWidget(F.label("Адрес шлюза", 12), 0)
+        self.iface = S.button("", self.pick_iface)
+        row.addWidget(self.iface, 0)
+        row.addStretch(1)
+        v.addLayout(row)
+        self.iface_note = F.plain(S.note(""))
+        v.addWidget(self.iface_note)
+
+        # own forwards
+        v.addWidget(F.label("Свои пробросы", 12))
+        self.extra_box = QWidget()
+        self.extra_lay = QVBoxLayout(self.extra_box); self.extra_lay.setContentsMargins(0, 0, 0, 0)
+        self.extra_lay.setSpacing(2)
+        v.addWidget(self.extra_box)
+        self.edit = QLineEdit()
+        self.edit.setPlaceholderText(_tr("порт → адрес ТВ:порт и Enter, например 15555 → 192.0.2.21:5555"))
+        self.edit.setFont(F.font(12)); self.edit.setFixedHeight(28)
+        self.edit.setStyleSheet(
+            f"QLineEdit{{border:1px solid {css(T.fg_a(0.16))};border-radius:7px;padding:0 9px;"
+            f"background:{css(T.fg_a(0.05))};color:{css(T.fg)}}}QLineEdit:focus{{border-color:{css(T.accent)}}}")
+        self.edit.returnPressed.connect(self.add)
+        v.addWidget(self.edit)
+        self.edit_note = S.note("")
+        self.edit_note.hide()
+        v.addWidget(self.edit_note)
+
+        # the log
+        head = QHBoxLayout()
+        head.addWidget(F.label("Журнал подключений", 12), 1)
+        self.copy = S.link_button("Скопировать состояние (JSON)", self.copy_state, icon_name="copy")
+        head.addWidget(self.copy, 0)
+        v.addLayout(head)
+        self.log = QLabel()
+        self.log.setFont(F.font(10.5, mono=True))
+        self.log.setTextFormat(Qt.TextFormat.PlainText)
+        self.log.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.log.setWordWrap(True)
+        self.log.setStyleSheet(f"color:{css(T.fg_a(0.75))};background:{css(T.fg_a(0.05))};"
+                               f"border-radius:7px;padding:6px 8px")
+        v.addWidget(self.log)
+        self._clip = QGuiApplication.clipboard
+        self._menu_cls, self._btn_cls, self._row_cls = QMenu, QPushButton, (QWidget, QHBoxLayout)
+        self.box.setVisible(bool(state.conf.get("gateway_advanced")))
+        self.extras_drawn = None
+        self.ifaces = []
+
+    def flip(self):
+        on = not self.box.isVisible()
+        self.state.conf["gateway_advanced"] = on
+        F.save_conf(self.state.conf)
+        self.box.setVisible(on)
+        if on:
+            self.refresh_ifaces()
+        self.update()
+
+    def refresh_ifaces(self):
+        self.state.bg(interfaces, lambda r, e: (setattr(self, "ifaces", r or []), self.update()))
+
+    def pick_iface(self):
+        m = self._menu_cls(self.iface)
+        gw = self.state.gateway
+        cur = gw.cfg.get("iface") or "tailscale"
+        a = m.addAction(_tr("Tailscale (автоматически)"), lambda: self.set_iface("tailscale"))
+        a.setCheckable(True); a.setChecked(cur == "tailscale")
+        if self.ifaces:
+            m.addSeparator()
+        for it in self.ifaces:
+            if is_tailnet_ip(it["ip"]):
+                continue
+            a = m.addAction(f"{it['name']} — {it['ip']}", lambda ip=it["ip"]: self.set_iface(ip))
+            a.setCheckable(True); a.setChecked(cur == it["ip"])
+        m.exec(self.iface.mapToGlobal(self.iface.rect().bottomLeft()))
+
+    def set_iface(self, ip):
+        self.state.gateway.cfg["iface"] = ip
+        save(self.state)
+        self.update(); self.render()
+
+    def add(self):
+        e = parse_extra(self.edit.text())
+        if not e:
+            self.edit_note.setText(_tr("Не понял. Нужно так: 15555 → 192.0.2.21:5555"))
+            self.edit_note.show()
+            return
+        self.edit_note.hide()
+        self.edit.clear()
+        self.state.gateway.add_extra(e)
+        save(self.state)
+        self.extras_drawn = None
+        self.update(); self.render()
+
+    def remove(self, listen):
+        self.state.gateway.remove_extra(listen)
+        save(self.state)
+        self.extras_drawn = None
+        self.update(); self.render()
+
+    def copy_state(self):
+        from PyQt6.QtCore import QTimer
+        self._clip().setText(self.state.gateway.status_json())
+        self.copy.setText(_tr("Скопировано"))
+        QTimer.singleShot(1600, lambda: self.copy.setText(_tr("Скопировать состояние (JSON)")))
+
+    def update(self):
+        if not self.box.isVisible():
+            return
+        from PyQt6.QtCore import Qt
+        import fling_settings as S
+        gw = self.state.gateway
+        snap = gw.snapshot()
+        cur = gw.cfg.get("iface") or "tailscale"
+        name = "Tailscale" if cur == "tailscale" else next(
+            (f"{i['name']} — {i['ip']}" for i in self.ifaces if i["ip"] == cur), cur)
+        self.iface.setText(_tr(name) + "  ▾")
+        self.iface_note.setText(
+            (_tr("Пускает только из сети ") + snap["network"]) if snap["host"] or cur == "tailscale" else
+            _tr("Этого адреса сейчас нет на компьютере — шлюз ждёт, пока VPN подключится."))
+        ex = gw.extra()
+        key = repr(ex)
+        if key != self.extras_drawn:                 # rebuild the rows only when they change
+            self.extras_drawn = key
+            while self.extra_lay.count():
+                it = self.extra_lay.takeAt(0)
+                if it.widget():
+                    it.widget().deleteLater()
+            if not ex:
+                self.extra_lay.addWidget(S.note("Нет. Пригодится, например, для второго Android TV: 15555 → его адрес:5555."))
+            W, H = self._row_cls
+            for e in ex:
+                r = W(); h = H(r); h.setContentsMargins(0, 0, 0, 0); h.setSpacing(6)
+                lab = F.plain(F.label(f"{e['listen']} → {e['tv']}:{e['port']}", 12))
+                h.addWidget(lab, 0)
+                x = self._btn_cls(); x.setText("✕"); x.setFlat(True); x.setFixedSize(22, 22)
+                x.setCursor(Qt.CursorShape.PointingHandCursor); x.setToolTip(_tr("Убрать"))
+                x.setStyleSheet(f"QPushButton{{border:none;color:{F.Theme.css(F.T.fg_a(0.5))}}}"
+                                f"QPushButton:hover{{color:{F.Theme.css(F.T.fg)}}}")
+                x.clicked.connect(lambda _=False, lp=e["listen"]: self.remove(lp))
+                h.addWidget(x, 0)
+                st = next((r2 for rows in snap["tvs"].values() for r2 in rows if r2["port"] == int(e["listen"])), None)
+                h.addWidget(S.note(("✓" if st["ok"] else "✗ " + _tr(st["error"])) if st else ""), 0)
+                h.addStretch(1)
+                self.extra_lay.addWidget(r)
+        lines = []
+        for x in list(gw.log)[-8:][::-1]:
+            t = time.strftime("%H:%M:%S", time.localtime(x["at"]))
+            what = (_tr(x["error"]) if x["error"] else _tr("открыто") if x["secs"] is None
+                    else f"{_size(x['bytes'])} · {x['secs']:.1f} s")
+            lines.append(f"{t}  {x['peer']} → :{x['port']} ({x['tv']})  {what}")
+        self.log.setText("\n".join(lines) or _tr("Подключений пока не было."))
+
+
+def _size(n: int) -> str:
+    for unit in ("B", "KB", "MB", "GB"):
+        if n < 1024 or unit == "GB":
+            return f"{n:.0f} {unit}" if unit == "B" else f"{n:.1f} {unit}"
+        n /= 1024
+    return f"{n} B"
+
+
 def _port_line(ip, snap) -> str:
     rows = snap["tvs"].get(ip) or []
     if not rows:
@@ -666,10 +1017,12 @@ def mode_section(win, v):
     tv_box = QWidget(); tv_lay = QVBoxLayout(tv_box); tv_lay.setContentsMargins(28, 0, 0, 4); tv_lay.setSpacing(4)
     lay.addWidget(tv_box)
     st_fw = _Step(lay, "Брандмауэр пускает устройства Tailscale",
-                  S.button("Разрешить в брандмауэре", lambda: (firewall_allow(), QTimer.singleShot(5000, refresh))))
+                  S.button("Разрешить в брандмауэре",
+                           lambda: (firewall_allow(state.gateway), save(state), QTimer.singleShot(5000, refresh))))
     st_test = _Step(lay, "ТВ отвечает через шлюз")
     st_phone = _Step(lay, "Телефон или ноутбук")
     st_phone.note.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)   # the address copies from here
+    adv = _Advanced(state, lay, lambda: render())
     st_tvts = _Step(lay, "Tailscale на телевизоре",
                     S.button("Установить на ТВ…", lambda: TS.install_tailscale_on_tv(state)))
     st_added = _Step(lay, "ТВ добавлен в Fling")
@@ -732,6 +1085,9 @@ def mode_section(win, v):
         for s in gw_steps:
             s.w.setVisible(mode == "gateway")
         tv_box.setVisible(mode == "gateway")
+        adv.link.setVisible(mode == "gateway")
+        adv.box.setVisible(mode == "gateway" and bool(state.conf.get("gateway_advanced")))
+        adv.update()
         for s in direct_steps:
             s.w.setVisible(mode == "direct")
         if off:
@@ -751,7 +1107,7 @@ def mode_section(win, v):
         if mode == "gateway":
             snap = state.gateway.snapshot()
             chosen = [ip for ip in state.gateway.tvs() if any(d["ip"] == ip for d in state.devices)]
-            st_tvs.set(bool(chosen), "" if chosen else "Отметьте телевизоры ниже.")
+            st_tvs.set(bool(chosen or state.gateway.extra()), "" if chosen else "Отметьте телевизоры ниже.")
             for ip, lab in tv_rows.items():
                 lab.setText(_port_line(ip, snap) if ip in chosen else "")
                 lab.setVisible(bool(lab.text()))
@@ -760,6 +1116,7 @@ def mode_section(win, v):
                 st_fw.set(True, "Не нужно на этой системе", show_btn=False)
             else:
                 st_fw.set(bool(fw), "Брандмауэр Windows: правило есть" if fw else
+                          "Порты или сеть шлюза поменялись — обновите правило." if fw is False and firewall_rule_exists() else
                           "Брандмауэр Windows может не пускать устройства к шлюзу. Правило разрешит только порты ТВ и "
                           "только адреса Tailscale (100.64.0.0/10). Windows спросит разрешение администратора.")
             host = snap["host"]
@@ -791,7 +1148,9 @@ def mode_section(win, v):
             if r:
                 info["net"], info["fw"] = r
             render()
-        state.bg(lambda: (TS.tailnet(), firewall_rule_exists()), done)
+        state.bg(lambda: (TS.tailnet(), firewall_current(state.gateway)), done)
+        if adv.box.isVisible():
+            adv.refresh_ifaces()
         run_test()
 
     def pick(key):
