@@ -488,9 +488,13 @@ def cast_pick(name: str) -> str:
     if not P.IS_WIN or not name:
         return "error"
     try:
+        # The name comes from the TV (Wi-Fi Direct): it reaches PowerShell as data in an
+        # environment variable, never inside the command text. Doubling ' was not enough:
+        # PowerShell also ends a '…' string at the typographic quotes ‘ ’ ‚ ‛.
+        env = {**os.environ, "FLING_CAST_NAME": name}
         out = P.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
-                     "-Command", f"& {{{_CAST_PICK_PS}}} -Name '{name.replace(chr(39), chr(39) * 2)}'"],
-                    capture_output=True, timeout=25)
+                     "-Command", f"& {{{_CAST_PICK_PS}}} -Name $env:FLING_CAST_NAME"],
+                    capture_output=True, timeout=25, env=env)
         res = out.stdout.decode("utf-8", errors="replace").strip().splitlines()
         return res[-1] if res else "error"
     except Exception as e:

@@ -30,6 +30,7 @@ DEFAULT_PORT = 47613
 EXTENSION_SCHEMES = ("chrome-extension://", "moz-extension://", "safari-web-extension://",
                      "extension://")          # Edge uses chrome-extension:// too; "extension://" is future-proofing
 MAX_BODY = 64 * 1024
+MAX_CLIENTS = 16                  # connections served at once; more wait for a free slot
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -126,6 +127,11 @@ class _Handler(BaseHTTPRequestHandler):
         if self.headers.get("X-Fling") != "1":
             self._send(403, {"ok": False, "error": "missing X-Fling header"}, origin)
             return
+        if self.headers.get("Transfer-Encoding"):
+            # only Content-Length bodies: a chunked body left unread would be parsed as the
+            # next request on this kept-alive connection
+            self._send(411, {"ok": False, "error": "Content-Length required"}, origin)
+            return
         try:
             n = int(self.headers.get("Content-Length") or 0)
         except ValueError:
@@ -159,6 +165,28 @@ class _Handler(BaseHTTPRequestHandler):
 class _Server(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = False
+
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k)
+        # one thread per connection, but never more than MAX_CLIENTS: a local program
+        # opening thousands of idle connections can't pile up threads in Fling
+        self._slots = threading.BoundedSemaphore(MAX_CLIENTS)
+
+    def process_request(self, request, client_address):
+        if not self._slots.acquire(timeout=5):
+            self.shutdown_request(request)          # busy: drop this one, keep serving
+            return
+        try:
+            super().process_request(request, client_address)
+        except Exception:
+            self._slots.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._slots.release()
 
     def handle_error(self, request, client_address):
         import sys

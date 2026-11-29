@@ -145,6 +145,17 @@ def fetch_verified(rel: dict) -> str:
             os.remove(p)
     _download(urls["SHA256SUMS.txt"], sums)
     _download(urls["SHA256SUMS.txt.minisig"], sig)
+    want = _signed_sha(v, sums, sig, setup_name)
+    _download(urls[setup_name], setup)
+    if _sha256(setup) != want:
+        os.remove(setup)
+        raise OSError(f"{setup_name}: the checksum doesn't match the signed list (download damaged or replaced)")
+    print(f"update: {setup_name} downloaded and verified", flush=True)
+    return setup
+
+
+def _signed_sha(v: str, sums: str, sig: str, setup_name: str) -> str:
+    """The setup's SHA-256 from the checksum list, once the list's signature is checked."""
     guard = _guard()
     if not guard:
         raise OSError("fling-guard is missing: can't check the signature")
@@ -160,16 +171,26 @@ def fetch_verified(rel: dict) -> str:
             want = parts[0].lower()
     if not want:
         raise OSError(f"{setup_name} isn't in the signed list")
-    _download(urls[setup_name], setup)
+    return want
+
+
+def _sha256(path: str) -> str:
     h = hashlib.sha256()
-    with open(setup, "rb") as f:
+    with open(path, "rb") as f:
         for b in iter(lambda: f.read(1 << 20), b""):
             h.update(b)
-    if h.hexdigest() != want:
-        os.remove(setup)
-        raise OSError(f"{setup_name}: the checksum doesn't match the signed list (download damaged or replaced)")
-    print(f"update: {setup_name} downloaded and verified", flush=True)
-    return setup
+    return h.hexdigest()
+
+
+def recheck(v: str, setup: str) -> None:
+    """Right before the setup runs (it may wait hours for an idle moment): the same signature
+    and checksum check again, so a file swapped in the downloads folder meanwhile never runs."""
+    setup_name = f"Fling-Setup-{v}.exe"
+    if os.path.normcase(os.path.abspath(setup)) != os.path.normcase(os.path.join(DIR, setup_name)):
+        raise OSError("the setup is not where Fling downloaded it")
+    want = _signed_sha(v, os.path.join(DIR, "SHA256SUMS.txt"), os.path.join(DIR, "SHA256SUMS.txt.minisig"), setup_name)
+    if _sha256(setup) != want:
+        raise OSError(f"{setup_name} changed after the download — not installing it")
 
 
 class Updater(QObject):
@@ -315,6 +336,13 @@ class Updater(QObject):
         F = self.F
         v, path = self.ready
         self._idle.stop()
+        try:
+            recheck(v, path)
+        except OSError as e:
+            print("update:", e, flush=True)
+            self.ready = None
+            self.status.emit("error:" + str(e))
+            return
         print(f"update: installing {v}", flush=True)
         self.notify(F.tr("Fling обновляется до %s и сейчас перезапустится.") % v)
         # Before the setup: no new background work, the TV remote session closed politely

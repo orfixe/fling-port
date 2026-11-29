@@ -12,6 +12,7 @@ from __future__ import annotations
 import ast
 import asyncio
 import json
+import math
 import os
 import re
 import signal
@@ -9261,8 +9262,8 @@ def bridge_handler(state: "State", panel: "Panel"):
             return {"ok": True}
         a = body.get("action")
         if a == "cast":
-            url = str(body.get("url") or "").strip()
-            src = str(body.get("media_src") or "")
+            url = str(body.get("url") or "").strip()[:4096]
+            src = str(body.get("media_src") or "")[:4096]
             # Web links only. A local or UNC path here would be served to the whole LAN by
             # catt, and os.path.isfile on a \\host\share path leaks the Windows login hash (NTLM).
             if urlparse(url).scheme not in ("http", "https"):
@@ -9272,10 +9273,14 @@ def bridge_handler(state: "State", panel: "Panel"):
             if src and classify(url)[0] == "maybe" and classify(src)[0] == "direct":
                 url = src
             start = body.get("start")
+            # a position in seconds, finite: JSON's 1e999 is inf, and int(inf) raised after
+            # cast() had set "casting…", which then never cleared
+            ok_start = (isinstance(start, (int, float)) and not isinstance(start, bool)
+                        and math.isfinite(start) and 0 <= start <= 7 * 86400)
             state.last_error = None
             state.cast(url, notify=not panel.isVisible(),
-                       start=float(start) if isinstance(start, (int, float)) else None,
-                       title=str(body.get("title") or "") or None)
+                       start=float(start) if ok_start else None,
+                       title=str(body.get("title") or "")[:300] or None)
         elif a == "play_pause":
             state.toggle_play()
         elif a == "seek":
