@@ -2410,12 +2410,13 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         customGrid.removeAllViews();
         final int cols = lay.cols == 0 ? (narrow() ? 3 : 4) : narrow() ? Math.min(3, lay.cols) : lay.cols;
         final int ks = Math.round(52 * RemoteLayout.SIZE[lay.size]);
+        if (custom.keys.isEmpty() && !editLayout) return;
         if (custom.keys.isEmpty()) {
             TextView hint = ui.text(L.t("Свои кнопки: клавиша пульта, приложение, текст или громкость. Добавить — «+»."),
                     13, ui.fgA(0.55f), false);
             customGrid.addView(hint, ui.margins(Ui.lp(-1, -2), 2, 0, 2, 10));
         }
-        int n = custom.keys.size() + (custom.keys.size() < CustomKeys.MAX ? 1 : 0);
+        int n = custom.keys.size() + (editLayout && custom.keys.size() < CustomKeys.MAX ? 1 : 0);
         LinearLayout r = null;
         for (int i = 0; i < n; i++) {
             if (i % cols == 0) {
@@ -2431,7 +2432,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 final int idx = i;
                 final CustomKeys.Key k = custom.keys.get(i);
                 String word = k.icon.isEmpty() ? shortWord(k) : null;
-                key = ui.key(k.icon.isEmpty() ? null : k.icon, word, ks, false, v -> runCustom(k));
+                key = ui.key(k.icon.isEmpty() ? null : k.icon, word, ks, false, v -> { if (editLayout) customMenu(v, idx); else runCustom(k); });
                 key.setOnLongClickListener(v -> { customMenu(v, idx); return true; });
                 key.setContentDescription(k.label);
                 name = ui.text(k.label, 12, ui.fgA(0.7f), false);
@@ -2659,7 +2660,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             body = new LinearLayout(MainActivity.this) {
                 // while arranging, the keys don't go to the TV; the tiles still drag
                 @Override public boolean onInterceptTouchEvent(MotionEvent e) {
-                    return (editLayout && !id.equals("apps")) || super.onInterceptTouchEvent(e);
+                    return (editLayout && !id.equals("apps") && !id.equals("custom")) || super.onInterceptTouchEvent(e);
                 }
             };
             body.setOrientation(VERTICAL);
@@ -2928,7 +2929,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             if (b == null) continue;
             boolean hid = lay.hides(b.id);
             blocksBox.addView(b);
-            b.setVisibility(hid && !editLayout ? View.GONE : View.VISIBLE);
+            boolean none = hid || (b.id.equals("custom") && custom.keys.isEmpty());
+            b.setVisibility(none && !editLayout ? View.GONE : View.VISIBLE);
             b.bar.setVisibility(editLayout ? View.VISIBLE : View.GONE);
             b.body.setAlpha(editLayout && hid ? 0.35f : 1f);
             b.shown.set(!hid, false);
@@ -2955,6 +2957,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         if (on) { layBefore = lay.copy(); fillEditPanel(); }
         editLayout = on;
         setEditTiles(on);                                              // the tiles drag and lose ✕ as before
+        buildCustom();
         backWhileEditing(on);
         if (on) ctlBox.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
         applyLayout();
@@ -4307,9 +4310,9 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         steps.add(new Tour.Step(blocks.get("type"), L.t("Ввод текста"),
                 L.t("Текст уходит в поле, открытое на ТВ. Микрофон: удерживайте и говорите.")));
         steps.add(new Tour.Step(blocks.get("custom"), L.t("Свои кнопки"),
-                L.t("«+» добавляет клавишу пульта, приложение, текст или уровень громкости.")));
+                L.t("Клавиша пульта, приложение, текст или уровень громкости. Добавляются в настройке пульта — карандаш.")));
         steps.add(new Tour.Step(editKey, L.t("Настроить пульт"),
-                L.t("Порядок блоков, скрытые блоки, плиток в ряд, размер кнопок.")));
+                L.t("Порядок блоков, скрытые блоки, свои кнопки, плиток в ряд, размер кнопок.")));
         steps.add(new Tour.Step(linkCard, L.t("Отправить видео"),
                 L.t("В YouTube или браузере: «Поделиться» → «На телевизор». Или скопируйте ссылку и вставьте её здесь.")));
         steps.add(new Tour.Step(nowCard, L.t("Что играет"),

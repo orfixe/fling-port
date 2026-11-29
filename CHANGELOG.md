@@ -80,6 +80,8 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - **The helper question isn't repeated**: before asking, Fling looks on the TV for its helper file
   or Fling Agent; a TV that has one is treated as allowed.
 - Settings: the AMOLED switch is greyed out in the light theme, with "Dark theme only."
+- **Own keys: no "+" on the remote.** The "+" key and its hint show only while arranging the remote
+  (the pencil); there a tap on an own key opens its menu. With no own keys the block isn't shown.
 - **First tips** point at the newer parts one by one: app tiles, Buttons / Touchpad / Mouse, volume,
   typing and the microphone, own keys, arranging the remote.
 

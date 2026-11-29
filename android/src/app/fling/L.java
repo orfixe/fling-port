@@ -711,8 +711,8 @@ final class L {
         e("Тачпад: свайп — стрелки, касание — OK. Мышь: курсор на ТВ, нужна отладка.", "Touchpad: swipe for the arrows, tap for OK. Mouse: a pointer on the TV, needs debugging.");
         e("Кнопки громкости телефона тоже управляют ТВ.", "The phone's volume keys control the TV too.");
         e("Текст уходит в поле, открытое на ТВ. Микрофон: удерживайте и говорите.", "The text goes into the field open on the TV. Mic: hold and speak.");
-        e("«+» добавляет клавишу пульта, приложение, текст или уровень громкости.", "“+” adds a remote key, an app, text or a volume level.");
-        e("Порядок блоков, скрытые блоки, плиток в ряд, размер кнопок.", "Block order, hidden blocks, tiles per row, key size.");
+        e("Клавиша пульта, приложение, текст или уровень громкости. Добавляются в настройке пульта — карандаш.", "A remote key, an app, text or a volume level. Added while arranging the remote (the pencil).");
+        e("Порядок блоков, скрытые блоки, свои кнопки, плиток в ряд, размер кнопок.", "Block order, hidden blocks, own keys, tiles per row, key size.");
         e("Пульт сохранён", "Remote saved");
         e("Выше", "Up");
         e("Ниже", "Down");
