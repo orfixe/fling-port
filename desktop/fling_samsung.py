@@ -288,7 +288,9 @@ def miracast_supported() -> bool | None:
 
 
 # Windows' own list of Wi-Fi Direct (Miracast) displays — the same one its Cast panel shows.
-# Works without a shared network (hotel rooms, guest Wi-Fi with client isolation).
+# Works without a shared network (hotel rooms, guest Wi-Fi with client isolation). Only the
+# ones in range (IsPresent): Windows also remembers every display it ever connected to, and a
+# hotel TV from a month ago used to show up here as online.
 _WFD_PS = r"""
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
 $m = ([System.WindowsRuntimeSystemExtensions].GetMethods() | ? { $_.Name -eq 'AsTask' -and
@@ -297,7 +299,7 @@ $m = ([System.WindowsRuntimeSystemExtensions].GetMethods() | ? { $_.Name -eq 'As
 [void][Windows.Devices.Enumeration.DeviceInformationCollection, Windows.Devices.Enumeration, ContentType = WindowsRuntime]
 $p = [System.Collections.Generic.List[string]]::new(); $p.Add('System.Devices.Aep.DeviceAddress')
 $op = [Windows.Devices.Enumeration.DeviceInformation]::FindAllAsync(
-  'System.Devices.Aep.ProtocolId:="{0407d24e-53de-4c9a-9ba1-9ced54641188}"', $p,
+  'System.Devices.Aep.ProtocolId:="{0407d24e-53de-4c9a-9ba1-9ced54641188}" AND System.Devices.Aep.IsPresent:=System.StructuredQueryType.Boolean#True', $p,
   [Windows.Devices.Enumeration.DeviceInformationKind]::AssociationEndpoint)
 $t = $m.MakeGenericMethod([Windows.Devices.Enumeration.DeviceInformationCollection]).Invoke($null, @($op))
 [void]$t.Wait(12000)

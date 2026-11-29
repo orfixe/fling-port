@@ -31,6 +31,12 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - **The TV from the tray icon's menu**: a *Remote* submenu (TV on / off, volume, mute, LIVE) and
   the gateway switch, without opening the panel.
 
+### Fixed (Windows)
+
+- **Miracast displays you no longer use are gone from the TV list.** Windows remembers every
+  Wi‑Fi Direct display it ever connected to, and Fling listed them all as online (a hotel TV
+  from weeks ago, say). Now only the displays in range are listed.
+
 ### Changed (Windows, Linux)
 
 - **Windows fit the screen at any display scaling**: Settings, Tools, Optimise TV, Connect TV,
