@@ -23,6 +23,12 @@
 # Copyright (c) 2026 orfixe and the Fling port contributors
 # Unofficial port of Fling by Damion Rashford and Tatiana - see CREDITS.md and NOTICE
 param([string]$MacFrom = '', [switch]$SavePassword, [switch]$ForgetPassword)
+# Windows PowerShell 5.1 started from PowerShell 7 inherits its PSModulePath and then loads PS 7's
+# modules (Get-FileHash, Expand-Archive missing or broken): keep 5.1's own (build.ps1 does the same).
+if ($PSVersionTable.PSVersion.Major -lt 6) {
+  $env:PSModulePath = ($env:PSModulePath -split ';' | Where-Object {
+      $_ -and $_ -notmatch 'microsoft\.powershell_|\\Documents\\PowerShell\\|\\Program Files\\PowerShell\\' }) -join ';'
+}
 $ErrorActionPreference = 'Stop'
 $Store = Join-Path $env:LOCALAPPDATA 'Fling-release\sign-password.xml'   # DPAPI: this user, this PC
 if ($ForgetPassword) {
