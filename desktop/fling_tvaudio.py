@@ -2,29 +2,41 @@
 """The TV behind an Android TV box: its own volume (0–100), not the box's 15 steps.
 
 A box (Xiaomi Mi TV Stick and the like) plugged into a TV keeps its own volume at the top
-and the TV does the real volume. Over HDMI-CEC the box can send <User Control Pressed>
-Volume Up to the TV, but Samsung TVs acknowledge it and do nothing, and they refuse
-<Set Audio Volume Level> (Feature Abort) — so there is no level to show either.
+and the TV does the real volume. Which TV it is, the box's HDMI-CEC tells: the TV's vendor id
+(`dumpsys hdmi_control`, logical address 0) → a kind (Samsung, LG webOS, Philips, Panasonic
+Viera, Sony and other UPnP renderers…). Then, by kind:
 
-So when the box sits on a Samsung TV that Fling already knows (it was paired once, the token
-is in fling.json), the volume goes to that TV directly:
-  - the level and mute are read over UPnP (RenderingControl GetVolume / GetMute, port 9197) —
-    the TV's own 0–100, the number it shows on screen;
-  - changes go as the TV's own remote keys over its network remote (KEY_VOLUP / KEY_VOLDOWN /
-    KEY_MUTE). SetVolume over UPnP is refused while an HDMI input plays, and quick key bursts
-    get dropped, so a slider move is walked step by step: key, read the level back, next key.
+  samsung  Samsung TVs acknowledge CEC <User Control Pressed> Volume Up and do nothing, and
+           refuse <Set Audio Volume Level> — so when Fling already knows that Samsung (it was
+           paired once, the token is in fling.json) the volume goes to the TV directly:
+             - the level and mute are read over UPnP (RenderingControl GetVolume / GetMute,
+               port 9197) — the TV's own 0–100, the number it shows on screen;
+             - a slider move is UPnP SetVolume first; when the TV refuses it (some inputs), the
+               TV's own remote keys over its network remote (KEY_VOLUP / KEY_VOLDOWN), walked
+               step by step with read-back (quick key bursts get dropped).
+  others   fling_nettv's volume backends (webOS, Philips, Viera, Roku, plain UPnP): a backend
+           that reads gives the TV slider; one that sets moves it directly, else keys with
+           read-back; one that can't read (Roku) leaves only − / mute / + for the TV and the
+           box's own slider.
+  CEC      no network way to a non-Samsung TV: the box's HDMI-CEC volume forwarding is turned on
+           once (remembered per box) and − / + go to the box, which passes them to the TV. No
+           level over CEC, so no TV slider. Never on a Samsung (it breaks the box's own volume).
 
-Which TV: chosen in Settings → Remote ("The TV behind the box"), or automatically — the
-box's CEC says the TV is a Samsung (vendor 0x0000F0) and exactly one known Samsung answers.
+Which TV: chosen in Settings → Remote ("The TV behind the box"), or automatically — the TVs
+Fling knows of the CEC's kind (plus, for UPnP / unknown makers, the media renderers in the
+box's /24) and exactly one of them answers.
 """
 from __future__ import annotations
 
+import queue
 import re
+import threading
 import time
 import urllib.request
 
 from PyQt6.QtCore import QObject, QTimer
 
+import fling_nettv as NT
 import fling_samsung as SV
 
 _RC = "urn:schemas-upnp-org:service:RenderingControl:1"
@@ -132,10 +144,258 @@ def cec_tv_vendor(dumpsys: str) -> int | None:
     """The TV's CEC vendor id from `dumpsys hdmi_control` on the box (logical address 0)."""
     for line in (dumpsys or "").splitlines():
         if "logical_address: 0x00" in line:
-            m = re.search(r"vendor_id: (\d+)", line)
+            m = re.search(r"vendor_id: (0x[0-9a-fA-F]+|\d+)", line)
             if m:
-                return int(m.group(1))
+                v = m.group(1)
+                v = int(v, 16) if v.lower().startswith("0x") else int(v)
+                return v if 0 < v < 0xFFFFFF else None    # 0 / 0xFFFFFF: the TV gave none
     return None
+
+
+def cec_tv_name(dumpsys: str) -> str:
+    """The name the TV gives itself over CEC (its OSD name), "" when none."""
+    for line in (dumpsys or "").splitlines():
+        if "logical_address: 0x00" in line:
+            m = re.search(r"display_name: (.*?)(?:\s+\w+: |$)", line)
+            if m:
+                return m.group(1).strip()
+    return ""
+
+
+# CEC vendor id → the kind of network volume for that maker (fling_nettv's vendor_kind when it
+# has one). Makers with no own backend here ("upnp") are reached as UPnP media renderers.
+_VENDOR_KINDS = {
+    SAMSUNG_CEC_VENDOR: "samsung",
+    0x00E091: "webos",        # LG
+    0x00903E: "philips",
+    0x008045: "viera",        # Panasonic
+    0x080046: "upnp",         # Sony
+    0x08001F: "upnp",         # Sharp
+    0x534850: "upnp",         # Sharp
+    0x000039: "upnp",         # Toshiba
+    0x000CE7: "upnp",         # Toshiba
+    0x6B746D: "upnp",         # Vizio
+}
+
+
+def vendor_kind(vendor: int | None) -> str | None:
+    """"samsung", "webos", "philips", "viera", "upnp"… for a CEC vendor id; None: not known."""
+    if vendor is None:
+        return None
+    if int(vendor) == SAMSUNG_CEC_VENDOR:
+        return "samsung"                  # whatever fling_nettv says: the Samsung path is this file's
+    fn = getattr(NT, "vendor_kind", None)
+    if fn is not None:
+        try:
+            k = fn(int(vendor))
+            if k:
+                return k
+        except Exception:
+            pass
+    return _VENDOR_KINDS.get(int(vendor))
+
+
+class _SamsungBackend:
+    """The Samsung path as a volume backend: UPnP read / SetVolume (the keys go over the TV's
+    network remote, which lives on TvAudio: the warm channel, the retries)."""
+    kind = "samsung"
+    can_read = True
+    can_set = True
+
+    @staticmethod
+    def read(tv, conf):
+        try:
+            return read_volume(tv["ip"])
+        except Exception:
+            return None
+
+    @staticmethod
+    def set(tv, conf, level):
+        return set_volume_direct(tv["ip"], level)
+
+    @staticmethod
+    def key(tv, conf, code):
+        return False                      # TvAudio sends Samsung keys itself
+
+
+SAMSUNG = _SamsungBackend()
+
+
+def backend(kind: str | None):
+    """The volume backend for a TV of this kind, or None (no network way to its volume)."""
+    if kind == "samsung":
+        return SAMSUNG
+    fn = getattr(NT, "volume_backend", None)
+    if not kind or fn is None:
+        return None
+    try:
+        return fn(kind)
+    except Exception:
+        return None
+
+
+def known_tvs(devices, conf: dict) -> list[dict]:
+    """TVs Fling knows and may drive without a new "Allow?" on their screen: Samsungs with a
+    permission token, LGs with a key, Philips / Panasonic / Roku (no permission needed)."""
+    sam = conf.get("samsung") or {}
+    tokens = sam.get("tokens") or {}
+    keys = sam.get("webos_keys") or {}
+    seen, out = set(), []
+    for d in list(devices) + list(sam.get("tvs") or []):
+        ip = d.get("ip") or ""
+        kind = d.get("kind", "samsung")
+        if not ip or ip in seen:
+            continue
+        if kind == "samsung":
+            if not (tokens.get(d.get("mac") or "") or tokens.get(ip)):
+                continue
+        elif kind == "webos":
+            if not (keys.get(d.get("mac") or "") or keys.get(ip)):
+                continue
+        elif kind not in ("philips", "viera", "roku"):
+            continue
+        seen.add(ip)
+        out.append(dict(d, kind=kind))
+    return out
+
+
+def fitting(cands: list[dict], kind: str | None, vendor: int | None) -> list[dict]:
+    """The candidates that can be the TV the box's CEC names. Vendor not read (no ADB): the
+    Samsungs, as before (another maker only when chosen in Settings). A known maker: its kind;
+    "upnp" or a maker with no kind: Roku TVs (made by many makers) and the media renderers
+    found next to the box."""
+    if vendor is None:
+        return [c for c in cands if c["kind"] == "samsung"]
+    if kind in (None, "upnp"):
+        return [c for c in cands if c["kind"] in ("roku", "upnp")]
+    return [c for c in cands if c["kind"] == kind]
+
+
+def pick(alive: list[dict], reach: dict, here: set, current: dict | None) -> dict | None:
+    """Of the candidates still possible, the one TV — or None when it isn't clear which."""
+    if len(alive) > 1:                    # still unsure: the ones that did answer
+        alive = [c for c in alive if reach.get(c["ip"])] or alive
+    if len(alive) > 1:                    # …then the ones on this network's TV list
+        alive = [c for c in alive if c["ip"] in here] or alive
+    if current and any(c["ip"] == current["ip"] for c in alive):
+        return current                    # keep the one that answered
+    return alive[0] if len(alive) == 1 else None
+
+
+def walk(be, tv: dict, conf: dict, want, sleep=time.sleep) -> tuple[int | None, int | None]:
+    """Blocking: take a non-Samsung TV's volume to want() (re-read each step: the slider may
+    move on). SetVolume when the backend has it, else keys with read-back.
+    Returns (the level reached or None, the target it was for)."""
+    w = want()
+    if w is None:
+        return None, None
+    if be.can_set:
+        for _ in range(4):
+            if not be.set(tv, conf, w):
+                break
+            if want() == w:
+                r = be.read(tv, conf) if be.can_read else None
+                return (r[0] if r else w), w
+            w = want()
+            if w is None:
+                return None, None
+    if not be.can_read:
+        return None, w
+    r = be.read(tv, conf)
+    n = 2 * abs(w - r[0]) + 6 if r else 0
+    while r and n > 0:
+        w = want()
+        if w is None or r[0] == w:
+            break
+        if not be.key(tv, conf, 24 if w > r[0] else 25):
+            break
+        sleep(0.3)
+        r = be.read(tv, conf)
+        n -= 1
+    return (r[0] if r else None), w
+
+
+def may_enable_cec(vendor: int | None, has_tv: bool, pref, done) -> bool:
+    """Turn the box's CEC volume forwarding on? Only for a known maker that is not Samsung (a
+    Samsung ignores CEC volume and the forwarding breaks the box's own volume), with no network
+    way to the TV, not chosen off or a TV in Settings, and once per box."""
+    return (vendor is not None and int(vendor) != SAMSUNG_CEC_VENDOR and vendor_kind(vendor) != "samsung"
+            and not has_tv and pref is None and done is None)
+
+
+def enable_cec_volume(adb) -> bool:
+    """The box passes its volume keys to the TV over HDMI-CEC. `adb(args)` → CompletedProcess.
+    Android 12+ has `cec_setting`; older ones the global setting."""
+    def ok(r):
+        text = ((r.stdout or "") + (getattr(r, "stderr", "") or "")).lower()
+        return r.returncode == 0 and not re.search(r"unknown|error|exception|invalid|not found", text)
+    try:
+        if ok(adb(["shell", "cmd", "hdmi_control", "cec_setting", "set", "volume_control_enabled", "1"])):
+            return True
+        return ok(adb(["shell", "settings", "put", "global", "hdmi_control_volume_control_enabled", "1"]))
+    except Exception:
+        return False
+
+
+def disable_cec_volume(adb) -> bool:
+    """Back to the box keeping its volume keys (what Fling turned on, Settings → Off)."""
+    try:
+        a = adb(["shell", "cmd", "hdmi_control", "cec_setting", "set", "volume_control_enabled", "0"])
+        b = adb(["shell", "settings", "put", "global", "hdmi_control_volume_control_enabled", "0"])
+        return a.returncode == 0 or b.returncode == 0
+    except Exception:
+        return False
+
+
+def _ssdp_renderers(near_ip: str, timeout: float = 2.5) -> list[str]:
+    """Addresses in the box's /24 that answer an SSDP search for media renderers."""
+    import socket
+    base = near_ip.rsplit(".", 1)[0] + "."
+    msg = ('M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: "ssdp:discover"\r\nMX: 2\r\n'
+           'ST: urn:schemas-upnp-org:device:MediaRenderer:1\r\n\r\n').encode()
+    out: list[str] = []
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
+    try:
+        s.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 2)
+        s.settimeout(0.4)
+        for _ in range(2):
+            s.sendto(msg, ("239.255.255.250", 1900))
+        end = time.time() + timeout
+        while time.time() < end and len(out) < 64:
+            try:
+                _data, addr = s.recvfrom(65535)
+            except socket.timeout:
+                continue
+            if addr[0].startswith(base) and addr[0] not in out:
+                out.append(addr[0])
+    except OSError:
+        pass
+    finally:
+        s.close()
+    return out
+
+
+def find_renderers(near_ip: str, skip=(), extra=(), ssdp=None) -> list[dict]:
+    """Media renderers next to the box whose RenderingControl answers (fling_nettv's
+    upnp_renderer): {ip, kind: "upnp", control, max}."""
+    fn = getattr(NT, "upnp_renderer", None)
+    if fn is None or not near_ip:
+        return []
+    from concurrent.futures import ThreadPoolExecutor
+    base = near_ip.rsplit(".", 1)[0] + "."
+    ips = [ip for ip in dict.fromkeys(list((ssdp or _ssdp_renderers)(near_ip)) + [e for e in extra if e.startswith(base)])
+           if ip != near_ip and ip not in skip]
+    if not ips:
+        return []
+
+    def one(ip):
+        try:
+            return fn(ip)
+        except Exception:
+            return None
+    with ThreadPoolExecutor(min(8, len(ips))) as ex:
+        got = list(ex.map(one, ips))
+    return [dict(r, ip=ip, kind="upnp") for ip, r in zip(ips, got) if isinstance(r, dict) and r.get("control")]
 
 
 class TvAudio(QObject):
@@ -165,6 +425,16 @@ class TvAudio(QObject):
         self._reach_busy = False
         self._disc_at = -1e9                  # last SSDP look for the Samsung behind the box
         self._disc_busy = False
+        # other makers: media renderers next to the box, the CEC forwarding fallback
+        self._renderers: list[dict] = []      # UPnP renderers found in the box's /24
+        self._scan_at = -1e9
+        self._scan_busy = False
+        self._scanned: set[str] = set()       # box ips whose neighbourhood was looked at
+        self._cec_name: dict[str, str] = {}   # box ip → the TV's CEC name
+        self._lone_since: dict[str, float] = {}   # box ip → since when no network way to its TV
+        self._cec_setting = False
+        self._net_busy = False
+        self._q: queue.Queue | None = None    # one worker: a TV's keys go out in order
         # the box's own volume (its 15 or so steps), shown under the TV's
         self.box_level: int | None = None
         self.box_max: int | None = None
@@ -187,19 +457,49 @@ class TvAudio(QObject):
 
     # ---- which TV
     def candidates(self) -> list[dict]:
-        """Samsung TVs Fling knows and may use (it has their permission token)."""
-        conf = self.s.conf
-        tokens = (conf.get("samsung") or {}).get("tokens") or {}
-        seen, out = set(), []
-        for d in list(self.s.devices) + list((conf.get("samsung") or {}).get("tvs") or []):
-            ip = d.get("ip") or ""
-            if not ip or ip in seen or d.get("kind", "samsung") != "samsung":
-                continue
-            if not (tokens.get(d.get("mac") or "") or tokens.get(ip)):
-                continue
-            seen.add(ip)
-            out.append(dict(d, kind="samsung"))
-        return out
+        """TVs Fling knows and may use (a Samsung's token, an LG's key, …), every kind, and
+        the media renderers found next to the box."""
+        out = known_tvs(self.s.devices, self.s.conf)
+        seen = {c["ip"] for c in out}
+        return out + [dict(r) for r in self._renderers if r["ip"] not in seen]
+
+    def _vendor(self) -> int | None:
+        return self._cec.get((self._box() or {}).get("ip") or "")
+
+    def _fitting(self) -> list[dict]:
+        """The candidates of the kind the box's CEC names, with a volume backend to use."""
+        v = self._vendor()
+        return [c for c in fitting(self.candidates(), vendor_kind(v), v) if backend(c["kind"]) is not None]
+
+    def _nconf(self) -> dict:
+        return self.s.conf.setdefault("samsung", {})
+
+    def _mine(self, create=False) -> dict:
+        import fling_remote as R
+        if create:
+            return self.s.conf.setdefault("tv_prefs", {}).setdefault(R.tv_id(self.s), {})
+        return (self.s.conf.get("tv_prefs") or {}).get(R.tv_id(self.s)) or {}
+
+    def cec_on(self) -> bool:
+        """Fling turned on this box's HDMI-CEC volume forwarding (its − / + go to the TV)."""
+        return bool(self._box()) and self._mine().get("cec_volume") == "on"
+
+    def mode(self) -> str | None:
+        """How − / + reach the TV behind the box: "net" (a level: the TV slider), "keys" (over
+        the network, no level), "cec" (the box forwards them), "off", None (the box's own)."""
+        if not self._box():
+            return None
+        if self._pref() == "off":
+            return "off"
+        t = self.tv()
+        if t:
+            be = backend(t["kind"])
+            return "net" if be is not None and be.can_read else "keys"
+        return "cec" if self.cec_on() else None
+
+    def keys_only(self) -> bool:
+        """The TV gets − / mute / + but reports no level: no TV slider (the keys instead)."""
+        return self.mode() in ("keys", "cec")
 
     def _box(self) -> dict | None:
         d = self.s.device
@@ -216,8 +516,12 @@ class TvAudio(QObject):
         mine = self.s.conf.setdefault("tv_prefs", {}).setdefault(R.tv_id(self.s), {})
         if value is None:
             mine.pop("audio_tv", None)
+            if mine.get("cec_volume") == "off":
+                mine.pop("cec_volume")            # Auto again: CEC forwarding may be tried once more
         else:
             mine["audio_tv"] = value
+        if value == "off" and mine.get("cec_volume") == "on":
+            self._cec_off()                       # the box's − / + its own again
         self._F().save_conf(self.s.conf)
         self._reset()
         self._tick()
@@ -231,22 +535,13 @@ class TvAudio(QObject):
         pref = self._pref()
         if pref == "off":
             return None
-        cands = self.candidates()
         if pref:
-            return next((c for c in cands if pref in (c.get("ip"), c.get("mac"))), None)
-        vendor = self._cec.get(box.get("ip") or "")
-        if vendor is not None and vendor != SAMSUNG_CEC_VENDOR:
-            return None                       # the box's CEC says: not a Samsung TV
-        alive = [c for c in cands if self.s.online.get(c["ip"]) is not False
+            return next((c for c in self.candidates() if pref in (c.get("ip"), c.get("mac"))
+                         and backend(c["kind"]) is not None), None)
+        # the box's CEC names the maker: only TVs of that kind (a Samsung box: only Samsungs)
+        alive = [c for c in self._fitting() if self.s.online.get(c["ip"]) is not False
                  and self._reach.get(c["ip"]) is not False]
-        if len(alive) > 1:                    # still unsure: the ones that did answer
-            alive = [c for c in alive if self._reach.get(c["ip"])] or alive
-        if len(alive) > 1:                    # …then the ones on this network's TV list
-            here = {d.get("ip") for d in self.s.devices}
-            alive = [c for c in alive if c["ip"] in here] or alive
-        if self._tv and any(c["ip"] == self._tv["ip"] for c in alive):
-            return self._tv                   # keep the one that answered
-        return alive[0] if len(alive) == 1 else None
+        return pick(alive, self._reach, {d.get("ip") for d in self.s.devices}, self._tv)
 
     def active(self) -> bool:
         """The panel shows this TV's volume (a fresh level is known)."""
@@ -270,12 +565,26 @@ class TvAudio(QObject):
         t = self.tv()
         if not t and box and self._cec.get(box.get("ip") or "") == SAMSUNG_CEC_VENDOR and self._pref() != "off":
             self._discover()          # the box sits on a Samsung Fling has no address for (yet)
+        if not t and box and self._pref() is None:
+            vendor = self._cec.get(box.get("ip") or "")
+            if vendor is not None and vendor_kind(vendor) in (None, "upnp"):
+                self._scan(box.get("ip") or "")   # a Sony & co: a UPnP renderer next to the box?
+            self._maybe_cec(box)
+        elif box:
+            self._lone_since.pop(box.get("ip") or "", None)
         if not t:
             if self._tv is not None:
                 self._reset()
                 self.s.changed.emit()
             return
         visible = getattr(self.s, "panel_visible", None)
+        be = backend(t["kind"])
+        if be is None or not be.can_read:
+            # a TV that takes keys but tells no level (Roku): only the box's own slider to read
+            if box and visible and visible() and self.s.adb_ok() and self.box_want is None \
+                    and time.monotonic() - self._box_at > 8:
+                self._read_box(box.get("ip") or "")
+            return
         # the panel closed and the TV not answering (off): a look every 30 s, not every 2.5 s
         unknown = self.level is None and time.monotonic() - self._miss_at > 30
         if self._stepping or unknown or (visible and visible()):
@@ -288,7 +597,7 @@ class TvAudio(QObject):
         # TV can take seconds to answer). Only for a TV that already allowed Fling — never a
         # new "Allow?" on its screen — and not more often than every 30 s.
         if visible and visible() and self.level is not None and self.remote.state in ("off", "error") \
-                and self._has_token(t) and time.monotonic() - getattr(self, "_warm_at", -1e9) > 30:
+                and t["kind"] == "samsung" and self._has_token(t) and time.monotonic() - getattr(self, "_warm_at", -1e9) > 30:
             self._warm_at = time.monotonic()
             self._ensure_remote(t)
 
@@ -299,7 +608,10 @@ class TvAudio(QObject):
     # ---- the box's own volume
     def box_volume(self) -> dict | None:
         """{"level", "max"} of the box itself: over ADB (the music stream), else what the box
-        reports over the remote session."""
+        reports over the remote session. None while the box forwards its volume keys to the TV
+        over CEC: its keys move the TV then, not the box."""
+        if self.cec_on():
+            return None
         if self.box_level is not None and self.box_max and time.monotonic() - self._box_at < _STALE:
             return {"level": self.box_level, "max": self.box_max}
         v = self.s.tv_volume if self.s.tv_paired else None
@@ -411,7 +723,8 @@ class TvAudio(QObject):
         if (self._reach_busy or not self._box() or self._pref() == "off"
                 or time.monotonic() - self._reach_at < (60 if self._reach else 10)):
             return
-        ips = [c["ip"] for c in self.candidates()]
+        cands = [c for c in self._fitting() if backend(c["kind"]).can_read]
+        ips = [c["ip"] for c in cands]
         # No known Samsung: nothing to look at. (An empty answer used to start the next look at
         # once from done() — thousands of threads a second while a box was chosen.)
         # One known TV that answered needs no look; one that didn't is looked at again (a minute
@@ -422,12 +735,12 @@ class TvAudio(QObject):
 
         def work():
             out = {}
-            for ip in ips:
+            for c in cands:
                 try:
-                    read_volume(ip)
-                    out[ip] = True
+                    self._read_blocking(c)
+                    out[c["ip"]] = True
                 except Exception:
-                    out[ip] = False
+                    out[c["ip"]] = False
             return out
 
         def done(res):
@@ -448,10 +761,13 @@ class TvAudio(QObject):
 
         def work():
             r = F.adb_cmd(ip, ["shell", "dumpsys hdmi_control | grep -m4 logical_address"], timeout=8)
-            return cec_tv_vendor(r.stdout) if r.returncode == 0 else None
+            return (r.stdout or "") if r.returncode == 0 else ""
 
-        def done(v):
+        def done(text):
             self._cec_busy.discard(ip)
+            text = text if isinstance(text, str) else ""
+            v = cec_tv_vendor(text)
+            self._cec_name[ip] = cec_tv_name(text)
             self._cec[ip] = v if isinstance(v, int) else None
             if isinstance(v, int) and v != SAMSUNG_CEC_VENDOR and not self._pref():
                 self._reset()
@@ -483,7 +799,124 @@ class TvAudio(QObject):
                 self.s.changed.emit()
             if then:
                 then(level)
-        self.bridge.run(lambda: read_volume(ip), done)
+        self.bridge.run(lambda: self._read_blocking(t), done)
+
+    def _read_blocking(self, t):
+        """(level, muted) of this TV, raising when it doesn't answer."""
+        if t["kind"] == "samsung":
+            return read_volume(t["ip"])
+        r = backend(t["kind"]).read(t, self._nconf())
+        if not r:
+            raise OSError("no volume in the answer")
+        return max(0, min(100, int(r[0]))), bool(r[1])
+
+    # ---- other makers: renderers next to the box, CEC forwarding, the keys in order
+    def _scan(self, near):
+        """Media renderers in the box's /24 whose volume answers (Sony and other makers with
+        no own backend). At most every 5 minutes."""
+        if self._scan_busy or not near or time.monotonic() - self._scan_at < 300:
+            return
+        self._scan_busy = True
+        skip = {c["ip"] for c in known_tvs(self.s.devices, self.s.conf)}
+        extra = [d.get("ip") or "" for d in self.s.devices]
+        names = {d.get("ip"): d.get("name") for d in self.s.devices if d.get("name")}
+
+        def done(res):
+            self._scan_busy = False
+            self._scan_at = time.monotonic()
+            self._scanned.add(near)
+            if not isinstance(res, list):
+                return
+            found = [dict(r, name=r.get("name") or names.get(r["ip"]) or f"UPnP · {r['ip']}") for r in res]
+            if [r["ip"] for r in found] != [r["ip"] for r in self._renderers]:
+                self._renderers = found
+                print(f"tv audio: {len(found)} media renderer(s) next to the box", flush=True)
+                self.s.changed.emit()
+            self._tick()
+        self.bridge.run(lambda: find_renderers(near, skip, extra), done)
+
+    def _maybe_cec(self, box):
+        """No network way to a non-Samsung TV: the box forwards its volume keys over HDMI-CEC
+        (turned on once per box, after a TV had half a minute to turn up)."""
+        ip = box.get("ip") or ""
+        vendor = self._cec.get(ip)
+        if self._cec_setting or not self.s.adb_ok() or \
+                not may_enable_cec(vendor, False, self._pref(), self._mine().get("cec_volume")):
+            return
+        if vendor_kind(vendor) in (None, "upnp") and ip not in self._scanned:
+            return                                # the renderers next to the box first
+        first = self._lone_since.setdefault(ip, time.monotonic())
+        if time.monotonic() - first < 30:
+            return
+        self._cec_setting = True
+        F = self._F()
+        name = (self.s.device or {}).get("name")
+
+        def done(ok):
+            self._cec_setting = False
+            if (self.s.device or {}).get("name") != name:
+                return
+            self._mine(create=True)["cec_volume"] = "on" if ok is True else "failed"
+            F.save_conf(self.s.conf)
+            print(f"tv audio: HDMI-CEC volume forwarding on the box: {'on' if ok is True else 'failed'}", flush=True)
+            self.s.changed.emit()
+        self.bridge.run(lambda: enable_cec_volume(lambda a: F.adb_cmd(ip, a, timeout=8)), done)
+
+    def _cec_off(self):
+        box = self._box()
+        self._mine(create=True)["cec_volume"] = "off"
+        if box and self.s.adb_ok():
+            F, ip = self._F(), box.get("ip") or ""
+            self.bridge.run(lambda: disable_cec_volume(lambda a: F.adb_cmd(ip, a, timeout=8)), lambda _r: None)
+
+    def _serial(self, work, cb):
+        """Run `work` on the one worker (in order), `cb(result)` on the UI thread."""
+        if self._q is None:
+            self._q = queue.Queue()
+            threading.Thread(target=self._serve, daemon=True).start()
+        self._q.put((work, cb))
+
+    def _serve(self):
+        while True:
+            work, cb = self._q.get()
+            self.bridge.done.emit(cb, SV._safe(work))
+
+    def _net_key(self, t, code) -> bool:
+        be = backend(t["kind"])
+        if be is None:
+            return False
+        self.want = None
+        conf = self._nconf()
+
+        def done(ok):
+            if ok is not True:
+                self.s._set(last_error="Громкость телевизора: ТВ не ответил по сети.")
+            elif be.can_read:
+                QTimer.singleShot(400, lambda: self._read(t))
+        self._serial(lambda: be.key(t, conf, int(code)), done)
+        return True
+
+    def _net_set(self, t, target):
+        be = backend(t["kind"])
+        if be is None or not (be.can_set or be.can_read):
+            return
+        self.want = max(0, min(100, int(target)))
+        if self._net_busy:
+            return                                # the running walk picks up the newest `want`
+        self._net_busy = True
+        conf = self._nconf()
+
+        def done(res):
+            self._net_busy = False
+            level, target = res if isinstance(res, tuple) else (None, None)
+            if isinstance(level, int):
+                self._tv, self.level, self._read_at = t, level, time.monotonic()
+            if self.want is not None and target is not None and self.want != target:
+                self._net_set(t, self.want)       # the slider moved on after the walk ended
+                return
+            self.want = None
+            self.s.changed.emit()
+        self._serial(lambda: walk(be, t, conf, lambda: self.want), done)
 
     # ---- the network remote
     def _ensure_remote(self, t) -> bool:
@@ -521,7 +954,9 @@ class TvAudio(QObject):
         name = _KEYS.get(int(code))
         t = self.tv()
         if not name or not t:
-            return False
+            return False                      # CEC forwarding: the box passes them on itself
+        if t["kind"] != "samsung":
+            return self._net_key(t, code)
         self.want = None
         self._stepping = False
         if self._ensure_remote(t):
@@ -546,6 +981,9 @@ class TvAudio(QObject):
         """Walk the TV's volume to `target` (0–100), a step at a time with read-back."""
         t = self.tv()
         if not t:
+            return
+        if t["kind"] != "samsung":
+            self._net_set(t, target)
             return
         self.want = max(0, min(100, int(target)))
         self._steps_left = 2 * abs(self.want - (self.level or 0)) + 6
