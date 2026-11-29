@@ -113,10 +113,27 @@ final class TvAudio {
         return tv != null && tv.equals(levelOf) && level >= 0 && android.os.SystemClock.elapsedRealtime() - readAt < 12000;
     }
 
-    private static String soap(String ip, String action) throws Exception {
+    /** Sets the TV's level at once (UPnP SetVolume): no key-by-key walk. False when it refused. */
+    boolean set(String tv, int lvl) {
+        int v = Math.max(0, Math.min(100, lvl));
+        try {
+            soap(tv, "SetVolume", "<DesiredVolume>" + v + "</DesiredVolume>");
+            level = v;
+            levelOf = tv;
+            readAt = android.os.SystemClock.elapsedRealtime();
+            return true;
+        } catch (Exception e) {
+            Diag.log("tvaudio", "SetVolume: " + e.getMessage());
+            return false;
+        }
+    }
+
+    private static String soap(String ip, String action) throws Exception { return soap(ip, action, ""); }
+
+    private static String soap(String ip, String action, String args) throws Exception {
         String body = "<?xml version=\"1.0\"?><s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\" "
                 + "s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body>"
-                + "<u:" + action + " xmlns:u=\"" + RC + "\"><InstanceID>0</InstanceID><Channel>Master</Channel>"
+                + "<u:" + action + " xmlns:u=\"" + RC + "\"><InstanceID>0</InstanceID><Channel>Master</Channel>" + args
                 + "</u:" + action + "></s:Body></s:Envelope>";
         HttpURLConnection c = (HttpURLConnection) new URL("http://" + ip + ":9197/upnp/control/RenderingControl1").openConnection();
         c.setConnectTimeout(2500);

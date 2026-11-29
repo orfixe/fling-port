@@ -699,7 +699,34 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     /** The TV behind the box to `target` (0-100): a key at a time, reading the level back
      *  (the TV drops keys sent faster, and refuses a level set directly while HDMI plays). */
+    /** The slider: the Samsung's level set at once over UPnP (the last value wins); only if the TV
+     *  refuses that, key by key. A long walk of keys could stop halfway, and stray keys landed
+     *  in the TV's menu and opened apps. */
+    private volatile int behindSet = -1;
+    private boolean behindSetting;
+
     private void walkBehind(String tv, int target) {
+        behindSet = target;
+        if (behindSetting) return;
+        behindSetting = true;
+        bg(() -> {
+            boolean ok = true;
+            int sent = -1;
+            while (ok && behindSet != sent) {                        // the slider may have moved meanwhile
+                sent = behindSet;
+                ok = tva.set(tv, sent);
+            }
+            final boolean done = ok;
+            final int last = sent;
+            main.post(() -> {
+                behindSetting = false;
+                if (done) { sync(); return; }
+                walkKeys(tv, last);
+            });
+        });
+    }
+
+    private void walkKeys(String tv, int target) {
         boolean idle = behindWant < 0;
         behindWant = target;
         behindSteps = 2 * Math.abs(target - Math.max(0, tva.level)) + 6;
