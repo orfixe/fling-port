@@ -43,7 +43,8 @@ def conf_for(lang: str) -> dict:
             "gateway": {"on": True, "tvs": ["192.0.2.20", "192.0.2.30"],
                         "extra": [{"listen": 15555, "tv": "192.0.2.21", "port": 5555}]},
             "gateway_advanced": os.environ.get("FLING_SHOT_ADVANCED") == "1",
-            "check_updates": False, "notify_track": True}
+            "check_updates": False, "notify_track": True,
+            "remote_pad": os.environ.get("FLING_SHOT_PAD", "dpad")}
 
 
 def child(lang: str, shots: list[str]):

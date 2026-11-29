@@ -50,6 +50,46 @@ def press_msg(keycode: int) -> bytes:
     return key_msg(KEY_DOWN, keycode) + key_msg(KEY_UP, keycode)
 
 
+# ---- a mouse plugged into the TV (UHID, as the Android app's MouseView / ScrcpyProto) ----
+TYPE_UHID_CREATE, TYPE_UHID_INPUT, TYPE_UHID_DESTROY = 12, 13, 14
+MOUSE_ID = 3
+# a 5-button wheel mouse (scrcpy's app/src/hid/hid_mouse.c): 5-byte reports —
+# buttons (bit 0 left, 1 right, 2 middle), x, y, wheel, horizontal pan, each -127..127
+HID_MOUSE = bytes([
+    0x05, 0x01, 0x09, 0x02, 0xA1, 0x01, 0x09, 0x01, 0xA1, 0x00,
+    0x05, 0x09, 0x19, 0x01, 0x29, 0x05, 0x15, 0x00, 0x25, 0x01, 0x95, 0x05, 0x75, 0x01, 0x81, 0x02,
+    0x95, 0x01, 0x75, 0x03, 0x81, 0x01,
+    0x05, 0x01, 0x09, 0x30, 0x09, 0x31, 0x09, 0x38, 0x15, 0x81, 0x25, 0x7F, 0x75, 0x08, 0x95, 0x03, 0x81, 0x06,
+    0x05, 0x0C, 0x0A, 0x38, 0x02, 0x15, 0x81, 0x25, 0x7F, 0x75, 0x08, 0x95, 0x01, 0x81, 0x06,
+    0xC0, 0xC0])
+LEFT, RIGHT, MIDDLE = 1, 2, 4
+
+
+def uhid_create(dev_id: int, name: str, desc: bytes, vendor: int = 0, product: int = 0) -> bytes:
+    """UHID_CREATE (scrcpy 5: id u16, vendor u16, product u16, name u8-len, descriptor u16-len):
+    the server opens /dev/uhid on the TV and Android sees a device plugged in."""
+    n = name.encode("utf-8")[:255]
+    return struct.pack(">BHHHB", TYPE_UHID_CREATE, dev_id, vendor, product, len(n)) + n + \
+        struct.pack(">H", len(desc)) + desc
+
+
+def uhid_input(dev_id: int, report: bytes) -> bytes:
+    return struct.pack(">BHH", TYPE_UHID_INPUT, dev_id, len(report)) + report
+
+
+def uhid_destroy(dev_id: int) -> bytes:
+    return struct.pack(">BH", TYPE_UHID_DESTROY, dev_id)
+
+
+def _c127(v: int) -> int:
+    return max(-127, min(127, int(v)))
+
+
+def mouse_report(buttons: int, dx: int = 0, dy: int = 0, wheel: int = 0, pan: int = 0) -> bytes:
+    """One HID_MOUSE input report; values clamped to -127..127."""
+    return struct.pack(">Bbbbb", buttons & 0x1F, _c127(dx), _c127(dy), _c127(wheel), _c127(pan))
+
+
 def device_path(version: str) -> str:
     """Our own file name (as the Android app's), not scrcpy-server.jar: the desktop scrcpy of
     LIVE pushes that one and removes it on exit."""
@@ -141,6 +181,7 @@ class FastKeys:
         self._last_key = time.monotonic()
         self._srv_log: list[str] = []
         self.version: str | None = None
+        self._plugs: dict[int, bytes] = {}   # UHID devices: plugged again on every new session
 
     # ------------------------------------------------------------ API (any thread)
 
@@ -160,6 +201,32 @@ class FastKeys:
                 return True
             self._ensure_worker()
         return False
+
+    def send(self, msg: bytes) -> bool:
+        """Queue a raw control message (UHID input…). False when the session isn't up yet
+        (it starts in the background): the message is dropped — a pointer move needs no retry."""
+        self._last_key = time.monotonic()
+        with self._lock:
+            if self._stopped:
+                return False
+            if self._ready:
+                self._q.put(bytes(msg))
+                return True
+            self._ensure_worker()
+        return False
+
+    def plug(self, dev_id: int, create: bytes):
+        """A UHID device on the TV for as long as it is plugged (sent again after a reconnect)."""
+        with self._lock:
+            self._plugs[dev_id] = bytes(create)
+        if not self.send(create):
+            self.start()
+
+    def unplug(self, dev_id: int):
+        with self._lock:
+            had = self._plugs.pop(dev_id, None)
+        if had is not None:
+            self.send(uhid_destroy(dev_id))
 
     def start(self):
         """Start the session in the background (no press)."""
@@ -199,6 +266,8 @@ class FastKeys:
                 if self._stopped:
                     raise _Stopped()
                 self._fails, self._ready = 0, True
+                for create in self._plugs.values():   # devices plugged before this session
+                    self._q.put(create)
             self._log(f"fastkeys: {self.ip} ready in {int((time.monotonic() - t0) * 1000)} ms"
                       f" (scrcpy-server {self.version})")
             self._loop()
@@ -231,9 +300,10 @@ class FastKeys:
             if code is None:
                 return
             try:
-                self._sock.sendall(press_msg(code))
+                self._sock.sendall(code if isinstance(code, bytes) else press_msg(code))
             except OSError as e:
-                self._give_back(code)
+                if not isinstance(code, bytes):
+                    self._give_back(code)
                 with self._lock:
                     self._next_try = 0.0              # a dropped link: the next press tries again
                 raise OSError(f"send: {e}")
@@ -251,7 +321,7 @@ class FastKeys:
                 code = self._q.get_nowait()
             except queue.Empty:
                 return
-            if code is not None:
+            if code is not None and not isinstance(code, bytes):
                 self._give_back(code)
 
     # ------------------------------------------------------------ session

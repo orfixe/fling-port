@@ -45,7 +45,9 @@ HELP = {
   [
    "Пульт",
    "• Стрелки, OK, «Назад», «Домой», громкость. Пока панель открыта, работают и клавиши клавиатуры.\n"
-   "• Режимы: «Стрелки», «Тачпад» (ведёте — меню двигается, клик — OK), «Цифры», «Медиа».\n"
+   "• Режимы: «Стрелки», «Тачпад» (ведёте — меню двигается, клик — OK), «Мышь», «Цифры», «Медиа».\n"
+   "• «Мышь»: щелчок по полю отдаёт мышь компьютера телевизору — на ТВ появляется курсор, левая кнопка "
+   "щёлкает, правая — «Назад», колёсико прокручивает. Alt или Esc — вернуть мышь. Нужна отладка (шаг 3).\n"
    "• Плитки открывают приложения ТВ, со значками самого ТВ.\n"
    "• Клавиатура в панели печатает на ТВ на любом языке, микрофон — голосовой поиск.\n"
    "• «Включить ТВ» работает и когда ТВ спит: Fling будит его по сети."
@@ -153,7 +155,9 @@ HELP = {
   [
    "Remote",
    "• Arrows, OK, Back, Home, volume. While the panel is open, the keyboard's keys work too.\n"
-   "• Modes: Arrows, Touchpad (drag to move through menus, click for OK), Numbers, Media.\n"
+   "• Modes: Arrows, Touchpad (drag to move through menus, click for OK), Mouse, Numbers, Media.\n"
+   "• Mouse: a click on the pad hands the computer's mouse to the TV — a pointer shows there, the left "
+   "button clicks, the right one is Back, the wheel scrolls. Alt or Esc gives the mouse back. Needs debugging (step 3).\n"
    "• Tiles open the TV's apps, with the TV's own icons.\n"
    "• The keyboard in the panel types on the TV in any language; the mic is voice search.\n"
    "• “Turn on TV” works while the TV sleeps too: Fling wakes it over the network."

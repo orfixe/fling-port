@@ -10,6 +10,17 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Added (desktop)
+- **Mouse mode in the remote** (Arrows · Touchpad · **Mouse** · Numbers · Media): a click on the pad hands
+  the computer's mouse to the TV — a real mouse is plugged into the TV over the fast-keys scrcpy session
+  (UHID, as the Android app), Android TV shows its pointer; left clicks, right is Back, the wheel scrolls.
+  Alt or Esc (or closing the panel) gives the mouse back and unplugs the TV's mouse. Right-click the pad
+  for the pointer speed (0.5×–2×). Needs ADB. Checked on a Mi TV Stick.
+
+### Fixed (desktop)
+- The remote's tab (Arrows / Touchpad…) and Remote access (off / gateway / direct) shared one setting:
+  switching the tab overwrote Remote access. The tab now lives in its own setting.
+
 ### Fixed (desktop)
 - **The panel no longer jumps when it opens from the tray.** It is laid out before it shows, the
   "keyboard drives the TV" line is there from the first frame, and the TV / box volume sliders keep

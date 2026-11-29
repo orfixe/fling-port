@@ -22,11 +22,12 @@ import re
 import threading
 import time
 
-from PyQt6.QtCore import QObject, QPointF, QRectF, QSize, Qt, QTimer
-from PyQt6.QtGui import QAction, QColor, QFont, QFontMetrics, QGuiApplication, QIcon, QPainter, QPainterPath, QPen, QPixmap
+from PyQt6.QtCore import QEvent, QObject, QPointF, QRectF, QSize, Qt, QTimer
+from PyQt6.QtGui import QAction, QColor, QCursor, QFont, QFontMetrics, QGuiApplication, QIcon, QPainter, QPainterPath, QPen, QPixmap
 from PyQt6.QtWidgets import (QApplication, QCheckBox, QGridLayout, QHBoxLayout, QInputDialog, QLabel,
                              QListWidget, QMenu, QPushButton, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget)
 
+import fling_fastkeys as FK      # the TV's mouse over the fast-keys session
 import fling_tvicons as TI        # names and icons of the TV's apps (the helper on the TV)
 
 F = None          # the fling_app module (bind)
@@ -41,7 +42,7 @@ K.update({str(d): 7 + d for d in range(10)})
 MAX_APPS = 15
 PKG_RE = re.compile(r"[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+")
 SLEEP_CHOICES = (15, 30, 45, 60, 90, 120)
-MODES = (("dpad", "Стрелки"), ("touch", "Тачпад"), ("num", "Цифры"), ("media", "Медиа"))
+MODES = (("dpad", "Стрелки"), ("touch", "Тачпад"), ("mouse", "Мышь"), ("num", "Цифры"), ("media", "Медиа"))
 
 # Names for packages found on the TV over ADB (only used to label them)
 KNOWN_APPS = {
@@ -64,6 +65,12 @@ _HIDDEN = {"com.google.android.tvlauncher", "com.google.android.apps.tv.launcher
 EN = [
     # modes
     ("Стрелки", "Arrows"), ("Тачпад", "Touchpad"), ("Цифры", "Numbers"), ("Медиа", "Media"),
+    ("Нужна отладка (ADB)", "Needs debugging (ADB)"), ("«Подключение ТВ…» → шаг 3", "“Connect TV…” → step 3"),
+    ("Мышь управляет ТВ", "The mouse drives the TV"), ("Alt или Esc — отпустить", "Alt or Esc lets it go"),
+    ("Щёлкните — мышь будет управлять ТВ", "Click to drive the TV with the mouse"),
+    ("Левая — щелчок, правая — назад, колёсико — прокрутка", "Left clicks, right goes back, the wheel scrolls"),
+    ("Скорость курсора на ТВ", "Pointer speed on the TV"),
+    ("Скорость %s · правый щелчок — изменить", "Speed %s · right-click to change"),
     ("Ведите по панели — стрелки\nЩелчок — OK\nПравая кнопка — Назад",
      "Drag on the pad for arrows\nClick for OK\nRight-click for Back"),
     ("Тачпад: ведите — стрелки, щелчок — OK, правая кнопка — Назад, средняя — Домой",
@@ -1456,6 +1463,179 @@ def _color_key(color: str, tip: str, on):
     return b
 
 
+class MousePad(QWidget):
+    """The remote's "Мышь" mode: a click captures the computer's mouse, and its moves, buttons and
+    wheel drive a real mouse plugged into the TV — UHID over the fast-keys scrcpy session, as the
+    Android app's MouseView. Android TV draws its own pointer. Alt or Esc (or closing the panel)
+    gives the mouse back; the TV's mouse is unplugged then and its pointer goes."""
+    GAIN = 1.0                                   # TV counts per logical pixel the mouse moves
+
+    def __init__(self, state, w=300, h=150):
+        super().__init__()
+        self.s = state
+        self.setFixedSize(w, h)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.captured = False
+        self._center = None
+        self._res = [0.0, 0.0]
+        self._wheel = 0.0
+        self._buttons = 0
+        self._fk = None
+
+    # ---- the TV's mouse
+    def _send(self, dx=0, dy=0, wheel=0):
+        fk = self._fk
+        if fk is not None:
+            fk.send(FK.uhid_input(FK.MOUSE_ID, FK.mouse_report(self._buttons, dx, dy, wheel)))
+
+    def capture(self):
+        if self.captured:
+            return
+        if not self.s.adb_ok():
+            self.update()
+            return
+        self._fk = self.s._fastkeys_for(self.s.ip)
+        if self._fk is None:
+            return
+        self._fk.plug(FK.MOUSE_ID, FK.uhid_create(FK.MOUSE_ID, "Fling Mouse", FK.HID_MOUSE))
+        self.captured = True
+        self._res, self._wheel, self._buttons = [0.0, 0.0], 0.0, 0
+        self._center = self.mapToGlobal(self.rect().center())
+        self.grabMouse()
+        self.setMouseTracking(True)
+        self.setCursor(Qt.CursorShape.BlankCursor)
+        QCursor.setPos(self._center)
+        QApplication.instance().installEventFilter(self)
+        print("mouse: captured", flush=True)
+        self.update()
+
+    def release(self):
+        if not self.captured:
+            return
+        self.captured = False
+        QApplication.instance().removeEventFilter(self)
+        self.releaseMouse()
+        self.setMouseTracking(False)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        if self._buttons:
+            self._buttons = 0
+            self._send()
+        if self._fk is not None:
+            self._fk.unplug(FK.MOUSE_ID)
+        if self._center is not None:
+            QCursor.setPos(self._center)
+        print("mouse: released", flush=True)
+        self.update()
+
+    # ---- Qt
+    def eventFilter(self, obj, e):
+        if self.captured and e.type() == QEvent.Type.KeyPress and e.key() in (Qt.Key.Key_Alt, Qt.Key.Key_Escape):
+            self.release()
+            return True
+        return False
+
+    def hideEvent(self, e):
+        self.release()
+        super().hideEvent(e)
+
+    _MASK = {Qt.MouseButton.LeftButton: FK.LEFT, Qt.MouseButton.RightButton: FK.RIGHT,
+             Qt.MouseButton.MiddleButton: FK.MIDDLE}
+
+    def mousePressEvent(self, e):
+        if not self.captured:
+            if e.button() == Qt.MouseButton.LeftButton:
+                self.capture()
+            elif e.button() == Qt.MouseButton.RightButton:
+                self._speed_menu(e.globalPosition().toPoint())
+            return
+        m = self._MASK.get(e.button())
+        if m:
+            self._buttons |= m
+            self._send()
+
+    def mouseReleaseEvent(self, e):
+        if not self.captured:
+            return
+        m = self._MASK.get(e.button())
+        if m:
+            self._buttons &= ~m
+            self._send()
+
+    def mouseMoveEvent(self, e):
+        if not self.captured or self._center is None:
+            return
+        g = e.globalPosition()
+        dx, dy = g.x() - self._center.x(), g.y() - self._center.y()
+        if dx == 0 and dy == 0:
+            return
+        k = self.GAIN * float(self.s.conf.get("pc_mouse_speed", 1.0))
+        self._res[0] += dx * k
+        self._res[1] += dy * k
+        cx, cy = int(self._res[0]), int(self._res[1])
+        self._res[0] -= cx
+        self._res[1] -= cy
+        while cx or cy:                              # a report carries at most 127 each way
+            sx, sy = max(-127, min(127, cx)), max(-127, min(127, cy))
+            self._send(sx, sy)
+            cx -= sx
+            cy -= sy
+        QCursor.setPos(self._center)                 # back to the middle: the pointer never leaves
+
+    SPEEDS = (0.5, 0.75, 1.0, 1.5, 2.0)
+
+    def _speed_menu(self, at):
+        cur = float(self.s.conf.get("pc_mouse_speed", 1.0))
+        m = QMenu(self)
+        m.addSection(F.tr("Скорость курсора на ТВ"))
+        for v in self.SPEEDS:
+            a = m.addAction(f"{v:g}×".replace(".", ","), lambda v=v: self._set_speed(v))
+            a.setCheckable(True); a.setChecked(abs(v - cur) < 1e-6)
+        m.exec(at)
+
+    def _set_speed(self, v):
+        self.s.conf["pc_mouse_speed"] = v
+        F.save_conf(self.s.conf)
+        self.update()
+
+    def wheelEvent(self, e):
+        if not self.captured:
+            e.ignore()                               # the panel's own wheel: the TV's menus
+            return
+        self._wheel += e.angleDelta().y() / 120.0
+        n = int(self._wheel)
+        self._wheel -= n
+        if n:
+            self._send(wheel=n)
+        e.accept()
+
+    def paintEvent(self, e):
+        T = F.T
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        r = QRectF(self.rect()).adjusted(1, 1, -1, -1)
+        p.setPen(QPen(T.accent if self.captured else T.fg_a(0.12), 1.5))
+        p.setBrush(T.acc_a(0.10) if self.captured else T.surface1)
+        p.drawRoundedRect(r, 14, 14)
+        if not self.s.adb_ok():
+            lines = (F.tr("Нужна отладка (ADB)"), F.tr("«Подключение ТВ…» → шаг 3"))
+        elif self.captured:
+            lines = (F.tr("Мышь управляет ТВ"), F.tr("Alt или Esc — отпустить"))
+        else:
+            sp = float(self.s.conf.get("pc_mouse_speed", 1.0))
+            lines = (F.tr("Щёлкните — мышь будет управлять ТВ"),
+                     F.tr("Левая — щелчок, правая — назад, колёсико — прокрутка") + "\n"
+                     + F.tr("Скорость %s · правый щелчок — изменить") % f"{sp:g}×".replace(".", ","))
+        p.setPen(T.accent if self.captured else T.fg)
+        p.setFont(F.font(11.5, QFont.Weight.DemiBold))
+        p.drawText(r.adjusted(14, 0, -14, -r.height() / 2 + 4), Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignBottom
+                   | Qt.TextFlag.TextWordWrap, lines[0])
+        p.setPen(T.fg_a(0.6))
+        p.setFont(F.font(10))
+        p.drawText(r.adjusted(14, r.height() / 2 + 6, -14, 0), Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop
+                   | Qt.TextFlag.TextWordWrap, lines[1])
+
+
 class ModeStack(QWidget):
     """Tabs (Arrows · Touchpad · Numbers · Media) over pages of the same height, so the
     panel doesn't jump when switching. The choice is remembered."""
@@ -1488,12 +1668,15 @@ class ModeStack(QWidget):
         v.addWidget(self.tabs_box)
         self.stack = QStackedWidget()
         v.addWidget(self.stack)
-        self.pages = {"dpad": dpad, "touch": self._touch_page(key), "num": self._num_page(key),
-                      "media": self._media_page(key)}
+        self.pages = {"dpad": dpad, "touch": self._touch_page(key), "mouse": self._mouse_page(),
+                      "num": self._num_page(key), "media": self._media_page(key)}
         for m, _ in MODES:
             self.stack.addWidget(self.pages[m])
         self.mode = None
-        self.set_mode(state.conf.get("remote_mode", "dpad"), save=False)
+        # conf "remote_pad"; until 0.8.5 it shared "remote_mode" with Remote access (off / gateway /
+        # direct), so a tab click overwrote that setting: an old tab name there still counts here
+        old = state.conf.get("remote_mode")
+        self.set_mode(state.conf.get("remote_pad") or (old if old in self.pages else "dpad"), save=False)
 
     def set_mode(self, mode, save=True):
         if mode not in self.pages:
@@ -1511,8 +1694,10 @@ class ModeStack(QWidget):
                 f"background:{css(T.primary_container if on else QColor(0, 0, 0, 0))};"
                 f"color:{css(T.on_primary_container if on else T.fg_a(0.75))}}}"
                 + ("" if on else f"QPushButton:hover{{background:{css(T.tonal)}}}"))
-        if save and self.s.conf.get("remote_mode") != mode:
-            self.s.conf["remote_mode"] = mode
+        if save and self.s.conf.get("remote_pad") != mode:
+            self.s.conf["remote_pad"] = mode
+            if self.s.conf.get("remote_mode") in self.pages:   # the old shared key: a tab, not access
+                self.s.conf.pop("remote_mode", None)
             F.save_conf(self.s.conf)
         if save:
             self.s.changed.emit()        # the panel re-reads which keys the keyboard hook takes
@@ -1536,6 +1721,13 @@ class ModeStack(QWidget):
         row.addWidget(TouchPad(lambda n: controller(self.s).key(K[n])))
         row.addWidget(home, 0, bottom)
         row.addStretch(1)
+        return w
+
+    def _mouse_page(self):
+        w = QWidget()
+        row = QHBoxLayout(w); row.setContentsMargins(12, 8, 12, 4)
+        self.mouse_pad = MousePad(self.s)
+        row.addStretch(1); row.addWidget(self.mouse_pad); row.addStretch(1)
         return w
 
     def _num_page(self, key):
