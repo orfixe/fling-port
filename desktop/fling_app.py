@@ -9416,7 +9416,8 @@ class Tray(QObject):
         st = self.state
         st.check_online()                          # green / red dots: throttled inside
         self._tick = getattr(self, "_tick", 0) + 1
-        visible = self.panel.isVisible()
+        pinned = getattr(self.state, "_pinned", None)
+        visible = self.panel.isVisible() or (pinned is not None and pinned.isVisible())
         if not visible and on_battery():          # on battery with the panel closed: no background polling
             return
         # panel closed: every 10 s while something plays on the TV, once a minute when idle —
