@@ -106,5 +106,51 @@ class UpdateRecheckTest(unittest.TestCase):
                     U.recheck("9.9.9", os.path.join(d, "..", "Fling-Setup-9.9.9.exe"))
 
 
+class PortTest(unittest.TestCase):
+    """Never in another program's way: a busy port is skipped, never shared."""
+
+    def _free_base(self):
+        # SPARE_PORTS free ports in a row, high up (not the real 47613 a running Fling may hold)
+        for base in range(52000, 60000, 37):
+            socks = []
+            try:
+                for p in range(base, base + B.SPARE_PORTS):
+                    s = socket.socket(); s.bind(("127.0.0.1", p)); socks.append(s)
+                return base
+            except OSError:
+                continue
+            finally:
+                for s in socks:
+                    s.close()
+        self.skipTest("no free port range")
+
+    def test_busy_port_moves_to_the_next(self):
+        base = self._free_base()
+        other = socket.socket()
+        other.bind(("0.0.0.0", base))        # another program, on every address
+        other.listen(1)
+        try:
+            br = B.BrowserBridge(lambda p, b: {"ok": True, "app": "fling"}, lambda f: f(), port=base)
+            self.assertTrue(br.start())
+            try:
+                self.assertEqual(br.port, base + 1)
+            finally:
+                br.stop()
+        finally:
+            other.close()
+
+    def test_fixed_port_busy_gives_up(self):
+        base = self._free_base()
+        other = socket.socket()
+        other.bind(("127.0.0.1", base))
+        other.listen(1)
+        try:
+            br = B.BrowserBridge(lambda p, b: {"ok": True}, lambda f: f(), port=base, fixed=True)
+            self.assertFalse(br.start())
+            self.assertIn(str(base), br.error)
+        finally:
+            other.close()
+
+
 if __name__ == "__main__":
     unittest.main()

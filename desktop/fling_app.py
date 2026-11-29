@@ -9868,7 +9868,8 @@ def main():
     # browser extensions → this app
     from fling_bridge import BrowserBridge, DEFAULT_PORT
     bridge = BrowserBridge(bridge_handler(state, panel), ui.call.emit,
-                           int(state.conf.get("bridge_port") or DEFAULT_PORT))
+                           int(state.conf.get("bridge_port") or DEFAULT_PORT),
+                           fixed=bool(state.conf.get("bridge_port")))   # by hand: that port only
     if state.conf.get("bridge", True):
         bridge.start()
         app.aboutToQuit.connect(bridge.stop)

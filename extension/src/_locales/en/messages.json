@@ -141,7 +141,7 @@
     "message": "Fling app port"
   },
   "optPortHint": {
-    "message": "Change only if bridge_port in fling.json is different (47613 by default)."
+    "message": "Leave 47613: if another program has that port, Fling takes the next free one and the extension finds it. Another number only if bridge_port is set in fling.json."
   },
   "optConnected": {
     "message": "✓ Connected to Fling $1 on $2 · TV: $3"

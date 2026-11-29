@@ -19,6 +19,13 @@ A tiny HTTP server on 127.0.0.1 only.  It accepts requests from browser
 
 Requests are handled on the server thread; ``handler(path, body)`` is called
 on the Qt thread through ``run_on_ui`` and its dict result is sent back as JSON.
+
+Never in another program's way: the port is taken exclusively (Windows
+SO_EXCLUSIVEADDRUSE — no sharing a port with a program bound to 0.0.0.0 or with
+SO_REUSEADDR), and when 47613 is busy the next free one of PORTS is used. The
+extension finds Fling by asking each of PORTS for /v1/ping and talks only to the one
+that answers ``"app": "fling"`` — another program on the port gets nothing but that GET.
+A port set by hand (``bridge_port``) is used alone.
 """
 from __future__ import annotations
 
@@ -27,6 +34,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 DEFAULT_PORT = 47613
+SPARE_PORTS = 10                  # 47613…47622: the extension looks for Fling on the same range
 EXTENSION_SCHEMES = ("chrome-extension://", "moz-extension://", "safari-web-extension://",
                      "extension://")          # Edge uses chrome-extension:// too; "extension://" is future-proofing
 MAX_BODY = 64 * 1024
@@ -166,6 +174,15 @@ class _Server(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = False
 
+    def server_bind(self):
+        # Windows lets a second program bind 127.0.0.1:<port> next to one bound to 0.0.0.0:<port>
+        # (and SO_REUSEADDR even lets it steal connections): exclusive use, or a clean failure
+        import socket as _s
+        ex = getattr(_s, "SO_EXCLUSIVEADDRUSE", None)
+        if ex is not None:
+            self.socket.setsockopt(_s.SOL_SOCKET, ex, 1)
+        super().server_bind()
+
     def __init__(self, *a, **k):
         super().__init__(*a, **k)
         # one thread per connection, but never more than MAX_CLIENTS: a local program
@@ -195,13 +212,26 @@ class _Server(ThreadingHTTPServer):
         super().handle_error(request, client_address)
 
 
+def _listening(port: int) -> bool:
+    """Something on this computer already accepts connections on the port. Windows would still let
+    Fling bind 127.0.0.1:<port> next to a program listening on 0.0.0.0:<port>, and connections
+    would then go to either one — so a port someone answers on is left alone."""
+    import socket as _s
+    try:
+        with _s.create_connection(("127.0.0.1", port), timeout=0.3):
+            return True
+    except OSError:
+        return False
+
+
 class BrowserBridge:
     """Start with ``start()``; ``run_on_ui(fn)`` must execute fn on the Qt thread."""
 
-    def __init__(self, handler, run_on_ui, port: int = DEFAULT_PORT):
+    def __init__(self, handler, run_on_ui, port: int = DEFAULT_PORT, fixed: bool = False):
         self.handler = handler
         self.run_on_ui = run_on_ui
-        self.port = port
+        self.port = port              # the one asked for; after start(): the one in use
+        self.fixed = fixed            # a port set by hand: that one or none
         self.httpd = None
         self.error = None
 
@@ -224,12 +254,25 @@ class BrowserBridge:
         return box["r"]
 
     def start(self) -> bool:
-        try:
-            self.httpd = _Server(("127.0.0.1", self.port), _Handler)
-        except OSError as e:
-            self.error = f"port {self.port}: {e}"
-            print("bridge:", self.error, flush=True)
+        tries = [self.port] if self.fixed or self.port == 0 else \
+            list(range(self.port, self.port + SPARE_PORTS))
+        busy = []
+        for port in tries:
+            if port and _listening(port):
+                busy.append(f"{port}: another program listens there")
+                continue
+            try:
+                self.httpd = _Server(("127.0.0.1", port), _Handler)
+                break
+            except OSError as e:
+                busy.append(f"{port}: {e}")
+        else:
+            self.error = "; ".join(busy) or f"port {self.port}: busy"
+            print("bridge: no free port —", self.error, flush=True)
             return False
+        if busy:
+            print(f"bridge: {len(busy)} port(s) taken by other programs, using the next free one", flush=True)
+        self.port = self.httpd.server_address[1]
         self.httpd.call = self._call
         self.httpd.allowed_ids = tuple(getattr(self.handler, "allowed_ids", ()) or ())
         threading.Thread(target=self.httpd.serve_forever, daemon=True, name="fling-bridge").start()

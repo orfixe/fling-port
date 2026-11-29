@@ -2,7 +2,8 @@
 // Copyright (c) 2026 orfixe and the Fling port contributors
 // Unofficial port of Fling by Damion Rashford and Tatiana - see CREDITS.md and NOTICE
 // Fling browser extension — background.
-// Talks only to the Fling desktop app on this computer (http://127.0.0.1:47613).
+// Talks only to the Fling desktop app on this computer (http://127.0.0.1:47613, or the next
+// free port up to 47622 when another program has 47613 — Fling moves there by itself).
 // Chrome/Edge run this as a service worker, Firefox and Safari as an event page.
 "use strict";
 
@@ -35,9 +36,44 @@ function browserName() {
 }
 
 // ------------------------------------------------------------ the desktop app
+// Before anything is sent, the program on the port must say it is Fling (/v1/ping →
+// "app": "fling"): another program that happens to listen there gets only that GET, never
+// a tab's address. Fling takes 47613, or the next free port up to 47622 if another program
+// has it; a port set by hand in the options is the only one asked.
+
+const PORT_RANGE = 10;
+let bridge = null;                       // { port, at } of the Fling found last
+
+async function isFling(port, ms = 700) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), ms);
+  try {
+    const r = await fetch(`http://127.0.0.1:${port}/v1/ping`, { cache: "no-store", signal: ctl.signal });
+    if (!r.ok) return false;
+    const d = await r.json();
+    return d && d.app === "fling";
+  } catch (e) {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function flingPort() {
+  const set = validPort((await settings()).port);
+  if (set !== DEFAULTS.port) return (await isFling(set)) ? set : null;          // set by hand
+  if (bridge && Date.now() - bridge.at < 60000) return bridge.port;
+  if (bridge && await isFling(bridge.port)) { bridge.at = Date.now(); return bridge.port; }
+  const ports = Array.from({ length: PORT_RANGE }, (_, i) => DEFAULTS.port + i);
+  const hits = await Promise.all(ports.map((p) => isFling(p).then((ok) => (ok ? p : null))));
+  const port = hits.find((p) => p) || null;
+  bridge = port ? { port, at: Date.now() } : null;
+  return port;
+}
 
 async function fling(path, body, timeoutMs = 3000) {
-  const port = validPort((await settings()).port);
+  const port = await flingPort();
+  if (!port) return { ok: false, offline: true, error: "offline" };
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
   try {
@@ -53,6 +89,7 @@ async function fling(path, body, timeoutMs = 3000) {
     if (!r.ok) return { ok: false, error: data.error || `HTTP ${r.status}` };
     return data;
   } catch (e) {
+    bridge = null;                       // gone or moved: look again next time
     return { ok: false, offline: true, error: "offline" };
   } finally {
     clearTimeout(timer);
