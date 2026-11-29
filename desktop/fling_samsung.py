@@ -43,7 +43,6 @@ import threading
 import time
 import urllib.parse
 import urllib.request
-import xml.etree.ElementTree as ET
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from PyQt6.QtCore import QObject, QTimer, QUrl, pyqtSignal
@@ -732,6 +731,7 @@ def avtransport_url(ip: str, location: str | None) -> str | None:
         p = urllib.parse.urlparse(u)
         return p.scheme in ("http", "https") and p.hostname == ip
 
+    import xml.etree.ElementTree as ET
     for loc in filter(None, (location, f"http://{ip}:{DLNA_PORT}/dmr")):
         if not on_tv(loc):
             continue

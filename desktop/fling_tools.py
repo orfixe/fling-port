@@ -27,12 +27,10 @@ import re
 import shutil
 import stat
 import sys
-import tarfile
 import threading
 import time
 import urllib.error
 import urllib.request
-import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from typing import Callable
@@ -161,7 +159,13 @@ class _HttpsOnly(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-_OPENER = urllib.request.build_opener(_HttpsOnly)
+_OPENER: list = []        # built on first use: its TLS context reads the system certificate store
+
+
+def _opener():
+    if not _OPENER:
+        _OPENER.append(urllib.request.build_opener(_HttpsOnly))
+    return _OPENER[0]
 
 
 def _open(url: str, timeout: float = 30, headers: dict | None = None):
@@ -169,7 +173,7 @@ def _open(url: str, timeout: float = 30, headers: dict | None = None):
         raise ToolError("загрузка возможна только по HTTPS")
     req = urllib.request.Request(url, headers={"User-Agent": P.UA, **(headers or {})})
     try:
-        return _OPENER.open(req, timeout=timeout)
+        return _opener().open(req, timeout=timeout)
     except urllib.error.HTTPError as e:
         if e.code == 416:
             raise
@@ -507,6 +511,7 @@ def on_change(fn: Callable[[], None]) -> None:
 
 
 def _changed() -> None:
+    P.forget_found()
     REVISION[0] += 1
     for fn in list(_LISTENERS):
         try:
@@ -699,6 +704,7 @@ def _unpack(archive: str, out: str, j: Job) -> None:
     tar_mode = next((m for ext, m in ((".tar.gz", "r:gz"), (".tar.xz", "r:xz"))
                      if archive.endswith((ext, ext + ".part"))), None)
     if tar_mode:
+        import tarfile
         with tarfile.open(archive, tar_mode) as t:
             members = t.getmembers()
             files = [m for m in members if m.isfile()]
@@ -721,6 +727,7 @@ def _unpack(archive: str, out: str, j: Job) -> None:
                 n += 1
                 _step(j, "unpack", n, len(files))
     else:
+        import zipfile
         with zipfile.ZipFile(archive) as z:
             infos = z.infolist()
             files = [i for i in infos if not i.is_dir()]

@@ -59,6 +59,18 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
   and sets the volume through it, and reads now-playing when the TV says something changed instead of every
   4–6 s. Older agents keep working over the ADB shell.
 - The agent's heat notification: "Let it cool down." / «Дайте ему остыть.»
+- **Faster start and a lighter tray** (median of 3 runs, offscreen, two Android emulators running on the
+  same PC; empty settings / one paired TV):
+  - start to tray: 323 / 347 ms → 263 / 266 ms; `import fling_app` 167 / 162 ms → 132 / 134 ms;
+    the panel built in 85 / 113 ms → 70 / 70 ms;
+  - panel refresh with a TV: 13.0 ms → 0.5 ms; opening the panel with a TV: 31.5 / 17.3 ms → 14.2 / 3.7 ms
+    (first / later);
+  - idle with a TV: 5.7 → about 1 ms CPU per second; the tray timer wakes every 10 s instead of 2 s
+    while the panel is closed and nothing plays.
+  How: the adb / scrcpy path search (every PATH folder) is kept for 10 s and redone when the Tools
+  window changes a tool; the download clients load the system certificates on first use, not at import;
+  tar / zip / XML and the Optimise TV window load when needed; the panel's app-wide key filter is on only
+  while the panel is shown; English texts are translated once per string.
 
 ### Fixed (desktop)
 - A fling.json that holds valid JSON but not an object (`[]`, `null`) no longer stops Fling from starting.

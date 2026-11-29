@@ -61,7 +61,6 @@ import fling_fastkeys as FK          # ADB keys over one open scrcpy control ses
 import fling_layout as LY           # the panel layout: block order, hidden blocks, tiles, key size
 import fling_pin as PIN             # the pinned remote window
 import fling_live as LV              # LIVE picture: codec the TV encodes in hardware, scrcpy flags
-import fling_tvtweaks                # Optimise TV: switch off the maker's ad / telemetry preinstalls
 import fling_welcome                 # first run: language, then an animated tour (skippable)
 SV.F = sys.modules[__name__]
 
@@ -3446,14 +3445,26 @@ def lang() -> str:
 LANG = lang()
 
 
+_TR: dict = {}       # text → English; dropped when phrases are added
+
+
 def tr(text):
     if LANG != "en" or not isinstance(text, str) or not text:
         return text
+    n = (len(EN_PHRASES), len(EN_REGEX))
+    if _TR.get(None) != n or len(_TR) > 4000:
+        _TR.clear()
+        _TR[None] = n
+    hit = _TR.get(text)
+    if hit is not None:
+        return hit
+    src = text
     for ru, en in EN_PHRASES:
         if ru in text:
             text = text.replace(ru, en)
     for rx, rep in EN_REGEX:
         text = rx.sub(rep, text)
+    _TR[src] = text
     return text
 
 
@@ -6872,8 +6883,6 @@ class Panel(QWidget):
         self.state = state
         self.hidden_at = 0.0
         install_file_drop(self, state)        # files dragged onto the panel go to the TV
-        # Catch keys even when a child button has focus (arrows still drive the TV)
-        QApplication.instance().installEventFilter(self)
         self._wheel = [0.0, 0.0, 0.0]  # accX, accY, last emit
         root = QVBoxLayout(self)
         root.setContentsMargins(1, 1, 1, 1)
@@ -7888,7 +7897,7 @@ class Panel(QWidget):
         if act == "screen":
             self.state.screen.toggle(act)
         elif act == "tvtweaks":
-            self.hide(); fling_tvtweaks.open_window(self.state)
+            self.hide(); tvtweaks().open_window(self.state)
         elif act in ("console", "apk", "reboot"):
             self.hide(); adb_tool(self.state, act)
         else:
@@ -8329,9 +8338,15 @@ class Panel(QWidget):
             self._update_keyhook()
         self.state.refresh()
 
+    def showEvent(self, e):
+        # keys even when a child button has focus (arrows still drive the TV); only while shown
+        QApplication.instance().installEventFilter(self)
+        super().showEvent(e)
+
     def hideEvent(self, e):
         if getattr(self, "_fade", None) is not None:
             self._fade.stop()
+        QApplication.instance().removeEventFilter(self)
         self._ungrab_keys()
         if getattr(self, "_keyhook", None):
             self._keyhook.active = False
@@ -9500,7 +9515,7 @@ class SetupWindow(QWidget):
         elif action == "reconnect":
             self.adb_connect(fresh=True)
         elif action == "tvtweaks":
-            fling_tvtweaks.open_window(self.state)       # only looks; changes need a tick and a confirm
+            tvtweaks().open_window(self.state)       # only looks; changes need a tick and a confirm
         else:
             adb_tool(self.state, action, self)
 
@@ -9623,8 +9638,16 @@ class Tray(QObject):
         self.timer = QTimer(interval=2000)
         self.timer.timeout.connect(self.poll)
         self.timer.start()
+        self._bg_at = time.monotonic()                  # the first background read a minute after start
+        panel.installEventFilter(self)                   # shown: back to 2 s at once
         state.pause_polling = self.timer.stop            # the updater: nothing new before the setup
         state.resume_polling = self.timer.start
+
+    def eventFilter(self, obj, e):
+        if obj is self.panel and e.type() == QEvent.Type.Show and self.timer.interval() != 2000:
+            self.timer.setInterval(2000)
+            QTimer.singleShot(0, self.state.check_online)
+        return False
 
     def activated(self, reason):
         if reason in (QSystemTrayIcon.ActivationReason.Trigger,
@@ -9635,22 +9658,27 @@ class Tray(QObject):
                 self.state.toggle_play()
 
     def poll(self):
-        """Every 2 s while the panel is open; every 10 s in the background, and then
-        only the cheap ADB read (catt costs ~0.2 s CPU per call)."""
+        """Every 2 s while the panel is open or something plays; every 10 s otherwise, and
+        then only the cheap ADB read (catt costs ~0.2 s CPU per call)."""
         st = self.state
         st.check_online()                          # green / red dots: throttled inside
         self._tick = getattr(self, "_tick", 0) + 1
         pinned = getattr(self.state, "_pinned", None)
         visible = self.panel.isVisible() or (pinned is not None and pinned.isVisible())
+        playing = st.tvm_live or st.has_media or st.panel == "casting"
+        want = 2000 if visible or playing or st.yt_live else 10000
+        if self.timer.isActive() and self.timer.interval() != want:
+            self.timer.setInterval(want)
         if not visible and on_battery():          # on battery with the panel closed: no background polling
             return
         # panel closed: every 10 s while something plays on the TV, once a minute when idle —
         # each read is an adb.exe start (plus its conhost), six a minute added up for nothing
-        playing = st.tvm_live or st.has_media or st.panel == "casting"
-        if not visible and self._tick % (5 if playing else 30):
+        now = time.monotonic()
+        if not visible and now - self._bg_at < (10 if playing else 60) - 1:
             if st.yt_live:
                 st.changed.emit()          # keep the tray tooltip clock moving
             return
+        self._bg_at = now
         st.poll_bt()
         # Now-playing over ADB is one adb.exe start (plus its conhost) per read. Not needed while
         # the YouTube link reports it or the TV says it is off; with the panel open and nothing
@@ -10068,7 +10096,13 @@ def catt_main(args):
 
 
 fling_tools.bind_ui(sys.modules[__name__])   # the Tools window uses label(), glyph(), T …
-fling_tvtweaks.bind_ui(sys.modules[__name__])  # so does the Optimise TV window
+
+
+def tvtweaks():
+    """Optimise TV (fling_tvtweaks): loaded when its window opens."""
+    import fling_tvtweaks
+    fling_tvtweaks.bind_ui(sys.modules[__name__])
+    return fling_tvtweaks
 
 
 def main():

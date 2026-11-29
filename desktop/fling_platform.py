@@ -173,7 +173,29 @@ def _toolkit_choice(key: str) -> str | None:
         return None
 
 
+_FOUND: dict = {}          # tool → (path, when): which() walks every PATH folder (~7 ms on Windows)
+
+
+def forget_found() -> None:
+    _FOUND.clear()
+
+
+def _found(key: str, fn):
+    import time
+    hit = _FOUND.get(key)
+    now = time.monotonic()
+    if hit and now - hit[1] < 10:
+        return hit[0]
+    path = fn()
+    _FOUND[key] = (path, now)
+    return path
+
+
 def find_adb() -> str:
+    return _found("adb", _find_adb)
+
+
+def _find_adb() -> str:
     chosen = _toolkit_choice("adb")
     if chosen:
         return chosen
@@ -200,6 +222,10 @@ SCRCPY_RELEASES = "https://api.github.com/repos/Genymobile/scrcpy/releases/lates
 def find_scrcpy() -> str | None:
     """scrcpy (TV screen + mouse): Fling's own download first, then the copy the setup
     ships next to Fling.exe, then PATH. A copy chosen in the Tools window wins."""
+    return _found("scrcpy", _find_scrcpy)
+
+
+def _find_scrcpy() -> str | None:
     chosen = _toolkit_choice("scrcpy")
     if chosen:
         return chosen
