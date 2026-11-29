@@ -44,6 +44,8 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
   already chosen in Settings is kept); the same slider now sets the stick's repeat rate.
 
 ### Fixed (Android)
+- **Samsung had no volume scale.** A Samsung TV chosen directly now shows its own level 0–100 (read
+  over UPnP every 3 s) and the scale sets it at once.
 - Samsung: the play / pause / stop keys under *Turn the TV on over the network* were flattened ovals.
 
 ### Removed (Android)

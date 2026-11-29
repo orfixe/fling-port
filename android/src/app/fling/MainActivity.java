@@ -419,11 +419,15 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         }
     };
 
+    private int linkVolSeen = -1;
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             if (!resumed) return;
             Cast.Status v = view();
             if (v != null && v.hasMedia()) updateTimes();
+            TvLink k = own();
+            int lv = k == null ? -1 : k.volume(host);
+            if (lv != linkVolSeen) { linkVolSeen = lv; sync(); }
             main.postDelayed(this, 500);
         }
     };

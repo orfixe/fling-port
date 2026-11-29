@@ -374,6 +374,20 @@ final class TvAudio {
         return NetTv.http("POST", url, soap[1], "text/xml; charset=\"utf-8\"", new String[]{"SOAPACTION", soap[0]}, 2500);
     }
 
+    /** A Samsung TV's own level 0–100 over UPnP (port 9197), -1 when it tells none. Slow. */
+    static int samsungLevel(String ip) {
+        try {
+            Matcher m = Pattern.compile("<CurrentVolume>(\\d+)<").matcher(soap(ip, "GetVolume"));
+            return m.find() ? Integer.parseInt(m.group(1)) : -1;
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
+    static void samsungSet(String ip, int level) throws Exception {
+        soap(ip, "SetVolume", "<DesiredVolume>" + Math.max(0, Math.min(100, level)) + "</DesiredVolume>");
+    }
+
     private static String soap(String ip, String action) throws Exception { return soap(ip, action, ""); }
 
     private static String soap(String ip, String action, String args) throws Exception {
