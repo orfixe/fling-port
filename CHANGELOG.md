@@ -28,6 +28,12 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
   changes are at the person's own risk, Fling and its authors accept no liability. The same text as
   on the computer.
 
+### Added (desktop)
+- **Pinned remote**: the paperclip in the panel's header turns the panel into a small window with only the
+  d-pad, Back / Home, volume, power and the app tiles. Moved by its header, resized by its edges (the keys
+  scale), optional «Always on top». Position, size and on-top are kept in fling.json and restored on start.
+  The paperclip in that window puts it back into the panel; the tray click brings it to the front.
+
 ### Changed (desktop)
 - **Panel buttons, one place each.** Default block order: On the TV, Arrows and modes, Volume, Apps,
   Keyboard and mic, Tab and casting. The missing browser extension is one line with Install. Screenshot
