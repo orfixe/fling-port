@@ -4674,10 +4674,13 @@ def status_dot_icon(on) -> QIcon:
     return QIcon(pm)
 
 
-def fill_device_menu(menu: QMenu, s: "State", parent=None):
-    """Device chooser used by the panel footer, the tray menu and the Connect TV window."""
+def fill_device_menu(menu: QMenu, s: "State", parent=None, others_only: bool = False):
+    """Device chooser used by the panel footer, the tray menu and the Connect TV window.
+    others_only: the footer, which already shows the chosen TV — only the other TVs are listed."""
     menu.clear()
-    groups = s.grouped_devices()
+    cur = s.device["ip"] if s.device else None
+    groups = [(t, [d for d in ds if not (others_only and d["ip"] == cur)]) for t, ds in s.grouped_devices()]
+    groups = [(t, ds) for t, ds in groups if ds]
     for title, ds in groups:
         if len(groups) > 1:                        # a heading only when there's more than one kind
             menu.addSection(tr(title))
@@ -4690,7 +4693,8 @@ def fill_device_menu(menu: QMenu, s: "State", parent=None):
             a.triggered.connect(lambda _=False, d=d: s.select_device(d))
     if not s.devices:
         a = menu.addAction("ТВ не найдены"); a.setEnabled(False)
-    menu.addSeparator()
+    if groups or not s.devices:
+        menu.addSeparator()
     def find():                                    # the chooser window: animation + cards
         holder = getattr(s, "_panel_ref", None)
         D.open_picker(sys.modules[__name__], holder) if holder is not None else s.scan()
@@ -7461,7 +7465,7 @@ class Panel(QWidget):
 
     def _tv_menu(self):
         m = QMenu(self)
-        fill_device_menu(m, self.state, self)
+        fill_device_menu(m, self.state, self, others_only=True)   # the footer already names this TV
         self.state.check_online(force=True)
         m.exec(self.dev_name.mapToGlobal(self.dev_name.rect().bottomLeft()))
 
