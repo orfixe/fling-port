@@ -10,6 +10,8 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+## [0.8.4] - 2026-11-29
+
 ### Changed (Android)
 - **The update notification shows what's new.** Expanded, it lists the release's changes; a tap opens
   "Fling X" with the list and Update / Later / Skip at once (it used to just open Fling). The list comes
