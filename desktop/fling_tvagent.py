@@ -26,7 +26,7 @@ PKG = "app.fling.tv"
 APK = "tv-agent.apk"
 URI = "content://app.fling.tv.state/health"
 SERVICE = PKG + "/.AgentService"
-VERSION_CODE = 3                    # android/tvagent/AndroidManifest.xml versionCode
+VERSION_CODE = 4                    # android/tvagent/AndroidManifest.xml versionCode
 _ROW = re.compile(r"Row: \d+ key=(.*?), value=(.*)$")
 
 # code → (Russian text, English text); {d} is the agent's detail ("120 MB", "-81 dBm", "88 °C")
@@ -110,6 +110,7 @@ def ensure(adb, ip: str, sdk: int | None = None) -> str:
             m = re.search(r"(INSTALL_[A-Z_]+|Failure \[[^\]]+\])", out)
             return m[1] if m else (out.strip()[-120:] or "install failed")
     adb(ip, ["shell", f"pm grant {PKG} android.permission.WRITE_SECURE_SETTINGS"], 12)
+    adb(ip, ["shell", f"appops set {PKG} SYSTEM_ALERT_WINDOW allow"], 12)      # the exact cursor in LIVE
     if (sdk or 0) >= 33:
         adb(ip, ["shell", f"pm grant {PKG} android.permission.POST_NOTIFICATIONS"], 12)
     start = "start-foreground-service" if (sdk or 26) >= 26 else "startservice"
@@ -139,3 +140,81 @@ def health(adb, ip: str, run_dex=None) -> dict | None:
 def describe(code: str, detail: str, lang: str = "ru") -> str:
     ru, _ = PROBLEMS.get(code, (code, code))
     return ru.replace("{d}", detail or "")          # P.notify words it in English through tr()
+
+
+# ---------------------------------------------------------------- the exact cursor for LIVE
+
+class CursorFeed:
+    """Sends the computer's mouse position over the LIVE picture to Fling Agent, which draws its
+    cursor on the TV exactly there (android/tvagent/CursorOverlay). With it LIVE's "TV cursor" mode
+    clicks through scrcpy's absolute mouse (--mouse=sdk) instead of a relative HID mouse that
+    Android accelerates and that drifts from the picture.
+
+    open() connects (adb forward to the agent's abstract socket "fling-cursor") and says whether the
+    agent answered; move(fx, fy) with 0..1 of the picture, hide(), close(). Sends only changes."""
+
+    def __init__(self, adb_exe: str, serial: str):
+        self.adb_exe, self.serial = adb_exe, serial
+        self.sock = None
+        self.port = 0
+        self._last = None
+
+    def open(self, timeout: float = 2.0) -> bool:
+        import socket
+        import subprocess
+        try:
+            r = subprocess.run([self.adb_exe, "-s", self.serial, "forward", "tcp:0", "localabstract:fling-cursor"],
+                               capture_output=True, text=True, timeout=5,
+                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            self.port = int((r.stdout or "0").strip() or 0)
+            if not self.port:
+                return False
+            s = socket.create_connection(("127.0.0.1", self.port), timeout=timeout)
+            s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            s.sendall(b"P\n")
+            if b"ok" not in s.recv(8):
+                s.close()
+                return False
+            s.settimeout(0.5)
+            self.sock = s
+            return True
+        except Exception:
+            self.close()
+            return False
+
+    def _send(self, line: str):
+        if self.sock is None:
+            return
+        try:
+            self.sock.sendall(line.encode())
+        except OSError:
+            self.close()
+
+    def move(self, fx: float, fy: float):
+        if not (0.0 <= fx <= 1.0 and 0.0 <= fy <= 1.0):
+            return self.hide()
+        p = (min(65535, int(fx * 65536)), min(65535, int(fy * 65536)))
+        if p != self._last:
+            self._last = p
+            self._send(f"M {p[0]} {p[1]}\n")
+
+    def hide(self):
+        if self._last != "H":
+            self._last = "H"
+            self._send("H\n")
+
+    def close(self):
+        import subprocess
+        if self.sock is not None:
+            try:
+                self.sock.close()
+            except OSError:
+                pass
+            self.sock = None
+        if self.port:
+            try:
+                subprocess.run([self.adb_exe, "-s", self.serial, "forward", "--remove", f"tcp:{self.port}"],
+                               capture_output=True, timeout=5, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            except Exception:
+                pass
+            self.port = 0

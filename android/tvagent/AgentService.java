@@ -36,6 +36,7 @@ public final class AgentService extends Service {
     static volatile long checkedAt;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
+    private CursorOverlay cursor;                  // Fling's exact cursor for LIVE (socket fling-cursor)
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             check();
@@ -72,6 +73,8 @@ public final class AgentService extends Service {
         f.addAction("android.net.conn.CONNECTIVITY_CHANGE");
         registerReceiver(events, f);
         handler.post(tick);
+        cursor = new CursorOverlay(this);
+        cursor.start();
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
@@ -82,6 +85,7 @@ public final class AgentService extends Service {
 
     @Override public void onDestroy() {
         handler.removeCallbacksAndMessages(null);
+        if (cursor != null) cursor.stop();
         try { unregisterReceiver(events); } catch (Throwable ignored) {}
         super.onDestroy();
     }

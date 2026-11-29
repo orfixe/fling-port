@@ -2723,8 +2723,8 @@ EN_PHRASES = [  # longest first is applied automatically
     ("Касания", "Taps"), ("Только смотреть", "Just watch"), ("Мышь", "Mouse"), ("Курсор ТВ", "TV cursor"),
     ("Курсор компьютера над картинкой: щелчок попадает ровно туда, куда наведён. Правая кнопка — «Назад», колёсико — прокрутка.",
      "The computer's pointer over the picture: a click lands exactly where it points. Right button — Back, wheel — scroll."),
-    ("ТВ рисует свой курсор (для приложений, которым он нужен). Он движется сам по себе и может не совпадать с картинкой. Уведите мышь за край картинки (или Alt) — она вернётся.",
-     "The TV draws its own cursor (for apps that need one). It moves on its own and may not match the picture. Move the mouse past the picture's edge (or press Alt) to get it back."),
+    ("Курсор виден и на самом ТВ — ровно там, куда наведена мышь (его рисует Fling Agent). Без Fling Agent ТВ рисует свой курсор: он может уплывать от картинки.",
+     "The cursor shows on the TV itself too, exactly where the mouse points (Fling Agent draws it). Without Fling Agent the TV draws its own cursor, which may drift from the picture."),
     ("Качество: авто", "Quality: auto"), ("Чётко", "Sharp"), ("Плавно", "Smooth"), ("Экономно", "Saver"),
     ("Быстро", "Fast"), ("сеть", "network"),
     ("До 1280 px, 60 кадров/с — само снижается, если сеть или ТВ не успевают", "Up to 1280 px, 60 frames/s — steps down by itself if the network or the TV can't keep up"),
@@ -5266,8 +5266,8 @@ class LiveWindow(QWidget):
               "Курсор компьютера над картинкой: щелчок попадает ровно туда, куда наведён. "
               "Правая кнопка — «Назад», колёсико — прокрутка."),
              ("uhid", "cursor", "Курсор ТВ",
-              "ТВ рисует свой курсор (для приложений, которым он нужен). Он движется сам по себе и может "
-              "не совпадать с картинкой. Уведите мышь за край картинки (или Alt) — она вернётся."),
+              "Курсор виден и на самом ТВ — ровно там, куда наведена мышь (его рисует Fling Agent). "
+              "Без Fling Agent ТВ рисует свой курсор: он может уплывать от картинки."),
              ("view", "eye", "Только смотреть",
               "Только картинка: мышь и клавиатура остаются у компьютера."))
 
@@ -5316,6 +5316,9 @@ class LiveWindow(QWidget):
         self._pings, self._fps, self._bad = [], [], 0
         self._health_details = ""
         self._fps_seen = 0
+        self._feed = None                         # Fling Agent's exact cursor (fling_tvagent.CursorFeed)
+        self._feed_timer = QTimer(self, interval=16)
+        self._feed_timer.timeout.connect(self._feed_tick)
         self.health_timer = QTimer(self, interval=2000)
         self.health_timer.timeout.connect(self._check_health)
         self.size_btns = {}
@@ -5792,6 +5795,16 @@ class LiveWindow(QWidget):
         sc.live_audio = bool(self.state.conf.get("live_audio"))
         sc.live_mouse = self.state.conf.get("live_mouse", "sdk")
         sc.live_kb = self.state.conf.get("live_kb", "on")
+        self._cursor_off()
+        if sc.live_mouse == "uhid" and self.state.ip and _ADB:
+            # "TV cursor" with Fling Agent: exact clicks (absolute mouse) and the agent draws the cursor
+            # where the computer's mouse points — the relative HID cursor drifts (Android accelerates it)
+            feed = AG.CursorFeed(_ADB, _adb_serial(self.state.ip))
+            if feed.open():
+                sc.live_mouse = "sdk"
+                self._feed = feed
+                self._feed_timer.start()
+                print("live: Fling Agent draws the cursor (exact)", flush=True)
         q = self._quality()
         sc.live_quality = ("saver" if q == "auto" and (getattr(self, "_auto_saver", False)
                                                        or TS.prefers_saver(self.state)) else q)   # tailnet: start light
@@ -5908,6 +5921,26 @@ class LiveWindow(QWidget):
         if e.type() == QEvent.Type.ActivationChange and self.isActiveWindow():
             QTimer.singleShot(60, self._focus_picture)
 
+    def _feed_tick(self):
+        """60 times a second: the mouse over the picture → Fling Agent's cursor on the TV."""
+        f = self._feed
+        if f is None or f.sock is None:
+            self._cursor_off()
+            return
+        w, h = self.host.width(), self.host.height()
+        if not self.isVisible() or w < 2 or h < 2:
+            f.hide()
+            return
+        p = self.host.mapFromGlobal(QCursor.pos())
+        f.move(p.x() / w, p.y() / h)              # outside the picture: hidden
+
+    def _cursor_off(self):
+        self._feed_timer.stop()
+        if self._feed is not None:
+            self._feed.hide()
+            self._feed.close()
+            self._feed = None
+
     def _drop_container(self):
         """Let go of scrcpy's window first: SDL crashes when its owner disappears under it."""
         if getattr(self, "_edge", None):
@@ -5931,6 +5964,7 @@ class LiveWindow(QWidget):
 
     def closeEvent(self, e):
         self.proc = None
+        self._cursor_off()
         self.health_timer.stop()
         self._auto_saver = False                  # next time auto starts from the top again
         if self.remote is not None:
