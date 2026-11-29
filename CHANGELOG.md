@@ -35,6 +35,15 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - The menu under the TV's name in the panel's footer no longer repeats that TV (with two ticks): it lists
   only the other TVs, then Find TV… and Add TV by IP…
 
+### Added (desktop)
+- **Fling Agent 0.9.0 (versionCode 6): a control link.** Socket `fling-agent` over `adb forward`, one JSON
+  object per line, protocol 1 with a hello listing the agent's features: ping, now (app in front, screen,
+  volume, media sessions), launch (package or link), volume (read, set, step, mute), health, and pushed
+  events (app in front, media, volume, screen, apps installed / removed). Fling opens apps, reads now-playing
+  and sets the volume through it, and reads now-playing when the TV says something changed instead of every
+  4–6 s. Older agents keep working over the ADB shell.
+- The agent's heat notification: "Let it cool down." / «Дайте ему остыть.»
+
 ### Fixed (desktop)
 - A fling.json that holds valid JSON but not an object (`[]`, `null`) no longer stops Fling from starting.
 - Two catalog install errors were shown in Russian in the English UI.
