@@ -12,7 +12,7 @@ import fling_layout as LY  # noqa: E402
 class LayoutTest(unittest.TestCase):
     def test_default(self):
         d = LY.normalize(None)
-        self.assertEqual(d["order"], list(LY.MOVABLE))
+        self.assertEqual(d["order"], ["tv", "modes", "volume", "apps", "keyboard", "cast"])
         self.assertEqual(d["hidden"], [])
         self.assertEqual((d["tiles"], d["keys"], d["preset"]), (0, "m", "classic"))
 
@@ -30,7 +30,7 @@ class LayoutTest(unittest.TestCase):
                           "hidden": ["apps", "credit", "chooser", "menu", "version", "footer", 3, "apps"],
                           "tiles": 99, "keys": "xl", "preset": "evil", "extra": {"x": 1}})
         self.assertEqual(sorted(n["order"]), sorted(LY.MOVABLE))
-        self.assertEqual(n["order"][:3], ["cast", "apps", "tv"])     # cast: back at its default place
+        self.assertEqual(n["order"], ["apps", "tv", "modes", "volume", "keyboard", "cast"])   # the rest: at their default place
         self.assertEqual(n["hidden"], ["apps"])
         self.assertEqual((n["tiles"], n["keys"], n["preset"]), (0, "m", None))
         self.assertNotIn("extra", n)
@@ -53,13 +53,13 @@ class LayoutTest(unittest.TestCase):
 
     def test_missing_block_back_at_its_place(self):
         n = LY.normalize({"order": ["keyboard", "tv", "cast"]})
-        self.assertEqual(n["order"], ["keyboard", "tv", "cast", "apps", "modes", "volume"])   # after every default predecessor
+        self.assertEqual(n["order"], ["keyboard", "tv", "modes", "volume", "apps", "cast"])   # after every default predecessor
 
     def test_move_and_toggle(self):
         d = LY.normalize(None)
         m = LY.move(d, "apps", -1)
-        self.assertEqual(m["order"][:3], ["cast", "apps", "tv"])
-        self.assertEqual(LY.move(m, "cast", -1)["order"], m["order"])   # already first
+        self.assertEqual(m["order"][:4], ["tv", "modes", "apps", "volume"])
+        self.assertEqual(LY.move(m, "tv", -1)["order"], m["order"])   # already first
         self.assertIsNone(m["preset"])
         h = LY.toggle(d, "volume")
         self.assertEqual(h["hidden"], ["volume"])

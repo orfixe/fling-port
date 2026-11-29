@@ -2610,6 +2610,8 @@ class State(QObject):
 EN_PHRASES = [  # longest first is applied automatically
     ("⏳  Связываюсь с ТВ…", "⏳  Contacting the TV…"),
     (" Без звука", " Mute"), (" Громк +", " Vol +"), (" Громк −", " Vol −"),
+    (" Клавиатура", " Keyboard"), (" Микрофон", " Mic"), ("Тема", "Theme"), ("Язык", "Language"),
+    ("Нужно расширение Fling в браузере", "Needs the Fling browser extension"),
     ("Буфер обмена пуст", "Clipboard is empty"),
     ("Введите 12 цифр с экрана:", "Enter the 12 digits shown on screen:"),
     ("Введите код с экрана телевизора", "Enter the code from the TV screen"),
@@ -6779,18 +6781,20 @@ class Panel(QWidget):
         self.i_why = label("", 11, T.fg_a(0.6), wrap=True)
         self.i_why_box = padded(self.i_why, 14, 0, 14, 7)
         il.addWidget(self.i_why_box)
-        # no browser extension has ever talked to Fling: say so plainly, with a button
+        # no browser extension has ever talked to Fling: one line with a link
         self.i_ext = QWidget()
-        el = QVBoxLayout(self.i_ext); el.setContentsMargins(14, 2, 14, 8); el.setSpacing(6)
-        el.addWidget(label("Чтобы Fling видел вкладки Chrome и Edge, нужно один раз добавить в браузер "
-                           "расширение Fling.", 11, T.fg_a(0.6), wrap=True))
-        eh = QHBoxLayout(); eh.setSpacing(0)
-        eh.addWidget(small_button("Установить расширение…", lambda: install_extension(self, state)))
+        eh = QHBoxLayout(self.i_ext); eh.setContentsMargins(14, 0, 14, 6); eh.setSpacing(6)
+        eh.addWidget(label("Нужно расширение Fling в браузере", 11, T.fg_a(0.6)))
+        ext = QToolButton()
+        ext.setText("Установить")
+        ext.setFont(font(11))
+        ext.setCursor(Qt.CursorShape.PointingHandCursor)
+        ext.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        ext.setToolTip("Установить расширение…")
+        ext.setStyleSheet(f"QToolButton{{border:none;padding:0;color:{Theme.css(T.accent)};background:transparent}}")
+        ext.clicked.connect(lambda: install_extension(self, state))
+        eh.addWidget(ext)
         eh.addStretch(1)
-        hide = small_button("Скрыть", self._hide_tabs)   # not everyone casts tabs: Settings brings it back
-        hide.setToolTip("Убрать отправку вкладок из панели — вернуть можно в Настройках")
-        eh.addWidget(hide)
-        el.addLayout(eh)
         il.addWidget(self.i_ext)
         self.i_clip = MenuRow("Отправить скопированную ссылку", icon="clipboard", on=state.cast_clipboard)
         il.addWidget(self.i_clip)
@@ -6869,7 +6873,8 @@ class Panel(QWidget):
         hdr.addLayout(hv, 1)
         self.r_more = R.more_button(self)     # ⋯: scenes, sleep timer, turn on / off
         hdr.addWidget(self.r_more)
-        self.r_power = KeyButton("power", size=26, on=lambda: state.tv_key(KEY["power"]))
+        self.r_power = KeyButton("power", size=32, on=lambda: state.tv_key(KEY["power"]))
+        self.r_power.setToolTip("Вкл/выкл ТВ")
         hdr.addWidget(self.r_power)
         rl.addLayout(hdr)
         self.r_sleep = R.SleepRow(state)      # "Sleep timer: the TV turns off in N min"
@@ -6907,31 +6912,20 @@ class Panel(QWidget):
         vk.addWidget(vd); vk.addWidget(vm); vk.addWidget(vu)
         rl.addWidget(self.vol_keys)
         self.b_kb, rl = block()
-        # Keyboard icon → reveal type field (sendText over Android TV Remote, as in Damion's Fling)
-        ty = QVBoxLayout(); ty.setContentsMargins(14, 4, 14, 9); ty.setSpacing(3)
-        tr = QHBoxLayout(); tr.setSpacing(6)
-        self.kb_btn = QPushButton()
-        self.kb_btn.setFixedSize(30, 24)
-        self.kb_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.kb_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.kb_btn.setIcon(glyph("keyboard", 20, T.on_tonal, weight=1.5))
-        self.kb_btn.setIconSize(QSize(20, 20))
+        # Keyboard → reveal type field (sendText over Android TV Remote, as in Damion's Fling)
+        ty = QVBoxLayout(); ty.setContentsMargins(12, 4, 12, 9); ty.setSpacing(5)
+        tr = QHBoxLayout(); tr.setSpacing(5)
+        self.kb_btn = Pill("keyboard", " Клавиатура", self._toggle_type)
         self.kb_btn.setToolTip("Клавиатура — печать на ТВ")
-        self.kb_btn.setStyleSheet(tonal_css(6))       # same soft look as the mic button next to it
-        self.kb_btn.clicked.connect(self._toggle_type)
+        self.mic = Pill("mic", " Микрофон", state.tv_voice_toggle)
+        tr.addWidget(self.kb_btn, 1)
+        tr.addWidget(self.mic, 1)
+        ty.addLayout(tr)
         self.type_edit = field("Печать на ТВ")
         self.type_edit.setToolTip("Текст попадёт в активное поле ввода на телевизоре")
         self.type_edit.returnPressed.connect(self._type_submit)
         self.type_edit.hide()
-        self.mic = QPushButton()
-        self.mic.setFixedSize(24, 22)
-        self.mic.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.mic.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.mic.clicked.connect(state.tv_voice_toggle)
-        tr.addWidget(self.kb_btn, 0, Qt.AlignmentFlag.AlignVCenter)
-        tr.addWidget(self.type_edit, 1)
-        tr.addWidget(self.mic, 0, Qt.AlignmentFlag.AlignVCenter)
-        ty.addLayout(tr)
+        ty.addWidget(self.type_edit)
         self.listening = label("Слушаю — нажмите микрофон ещё раз, когда закончите.", 10, T.red)
         ty.addWidget(self.listening)
         rl.addLayout(ty)
@@ -6962,8 +6956,6 @@ class Panel(QWidget):
         sb.addWidget(self.sv_mirror)
         # TV only / extend / duplicate is Windows' own Win+P: Fling doesn't repeat it
         v.addWidget(self.sv_box)
-        self.shot_row = MenuRow("Сделать снимок", icon="camera", on=state.tv_screenshot)
-        v.addWidget(self.shot_row)
         self.setup_row = MenuRow("Подключение ТВ…", icon="tv", on=lambda: (self.hide(), self.open_setup()))
         v.addWidget(self.setup_row)
         # Notify / start-at-login live only in the tray menu — keeps the panel short
@@ -7003,7 +6995,7 @@ class Panel(QWidget):
         ft.addWidget(self.adb_badge, 0, Qt.AlignmentFlag.AlignVCenter)
         # the Catalog of TV apps and the tools (adb, scrcpy), one click from the footer
         self.tools_btn = QToolButton()
-        self.tools_btn.setIcon(glyph("apps", 16, T.fg_a(0.75)))
+        self.tools_btn.setIcon(line_icon("store", 16, T.fg_a(0.75)))
         self.tools_btn.setIconSize(QSize(16, 16))
         self.tools_btn.setFixedSize(26, 26)
         self.tools_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -7038,6 +7030,7 @@ class Panel(QWidget):
         import fling_settings
         qs = QHBoxLayout(); qs.setContentsMargins(14, 2, 14, 6); qs.setSpacing(6)
         moon = QLabel(); moon.setPixmap(fling_settings.icon("moon", 15, T.fg_a(0.6)).pixmap(15, 15))
+        moon.setToolTip("Тема")
         qs.addWidget(moon)
         cur = load_conf().get("theme", "auto")
         names = ["Auto", "Light", "Dark"] if LANG == "en" else ["Авто", "Светлая", "Тёмная"]
@@ -7046,6 +7039,7 @@ class Panel(QWidget):
         qs.addWidget(self.theme_seg)
         qs.addStretch(1)
         globe = QLabel(); globe.setPixmap(fling_settings.icon("globe", 15, T.fg_a(0.6)).pixmap(15, 15))
+        globe.setToolTip("Язык")
         qs.addWidget(globe)
         self.lang_seg = MiniSeg(["RU", "EN"], 0 if LANG == "ru" else 1,
                                 lambda i: self._toggle_lang() if ("ru", "en")[i] != LANG else None)
@@ -7425,14 +7419,14 @@ class Panel(QWidget):
         self.type_edit.setFocus(Qt.FocusReason.ShortcutFocusReason)
         self._ungrab_keys()
         self._update_keyhook()
-        self.kb_btn.setStyleSheet(tonal_css(6, accent=True))
+        self.kb_btn.setStyleSheet(tonal_css(8, accent=True))
         QTimer.singleShot(0, self.place)
 
     def _hide_type(self):
         self.type_edit.clear()
         self.type_edit.clearFocus()
         self.type_edit.hide()
-        self.kb_btn.setStyleSheet(tonal_css(6))
+        self.kb_btn.setStyleSheet(tonal_css(8))
         self.setFocus(Qt.FocusReason.OtherFocusReason)
         self._grab_keys()
         self._update_keyhook()
@@ -7539,13 +7533,12 @@ class Panel(QWidget):
         self.state.changed.emit()
 
     ADB_PAD = (   # (action, icon, label): the green Android's keys, same icons as Connect TV
-        ("wake", "sun", "Разбудить"), ("sleep", "moon", "Усыпить"), ("home", "home", "Домой"),
         ("screenshot", "camera", "Снимок"), ("screen", "tv", "Экран ТВ"),
         ("settings", "gear", "Настройки ТВ"), ("apps", "apps", "Приложения"),
         ("devopts", "code", "Разработчик"), ("force_stop", "app_x", "Закрыть"),
         ("apk", "install", "APK"), ("console", "terminal", "Консоль"),
-        ("tvtweaks", "bolt", "Оптимизация"), ("tools", "sliders", "Инструменты"),
-        ("disconnect", "unlink", "Отключить ADB"), ("reboot", "power", "Перезагрузка"),
+        ("tvtweaks", "bolt", "Оптимизация"), ("disconnect", "unlink", "Отключить ADB"),
+        ("reboot", "power", "Перезагрузка"),
     )
 
     def _adb_pad_build(self):
@@ -7577,8 +7570,6 @@ class Panel(QWidget):
     def _adb_pad_do(self, act):
         if act == "screen":
             self.state.screen.toggle(act)
-        elif act == "tools":
-            self.hide(); fling_tools.open_window()
         elif act == "tvtweaks":
             self.hide(); fling_tvtweaks.open_window(self.state)
         elif act in ("console", "apk", "reboot"):
@@ -7805,22 +7796,22 @@ class Panel(QWidget):
         self.r_fail.setText(s.tv_pairing_msg)
         if p != "pin" and self.pin_edit.text():
             self.pin_edit.clear() if p == "idle" else None
+        self.r_power.setToolTip({True: "Выключить ТВ", False: "Включить ТВ"}.get(s.tv_on, "Вкл/выкл ТВ")
+                                if s.tv_paired else "Вкл/выкл ТВ")
         if s.tv_paired:
             sub = f"Сейчас: {app_name(s.tv_app)}" if s.tv_app else ("ТВ выключен" if s.tv_on is False else "")
             self.r_now.setText(sub); self.r_now.setVisible(bool(sub))
-            self.r_power.setToolTip({True: "Выключить ТВ", False: "Включить ТВ"}.get(s.tv_on, "Вкл/выкл ТВ"))
             on = s.tv_voice
             self.mic.setIcon(glyph("mic_fill" if on else "mic", 14, T.red if on else T.on_tonal))
             if getattr(self, "_mic_on", None) is not on:  # a new style sheet re-styles the button: only on a change
                 self._mic_on = on
                 bg = QColor(T.red); bg.setAlphaF(0.15)
-                self.mic.setStyleSheet(f"QPushButton{{border:none;border-radius:6px;background:{Theme.css(bg)}}}"
-                                       if on else tonal_css(6))
+                self.mic.setStyleSheet(f"QPushButton{{border:none;border-radius:8px;color:{Theme.css(T.red)};"
+                                       f"background:{Theme.css(bg)}}}" if on else tonal_css(8))
             self.mic.setToolTip("Остановить голосовой поиск" if on else "Голосовой поиск")
             self.listening.setVisible(on)
         else:                                      # no voice search without the network remote
             self.listening.setVisible(False)
-        self.shot_row.setVisible(not sv)           # screenshots go over ADB: not on Samsung / Miracast
 
         self.err.setText(s.last_error or "")
         busy = (s.last_error or "").rstrip().endswith("…")
