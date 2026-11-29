@@ -788,6 +788,8 @@ class SettingsWindow(QWidget):
         self.pages = {}
         for key, *_ in PAGES:
             page = getattr(self, "_page_" + key)()
+            if key == "remote":
+                self._add_touchpad_row(page)
             self.pages[key] = page
             self.stack.addWidget(self._scroll(page))
         root.addWidget(self.stack, 1)
@@ -1246,6 +1248,36 @@ class SettingsWindow(QWidget):
         h = self.holder
         if h is not None and hasattr(h, "open_setup"):
             h.open_setup()
+
+    def _add_touchpad_row(self, page):
+        """Touchpad speed: a card of its own on the Remote page, above the buttons row."""
+        box, lay = card()
+        row = QHBoxLayout(); row.setSpacing(12)
+        row.addWidget(F.label("Скорость тачпада", 12.5, weight=QFont.Weight.DemiBold))
+        sl = F.SlimSlider()
+        sl.setRange(2, 8)                       # quarters: 0.5× … 2×
+        sl.setValue(round(F.touchpad_speed(self.state.conf) * 4))
+        sl.setFixedWidth(180)
+        sl.fmt = lambda v: f"{v / 4:g}×"
+        val = F.label(sl.fmt(sl.value()), 12, F.T.fg_a(0.7), QFont.Weight.DemiBold)
+        val.setFixedWidth(40)
+        val.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        save = QTimer(box, singleShot=True, interval=400)   # once the slider rests, not on every pixel
+
+        def moved(v):
+            val.setText(sl.fmt(v))
+            self.state.conf["touchpad_speed"] = v / 4
+            F.apply_touchpad_speed(self.state.conf)
+            save.start()
+        sl.valueChanged.connect(moved)
+        save.timeout.connect(lambda: F.save_conf(self.state.conf))
+        row.addStretch(1)
+        row.addWidget(sl, 0, Qt.AlignmentFlag.AlignVCenter)
+        row.addWidget(val)
+        lay.addLayout(row)
+        v = page.layout()
+        v.insertWidget(max(0, v.count() - 2), box)     # before the buttons row and the stretch
+        self.touch_speed = sl
 
     def _set_kb(self, on):
         p = self.holder
