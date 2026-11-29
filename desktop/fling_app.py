@@ -3045,6 +3045,8 @@ EN_PHRASES += [   # the TV list by kind, and the switch suggestion
      "The code window on the TV is closed. On the TV: Wireless debugging → “Pair with pairing code”, then type the new code."),
     ("Ждём «Разрешить» на экране ТВ…", "Waiting for “Allow” on the TV…"),
 ]
+EN_PHRASES += [("Скорость тачпада", "Touchpad speed")]   # Settings → Remote
+
 EN_PHRASES += [   # keyboard capture modes and the key guide
     ("⌨  Клавиатура у ТВ · Esc — закрыть · F1 — подсказка", "⌨  Keyboard drives the TV · Esc closes · F1 help"),
     ("⌨  Клавиши пульта у ТВ, остальные — у компьютера", "⌨  Remote keys drive the TV, the rest stay with the PC"),
@@ -3245,6 +3247,21 @@ EN_PHRASES += SV.PHRASES   # Smart View for Samsung TVs (fling_samsung.py)
 EN_PHRASES.sort(key=lambda kv: -len(kv[0]))
 EN_REGEX = [(re.compile(r"(\d+) с\b"), r"\1s")]
 R.bind(sys.modules[__name__])     # fling_remote reuses the helpers below and adds its phrases
+_TOUCH_STEP = getattr(R.TouchPad, "STEP", 34)    # px of drag per arrow at 1×
+
+
+def touchpad_speed(conf: dict) -> float:
+    """Settings → Remote → Touchpad speed: 0.5× … 2× (1× = the drag that made one arrow so far)."""
+    try:
+        v = float(conf.get("touchpad_speed", 1.0))
+    except (TypeError, ValueError):
+        v = 1.0
+    return min(2.0, max(0.5, v)) if v == v else 1.0
+
+
+def apply_touchpad_speed(conf: dict) -> None:
+    """Faster = less drag per arrow. The touchpad reads its STEP on every move, so this is live."""
+    R.TouchPad.STEP = max(8, round(_TOUCH_STEP / touchpad_speed(conf)))
 
 
 def lang() -> str:
@@ -3355,6 +3372,9 @@ class Theme:
         self.green = QColor("#30d158") if self.dark else QColor("#28c840")
         self.orange = QColor("#ff9f0a") if self.dark else QColor("#e08600")
         self.red = QColor("#ff453a") if self.dark else QColor("#ff3b30")
+        # tonal roles from the accent (fling_themes.tonal): keys, chips, sliders like on the phone
+        for k, v in fling_themes.tonal(self.accent.name(), self.bg.name(), self.dark).items():
+            setattr(self, k, QColor(v))
 
     def fg_a(self, a):
         c = QColor(self.fg); c.setAlphaF(a); return c
@@ -3365,6 +3385,32 @@ class Theme:
     @staticmethod
     def css(c: QColor) -> str:
         return f"rgba({c.red()},{c.green()},{c.blue()},{c.alphaF():.3f})"
+
+    @staticmethod
+    def mix(a: QColor, b: QColor, t: float) -> QColor:
+        """a with t of b over it (a state layer: hover = 8 % of the text colour)."""
+        return QColor(round(a.red() + (b.red() - a.red()) * t), round(a.green() + (b.green() - a.green()) * t),
+                      round(a.blue() + (b.blue() - a.blue()) * t))
+
+
+def tonal_css(radius=5, pad="", sel="QPushButton", accent=False) -> str:
+    """A tonal key as a style sheet: the accent's soft tone, the accent itself while pressed."""
+    key = (radius, pad, sel, accent)
+    css = _TONAL_CSS.get(key)
+    if css is None:
+        c = Theme.css
+        bg, fg = (T.primary_container, T.on_primary_container) if accent else (T.tonal, T.on_tonal)
+        hv = Theme.mix(bg, fg, 0.10) if accent else T.tonal_hover
+        dis = QColor(fg); dis.setAlphaF(0.4)
+        css = _TONAL_CSS[key] = (
+            f"{sel}{{border:none;border-radius:{radius}px;{pad}background:{c(bg)};color:{c(fg)}}}"
+            f"{sel}:hover{{background:{c(hv)}}}"
+            f"{sel}:pressed{{background:{c(T.primary)};color:{c(T.on_primary)}}}"
+            f"{sel}:disabled{{color:{c(dis)}}}")
+    return css
+
+
+_TONAL_CSS: dict = {}
 
 T: Theme = None  # set in main
 
@@ -3426,9 +3472,41 @@ def home_path(s: float) -> QPainterPath:
     return pa
 
 
+_GLYPHS: dict = {}
+
+
 def glyph(name, size=14, color=None, weight=1.7):
     """Small line icons drawn with QPainter so the look doesn't depend on the
-    icon theme."""
+    icon theme. Drawn once per name / size / colour / screen scale, then reused."""
+    scr = QGuiApplication.primaryScreen()
+    k = (name, size, QColor(color or T.fg).rgba(), weight, scr.devicePixelRatio() if scr else 1)
+    ic = _GLYPHS.get(k)
+    if ic is None:
+        ic = _GLYPHS[k] = _draw_glyph(name, size, color, weight)
+    return ic
+
+
+def tinted(ic: QIcon, w: int, h: int, color: QColor, dpr: float) -> QPixmap:
+    """A one-colour icon repainted in `color` (a key's text colour changes when pressed)."""
+    k = ("tint", ic.cacheKey(), w, h, QColor(color).rgba(), dpr)
+    pm = _GLYPHS.get(k)
+    if pm is None:
+        src = ic.pixmap(QSize(w, h), dpr)
+        pm = QPixmap(src.size())
+        pm.setDevicePixelRatio(src.devicePixelRatio())
+        pm.fill(Qt.GlobalColor.transparent)
+        p = QPainter(pm)
+        p.drawPixmap(0, 0, src)
+        p.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceIn)
+        p.fillRect(pm.rect(), QColor(color))
+        p.end()
+        if len(_GLYPHS) > 600:
+            _GLYPHS.clear()
+        _GLYPHS[k] = pm
+    return pm
+
+
+def _draw_glyph(name, size=14, color=None, weight=1.7):
     if name in _SF:
         try:
             import sf_icons
@@ -3622,6 +3700,9 @@ def glyph(name, size=14, color=None, weight=1.7):
     elif name == "tv":
         p.drawRoundedRect(QRectF(s*.1, s*.2, s*.8, s*.54), s*.08, s*.08)
         p.drawLine(QPoint(int(s*.32), int(s*.86)), QPoint(int(s*.68), int(s*.86)))
+    elif name == "close":                                    # ✕ drawn: the ✕ character made Windows
+        p.drawLine(QPointF(s*.25, s*.25), QPointF(s*.75, s*.75))   # search every font (~150 ms)
+        p.drawLine(QPointF(s*.75, s*.25), QPointF(s*.25, s*.75))
     p.end()
     return QIcon(pm)
 
@@ -3754,7 +3835,7 @@ class MiniSeg(QWidget):
     def __init__(self, items, selected, on):
         super().__init__()
         lay = QHBoxLayout(self); lay.setContentsMargins(2, 2, 2, 2); lay.setSpacing(0)
-        self.setStyleSheet(f"MiniSeg{{background:{Theme.css(T.fg_a(0.07))};border-radius:8px}}")
+        self.setStyleSheet(f"MiniSeg{{background:{Theme.css(T.surface2)};border-radius:8px}}")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self._b = []
         for i, t in enumerate(items):
@@ -3770,9 +3851,10 @@ class MiniSeg(QWidget):
             on = i == idx
             b.setStyleSheet(
                 "QPushButton{border:none;border-radius:6px;padding:3px 9px;font-size:11.5px;"
-                + (f"background:{Theme.css(T.acc_a(0.22))};color:{Theme.css(T.accent)};font-weight:600}}" if on
+                + (f"background:{Theme.css(T.primary_container)};color:{Theme.css(T.on_primary_container)};"
+                   "font-weight:600}" if on
                    else f"background:transparent;color:{Theme.css(T.fg_a(0.7))}}}"
-                        f"QPushButton:hover{{background:{Theme.css(T.fg_a(0.08))}}}"))
+                        f"QPushButton:hover{{background:{Theme.css(T.tonal)}}}"))
 
 
 class Separator(QWidget):
@@ -3855,11 +3937,10 @@ class SlimSlider(QSlider):
         f = (self.value() - self.minimum()) / max(1, self.maximum() - self.minimum())
         y = h / 2
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(T.fg_a(0.18)); p.drawRoundedRect(QRectF(0, y - 1.5, w, 3), 1.5, 1.5)
-        p.setBrush(T.fg_a(0.85)); p.drawRoundedRect(QRectF(0, y - 1.5, w * f, 3), 1.5, 1.5)
+        p.setBrush(T.tonal); p.drawRoundedRect(QRectF(0, y - 2, w, 4), 2, 2)
+        p.setBrush(T.primary); p.drawRoundedRect(QRectF(0, y - 2, w * f, 4), 2, 2)
         x = min(max(0, w * f - k / 2), w - k)
-        p.setBrush(QColor(0, 0, 0, 90)); p.drawEllipse(QRectF(x, y - k/2 + 0.6, k, k))
-        p.setBrush(QColor("white")); p.drawEllipse(QRectF(x, y - k/2, k, k))
+        p.setPen(QPen(T.bg, 2)); p.drawEllipse(QRectF(x, y - k/2, k, k))
 
     # while pressed, a bubble above the knob shows the level; `fmt(value)` makes its text
     fmt = staticmethod(lambda v: f"{v}%")
@@ -3877,7 +3958,7 @@ class SlimSlider(QSlider):
             b.setAlignment(Qt.AlignmentFlag.AlignCenter)
             SlimSlider._bubble = b
         b = SlimSlider._bubble
-        b.setStyleSheet(f"background:{Theme.css(T.accent)};color:white;border-radius:5px;"
+        b.setStyleSheet(f"background:{Theme.css(T.primary)};color:{Theme.css(T.on_primary)};border-radius:5px;"
                         "padding:2px 7px;font-weight:600")
         b.setText(self.fmt(self.value()))
         b.adjustSize()
@@ -3917,8 +3998,8 @@ class SlimProgress(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setPen(Qt.PenStyle.NoPen)
         w = self.width()
-        p.setBrush(T.fg_a(0.18)); p.drawRoundedRect(QRectF(0, 0, w, 3), 1.5, 1.5)
-        p.setBrush(T.accent); p.drawRoundedRect(QRectF(0, 0, w * self.value, 3), 1.5, 1.5)
+        p.setBrush(T.tonal); p.drawRoundedRect(QRectF(0, 0, w, 3), 1.5, 1.5)
+        p.setBrush(T.primary); p.drawRoundedRect(QRectF(0, 0, w * self.value, 3), 1.5, 1.5)
 
 
 class Artwork(QWidget):
@@ -4100,7 +4181,9 @@ class Artwork(QWidget):
 
 
 class KeyButton(QPushButton):
-    """Round d-pad / power key.
+    """Round d-pad / power key: a tonal circle (the accent's soft tone), the accent itself
+    while pressed, like the phone app. Painted here, no style sheet: forty of them made the
+    panel slower to open.
 
     `repeat=True` holds like a real remote (auto-fire while pressed) — used for
     the arrow keys so laptop hold-to-scroll through TV menus works.
@@ -4110,18 +4193,13 @@ class KeyButton(QPushButton):
         self.setFixedSize(size, size)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        col = T.accent if accented else T.fg
+        self.accented = accented
         if glyph_name:
-            self.setIcon(glyph(glyph_name, 16, col, 2.0))
+            self.setIcon(glyph(glyph_name, 16, T.fg, 2.0))
             self.setIconSize(QSize(int(size * .5), int(size * .5)))
         else:
             self.setText(text)
             self.setFont(font(size * .3, QFont.Weight.DemiBold))
-        bg = T.fg_a(0.1 if accented else 0.07)
-        self.setStyleSheet(
-            f"QPushButton{{border:none;border-radius:{size//2}px;background:{Theme.css(bg)};color:{Theme.css(col)}}}"
-            f"QPushButton:hover{{background:{Theme.css(T.acc_a(0.22))}}}"
-            f"QPushButton:pressed{{background:{Theme.css(T.acc_a(0.35))}}}")
         if on:
             if repeat:
                 # Fire on press and keep sending while held (no clicked — that would double-fire)
@@ -4131,6 +4209,44 @@ class KeyButton(QPushButton):
                 self.pressed.connect(on)
             else:
                 self.clicked.connect(on)
+
+    def colors(self) -> tuple[QColor, QColor]:
+        """(background, text) for the key's state right now."""
+        if self.isDown() or self.isChecked():
+            return T.primary, T.on_primary
+        bg, fg = (T.primary_container, T.on_primary_container) if self.accented else (T.tonal, T.on_tonal)
+        if self.underMouse() and self.isEnabled():
+            bg = Theme.mix(bg, fg, 0.10) if self.accented else T.tonal_hover
+        return bg, fg
+
+    def enterEvent(self, e):
+        self.update()
+        super().enterEvent(e)
+
+    def leaveEvent(self, e):
+        self.update()
+        super().leaveEvent(e)
+
+    def paintEvent(self, e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        if not self.isEnabled():
+            p.setOpacity(0.45)
+        bg, fg = self.colors()
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(bg)
+        p.drawEllipse(QRectF(self.rect()))
+        ic = self.icon()
+        if not ic.isNull():
+            sz = self.iconSize()
+            pm = tinted(ic, sz.width(), sz.height(), fg, self.devicePixelRatioF())
+            w = pm.width() / pm.devicePixelRatio(); h = pm.height() / pm.devicePixelRatio()
+            p.drawPixmap(QPointF((self.width() - w) / 2, (self.height() - h) / 2), pm)
+        elif self.text():
+            p.setPen(fg)
+            p.setFont(self.font())
+            p.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, self.text())
+        p.end()
 
 
 class DPadRing(QWidget):
@@ -4182,9 +4298,9 @@ class DPadRing(QWidget):
     def paintEvent(self, e):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        p.setPen(QPen(T.fg_a(0.08), 1))
-        p.setBrush(T.fg_a(0.045))
-        p.drawEllipse(QRectF(0.5, 0.5, self.width() - 1, self.height() - 1))
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(T.surface1)
+        p.drawEllipse(QRectF(0, 0, self.width(), self.height()))
 
 
 def build_dpad(key):
@@ -4229,16 +4345,16 @@ class Pill(QPushButton):
     def __init__(self, glyph_name, text, on, repeat=False):
         super().__init__()
         self.setText(text)
-        self.setIcon(glyph(glyph_name, 14, T.fg))
+        icons = glyph(glyph_name, 14, T.on_tonal), glyph(glyph_name, 14, T.on_primary)
+        self.setIcon(icons[0])
+        self.pressed.connect(lambda: self.setIcon(icons[1]))     # the icon follows the text colour
+        self.released.connect(lambda: self.setIcon(icons[0]))
         self.setIconSize(QSize(13, 13))
         self.setFont(font(11))
         self.setFixedHeight(25)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setStyleSheet(
-            f"QPushButton{{border:none;border-radius:5px;background:{Theme.css(T.fg_a(0.06))};color:{Theme.css(T.fg)}}}"
-            f"QPushButton:hover{{background:{Theme.css(T.acc_a(0.2))}}}"
-            f"QPushButton:pressed{{background:{Theme.css(T.acc_a(0.35))}}}")
+        self.setStyleSheet(tonal_css(8))
         if repeat:
             self.setAutoRepeat(True)
             self.setAutoRepeatDelay(350)
@@ -4261,11 +4377,7 @@ class Chip(QPushButton):
 
     def set_active(self, a):
         self.setFont(font(10.5, QFont.Weight.DemiBold if a else QFont.Weight.Normal))
-        bg = T.acc_a(0.18) if a else T.fg_a(0.06)
-        col = T.accent if a else T.fg
-        self.setStyleSheet(
-            f"QPushButton{{border:none;border-radius:5px;background:{Theme.css(bg)};color:{Theme.css(col)}}}"
-            f"QPushButton:hover{{background:{Theme.css(T.acc_a(0.2))}}}")
+        self.setStyleSheet(tonal_css(6, accent=a))
 
 
 def field(placeholder, mono=False):
@@ -4281,10 +4393,7 @@ def field(placeholder, mono=False):
 
 
 def small_button_css() -> str:
-    return (f"QPushButton{{border:1px solid {Theme.css(T.fg_a(0.16))};border-radius:5px;padding:0 10px;"
-            f"background:{Theme.css(T.fg_a(0.05))};color:{Theme.css(T.fg)}}}"
-            f"QPushButton:hover{{background:{Theme.css(T.acc_a(0.2))}}}"
-            f"QPushButton:disabled{{color:{Theme.css(T.fg_a(0.3))}}}")
+    return tonal_css(6, "padding:0 10px;")
 
 
 def small_button(text, on):
@@ -4836,7 +4945,7 @@ class SectionSwitch(QWidget):
         super().__init__()
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         self.setObjectName("secsw")
-        self.setStyleSheet(f"QWidget#secsw{{background:{Theme.css(T.fg_a(0.07))};border-radius:9px}}")
+        self.setStyleSheet(f"QWidget#secsw{{background:{Theme.css(T.surface2)};border-radius:9px}}")
         lay = QHBoxLayout(self); lay.setContentsMargins(2, 2, 2, 2); lay.setSpacing(0)
         for key, text, fn, tip in (("remote", "Пульт", on_remote, "Пульт и что играет"),
                                    ("live", "●  LIVE", on_live, "Экран ТВ вживую, управление мышью")):
@@ -6065,6 +6174,7 @@ class Panel(QWidget):
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.state = state
         self.hidden_at = 0.0
+        apply_touchpad_speed(state.conf)
         install_file_drop(self, state)        # files dragged onto the panel go to the TV
         # Catch keys even when a child button has focus (arrows still drive the TV)
         QApplication.instance().installEventFilter(self)
@@ -6108,7 +6218,7 @@ class Panel(QWidget):
         self.kb_help = QWidget()
         self.kb_help.setObjectName("kbhelp")
         self.kb_help.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
-        self.kb_help.setStyleSheet(f"QWidget#kbhelp{{background:{Theme.css(T.fg_a(0.05))};border-radius:6px}}")
+        self.kb_help.setStyleSheet(f"QWidget#kbhelp{{background:{Theme.css(T.surface1)};border-radius:8px}}")
         hl = QVBoxLayout(self.kb_help); hl.setContentsMargins(10, 8, 10, 8); hl.setSpacing(6)
         hl.addWidget(label("Пока открыта панель, клавиатура управляет ТВ", 11, T.fg, QFont.Weight.DemiBold, wrap=True))
         hl.addWidget(label("Стрелки или W A S D — навигация · Enter — OK · Backspace — назад · H — домой · "
@@ -6116,8 +6226,7 @@ class Panel(QWidget):
                            "цифровой блок 8 2 4 6 5 — тоже стрелки и OK.", 10.5, T.fg_a(0.75), wrap=True))
         hl.addWidget(label("Хотели печатать в другой программе? Esc закрывает панель и сразу возвращает "
                            "клавиатуру. Или выберите, как захватывать:", 10.5, T.fg_a(0.75), wrap=True))
-        bss = (f"QPushButton{{border:none;border-radius:5px;padding:4px 10px;color:{Theme.css(T.fg)};"
-               f"background:{Theme.css(T.fg_a(0.08))}}}QPushButton:hover{{background:{Theme.css(T.acc_a(0.22))}}}")
+        bss = tonal_css(6, "padding:4px 10px;")
 
         def hbtn(text, fn, bold=False):
             b = QPushButton(_tr(text))
@@ -6232,8 +6341,8 @@ class Panel(QWidget):
         th.addWidget(self.i_title, 1)
         # always reachable: not everyone casts browser tabs (Settings → General brings it back)
         self.i_tabs_x = QToolButton()
-        self.i_tabs_x.setText("✕")
-        self.i_tabs_x.setFont(font(11))
+        self.i_tabs_x.setIcon(glyph("close", 10, T.fg_a(0.5), 1.6))
+        self.i_tabs_x.setIconSize(QSize(10, 10))
         self.i_tabs_x.setCursor(Qt.CursorShape.PointingHandCursor)
         self.i_tabs_x.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.i_tabs_x.setFixedSize(20, 20)
@@ -6395,12 +6504,10 @@ class Panel(QWidget):
         self.kb_btn.setFixedSize(30, 24)
         self.kb_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.kb_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.kb_btn.setIcon(glyph("keyboard", 20, T.fg, weight=1.5))
+        self.kb_btn.setIcon(glyph("keyboard", 20, T.on_tonal, weight=1.5))
         self.kb_btn.setIconSize(QSize(20, 20))
         self.kb_btn.setToolTip("Клавиатура — печать на ТВ")
-        self.kb_btn.setStyleSheet(                    # same soft look as the mic button next to it
-            f"QPushButton{{border:none;border-radius:5px;background:{Theme.css(T.fg_a(0.07))}}}"
-            f"QPushButton:hover{{background:{Theme.css(T.acc_a(0.2))}}}")
+        self.kb_btn.setStyleSheet(tonal_css(6))       # same soft look as the mic button next to it
         self.kb_btn.clicked.connect(self._toggle_type)
         self.type_edit = field("Печать на ТВ")
         self.type_edit.setToolTip("Текст попадёт в активное поле ввода на телевизоре")
@@ -6883,17 +6990,14 @@ class Panel(QWidget):
         self.type_edit.setFocus(Qt.FocusReason.ShortcutFocusReason)
         self._ungrab_keys()
         self._update_keyhook()
-        self.kb_btn.setStyleSheet(
-            f"QPushButton{{border:none;border-radius:5px;background:{Theme.css(T.acc_a(0.22))}}}")
+        self.kb_btn.setStyleSheet(tonal_css(6, accent=True))
         QTimer.singleShot(0, self.place)
 
     def _hide_type(self):
         self.type_edit.clear()
         self.type_edit.clearFocus()
         self.type_edit.hide()
-        self.kb_btn.setStyleSheet(
-            f"QPushButton{{border:none;border-radius:5px;background:{Theme.css(T.fg_a(0.07))}}}"
-            f"QPushButton:hover{{background:{Theme.css(T.acc_a(0.2))}}}")
+        self.kb_btn.setStyleSheet(tonal_css(6))
         self.setFocus(Qt.FocusReason.OtherFocusReason)
         self._grab_keys()
         self._update_keyhook()
@@ -7206,9 +7310,12 @@ class Panel(QWidget):
             self.r_now.setText(sub); self.r_now.setVisible(bool(sub))
             self.r_power.setToolTip({True: "Выключить ТВ", False: "Включить ТВ"}.get(s.tv_on, "Вкл/выкл ТВ"))
             on = s.tv_voice
-            self.mic.setIcon(glyph("mic_fill" if on else "mic", 14, T.red if on else T.fg))
-            bg = QColor(T.red); bg.setAlphaF(0.15)
-            self.mic.setStyleSheet(f"QPushButton{{border:none;border-radius:5px;background:{Theme.css(bg if on else T.fg_a(0.07))}}}")
+            self.mic.setIcon(glyph("mic_fill" if on else "mic", 14, T.red if on else T.on_tonal))
+            if getattr(self, "_mic_on", None) is not on:  # a new style sheet re-styles the button: only on a change
+                self._mic_on = on
+                bg = QColor(T.red); bg.setAlphaF(0.15)
+                self.mic.setStyleSheet(f"QPushButton{{border:none;border-radius:6px;background:{Theme.css(bg)}}}"
+                                       if on else tonal_css(6))
             self.mic.setToolTip("Остановить голосовой поиск" if on else "Голосовой поиск")
             self.listening.setVisible(on)
         else:                                      # no voice search without the network remote
