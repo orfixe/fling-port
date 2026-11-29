@@ -30,7 +30,7 @@ import java.util.Set;
  *    else's key — shows one message and does nothing with the TV. BuildConfig.SIGNERS (from
  *    build.gradle.kts) is empty for debug builds and the Play bundle (Play signs it itself),
  *    so those always run.
- *  - The files pushed to the TV (tv-icons.dex, tv-keyboard.apk, tv-agent.apk, tv-cleanup.json) must match the
+ *  - The files pushed to the TV (tv-icons.dex, tv-keyboard.apk, tv-agent.apk, scrcpy-server, tv-cleanup.json) must match the
  *    SHA-256 the build computed (BuildConfig.ASSET_SHA256); scrcpy-server is pinned in
  *    ScrcpyProto.SERVER_SHA256. */
 final class Guard {

@@ -330,9 +330,16 @@ final class Scrcpy {
 
     // ------------------------------------------------------------ the server file
 
-    /** scrcpy-server of exactly this VERSION from the official release, checked against the
-     *  pinned SHA-256 each time it is used; downloaded once and kept in the app's files. */
+    /** scrcpy-server of exactly this VERSION, checked against the pinned SHA-256 each time it is
+     *  used: the copy in the APK (assets/scrcpy-server), else the official release, downloaded
+     *  once and kept in the app's files. */
     static byte[] serverJar(Context ctx) throws Exception {
+        try {
+            byte[] a = Guard.asset(ctx, "scrcpy-server");
+            if (sha256(a).equals(ScrcpyProto.SERVER_SHA256)) return a;
+        } catch (Exception e) {
+            Diag.log("scrcpy", "bundled server: " + e);
+        }
         File f = new File(ctx.getFilesDir(), "scrcpy-server-v" + VERSION);
         if (f.isFile()) {
             byte[] b = Files.readAllBytes(f.toPath());

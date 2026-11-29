@@ -7,31 +7,26 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
-import android.graphics.RectF;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
 
-/** A stick inside a ring. Stick: lean it for an arrow key, further for faster repeats; tap is OK,
- *  a long press is Back. Ring: turn it for the volume, one step per 18 degrees. */
+/** A stick: lean it for an arrow key, further for faster repeats; tap is OK, a long press is Back. */
 final class AnalogPad extends View {
     interface Listener {
         void key(int code);
-        void volume(int dir);
     }
 
-    private static final int NONE = 0, STICK = 1, RING = 2;
-    private static final float STEP = (float) Math.toRadians(18);
+    private static final int NONE = 0, STICK = 1;
     private static final long SLOW = 360, FAST = 70, LONG = 500;
 
     private final Ui ui;
     private final Listener l;
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
-    private final RectF arc = new RectF();
 
     private int mode = NONE, dir;
-    private float ox, oy, kx, ky, lastAngle, turned, ringGlow;
+    private float ox, oy, kx, ky;
     private boolean moved, held;
 
     private final Runnable repeat = new Runnable() {
@@ -59,10 +54,9 @@ final class AnalogPad extends View {
     }
 
     private float outer() { return Math.min(getWidth(), getHeight()) / 2f; }
-    private float rim() { return outer() * 0.24f; }
-    private float inner() { return outer() - rim() - ui.dp(6); }
-    private float dead() { return inner() * 0.22f; }
-    private float reach() { return inner() * 0.62f; }
+    private float inner() { return outer() - ui.dp(2); }
+    private float dead() { return inner() * 0.16f; }
+    private float reach() { return inner() * 0.6f; }
 
     private long interval() {
         float t = (float) (Math.hypot(kx, ky) - dead()) / Math.max(1f, reach() - dead());
@@ -80,26 +74,18 @@ final class AnalogPad extends View {
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN: {
                 double r = Math.hypot(x - cx, y - cy);
-                if (r > outer() + ui.dp(8)) return false;
+                if (r > outer()) return false;
                 getParent().requestDisallowInterceptTouchEvent(true);
-                if (r > inner()) {
-                    mode = RING;
-                    lastAngle = (float) Math.atan2(y - cy, x - cx);
-                    turned = 0;
-                    ringGlow = 1;
-                } else {
-                    mode = STICK;
-                    ox = x; oy = y; kx = ky = 0;
-                    moved = held = false;
-                    dir = 0;
-                    postDelayed(longPress, LONG);
-                }
+                mode = STICK;
+                ox = x; oy = y; kx = ky = 0;
+                moved = held = false;
+                dir = 0;
+                postDelayed(longPress, LONG);
                 invalidate();
                 return true;
             }
             case MotionEvent.ACTION_MOVE:
-                if (mode == RING) turn((float) Math.atan2(y - cy, x - cx));
-                else if (mode == STICK) lean(x - ox, y - oy);
+                if (mode == STICK) lean(x - ox, y - oy);
                 invalidate();
                 return true;
             case MotionEvent.ACTION_UP:
@@ -110,25 +96,10 @@ final class AnalogPad extends View {
                 mode = NONE;
                 dir = 0;
                 kx = ky = 0;
-                ringGlow = 0;
                 invalidate();
                 return true;
         }
         return true;
-    }
-
-    private void turn(float a) {
-        float d = a - lastAngle;
-        if (d > Math.PI) d -= 2 * Math.PI;
-        if (d < -Math.PI) d += 2 * Math.PI;
-        lastAngle = a;
-        turned += d;
-        while (Math.abs(turned) >= STEP) {
-            int s = turned > 0 ? 1 : -1;
-            turned -= s * STEP;
-            performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
-            l.volume(s);
-        }
     }
 
     private void lean(float dx, float dy) {
@@ -154,38 +125,24 @@ final class AnalogPad extends View {
     }
 
     @Override protected void onDraw(Canvas c) {
-        float cx = getWidth() / 2f, cy = getHeight() / 2f, out = outer(), rim = rim(), in = inner();
-        p.setStyle(Paint.Style.STROKE);
-        p.setStrokeCap(Paint.Cap.ROUND);
-        p.setStrokeWidth(rim);
-        p.setColor(mode == RING ? ui.primC : ui.tonal);
-        c.drawCircle(cx, cy, out - rim / 2f, p);
-
-        int mark = mode == RING ? ui.onPrimC : ui.onTonal;
-        p.setColor(mark);
-        p.setStrokeWidth(ui.dp(2));
-        float rr = out - rim / 2f, s = rim * 0.2f;
-        float lx = cx - rr * 0.707f, ly = cy + rr * 0.707f, rx = cx + rr * 0.707f;
-        c.drawLine(lx - s, ly, lx + s, ly, p);
-        c.drawLine(rx - s, ly, rx + s, ly, p);
-        c.drawLine(rx, ly - s, rx, ly + s, p);
-        p.setColor(Ui.alpha(mark, 0.45f));
-        arc.set(cx - rr, cy - rr, cx + rr, cy + rr);
-        c.drawArc(arc, 60, 60, false, p);
-
+        float cx = getWidth() / 2f, cy = getHeight() / 2f, in = inner();
         p.setStyle(Paint.Style.FILL);
         p.setColor(ui.surfVar);
         c.drawCircle(cx, cy, in, p);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(ui.dp(1.5f));
+        p.setColor(Ui.alpha(ui.onSurfVar, 0.18f));
+        c.drawCircle(cx, cy, dead() + in * 0.34f, p);
 
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeWidth(ui.dp(2.4f));
-        float ar = in * 0.78f, w = in * 0.09f;
+        float ar = in * 0.8f, w = in * 0.075f;
         chevron(c, cx, cy - ar, 0, w, dir == Atv.UP);
         chevron(c, cx + ar, cy, 90, w, dir == Atv.RIGHT);
         chevron(c, cx, cy + ar, 180, w, dir == Atv.DOWN);
         chevron(c, cx - ar, cy, 270, w, dir == Atv.LEFT);
 
-        float bx = mode == STICK ? ox + kx : cx, by = mode == STICK ? oy + ky : cy, kr = in * 0.34f;
+        float bx = mode == STICK ? ox + kx : cx, by = mode == STICK ? oy + ky : cy, kr = in * 0.3f;
         double off = Math.hypot(bx - cx, by - cy), lim = in - kr;
         if (off > lim) { bx = cx + (float) ((bx - cx) * lim / off); by = cy + (float) ((by - cy) * lim / off); }
         p.setStyle(Paint.Style.FILL);

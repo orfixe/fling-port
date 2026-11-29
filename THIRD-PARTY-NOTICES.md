@@ -29,6 +29,7 @@ license; the full license texts come with each package (in the Windows setup: in
 The Windows build bundles PyQt6 under GPL-3.0; the complete corresponding source of
 this port is this repository. scrcpy, SDL, FFmpeg and libusb are shipped unmodified, as
 released by the scrcpy project (scrcpy-win64 release zip, checked against its SHA256 sums).
+The Android APK carries `scrcpy-server` from the same release, unmodified (Apache-2.0).
 
 ## Downloaded on request (Tools window)
 

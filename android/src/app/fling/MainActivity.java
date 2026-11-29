@@ -2677,9 +2677,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         dp.setPadding(0, ui.dp(8), 0, ui.dp(6));
         AnalogPad pad = new AnalogPad(this, ui, new AnalogPad.Listener() {
             @Override public void key(int code) { tvKey(code); }
-            @Override public void volume(int d) { tvKey(d > 0 ? Atv.VOL_UP : Atv.VOL_DOWN); }
         });
-        int size = ui.dp(Math.min(248 * kf, 300));
+        int size = ui.dp(Math.min(216 * kf, 264));
         dp.addView(pad, Ui.lp(size, size));
         LinearLayout row = ui.row();
         row.setGravity(Gravity.CENTER);
@@ -2692,9 +2691,9 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         row.addView(new View(this), Ui.lp(ui.dp(96 * kf), 1));
         row.addView(home);
         dp.addView(row);
-        TextView hint = ui.text(L.t("Наклон — стрелки, дальше — быстрее. Касание — OK. Обод — громкость."), 12, ui.fgA(0.4f), false);
+        TextView hint = ui.text(L.t("Наклон — стрелки, дальше — быстрее. Касание — OK, удержание — «Назад»."), 12, ui.fgA(0.4f), false);
         hint.setGravity(Gravity.CENTER);
-        dp.addView(hint, ui.margins(Ui.lp(-1, -2), 10, 8, 10, 0));
+        dp.addView(hint, ui.margins(Ui.lp(-1, -2), 10, 8, 10, 14));
         return dp;
     }
 
@@ -4233,7 +4232,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         steps.add(new Tour.Step(blocks.get("modes"), L.t("Кнопки · Тачпад · Мышь"),
                 L.t("Тачпад: свайп — стрелки, касание — OK. Мышь: курсор на ТВ, нужна отладка.")));
         if (analogBuilt) steps.add(new Tour.Step(blocks.get("pad"), L.t("Аналоговый пульт"),
-                L.t("Ведите палец от любой точки круга: стрелка в ту сторону, чем дальше — тем чаще. Касание — OK, удержание — «Назад». Обод крутят для громкости. Кнопки возвращаются в Настройках.")));
+                L.t("Ведите палец от любой точки круга: стрелка в ту сторону, чем дальше — тем чаще. Касание — OK, удержание — «Назад». Кнопки возвращаются в Настройках.")));
         steps.add(new Tour.Step(blocks.get("volume"), L.t("Громкость"),
                 L.t("Кнопки громкости телефона тоже управляют ТВ.")));
         steps.add(new Tour.Step(blocks.get("type"), L.t("Ввод текста"),

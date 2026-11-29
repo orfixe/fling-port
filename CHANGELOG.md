@@ -23,10 +23,10 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
   typing and the microphone, own keys, arranging the remote.
 
 ### Added (Android)
-- **Analog remote** in place of the arrow keys: a stick inside a ring. Drag from any point of the
-  circle for an arrow that way, further for faster repeats (360 ms down to 70 ms); a tap is OK, a
-  long press is Back; turning the ring changes the volume, one step per 18°. Back and Home stay as
-  keys under it. *Settings → Analog remote* off brings the arrow keys back.
+- **Analog remote** in place of the arrow keys: a stick. Drag from any point of the circle for an
+  arrow that way, further for faster repeats (360 ms down to 70 ms); a tap is OK, a long press is
+  Back. Back and Home stay as keys under it; the volume stays in its own blocks (keys and the
+  scale). *Settings → Analog remote* off brings the arrow keys back.
 - **Held keys repeat.** A paired Android TV gets the key down and up, so it repeats the key itself
   as with its own remote (a held OK is a long press); other TVs get presses every 110 ms after
   0.4 s. The volume keys repeat too. Before, a held key repeated only over the ADB channel.
@@ -34,6 +34,11 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
   gamepad together.
 - **Fling Agent from the phone**: "⋯" → *Install Fling Agent* (or *Update*) puts the agent on the TV
   over ADB, grants what it needs and starts it. Before, only Fling on the computer could.
+
+### Changed (Android)
+- **scrcpy-server is inside the APK** (0.7 MB, the official 5.0.1 file, checked against its pinned
+  SHA-256): LIVE, the mouse, the gamepad and fast keys start without a download from GitHub. The
+  download stays as the fallback. The APK is 1.4 MB instead of 0.7 MB.
 
 ### Fixed (Android)
 - Samsung: the play / pause / stop keys under *Turn the TV on over the network* were flattened ovals.
