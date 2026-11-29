@@ -56,10 +56,10 @@ def load():
     # browser extension popup (2x, 320 css px)
     e = QImage(os.path.join(HERE, "extension-popup-en.png"))
     shots.append(card(e, 320))
-    # KDE panel: light panel on a dark wallpaper
+    # KDE Plasma: the same panel with Breeze and Plasma's Qt theme, light (shoot.py on Linux, 2x:
+    # QT_QPA_PLATFORMTHEME=kde FLING_SHOT_THEME=light FLING_SHOT_STAGE=1 shoot.py en panel)
     l = QImage(os.path.join(HERE, "linux-panel-en.png"))
-    r = bbox(l, lambda c: c.lightness() > 200)
-    shots.append(card(l.copy(r), 340))
+    shots.append(card(l, 342))
     # Android phone screen (1 dp = 1 px)
     a = QImage(os.path.join(HERE, "android-en.png"))      # the emulator in demo mode, 1080 px wide
     shots.append(card(a, 330))

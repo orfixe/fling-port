@@ -8,7 +8,8 @@ Each language runs in its own process: Fling reads the language once, at import.
 lives in a temporary APPDATA / LOCALAPPDATA, so the real fling.json is never read or touched.
 TVs are on documentation addresses (192.0.2.x, 100.64.0.x) with demo names; nothing is
 contacted on purpose (they don't exist), and the gateway is shown on a demo tailnet address.
-Shots are taken at device pixel ratio 2. To check other Windows scalings (100–200 %):
+Shots are taken at device pixel ratio 2. FLING_SHOT_THEME=light gives the light theme (the KDE shot:
+run it on Linux with QT_QPA_PLATFORMTHEME=kde). To check other Windows scalings (100–200 %):
     FLING_SHOT_SCALE=1.25 FLING_SHOT_DIR=/tmp/x python docs/screenshots/shoot.py en settings-access"""
 from __future__ import annotations
 
@@ -37,7 +38,7 @@ DEMO_TVS_EN = [dict(d, name={"Гостиная": "Living room", "Спальня"
 
 def conf_for(lang: str) -> dict:
     tvs = DEMO_TVS if lang == "ru" else DEMO_TVS_EN
-    return {"lang": lang, "theme": "dark", "accent": "blue", "welcome_done": "9.9.9",
+    return {"lang": lang, "theme": os.environ.get("FLING_SHOT_THEME", "dark"), "accent": "blue", "welcome_done": "9.9.9",
             "devices": tvs, "device": tvs[0], "remote_mode": "gateway",
             "gateway": {"on": True, "tvs": ["192.0.2.20", "192.0.2.30"],
                         "extra": [{"listen": 15555, "tv": "192.0.2.21", "port": 5555}]},
@@ -89,6 +90,20 @@ def child(lang: str, shots: list[str]):
     state.check_online = lambda *a, **k: None
     for d in state.devices:
         state.online[d["ip"]] = True
+    if os.environ.get("FLING_SHOT_STAGE") == "1":   # the README panel: a tab, a paired remote, a box in a TV
+        state.atv.paired = lambda host: True
+        state.adb_ok = lambda: True
+        state.conf["ext_seen"] = True
+        state.conf["tv_helper"] = "no"             # no "TV helper: Install / Without it" row
+        tab = {"title": "Big Buck Bunny", "url": "https://vimeo.com/1084537"}
+        A.current_tab = lambda browser_tab=None: dict(tab)   # what refresh() reads
+        state.tab = dict(tab)
+        state.tv_on, state.tv_app = True, "com.google.android.youtube.tv"
+        tva = state.tva
+        tva.active = lambda: True
+        tva.keys_only = lambda: False
+        tva.volume = lambda: {"level": 24, "max": 100, "muted": False, "tv": "Samsung Q80 (55)"}
+        tva.box_volume = lambda: {"level": 15, "max": 15, "muted": False}
     panel = A.Panel(state)
     state._panel_ref = panel
     state.panel_visible = panel.isVisible
@@ -137,7 +152,8 @@ def child(lang: str, shots: list[str]):
         try:
             if name == "panel":
                 panel.show_panel()
-                QTimer.singleShot(900, lambda: (save(panel, "panel"), panel.hide(), step()))
+                wait = 3500 if os.environ.get("FLING_SHOT_STAGE") == "1" else 900   # past the "Connected" flash
+                QTimer.singleShot(wait, lambda: (save(panel, "panel"), panel.hide(), step()))
                 return
             if name.startswith("settings"):
                 page = {"settings": "appearance", "settings-remote": "remote",
@@ -196,8 +212,11 @@ def main():
         with tempfile.TemporaryDirectory(prefix="fling-shots-") as tmp:
             roam, local = os.path.join(tmp, "Roaming"), os.path.join(tmp, "Local")
             os.makedirs(os.path.join(roam, "Fling")); os.makedirs(os.path.join(local, "Fling"))
-            with open(os.path.join(roam, "Fling", "fling.json"), "w", encoding="utf-8") as f:
-                json.dump(conf_for(lang), f, ensure_ascii=False)
+            os.makedirs(os.path.join(tmp, ".config"))
+            for path in (os.path.join(roam, "Fling", "fling.json"),          # Windows
+                         os.path.join(tmp, ".config", "fling.json")):        # Linux (~/.config)
+                with open(path, "w", encoding="utf-8") as f:
+                    json.dump(conf_for(lang), f, ensure_ascii=False)
             env = dict(os.environ, APPDATA=roam, LOCALAPPDATA=local, HOME=tmp, XDG_CONFIG_HOME=tmp)
             subprocess.run([sys.executable, os.path.abspath(__file__), "--child", lang, *shots],
                            env=env, cwd=DESKTOP, timeout=180)
