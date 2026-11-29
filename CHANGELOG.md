@@ -19,6 +19,9 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - **Arranging the remote: drag a block by its dots.** While a block is held, all blocks fold to
   their title bars, so the whole order fits on the screen; the others move aside under the finger.
   The arrows stay.
+- **Pin keeps the remote in place instead of freezing the page.** Pinned, the remote stays at the
+  spot on the screen where it was left: when cards above it appear or go and when Fling is opened
+  again. The page still scrolls; where the person scrolls the remote to becomes its new place.
 - **First tips** point at the newer parts one by one: app tiles, Buttons / Touchpad / Mouse, volume,
   typing and the microphone, own keys, arranging the remote.
 

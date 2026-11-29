@@ -177,7 +177,47 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private LinearLayout root;
     private ScrollView scroll;
     /** The page doesn't scroll: the remote stays where it is (the pin by the remote's header). */
-    private boolean pinned;
+    private boolean pinned, pinApplying;
+    private int pinOffset;
+    private long pinUserUntil;
+    private final Runnable pinSave = () -> prefs.edit().putInt("pin_offset", pinOffset).apply();
+
+    private int remoteTop() {
+        android.graphics.Rect r = new android.graphics.Rect(0, 0, tvCard.getWidth(), tvCard.getHeight());
+        scroll.offsetDescendantRectToMyCoords(tvCard, r);
+        return r.top;
+    }
+
+    private boolean keyboardUp() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsets wi = scroll.getRootWindowInsets();
+            return wi != null && wi.isVisible(WindowInsets.Type.ime());
+        }
+        return typeEdit != null && typeEdit.hasFocus();
+    }
+
+    /** Pinned: the remote stays at the place on the screen where the person left it. */
+    private void holdPin() {
+        if (!pinned || editLayout || tvCard == null || tvCard.getHeight() == 0 || !tvCard.isShown()) return;
+        if (SystemClock.uptimeMillis() < pinUserUntil || keyboardUp()) return;
+        int max = Math.max(0, scroll.getChildAt(0).getHeight() - scroll.getHeight() + scroll.getPaddingTop() + scroll.getPaddingBottom());
+        int want = Math.max(0, Math.min(max, remoteTop() - pinOffset));
+        if (want == scroll.getScrollY()) return;
+        pinApplying = true;
+        scroll.scrollTo(0, want);
+        pinApplying = false;
+    }
+
+    private void setPinned(boolean on) {
+        pinned = on;
+        if (on) {
+            int off = remoteTop() - scroll.getScrollY();
+            pinOffset = off >= 0 && off < scroll.getHeight() / 2 ? off : ui.dp(8);
+            pinUserUntil = 0;
+            prefs.edit().putBoolean("pin_remote", true).putInt("pin_offset", pinOffset).apply();
+            holdPin();
+        } else prefs.edit().putBoolean("pin_remote", false).apply();
+    }
     private View helpView, gearView;
     private View prevKey, nextKey, seekBack, seekFwd, gap1, gap2, hwHint;
     private Ui.Row sleepRow;
@@ -3017,10 +3057,21 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         }
 
         getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(ui.page));
-        scroll = new ScrollView(this) {                              // the pin under the remote's header stops it (not while arranging)
-            @Override public boolean onInterceptTouchEvent(MotionEvent e) { return (!pinned || editLayout) && super.onInterceptTouchEvent(e); }
-            @Override public boolean onTouchEvent(MotionEvent e) { return (!pinned || editLayout) && super.onTouchEvent(e); }
+        scroll = new ScrollView(this) {
+            @Override public boolean dispatchTouchEvent(MotionEvent e) {
+                pinUserUntil = SystemClock.uptimeMillis() + 1500;
+                return super.dispatchTouchEvent(e);
+            }
+            @Override protected void onScrollChanged(int l, int t, int ol, int ot) {
+                super.onScrollChanged(l, t, ol, ot);
+                if (!pinned || pinApplying || editLayout || tvCard == null || SystemClock.uptimeMillis() >= pinUserUntil) return;
+                pinUserUntil = SystemClock.uptimeMillis() + 600;
+                pinOffset = remoteTop() - t;
+                main.removeCallbacks(pinSave);
+                main.postDelayed(pinSave, 800);
+            }
         };
+        scroll.getViewTreeObserver().addOnGlobalLayoutListener(this::holdPin);
         scroll.setBackgroundColor(ui.page);
         scroll.setFillViewport(true);
         scroll.setClipToPadding(true);                              // nothing under the status bar while scrolling
@@ -3383,11 +3434,11 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         edit.setContentDescription(L.t("Настроить пульт"));
         hdr.addView(edit, ui.margins(Ui.lp(ui.dp(hk), ui.dp(hk)), 0, 0, 8, 0));
         pinned = prefs.getBoolean("pin_remote", false);
+        pinOffset = prefs.getInt("pin_offset", ui.dp(8));
         final FrameLayout pin = (FrameLayout) ui.key(pinned ? "pin_fill" : "pin", null, hk, false, null);
         pin.setContentDescription(L.t("Закрепить пульт"));
         pin.setOnClickListener(v -> {
-            pinned = !pinned;
-            prefs.edit().putBoolean("pin_remote", pinned).apply();
+            setPinned(!pinned);
             ((ImageView) pin.getChildAt(0)).setImageDrawable(new Ui.Glyph(pinned ? "pin_fill" : "pin", ui.onTonal, 1.3f));
             v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
             toast(pinned ? L.t("Пульт закреплён") : L.t("Пульт откреплён"));
