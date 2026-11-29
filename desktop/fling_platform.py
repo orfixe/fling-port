@@ -724,6 +724,71 @@ def guard_alive() -> bool | None:
     return _GUARD_PROC.poll() is None
 
 
+# ---------------------------------------------------------------- LIVE windows left behind (Windows)
+
+def reap_orphan_live() -> int:
+    """Close LIVE windows whose Fling is gone. Each LIVE scrcpy window is titled
+    "fling-live-<pid of its Fling>-…"; when that Fling was killed (a forced restart, a crash)
+    the window stayed and kept the TV's screen streaming. Only scrcpy.exe windows with that
+    title and a dead owner are closed — never another program's. Returns how many."""
+    if not IS_WIN:
+        return 0
+    import ctypes
+    import re
+    from ctypes import wintypes as W
+    u32 = ctypes.WinDLL("user32", use_last_error=True)
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.OpenProcess.restype = W.HANDLE
+    k32.OpenProcess.argtypes = [W.DWORD, W.BOOL, W.DWORD]
+    k32.CloseHandle.argtypes = [W.HANDLE]
+    k32.WaitForSingleObject.argtypes = [W.HANDLE, W.DWORD]
+    k32.TerminateProcess.argtypes = [W.HANDLE, ctypes.c_uint]
+    k32.QueryFullProcessImageNameW.argtypes = [W.HANDLE, W.DWORD, W.LPWSTR, ctypes.POINTER(W.DWORD)]
+    found: list[tuple[int, int]] = []                  # (window's process, its Fling's pid)
+    PROC = ctypes.WINFUNCTYPE(W.BOOL, W.HWND, W.LPARAM)
+
+    def each(hwnd, _):
+        n = u32.GetWindowTextLengthW(hwnd)
+        if 12 < n < 120:
+            buf = ctypes.create_unicode_buffer(n + 1)
+            u32.GetWindowTextW(hwnd, buf, n + 1)
+            m = re.match(r"fling-live-(\d+)-", buf.value)
+            if m:
+                pid = W.DWORD()
+                u32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+                found.append((pid.value, int(m.group(1))))
+        return True
+    u32.EnumWindows(PROC(each), 0)
+
+    def alive(pid: int) -> bool:
+        h = k32.OpenProcess(0x00100000, False, pid)    # SYNCHRONIZE
+        if not h:
+            return False
+        try:
+            return k32.WaitForSingleObject(h, 0) == 0x102  # WAIT_TIMEOUT: still running
+        finally:
+            k32.CloseHandle(h)
+
+    closed = 0
+    for proc, owner in {f for f in found}:
+        if owner == os.getpid() or alive(owner):
+            continue
+        h = k32.OpenProcess(0x0001 | 0x1000, False, proc)  # TERMINATE | QUERY_LIMITED_INFORMATION
+        if not h:
+            continue
+        try:
+            buf = ctypes.create_unicode_buffer(1024)
+            size = W.DWORD(1024)
+            if k32.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(size)) and \
+                    os.path.basename(buf.value).lower() == "scrcpy.exe":
+                k32.TerminateProcess(h, 0)
+                closed += 1
+                print(f"live: closed a LIVE window left by Fling {owner}", flush=True)
+        finally:
+            k32.CloseHandle(h)
+    return closed
+
+
 # ---------------------------------------------------------------- helpers before an update (Windows)
 
 def kill_helpers(keep: tuple[int, ...] = ()) -> int:
