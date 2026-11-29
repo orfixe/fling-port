@@ -843,11 +843,12 @@ class Tile(QPushButton):
         self._moved = False
         self._hold = QTimer(self, singleShot=True, interval=self.HOLD_MS)
         self._hold.timeout.connect(self._held)
-        self.badge = QPushButton("✕", self)                 # take the tile off: only while arranging
+        self.badge = QPushButton(self)                      # take the tile off: only while arranging
+        self.badge.setIcon(F.glyph("close", 8, QColor("white"), 2.2))   # drawn: the ✕ character costs a font search
+        self.badge.setIconSize(QSize(8, 8))
         self.badge.setFixedSize(14, 14)
         self.badge.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.badge.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.badge.setFont(F.font(7.5, QFont.Weight.Bold))
         self.badge.setStyleSheet(f"QPushButton{{border:none;border-radius:7px;color:white;background:{F.Theme.css(F.T.red)}}}")
         self.badge.setToolTip(tr("Убрать"))
         self.badge.clicked.connect(lambda: grid._remove(self.index))
@@ -876,12 +877,15 @@ class Tile(QPushButton):
         T, css = F.T, F.Theme.css
         on = self._active or self._target
         self.setFont(F.font(10.5, QFont.Weight.DemiBold if on else QFont.Weight.Normal))
-        bg = T.acc_a(0.32 if self._target else 0.18) if on else T.fg_a(0.06)
-        col = T.accent if on else T.fg_a(0.35) if self._lifted else T.fg
         pad = "padding:0 4px;text-align:left;" if self.has_icon else ""
-        self.setStyleSheet(
-            f"QPushButton{{border:none;border-radius:5px;{pad}background:{css(bg)};color:{css(col)}}}"
-            f"QPushButton:hover{{background:{css(T.acc_a(0.2))}}}")
+        st = F.tonal_css(6, pad, accent=on)            # tonal tiles, like the phone's
+        if self._target:
+            st += f"QPushButton{{background:{css(T.primary)};color:{css(T.on_primary)}}}"
+        elif self._lifted:
+            st += f"QPushButton{{color:{css(T.fg_a(0.35))}}}"
+        if st != getattr(self, "_st", None):         # a new style sheet re-styles the tile: only on a change
+            self._st = st
+            self.setStyleSheet(st)
         self._elide()
 
     def _elide(self):
@@ -1016,7 +1020,7 @@ class AppGrid(QWidget):
             self.chips.append(ch)
             self.grid.addWidget(ch, i // cols, i % cols)
         plus = F.Chip("", lambda: None)
-        plus.setIcon(icon("plus", 12, F.T.fg_a(0.7)))
+        plus.setIcon(icon("plus", 12, F.T.on_tonal))
         plus.setIconSize(QSize(12, 12))
         plus.setToolTip(tr("Добавить приложение с ТВ"))
         plus.clicked.disconnect()
@@ -1364,13 +1368,13 @@ class TouchPad(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        p.setPen(QPen(T.fg_a(0.08), 1))
-        p.setBrush(T.acc_a(0.07) if self._start is not None else T.fg_a(0.045))
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(T.surface2 if self._start is not None else T.surface1)
         p.drawRoundedRect(r, 14, 14)
         fl = self._flash
         if fl and time.monotonic() - fl[1] < 0.17:      # a short glow on the edge that was "pressed"
             p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(T.acc_a(0.35))
+            p.setBrush(T.primary)
             w, h = self.width(), self.height()
             edge = {"up": QRectF(w * .3, 4, w * .4, 4), "down": QRectF(w * .3, h - 8, w * .4, 4),
                     "left": QRectF(4, h * .3, 4, h * .4), "right": QRectF(w - 8, h * .3, 4, h * .4)}.get(fl[0])
@@ -1385,7 +1389,7 @@ class TouchPad(QWidget):
                        tr("Ведите по панели — стрелки\nЩелчок — OK\nПравая кнопка — Назад"))
         elif self._last is not None:
             p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(T.acc_a(0.5))
+            p.setBrush(T.primary)
             p.drawEllipse(self._last, 7, 7)
         p.end()
 
@@ -1401,12 +1405,7 @@ def _text_key(text, tip, on, w=None, h=26):
         b.setFixedWidth(w)
     b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
     b.setCursor(Qt.CursorShape.PointingHandCursor)
-    T = F.T
-    b.setStyleSheet(
-        f"QPushButton{{border:none;border-radius:6px;padding:0 8px;background:{F.Theme.css(T.fg_a(0.07))};"
-        f"color:{F.Theme.css(T.fg)}}}"
-        f"QPushButton:hover{{background:{F.Theme.css(T.acc_a(0.22))}}}"
-        f"QPushButton:pressed{{background:{F.Theme.css(T.acc_a(0.35))}}}")
+    b.setStyleSheet(F.tonal_css(6, "padding:0 8px;"))
     b.clicked.connect(on)
     return b
 
@@ -1441,7 +1440,7 @@ class ModeStack(QWidget):
         seg = QWidget()
         seg.setObjectName("modeseg")
         seg.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
-        seg.setStyleSheet(f"QWidget#modeseg{{background:{F.Theme.css(F.T.fg_a(0.06))};border-radius:7px}}")
+        seg.setStyleSheet(f"QWidget#modeseg{{background:{F.Theme.css(F.T.surface2)};border-radius:8px}}")
         tl = QHBoxLayout(seg); tl.setContentsMargins(2, 2, 2, 2); tl.setSpacing(2)
         self.tabs = {}
         for mode, title in MODES:
@@ -1477,9 +1476,9 @@ class ModeStack(QWidget):
             c.setFont(F.font(10.5, QFont.Weight.DemiBold if on else QFont.Weight.Normal))
             c.setStyleSheet(
                 f"QPushButton{{border:none;border-radius:5px;padding:0 6px;"
-                f"background:{css(T.acc_a(0.2) if on else QColor(0, 0, 0, 0))};"
-                f"color:{css(T.accent if on else T.fg_a(0.75))}}}"
-                + ("" if on else f"QPushButton:hover{{background:{css(T.fg_a(0.07))}}}"))
+                f"background:{css(T.primary_container if on else QColor(0, 0, 0, 0))};"
+                f"color:{css(T.on_primary_container if on else T.fg_a(0.75))}}}"
+                + ("" if on else f"QPushButton:hover{{background:{css(T.tonal)}}}"))
         if save and self.s.conf.get("remote_mode") != mode:
             self.s.conf["remote_mode"] = mode
             F.save_conf(self.s.conf)
