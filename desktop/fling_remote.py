@@ -745,7 +745,7 @@ def fill_scenes_menu(sm: QMenu, state, panel):
 
 def more_button(panel) -> QPushButton:
     """The "⋯" key in the remote header: scenes, sleep timer, turn on / off."""
-    b = F.KeyButton(text=" ", size=26)
+    b = F.KeyButton(text=" ", size=32)
     b.setText("")
     b.setIcon(icon("more", 16, F.T.fg))
     b.setIconSize(QSize(16, 16))

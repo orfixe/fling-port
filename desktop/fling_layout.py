@@ -6,7 +6,7 @@ tiles per row and the size of the keys, with three presets.
 
 fling.json:
     "layout": {"preset": "classic" | "compact" | "big" | null,
-               "order":  ["cast", "tv", "apps", "modes", "volume", "keyboard"],
+               "order":  ["tv", "modes", "volume", "apps", "keyboard", "cast"],
                "hidden": ["quick", ...],
                "tiles":  0 (as Fling picks) | 2..5,
                "keys":   "s" | "m" | "l"}
@@ -27,12 +27,12 @@ F = None          # the fling_app module (bind)
 
 # id → (Russian, English) name in the editor; this order is the default one
 BLOCKS = {
-    "cast": ("Вкладка и трансляция", "Tab and casting"),
     "tv": ("На телевизоре", "On the TV"),
-    "apps": ("Приложения", "Apps"),
     "modes": ("Стрелки и режимы", "Arrows and modes"),
     "volume": ("Громкость", "Volume"),
+    "apps": ("Приложения", "Apps"),
     "keyboard": ("Клавиатура и микрофон", "Keyboard and mic"),
+    "cast": ("Вкладка и трансляция", "Tab and casting"),
 }
 # shown or hidden, never moved (they live in the footer)
 FIXED = {

@@ -309,6 +309,10 @@ def paint_icon(p: QPainter, name, r: QRectF, color: QColor, weight=1.6):
     elif name == "apps":                                   # four tiles: the app list
         for fx, fy in ((.16, .16), (.56, .16), (.16, .56), (.56, .56)):
             p.drawRoundedRect(QRectF(x0 + s * fx, y0 + s * fy, s * .28, s * .28), s * .07, s * .07)
+    elif name == "store":                                  # a shopping bag: the app catalog
+        pa = QPainterPath(); pa.moveTo(at(.2, .34)); pa.lineTo(at(.8, .34)); pa.lineTo(at(.76, .86))
+        pa.lineTo(at(.24, .86)); pa.closeSubpath(); p.drawPath(pa)
+        p.drawArc(QRectF(x0 + s * .35, y0 + s * .12, s * .3, s * .4), 0, 180 * 16)
     elif name == "app_x":                                  # a window with a cross: close the app
         p.drawRoundedRect(QRectF(x0 + s * .12, y0 + s * .16, s * .76, s * .68), s * .1, s * .1)
         p.drawLine(at(.39, .39), at(.61, .61)); p.drawLine(at(.61, .39), at(.39, .61))
@@ -335,7 +339,7 @@ def paint_icon(p: QPainter, name, r: QRectF, color: QColor, weight=1.6):
 # every name paint_icon draws (fling_app falls back to its own glyph() for the others)
 ICONS = frozenset({"gear", "palette", "sliders", "remote", "cast", "globe", "moon", "info", "link", "refresh",
                    "copy", "check", "chevron", "search", "install", "terminal", "chain", "unlink", "sun",
-                   "apps", "app_x", "code", "wifi", "bolt", "exclaim", "xmark"})
+                   "apps", "app_x", "code", "wifi", "bolt", "exclaim", "xmark", "store"})
 
 
 def tile_icon(name, tint, size=22) -> QIcon:

@@ -29,9 +29,14 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
   on the computer.
 
 ### Changed (desktop)
-- **The green Android in the footer opens ADB keys right in the panel**: a grid of icon keys (wake, sleep,
-  home, screenshot, TV screen, TV settings, apps, developer options, close app, APK, console, optimise,
-  tools, disconnect, reboot) instead of a text menu. A second click folds it.
+- **Panel buttons, one place each.** Default block order: On the TV, Arrows and modes, Volume, Apps,
+  Keyboard and mic, Tab and casting. The missing browser extension is one line with Install. Screenshot
+  lives only in the ADB keys. Power and ⋯ are 32 px,
+  power has a tooltip before pairing. Keyboard and Mic are labelled keys like the volume ones. Theme and
+  Language tooltips; the catalog button in the footer has its own icon.
+- **The green Android in the footer opens ADB keys right in the panel**: a grid of icon keys (screenshot,
+  TV screen, TV settings, apps, developer options, close app, APK, console, optimise, disconnect,
+  reboot) instead of a text menu. A second click folds it.
 - The menu under the TV's name in the panel's footer no longer repeats that TV (with two ticks): it lists
   only the other TVs, then Find TV… and Add TV by IP…
 
