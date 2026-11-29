@@ -5323,6 +5323,7 @@ class LiveWindow(QWidget):
                                   "QToolButton::menu-indicator{image:none;width:0}")
         qm = QMenu(self.health)
         qm.aboutToShow.connect(lambda m=qm: self._quality_menu(m))
+        qm.aboutToHide.connect(lambda: QTimer.singleShot(120, self._focus_picture))   # keys back to the TV
         self.health.setMenu(qm)
         hl.addWidget(self.health)
         self._pings, self._fps, self._bad = [], [], 0
@@ -5983,6 +5984,8 @@ class LiveWindow(QWidget):
     def _focus_picture(self):
         """Typing in LIVE goes to the TV: the picture's window (scrcpy) gets the keyboard, not
         this one — before, keys reached the TV only after a click on the picture."""
+        if QApplication.activePopupWidget() is not None:    # a menu is open (quality, mouse…): taking the
+            return                                         # focus away would close it at once
         if self.container and self.isVisible() and self._keys_to_tv() and self.isActiveWindow():
             P.force_foreground(self.container)
 

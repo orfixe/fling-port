@@ -10,6 +10,11 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Fixed
+- **LIVE: the quality menu closed a moment after opening.** LIVE hands the keyboard to the TV's video
+  whenever its window is activated, which closed the menu just opened; it now waits while a menu is open
+  and gives the keyboard back to the TV when the menu closes.
+
 ## [0.8.2] - 2026-11-29
 
 ### Changed
