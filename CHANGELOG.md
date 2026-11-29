@@ -14,8 +14,8 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - The animation of the TV's menus (First steps, the empty TV list) no longer shows the name and the
   network address of the box it was recorded on.
 - **Pin puts the remote at the top of the screen and keeps it there.** Tapping the pin eases the page
-  so the remote's top is at the top of the screen; a scroll away springs back a second after the
-  finger lifts (a touch stops the return); the same after Fling is closed and opened. A remote
+  so the remote's top is at the top of the screen; the page gives a quarter of the finger's travel and returns as soon
+  as the finger lifts, with no coasting; the same after Fling is closed and opened. A remote
   taller than the screen scrolls inside itself. The pin key shrinks and springs back as its icon
   changes. Before, a pinned remote lost its place after a cold start and the page scrolled freely.
 

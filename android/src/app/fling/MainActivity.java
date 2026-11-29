@@ -177,8 +177,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private LinearLayout root;
     private ScrollView scroll;
     /** The page doesn't scroll: the remote stays where it is (the pin by the remote's header). */
-    private boolean pinned, pinApplying;
-    private long pinUserUntil;
+    private boolean pinned, pinApplying, pinTouching;
     private final Runnable pinHold = () -> holdPin(false);
     private final Runnable pinSnap = () -> holdPin(true);
     private android.animation.ValueAnimator pinAnim;
@@ -214,14 +213,24 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     /** Pinned: the remote's top is at the top of the screen. A remote taller than the screen
      *  scrolls inside itself; anything further springs back. */
-    private void holdPin(boolean smooth) {
-        if (!pinned || editLayout || tvCard == null || tvCard.getHeight() == 0 || !tvCard.isShown() || keyboardUp()) return;
-        if (!smooth && (SystemClock.uptimeMillis() < pinUserUntil || (pinAnim != null && pinAnim.isRunning()))) return;
+    private boolean pinActive() {
+        return pinned && !editLayout && tvCard != null && tvCard.getHeight() > 0 && tvCard.isShown() && !keyboardUp();
+    }
+
+    /** The scroll positions a pinned remote allows: {its top at the top of the screen, its bottom at the bottom}. */
+    private int[] pinRange() {
         int max = Math.max(0, scroll.getChildAt(0).getHeight() - scroll.getHeight() + scroll.getPaddingTop() + scroll.getPaddingBottom());
         int top = remoteTop();
         int lo = Math.max(0, Math.min(max, top - scroll.getPaddingTop() - ui.dp(6)));
         int hi = Math.max(lo, Math.min(max, top + tvCard.getHeight() - scroll.getHeight() + scroll.getPaddingBottom() + ui.dp(8)));
-        int at = scroll.getScrollY(), want = Math.max(lo, Math.min(hi, at));
+        return new int[]{lo, hi};
+    }
+
+    private void holdPin(boolean smooth) {
+        if (!pinActive()) return;
+        if (!smooth && (pinTouching || (pinAnim != null && pinAnim.isRunning()))) return;
+        int[] r = pinRange();
+        int at = scroll.getScrollY(), want = Math.max(r[0], Math.min(r[1], at));
         if (want == at) return;
         if (smooth) { pinScrollTo(want); return; }
         pinApplying = true;
@@ -232,7 +241,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private void setPinned(boolean on) {
         pinned = on;
         prefs.edit().putBoolean("pin_remote", on).remove("pin_offset").apply();
-        if (on) holdPin(true);
+        if (on) { pinTouching = false; holdPin(true); }
     }
     private View helpView, gearView;
     private View prevKey, nextKey, seekBack, seekFwd, gap1, gap2, hwHint;
@@ -3098,18 +3107,29 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(ui.page));
         scroll = new ScrollView(this) {
             @Override public boolean dispatchTouchEvent(MotionEvent e) {
-                pinUserUntil = SystemClock.uptimeMillis() + 1500;
-                main.removeCallbacks(pinSnap);
                 int a = e.getActionMasked();
-                if (a == MotionEvent.ACTION_DOWN && pinAnim != null) pinAnim.cancel();
-                if (pinned && (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL)) main.postDelayed(pinSnap, 1000);
+                if (a == MotionEvent.ACTION_DOWN) {
+                    pinTouching = true;
+                    main.removeCallbacks(pinSnap);
+                    if (pinAnim != null) pinAnim.cancel();
+                } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
+                    pinTouching = false;
+                    main.removeCallbacks(pinSnap);
+                    main.post(pinSnap);
+                }
                 return super.dispatchTouchEvent(e);
             }
-            @Override protected void onScrollChanged(int l, int t, int ol, int ot) {
-                super.onScrollChanged(l, t, ol, ot);
-                if (!pinned || pinApplying) return;
-                main.removeCallbacks(pinSnap);
-                main.postDelayed(pinSnap, 700);
+            @Override protected boolean overScrollBy(int dx, int dy, int sx, int sy, int rx, int ry, int mx, int my, boolean touch) {
+                if (touch && pinActive()) {
+                    int[] r = pinRange();
+                    int to = sy + dy;
+                    if (to < r[0] || to > r[1]) dy = dy / 4;        // outside the remote: the page resists
+                }
+                return super.overScrollBy(dx, dy, sx, sy, rx, ry, mx, my, touch);
+            }
+            @Override public void fling(int velocityY) {
+                if (pinActive()) return;                            // released: it goes back, it doesn't coast
+                super.fling(velocityY);
             }
             @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
                 super.onLayout(changed, l, t, r, b);
