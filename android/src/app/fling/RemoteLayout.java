@@ -12,7 +12,7 @@ import java.util.Set;
 /** How the person arranged the remote on the main screen: the order of its blocks, the hidden
  *  ones, tiles per row, key size, and where the link card goes. Plain Java (no Android), kept
  *  in prefs "fling" / "remote_layout" as one line:
- *    v1|order=apps,modes,pad,volume,custom,sliders,sleep,type|hide=sleep|link=below|cols=0|size=1|preset=classic
+ *    v1|order=apps,modes,pad,volume,sliders,custom,sleep,type|hide=sleep|link=below|cols=0|size=1|preset=classic
  *  Unknown fields, blocks and values are dropped on load and missing blocks come back in their
  *  default place, so an older or newer Fling reads it safely.
  *
@@ -21,7 +21,7 @@ import java.util.Set;
  *  steps dialogs are not blocks: no layout can move or hide them. */
 final class RemoteLayout {
     /** The remote's blocks in their default order. */
-    static final List<String> BLOCKS = Arrays.asList("apps", "modes", "pad", "volume", "custom", "sliders", "sleep", "type");
+    static final List<String> BLOCKS = Arrays.asList("apps", "modes", "pad", "volume", "sliders", "custom", "sleep", "type");
     /** Blocks that may be hidden: every block of the remote, and the link card. */
     static final Set<String> HIDABLE = new LinkedHashSet<>(Arrays.asList(
             "apps", "modes", "pad", "volume", "custom", "sliders", "sleep", "type", "link"));
@@ -48,7 +48,7 @@ final class RemoteLayout {
                 break;
             case "large":         // big keys first, three wide tiles, the plain buttons only
                 l.order.clear();
-                l.order.addAll(Arrays.asList("pad", "volume", "custom", "apps", "type", "sliders", "sleep", "modes"));
+                l.order.addAll(Arrays.asList("pad", "volume", "sliders", "custom", "apps", "type", "sleep", "modes"));
                 l.hidden.add("modes");
                 l.cols = 3;
                 l.size = 2;
@@ -129,6 +129,7 @@ final class RemoteLayout {
                 default:                                          // a field of a newer version
             }
         }
+        if (!"custom".equals(l.preset)) return preset(l.preset);
         return l;
     }
 
