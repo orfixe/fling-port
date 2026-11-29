@@ -1474,5 +1474,3 @@ unchanged.
 
 - Release clean-up: the APK's manual-IP hint now shows an example address
   instead of a real one, and the TV's name is hidden in the screenshots.
-
-[0.1.0]: https://github.com/orfixe/fling-port/releases/tag/v0.1.0
