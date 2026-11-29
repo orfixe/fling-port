@@ -252,8 +252,7 @@ final class Updater {
         if (e instanceof javax.net.ssl.SSLException || e instanceof java.io.EOFException
                 || e instanceof java.net.SocketException || e instanceof java.net.ProtocolException
                 || String.valueOf(e.getMessage()).toLowerCase(java.util.Locale.ROOT).contains("closed"))
-            return L.f("Соединение с %s обрывается — так бывает, когда сеть или провайдер его блокирует. "
-                    + "Попробуйте другую сеть (Wi‑Fi ↔ мобильный интернет) или VPN, либо скачайте в браузере.", host);
+            return L.f("Соединение с %s обрывается: возможно, его блокирует сеть или провайдер. Попробуйте другую сеть (Wi‑Fi ↔ мобильный интернет) или VPN, либо скачайте в браузере.", host);
         String m = e.getMessage();
         return host + ": " + (m == null ? e.getClass().getSimpleName() : m);
     }

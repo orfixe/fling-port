@@ -594,7 +594,7 @@ step = _step                          # for workers outside this module (fling_c
 def _download(rel: Release, j: Job) -> tuple[str, str]:
     """Archive into ROOT/.downloads (a cancelled download resumes); returns (path, sha256)."""
     if not rel.sha256 and not rel.sha1:
-        raise ToolError("издатель не дал контрольную сумму — устанавливать не буду")
+        raise ToolError("издатель не опубликовал контрольную сумму — установка отменена")
     if rel.size and rel.size > MAX_DOWNLOAD:
         raise ToolError("архив подозрительно большой — отменено")
     safe_name = re.sub(r"[^A-Za-z0-9._-]", "_", rel.name)
@@ -650,7 +650,7 @@ def _download(rel: Release, j: Job) -> tuple[str, str]:
                     j.done, j.total = done, max(total, done)
                     j.tick += 1
         if rel.size and done != rel.size:
-            raise ToolError("загрузка оборвалась — нажмите ещё раз, она продолжится")
+            raise ToolError("загрузка прервалась — нажмите ещё раз, чтобы продолжить")
     _step(j, "verify", done, done)
     h256, h1 = hashlib.sha256(), hashlib.sha1()
     with open(part, "rb") as f:
@@ -1044,8 +1044,7 @@ EN_PHRASES = [
     ("Fling — инструменты", "Fling — Tools"),
     ("Инструменты…", "Tools…"),
     ("Инструменты", "Tools"),
-    ("Программы, без которых не работают ADB и экран ТВ. Если они уже есть на компьютере, "
-     "Fling найдёт их и будет использовать; если нет — скачает и установит сам.",
+    ("Программы для ADB и экрана ТВ. Fling использует уже установленные копии, а если их нет — скачает и установит.",
      "Programs that ADB and the TV screen need. If they're already on this computer, Fling "
      "finds and uses them; if not, it downloads and installs them itself."),
     ("Найти заново", "Search again"),
@@ -1110,7 +1109,7 @@ EN_PHRASES = [
      "Remove {name} from Fling's folder? Copies in other folders are kept."),
     ("Выберите программу {name}", "Choose the {name} program"),
     ("Программы (*.exe);;Все файлы (*)", "Programs (*.exe);;All files (*)"),
-    ("Этот файл не похож на {name}: он не назвал свою версию.",
+    ("Этот файл не похож на {name}: не удалось получить его версию.",
      "This file doesn't look like {name}: it didn't report its version."),
     ("ADB не найден на этом компьютере.", "ADB was not found on this computer."),
     ("Установить автоматически", "Install automatically"),
@@ -1128,10 +1127,10 @@ EN_PHRASES = [
     ("сервер ответил кодом ", "the server responded with code "),
     ("ответ сервера слишком большой", "the server's response is too large"),
     ("программы из сетевых папок не запускаются", "programs on network folders can't be run"),
-    ("издатель не дал контрольную сумму — устанавливать не буду",
+    ("издатель не опубликовал контрольную сумму — установка отменена",
      "the publisher provides no checksum — not installing"),
     ("архив подозрительно большой — отменено", "the archive is suspiciously large — cancelled"),
-    ("загрузка оборвалась — нажмите ещё раз, она продолжится",
+    ("загрузка прервалась — нажмите ещё раз, чтобы продолжить",
      "the download was interrupted — press again to resume"),
     ("архив повреждён: контрольная сумма не сошлась", "the archive is damaged: the checksum didn't match"),
     ("в архиве опасные пути — установка отменена", "the archive has unsafe paths — installation cancelled"),
@@ -1635,7 +1634,7 @@ class ToolCard(QFrame):
         def check():
             ver = _run_version(tool, path)
             if not ver:
-                return _tr("Этот файл не похож на {name}: он не назвал свою версию.").format(name=tool.exe)
+                return _tr("Этот файл не похож на {name}: не удалось получить его версию.").format(name=tool.exe)
             choose(tool.key, path, pinned=True)
             return ""
         self.page.background(check, lambda err: (self.page.rescan(), err and self._say(err, True)))
@@ -1673,8 +1672,7 @@ class ToolsPage(QWidget):
             head.addWidget(self.again, 0, Qt.AlignmentFlag.AlignVCenter)
             v.addLayout(head)
         if not embedded:
-            v.addWidget(_F.label("Программы, без которых не работают ADB и экран ТВ. Если они уже есть на компьютере, "
-                                 "Fling найдёт их и будет использовать; если нет — скачает и установит сам.",
+            v.addWidget(_F.label("Программы для ADB и экрана ТВ. Fling использует уже установленные копии, а если их нет — скачает и установит.",
                                  11.5, T.fg_a(0.6), wrap=True))
         self.cards = {k: ToolCard(self, TOOLS[k]) for k in self.keys}
         for k in self.keys:

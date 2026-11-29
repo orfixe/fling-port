@@ -93,14 +93,14 @@ final class L {
         e("Отправить отчёт", "Send the report");
         e("Отчёт не получился: ", "The report failed: ");
         e("Устанавливать обновления автоматически", "Install updates automatically");
-        e("Новая версия скачивается и устанавливается сама, пока Fling закрыт. Android может один раз попросить подтверждение.",
+        e("Новая версия скачивается и устанавливается автоматически, пока Fling закрыт. Android может один раз попросить подтверждение.",
                 "A new version downloads and installs by itself while Fling is closed. Android may ask you to confirm once.");
         e("Раз в день Fling проверяет обновления на GitHub, даже когда закрыт, и сообщает о новой версии.",
                 "Once a day Fling checks GitHub for updates, even when closed, and tells you about a new version.");
         e("Связь оборвалась, повторяю (%d из %d)…", "The connection dropped, trying again (%d of %d)…");
         e("Не найден сервер %s: нет интернета или DNS не отвечает.", "Can't find the server %s: no internet, or DNS isn't answering.");
         e("Сервер %s не ответил вовремя. Попробуйте ещё раз или в другой сети.", "The server %s didn't answer in time. Try again, or on another network.");
-        e("Соединение с %s обрывается — так бывает, когда сеть или провайдер его блокирует. Попробуйте другую сеть (Wi‑Fi ↔ мобильный интернет) или VPN, либо скачайте в браузере.",
+        e("Соединение с %s обрывается: возможно, его блокирует сеть или провайдер. Попробуйте другую сеть (Wi‑Fi ↔ мобильный интернет) или VPN, либо скачайте в браузере.",
           "The connection to %s keeps dropping — this happens when the network or the provider blocks it. Try another network (Wi‑Fi ↔ mobile data) or a VPN, or download in the browser.");
         // Smart View for Samsung (Samsung.java)
         e("Зеркалировать экран", "Mirror screen");
@@ -470,19 +470,19 @@ final class L {
         e("Показать", "Show");
         e("Скрыть", "Hide");
         e("Реклама, промо, телеметрия и демо-режимы: то, чем вы пользуетесь, продолжит работать.", "Ads, promos, telemetry and demo modes: what you use keeps working.");
-        e("Пропадёт какая-то функция — в описании сказано, какая.", "Some feature goes away — the description says which.");
+        e("Какая функция пропадёт, сказано в описании.", "Some feature goes away — the description says which.");
         e("Системные части, на которые опираются некоторые ТВ. Только если понимаете, что делаете.", "System parts some TVs rely on. Only if you know what you are doing.");
         e("отключено Fling", "disabled by Fling");
         e("уже отключено", "already off");
         e("изменено Fling", "changed by Fling");
         e("Анимации быстрее (×0,5)", "Faster animations (×0.5)");
-        e("Окна, переходы и анимации интерфейса в два раза короче — меню кажутся быстрее. Сейчас: ", "Window, transition and UI animations take half as long — menus feel faster. Now: ");
+        e("Окна, переходы и анимации интерфейса в два раза короче. Сейчас: ", "Window, transition and UI animations take half as long. Now: ");
         e(". Прежние значения Fling запомнит и вернёт кнопкой «Вернуть всё».", ". Fling keeps the old values and puts them back with “Restore all”.");
         e("окна", "windows");
         e("переходы", "transitions");
         e("анимации", "animator");
         e("Это Fire OS (Amazon), а не Google TV. Часть служб Amazon защищена и не отключится, а обновление Fire OS может включить отключённое обратно.", "This is Fire OS (Amazon), not Google TV. Some Amazon services are protected and won't disable, and a Fire OS update may turn disabled apps back on.");
-        e("После обновления прошивки ТВ иногда включает приложения обратно — тогда просто отключите их снова.", "After a firmware update the TV sometimes turns apps back on — just disable them again.");
+        e("После обновления прошивки ТВ может включить приложения обратно — отключите их снова.", "After a firmware update the TV sometimes may turn apps back on — disable them again.");
         e("Найдено на ТВ: %d, из них включено: %d. Ничего не отмечено — выберите сами.", "Found on the TV: %d, still on: %d. Nothing is ticked — choose yourself.");
         e("На этом ТВ нет приложений из списков Fling — чистить нечего.", "This TV has none of the apps on Fling's lists — nothing to clean up.");
         e("…и ещё %d", "…and %d more");
@@ -723,7 +723,7 @@ final class L {
         e("отладка выключена", "debugging off");
         e("работает ✓", "running ✓");
         e("Показать значки приложений?", "Show the apps' icons?");
-        e("Fling поставит на ТВ маленький помощник: он только читает названия и значки.",
+        e("Fling поставит на ТВ помощник: он только читает названия и значки.",
                 "Fling puts a small helper on the TV: it only reads the apps' names and icons.");
         e("Не нужно", "No, thanks");
         e("Показать", "Show");
@@ -734,7 +734,7 @@ final class L {
         e("Ускорение", "Acceleration");
         e("Быстрый жест уводит курсор дальше. ТВ и так ускоряет мышь — обычно не нужно.",
                 "A quick swipe takes the pointer further. The TV accelerates the mouse already, so usually not needed.");
-        e("Медленное движение пальца ведёт курсор вслед за ним по картинке.",
+        e("При медленном движении пальца курсор идёт точно за ним.",
                 "A slow finger takes the pointer along with it over the picture.");
         e("Связь с ТВ прервалась — подключаюсь снова.", "The link to the TV dropped. Connecting again.");
         e("ТВ не ответил вовремя — подключаюсь снова.", "The TV didn't answer in time. Connecting again.");

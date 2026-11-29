@@ -752,7 +752,7 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, -2);
         rl.topMargin = ui.dp(14);
         col.addView(row, rl);
-        ui.ask(this, L.t("Мышь"), L.t("Медленное движение пальца ведёт курсор вслед за ним по картинке."), col,
+        ui.ask(this, L.t("Мышь"), L.t("При медленном движении пальца курсор идёт точно за ним."), col,
                 new String[]{L.t("Сбросить"), L.t("Готово")}, new Runnable[]{() -> {
                     mouse.speed = 1.3f; mouse.accel = true;
                     p.edit().remove("live_mouse_speed").remove("live_mouse_accel").apply();

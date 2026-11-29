@@ -57,8 +57,8 @@ PHRASES = [
     ("аппаратно", "hardware"),
     ("программно", "software"),
     ("к/с", "fps"),
-    ("Совет: быстрее отклик — при 960 px · 60 к/с.", "Tip: a quicker response at 960 px · 60 fps."),
-    ("Совет: сеть до ТВ медленная — ближе к роутеру или по кабелю.",
+    ("Быстрее отклик — при 960 px · 60 к/с.", "Tip: a quicker response at 960 px · 60 fps."),
+    ("Сеть до ТВ медленная: поставьте ТВ ближе к роутеру или подключите кабелем.",
      "Tip: the network to the TV is slow; move closer to the router or use a cable."),
     ("Всё в порядке.", "All good."),
     ("Не получилось: курсор Fling Agent не виден на экране ТВ (открыты настройки ТВ или заставка). "
@@ -71,8 +71,7 @@ PHRASES = [
     ("Как идёт видео", "How the video goes"),
     ("Отклик замерил Fling Agent: курсор в углу ТВ и время, когда он появился здесь.",
      "Fling Agent measured the response time: a cursor in the TV's corner and the time it took to show here."),
-    ("Это только пинг. Видео ещё ждёт, пока телевизор сожмёт кадр — обычно 50–150 мс; без Fling Agent "
-     "замерить это нельзя. Меньше всего — при 960 px · 60 к/с.",
+    ("Это только пинг. Ещё 50–150 мс уходит на сжатие кадра на ТВ; без Fling Agent это не замерить. Меньше всего — при 960 px · 60 к/с.",
      "This is only the ping. The video also waits for the TV to encode the frame, usually 50–150 ms; "
      "without Fling Agent that can't be measured. Lowest at 960 px · 60 fps."),
 ] + [(ru, en) for ru, en in PROBLEMS.values()]

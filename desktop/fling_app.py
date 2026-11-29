@@ -2734,17 +2734,17 @@ EN_PHRASES = [  # longest first is applied automatically
     ("960 px · 60 к/с · 4 Мбит/с", "960 px · 60 fps · 4 Mbit/s"),
     ("960 px · 30 к/с · 2 Мбит/с", "960 px · 30 fps · 2 Mbit/s"),
     ("авто", "auto"), ("1920 px · 30 к/с", "1920 px · 30 fps"), ("960 px · 60 к/с", "960 px · 60 fps"), ("960 px · 30 к/с", "960 px · 30 fps"),
-    ("Если сеть не успевает, само снижается до 960 px · 30 к/с", "If the network can't keep up, steps down to 960 px · 30 fps by itself"),
-    ("Больше деталей, отклик выше", "More detail, slower response"),
+    ("Если сеть не успевает, снижается до 960 px · 30 к/с", "If the network can't keep up, steps down to 960 px · 30 fps"),
+    ("Чётче, но задержка больше", "More detail, slower response"),
     ("Самый быстрый отклик", "The quickest response"), ("Для медленной сети", "For a slow network"),
     ("сеть", "network"),
-    ("До 1280 px, 60 кадров/с — само снижается, если сеть или ТВ не успевают", "Up to 1280 px, 60 frames/s — steps down by itself if the network or the TV can't keep up"),
+    ("До 1280 px, 60 кадров/с; снижается, если сеть или ТВ не успевают", "Up to 1280 px, 60 frames/s; steps down if the network or the TV can't keep up"),
     ("1920 px, 30 кадров/с — чётче, но задержка больше", "1920 px, 30 frames/s — sharper, but more delay"),
     ("960 px, 60 кадров/с — самая маленькая задержка, для игр", "960 px, 60 frames/s — the least delay, for games"),
     ("960 px, 2 Мбит/с — когда сеть медленная", "960 px, 2 Mbit/s — for a slow network"),
-    ("Это только задержка сети. Видео ещё ждёт, пока телевизор сожмёт кадр — обычно 50–150 мс, сколько именно, ТВ не сообщает. Меньше всего — при 960 px · 60 к/с.",
+    ("Это только задержка сети. Сжатие кадра на ТВ добавляет ещё 50–150 мс (точно ТВ не сообщает). Меньше всего задержка при 960 px · 60 к/с.",
      "This is the network delay only. The video also waits for the TV to compress each frame — usually 50–150 ms, which the TV doesn't report. The least at 960 px · 60 fps."),
-    ("Начинает с хорошего и само снижается, если сеть не успевает",
+    ("Начинает с 1280 px · 60 к/с и снижается, если сеть не успевает",
      "Starts at high quality and steps down by itself when the network can't keep up"),
     ("1920 px, 8 Мбит/с — для быстрой сети", "1920 px, 8 Mbit/s — for a fast network"),
     ("60 кадров/с — для игр и прокрутки", "60 frames/s — for games and scrolling"),
@@ -2758,7 +2758,7 @@ EN_PHRASES = [  # longest first is applied automatically
     ("Как идёт видео", "How the video is doing"), ("Нажмите — выбрать качество.", "Click to choose the quality."),
     ("Видео может запаздывать: ", "The video may lag: "), ("Снижаю до 960 px · 30 к/с…", "Stepping down to 960 px · 30 fps…"),
     ("Попробуйте 960 px · 30 к/с.", "Try 960 px · 30 fps."),
-    ("Это уже самое лёгкое качество — проверьте Wi-Fi.", "This is already the lightest quality — check the Wi-Fi."),
+    ("Это уже минимальное качество — проверьте Wi-Fi.", "This is already the lowest quality — check the Wi-Fi."),
     ("Сеть не успевала — снизил до 960 px · 30 к/с. Качество — справа вверху.",
      "The network couldn't keep up — stepped down to 960 px · 30 fps. The quality is at the top right."),
 
@@ -2780,7 +2780,7 @@ EN_PHRASES = [  # longest first is applied automatically
     ("Клавиатура: на ТВ", "Keyboard: to the TV"), ("Клавиатура: у компьютера", "Keyboard: stays on the PC"),
     ("Щёлкните по экрану ТВ — мышь станет курсором на ТВ. Alt — вернуть мышь.",
      "Click the TV screen — the mouse becomes a pointer on the TV. Alt gives it back."),
-    ("Щёлкните по экрану ТВ — мышь станет курсором на ТВ. Уведите её за край экрана ТВ (или Alt) — она вернётся.",
+    ("Щёлкните по экрану ТВ — мышь станет курсором на ТВ. Чтобы вернуть мышь, уведите её за край экрана ТВ или нажмите Alt.",
      "Click the TV screen — the mouse becomes a pointer on the TV. Move it past the TV screen's edge (or press Alt) "
      "and it comes back."),
     ("Мышь не захватывается: щелчок по экрану ТВ — нажатие в этом месте ТВ.",
@@ -2833,7 +2833,7 @@ EN_PHRASES = [  # longest first is applied automatically
     ("2. Нажмите «Загрузить распакованное расширение».", "2. Click “Load unpacked”."),
     ("3. Вставьте путь (Ctrl+V — он уже скопирован) и нажмите «Выбор папки».",
      "3. Paste the path (Ctrl+V — it's already copied) and click “Select Folder”."),
-    ("Или просто перетащите папку chrome из Проводника на страницу расширений.",
+    ("Или перетащите папку chrome из Проводника на страницу расширений.",
      "Or just drag the chrome folder from Explorer onto the Extensions page."),
     ("Нет модуля sounddevice для записи микрофона.", "The sounddevice module is missing for the microphone."),
     ("Микрофон недоступен: ", "Microphone unavailable: "),
@@ -2925,7 +2925,7 @@ EN_PHRASES += [   # Connect TV window, TV menu, screenshots
     ('Fling — подключение ТВ', 'Fling — Connect TV'),
     ('Подключение ТВ', 'Connect TV'),
     ('Не проверено — нажмите «Подключить», когда будете у ТВ.', 'Not checked yet — press “Connect” when you are at the TV.'),
-    ('На экране ТВ появился запрос — нажмите «Разрешить» (лучше с галочкой «Всегда»). Пока не нажмёте — Fling больше не будет спрашивать сам.',
+    ("На экране ТВ появился запрос — нажмите «Разрешить» (лучше с галочкой «Всегда»). Повторно Fling сам не спросит.",
      'The TV is asking for permission — choose “Allow” (ideally with “Always”). Until you do, Fling will not ask again on its own.'),
     ('ADB не найден на этом компьютере. Скачайте Android platform-tools ', 'ADB was not found on this computer. Download Android platform-tools '),
     ('zip для этой ОС', 'zip for this OS'),
@@ -2964,9 +2964,9 @@ EN_PHRASES += [   # Connect TV window, TV menu, screenshots
     ('Введите порт сопряжения и 6-значный код из «Беспроводной отладки» на ТВ. Порт подключения (строка «IP-адрес и порт») — отдельно, ниже.',
      'Enter the pairing port and 6-digit code from “Wireless debugging” on the TV. The connection port (“IP address & port”) is the separate field below.'),
     ('Связано. Подключаюсь по порту подключения…', 'Paired. Connecting on the connection port…'),
-    ('ADB на ТВ не отвечает на этом порту. На ТВ: «Для разработчиков» → включите «Отладка по USB» и «Беспроводная отладка». Возьмите с экрана ТВ порт сопряжения + код (Связать) и отдельно порт из строки «IP-адрес и порт» (поле «Порт подключения», часто не 5555) → Проверить.',
+    ("ADB на ТВ не отвечает на этом порту. На ТВ: «Для разработчиков» → включите «Отладка по USB» и «Беспроводная отладка». Впишите с экрана ТВ порт сопряжения и код и нажмите «Связать». Порт из строки «IP-адрес и порт» (часто не 5555) впишите в поле «Порт подключения» и нажмите «Проверить».",
      'ADB on the TV is not answering on this port. On the TV: Developer options → turn on “USB debugging” and “Wireless debugging”. Use the pairing port + code (Pair), then the port from “IP address & port” (Connection port field, often not 5555) → Check.'),
-    ('На экране ТВ появился запрос — нажмите «Разрешить» (лучше с галочкой «Всегда»). Потом нажмите «Проверить». Пока не разрешите — Fling сам повторно спрашивать не будет.',
+    ("На экране ТВ появился запрос — нажмите «Разрешить» (лучше с галочкой «Всегда»), затем «Проверить». Повторно Fling сам не спросит.",
      'The TV is asking for permission — choose “Allow” (ideally with “Always”), then press “Check”. Until you allow it, Fling will not ask again on its own.'),
     ('Подключено (', 'Connected ('),
     ('): панель видит, что играет на ТВ.', '): the panel sees what the TV is playing.'),
@@ -3144,7 +3144,7 @@ EN_PHRASES += [   # the TV list by kind, and the switch suggestion
     ("Обычно не нужно: Fling находит порты сам. С ТВ: Беспроводная отладка → «IP-адрес и порт».",
      "Usually not needed: Fling finds the ports itself. On the TV: Wireless debugging → “IP address & port”."),
     ("Сначала выберите телевизор выше (или впишите IP вручную).", "Choose a TV above first (or type its IP by hand)."),
-    ("Посмотрите на экран ТВ: нажмите «Разрешить» и отметьте «Всегда разрешать с этого компьютера». Fling подключится сам, как только вы нажмёте.",
+    ("На экране ТВ отметьте «Всегда разрешать с этого компьютера» и нажмите «Разрешить». Fling подключится автоматически.",
      "Look at the TV: press “Allow” and tick “Always allow from this computer”. Fling connects by itself as soon as you do."),
     ("ТВ пока не пускает по ADB.", "The TV doesn't let ADB in yet."),
     ("Включите на ТВ отладку — Fling заметит это сам:\n1. Настройки → Об устройстве → 7 раз нажмите «Сборка».\n2. Настройки → Для разработчиков → «Отладка по сети» (или «Отладка по USB»).\nНа Android 11+: «Беспроводная отладка» → «Подключить по коду» — код появится на ТВ, впишите его здесь.",
@@ -3169,7 +3169,7 @@ EN_PHRASES += [   # keyboard capture modes and the key guide
     ("Пока открыта панель, клавиатура управляет ТВ", "While the panel is open, the keyboard drives the TV"),
     ("Стрелки или W A S D — навигация · Enter — OK · Backspace — назад · H — домой · Пробел — пауза · + / − — громкость · M — без звука · < > — перемотка · цифровой блок 8 2 4 6 5 — тоже стрелки и OK.",
      "Arrows or W A S D — move · Enter — OK · Backspace — back · H — home · Space — pause · + / − — volume · M — mute · < > — seek · numpad 8 2 4 6 5 — arrows and OK too."),
-    ("Хотели печатать в другой программе? Esc закрывает панель и сразу возвращает клавиатуру. Или выберите, как захватывать:",
+    ("Чтобы печатать в другой программе, нажмите Esc: панель закроется и клавиатура вернётся. Или выберите, как захватывать:",
      "Meant to type in another app? Esc closes the panel and gives the keyboard back at once. Or choose how to capture:"),
     ("Печатать на ТВ", "Type on the TV"), ("Понятно", "Got it"),
     ("Пока панель открыта, клавиатура управляет ТВ: стрелки или WASD, Enter, Пробел, Backspace, H, +/−. Esc закрывает панель. F1 — подсказка.\n«Захват» — вся клавиатура, только клавиши пульта или без захвата. Fling запомнит выбор.",
@@ -3184,10 +3184,7 @@ EN_PHRASES += [   # keyboard captured strip
     ("Отключить", "Release"), ("Захватить", "Capture"),
     ("Настройки Fling", "Fling settings"), ("Настройки…", "Settings…"),
     ("О программе Fling", "About Fling"),
-    ("Пока панель открыта, стрелки, Enter, Пробел, Backspace, Home и +/− управляют ТВ, "
-     "а не программой, в которой вы были.\nEsc закрывает панель.\n"
-     "Нужна клавиатура в другой программе — нажмите «Отключить»: пульт останется "
-     "на кнопках панели. Fling запомнит выбор.",
+    ("Пока панель открыта, стрелки, Enter, Пробел, Backspace, Home и +/− управляют ТВ.\nEsc закрывает панель.\nЧтобы печатать в другой программе, нажмите «Отключить»: ТВ останется на кнопках панели. Fling запомнит выбор.",
      "While the panel is open, the arrows, Enter, Space, Backspace, Home and +/− control the TV, "
      "not the app you were in.\nEsc closes the panel.\n"
      "Need the keyboard in another app? Click “Release”: the remote stays on the panel's buttons. "
@@ -3263,7 +3260,7 @@ EN_PHRASES += [   # Connect TV: the steps, their states and the ADB commands
      "Not paired. The network remote gives you arrows, app buttons and typing from the computer."),
     ("Нажмите «Связать» — на экране ТВ появится код, впишите его здесь.",
      "Press “Pair” — a code appears on the TV screen; type it here."),
-    ("У Samsung нет ADB — он и не нужен: пульт, приложения и повтор экрана работают по сети.",
+    ("У Samsung нет ADB: пульт, приложения и повтор экрана работают по сети.",
      "Samsung has no ADB, and needs none: the remote, apps and mirroring work over the network."),
     ("Установить ADB", "Install ADB"),
     ("На экране ТВ появился вопрос «Разрешить отладку по сети?».", "The TV screen asks “Allow network debugging?”."),
@@ -3301,8 +3298,7 @@ EN_PHRASES += [   # Connect TV: the steps, their states and the ADB commands
      "возможны сбои. Любое изменение можно отменить кнопкой «Вернуть всё».",
      "Everything you do here is at your own risk. Fling has not been tested on your TV, and things may "
      "go wrong. Any change can be undone with “Restore all”."),
-    ("Fling только отключает приложения (pm disable-user) — ничего не удаляет и не стирает данные. "
-     "Сам он ничего не меняет: только то, что вы выберете.",
+    ("Fling только отключает приложения (pm disable-user): ничего не удаляет и не стирает данные. Отключается только то, что вы выберете.",
      "Fling only disables apps (pm disable-user) — it uninstalls nothing and wipes no data. It changes "
      "nothing by itself: only what you choose."),
     ("Проверить ТВ", "Check TV"), ("Вернуть всё", "Restore all"), ("Отключить выбранное", "Disable selected"),
@@ -3310,15 +3306,15 @@ EN_PHRASES += [   # Connect TV: the steps, their states and the ADB commands
     ("Безопасно", "Safe"), ("Осторожно", "Caution"), ("Для опытных", "Expert"),
     ("Реклама, промо, телеметрия и демо-режимы: то, чем вы пользуетесь, продолжит работать.",
      "Ads, promos, telemetry and demo modes: what you use keeps working."),
-    ("Пропадёт какая-то функция — в описании сказано, какая.",
+    ("Какая функция пропадёт, сказано в описании.",
      "Some feature goes away — the description says which."),
     ("Системные части, на которые опираются некоторые ТВ. Только если понимаете, что делаете.",
      "System parts some TVs rely on. Only if you know what you are doing."),
     ("Источник: ", "Source: "), ("отключено Fling", "disabled by Fling"), ("уже отключено", "already off"),
     ("изменено Fling", "changed by Fling"), ("уже 0,5", "already 0.5"),
     ("Анимации быстрее (×0,5)", "Faster animations (×0.5)"),
-    ("Окна, переходы и анимации интерфейса в два раза короче — меню кажутся быстрее. Сейчас: ",
-     "Window, transition and UI animations take half as long — menus feel faster. Now: "),
+    ("Окна, переходы и анимации интерфейса в два раза короче. Сейчас: ",
+     "Window, transition and UI animations take half as long. Now: "),
     (". Прежние значения Fling запомнит и вернёт кнопкой «Вернуть всё».",
      ". Fling keeps the old values and puts them back with “Restore all”."),
     ("Телевизор не выбран — выберите его в панели Fling.", "No TV chosen — choose one in Fling's panel."),
@@ -3330,8 +3326,8 @@ EN_PHRASES += [   # Connect TV: the steps, their states and the ADB commands
      "Fire OS может включить отключённое обратно.",
      "This is Fire OS (Amazon), not Google TV. Some Amazon services are protected and won't disable, and a "
      "Fire OS update may turn disabled apps back on."),
-    ("После обновления прошивки ТВ иногда включает приложения обратно — тогда просто отключите их снова.",
-     "After a firmware update the TV sometimes turns apps back on — just disable them again."),
+    ("После обновления прошивки ТВ может включить приложения обратно — отключите их снова.",
+     "After a firmware update the TV sometimes may turn apps back on — disable them again."),
     ("Найдено на ТВ: {n}, из них включено: {on}. Ничего не отмечено — выберите сами.",
      "Found on the TV: {n}, still on: {on}. Nothing is ticked — choose yourself."),
     ("На этом ТВ нет приложений из списков Fling — чистить нечего.",
@@ -5511,8 +5507,8 @@ class LiveWindow(QWidget):
 
     # --- picture quality and how it's doing
     # Each name is what the quality is: size, frame rate, bit rate (fling_live.QUALITY).
-    QUALITY_NAMES = (("auto", "Авто: 1280 px · 60 к/с · 6 Мбит/с", "Если сеть не успевает, само снижается до 960 px · 30 к/с"),
-                     ("clear", "1920 px · 30 к/с · 8 Мбит/с", "Больше деталей, отклик выше"),
+    QUALITY_NAMES = (("auto", "Авто: 1280 px · 60 к/с · 6 Мбит/с", "Если сеть не успевает, снижается до 960 px · 30 к/с"),
+                     ("clear", "1920 px · 30 к/с · 8 Мбит/с", "Чётче, но задержка больше"),
                      ("smooth", "960 px · 60 к/с · 4 Мбит/с", "Самый быстрый отклик"),
                      ("saver", "960 px · 30 к/с · 2 Мбит/с", "Для медленной сети"))
     # the short form in the line at the top
@@ -5569,9 +5565,9 @@ class LiveWindow(QWidget):
                 parts.append(f"{fps} " + tr("к/с"))
             parts.append(("H.265" if codec == "h265" else "H.264") + f" ({tr('аппаратно') if hw else tr('программно')})")
             if rtt is not None and rtt > 40:
-                tip = tr("Совет: сеть до ТВ медленная — ближе к роутеру или по кабелю.")
+                tip = tr("Сеть до ТВ медленная: поставьте ТВ ближе к роутеру или подключите кабелем.")
             elif ms > 100 and self._quality() != "smooth":
-                tip = tr("Совет: быстрее отклик — при 960 px · 60 к/с.")
+                tip = tr("Быстрее отклик — при 960 px · 60 к/с.")
             else:
                 tip = tr("Всё в порядке.")
             line = " · ".join(parts) + ". " + tip
@@ -5650,8 +5646,7 @@ class LiveWindow(QWidget):
         self.health.setToolTip(tr("Как идёт видео") + "\n" + self._health_details + "\n" +
                                (tr("Отклик замерил Fling Agent: курсор в углу ТВ и время, когда он появился здесь.")
                                 if delay is not None else
-                                tr("Это только пинг. Видео ещё ждёт, пока телевизор сожмёт кадр — "
-                                   "обычно 50–150 мс; без Fling Agent замерить это нельзя. Меньше всего — при 960 px · 60 к/с."))
+                                tr("Это только пинг. Ещё 50–150 мс уходит на сжатие кадра на ТВ; без Fling Agent это не замерить. Меньше всего — при 960 px · 60 к/с."))
                                + "\n" + tr("Нажмите — выбрать качество."))
         self._paint_health_dot(col)
         self._bad = self._bad + 1 if level == 2 else 0
@@ -5664,7 +5659,7 @@ class LiveWindow(QWidget):
                 QTimer.singleShot(1500, lambda: self._restart_saver())
             else:
                 saver = self.state.screen.live_quality == "saver"     # what runs now, auto included
-                self._status(msg + " " + (tr("Это уже самое лёгкое качество — проверьте Wi-Fi.") if saver
+                self._status(msg + " " + (tr("Это уже минимальное качество — проверьте Wi-Fi.") if saver
                                           else tr("Попробуйте 960 px · 30 к/с.")))
         elif level < 2 and self.status_text.startswith(tr("Видео может запаздывать: ")):
             self._status("")
@@ -6498,7 +6493,7 @@ def _install_extension_by_hand(parent, d):
         tr("1. На открывшейся странице «Расширения» включите «Режим разработчика» (справа вверху).") + "\n" +
         tr("2. Нажмите «Загрузить распакованное расширение».") + "\n" +
         tr("3. Вставьте путь (Ctrl+V — он уже скопирован) и нажмите «Выбор папки».") + "\n\n" +
-        tr("Или просто перетащите папку chrome из Проводника на страницу расширений.") + "\n\n" + d)
+        tr("Или перетащите папку chrome из Проводника на страницу расширений.") + "\n\n" + d)
     box.exec()
 
 
@@ -6563,8 +6558,7 @@ class Panel(QWidget):
         hl.addWidget(label("Стрелки или W A S D — навигация · Enter — OK · Backspace — назад · H — домой · "
                            "Пробел — пауза · + / − — громкость · M — без звука · < > — перемотка · "
                            "цифровой блок 8 2 4 6 5 — тоже стрелки и OK.", 10.5, T.fg_a(0.75), wrap=True))
-        hl.addWidget(label("Хотели печатать в другой программе? Esc закрывает панель и сразу возвращает "
-                           "клавиатуру. Или выберите, как захватывать:", 10.5, T.fg_a(0.75), wrap=True))
+        hl.addWidget(label("Чтобы печатать в другой программе, нажмите Esc: панель закроется и клавиатура вернётся. Или выберите, как захватывать:", 10.5, T.fg_a(0.75), wrap=True))
         bss = tonal_css(6, "padding:4px 10px;")
 
         def hbtn(text, fn, bold=False):
@@ -8749,8 +8743,7 @@ class SetupWindow(QWidget):
         if not s.device:
             return dict(st="off", info="Сначала выберите телевизор.")
         if SV.is_sv(s.device):
-            return dict(st="skip", info="У Samsung нет ADB — он и не нужен: пульт, приложения и повтор экрана "
-                                        "работают по сети.")
+            return dict(st="skip", info="У Samsung нет ADB: пульт, приложения и повтор экрана работают по сети.")
         if not P.adb_available():
             return dict(st="need", info=_adb_missing_html(), rich=True,
                         primary=("Установить ADB", lambda: fling_tools.open_window(install="adb"), "install"))

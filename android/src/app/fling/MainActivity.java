@@ -1430,7 +1430,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         box.setBackground(ui.round(ui.surfVar, 12));
         box.setPadding(ui.dp(12), ui.dp(10), ui.dp(8), ui.dp(8));
         box.addView(ui.text(L.t("Показать значки приложений?"), 14, ui.fg, true));
-        TextView why = ui.text(L.t("Fling поставит на ТВ маленький помощник: он только читает названия и значки."), 12, ui.fgA(0.6f), false);
+        TextView why = ui.text(L.t("Fling поставит на ТВ помощник: он только читает названия и значки."), 12, ui.fgA(0.6f), false);
         why.setPadding(0, ui.dp(2), 0, ui.dp(6));
         box.addView(why);
         LinearLayout row = ui.row();

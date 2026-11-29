@@ -72,8 +72,7 @@ PHRASES = [
     ("ТВ сейчас не в сети Tailscale", "The TV isn't on the tailnet right now"),
     ("Добавить этот ТВ и управлять им через Tailscale",
      "Add this TV and control it over Tailscale"),
-    ("Вдали от дома работают пульт, приложения, набор текста, ADB и экран ТВ, а трансляция — "
-     "если ТВ отвечает на порт Cast. В поле выше подойдёт и адрес Tailscale: 100.x.y.z или имя MagicDNS.",
+    ("Вдали от дома работают пульт, приложения, набор текста, ADB и экран ТВ; трансляция — только если ТВ отвечает на порт Cast. В поле выше можно ввести адрес Tailscale: 100.x.y.z или имя MagicDNS.",
      "Away from home, the remote, apps, typing, ADB and the TV's screen work, and casting does "
      "if the TV answers on the Cast port. The field above also takes a Tailscale address: "
      "100.x.y.z or a MagicDNS name."),
@@ -108,7 +107,7 @@ PHRASES = [
     ("Поиск ТВ в сети — добавляйте ТВ по адресу Tailscale",
      "Finding TVs on the network: add the TV by its Tailscale address"),
     ("Телевизоры в сети Tailscale", "TVs on your tailnet"),
-    ("Fling только читает состояние Tailscale и никогда не меняет его настройки.",
+    ("Fling только читает состояние Tailscale и не меняет его настройки.",
      "Fling only reads the Tailscale status and never changes its settings."),
     # footer / keep-alive
     ("через Tailscale", "via Tailscale"),
@@ -117,7 +116,7 @@ PHRASES = [
     ("Tailscale: прямое соединение с ТВ.", "Tailscale: a direct connection to the TV."),
     ("Tailscale: через ретранслятор {relay} — задержка выше, чем напрямую.",
      "Tailscale: through the {relay} relay, so the delay is higher than with a direct connection."),
-    ("ТВ не отвечает через Tailscale. Fling переподключится сам, когда связь вернётся.",
+    ("ТВ не отвечает через Tailscale. Fling переподключится, когда связь восстановится.",
      "The TV isn't answering over Tailscale. Fling reconnects by itself once the connection is back."),
     ("Через Tailscale — 960 px · 30 к/с. Качество — справа вверху.",
      "Via Tailscale: 960 px · 30 fps. The quality is at the top right."),
@@ -126,8 +125,7 @@ PHRASES = [
     ("По адресу {ip} не отвечают ни Cast, ни пульт, ни ADB. Включён ли Tailscale на ТВ?",
      "Neither Cast, the remote nor ADB answers at {ip}. Is Tailscale running on the TV?"),
     ("Не нашёл «{name}» ни в сети Tailscale, ни в DNS.", "Couldn't find “{name}” on the tailnet or in DNS."),
-    ("Этот ТВ добавлен через Tailscale, и порт Cast на нём не отвечает — трансляция недоступна. "
-     "Пульт, приложения и ADB работают.",
+    ("Порт Cast на ТВ не отвечает через Tailscale, трансляция недоступна. Пульт, приложения и ADB работают.",
      "This TV was added via Tailscale and its Cast port doesn't answer, so casting isn't available. "
      "The remote, apps and ADB work."),
     ("Установка Tailscale на ТВ появится в каталоге приложений. Пока установите его "
@@ -377,8 +375,7 @@ def add(state, text: str, name: str | None = None, on_ip=None):
 def cast_blocked(d: dict | None) -> str | None:
     """The error to show instead of casting to a tailnet TV whose Cast port didn't answer."""
     if is_tailscale(d) and d.get("cast") is False:
-        return ("Этот ТВ добавлен через Tailscale, и порт Cast на нём не отвечает — трансляция недоступна. "
-                "Пульт, приложения и ADB работают.")
+        return ("Порт Cast на ТВ не отвечает через Tailscale, трансляция недоступна. Пульт, приложения и ADB работают.")
     return None
 
 
@@ -547,7 +544,7 @@ class KeepAlive(QObject):
         if not self.ip:
             return ""
         if self.online is False:
-            return _tr("ТВ не отвечает через Tailscale. Fling переподключится сам, когда связь вернётся.")
+            return _tr("ТВ не отвечает через Tailscale. Fling переподключится, когда связь восстановится.")
         r = self.result
         if not r:
             return _tr("Tailscale: проверяю связь с ТВ…")
@@ -750,9 +747,7 @@ class TailnetSection(QWidget):
             self.sec = SecurityNote(state, on_dismiss=self._relayout)
             self.sec.hide()
             v.addWidget(self.sec)
-        self.foot = F.label("Вдали от дома работают пульт, приложения, набор текста, ADB и экран ТВ, а трансляция — "
-                            "если ТВ отвечает на порт Cast. В поле выше подойдёт и адрес Tailscale: 100.x.y.z "
-                            "или имя MagicDNS.", 10.5, T.fg_a(0.5), wrap=True)
+        self.foot = F.label("Вдали от дома работают пульт, приложения, набор текста, ADB и экран ТВ; трансляция — только если ТВ отвечает на порт Cast. В поле выше можно ввести адрес Tailscale: 100.x.y.z или имя MagicDNS.", 10.5, T.fg_a(0.5), wrap=True)
         v.addWidget(self.foot)
         state.changed.connect(self._state_changed)
         self._known = self._known_ips()
@@ -973,7 +968,7 @@ def settings_page(win) -> QWidget:
     row.addWidget(S.link_button("Скачать Tailscale", DOWNLOAD))
     row.addStretch(1)
     v.addLayout(row)
-    v.addWidget(S.note("Fling только читает состояние Tailscale и никогда не меняет его настройки."))
+    v.addWidget(S.note("Fling только читает состояние Tailscale и не меняет его настройки."))
     v.addStretch(1)
     w._tailnet = sec_tn
     return w

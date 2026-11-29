@@ -20,6 +20,9 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 ### Changed
 - LIVE: the line under the keys says plainly what each mouse mode does ("A click taps the TV at that
   point…", "The mouse and keyboard don't control the TV."), and it is translated in English too.
+- **UI texts on the computer and in the Android app say plainly what happens**: about 50 messages and
+  hints lost asides, "by itself", "just" and reassurance ("menus feel faster", "Fling won't ask again by
+  itself"), and the ADB-port hint names the fields and buttons in order.
 
 ## [0.8.2] - 2026-11-29
 

@@ -586,7 +586,7 @@ PHRASES = [
     (UNC_ERROR,
      "Network shares (\\\\server\\…) aren't supported — copy the file to this computer first."),
     ("Файл не найден: {name}", "File not found: {name}"),
-    ("Chromecast не играет этот формат — копирую на ТВ и открою в плеере ТВ: {name}",
+    ("Chromecast не воспроизводит этот формат. Копирую {name} на ТВ, чтобы открыть в плеере ТВ",
      "Chromecast can't play this format — copying it to the TV to open in the TV's player: {name}"),
     ("Открыл на ТВ: {name}", "Opened on the TV: {name}"),
     ("{name} лежит на ТВ в папке Download, но открыть его не удалось. Откройте файл в плеере на ТВ (например, VLC).",
@@ -1063,7 +1063,7 @@ class Media(QObject):
     # --- files Chromecast can't play: copy and open in the TV's own player (ADB)
     def open_in_tv_player(self, path: str, why: str = ""):
         name = os.path.basename(path)
-        F.notify_send(_t("Chromecast не играет этот формат — копирую на ТВ и открою в плеере ТВ: {name}", name=name))
+        F.notify_send(_t("Chromecast не воспроизводит этот формат. Копирую {name} на ТВ, чтобы открыть в плеере ТВ", name=name))
         self.state.adb_push(path, why=why, then=lambda: self._open_on_tv(name))
 
     def _open_on_tv(self, name: str):

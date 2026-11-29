@@ -330,7 +330,7 @@ class GitHub(Source):
                 raise ToolError("контрольные суммы издателя не совпадают — установка отменена")
             sha = listed or sha
         if not sha:
-            raise ToolError("издатель не дал контрольную сумму — устанавливать не буду")
+            raise ToolError("издатель не опубликовал контрольную сумму — установка отменена")
         url = a.get("browser_download_url", "")
         if not url.startswith(f"https://github.com/{self.repo}/releases/download/"):
             raise ToolError("ссылка на загрузку ведёт не туда — отменено")
@@ -364,7 +364,7 @@ class Mirrorbits(Source):
         line = _get_strict(url + "?sha256", 4096).decode(errors="replace").split()
         sha = _hex64(line[0]) if line else None
         if not sha or (len(line) > 1 and line[-1].lstrip("*") != fname):
-            raise ToolError("издатель не дал контрольную сумму — устанавливать не буду")
+            raise ToolError("издатель не опубликовал контрольную сумму — установка отменена")
         size = 0
         try:
             info = _get_strict(url + "?mirrorlist", 512 << 10).decode(errors="replace")
@@ -634,7 +634,7 @@ class FDroid(Source):
         name = str(file.get("name") or "")
         sha = _hex64(file.get("sha256"))
         if not re.fullmatch(r"/[A-Za-z0-9._-]+\.apk", name) or not sha:
-            raise ToolError("издатель не дал контрольную сумму — устанавливать не буду")
+            raise ToolError("издатель не опубликовал контрольную сумму — установка отменена")
         signers = [s for s in ((man.get("signer") or {}).get("sha256") or []) if _hex64(s)]
         return Release(str(man.get("versionName") or ""), FDROID_REPO + name, name.lstrip("/"),
                        int(file.get("size") or 0), sha256=sha, page=self.page, abi=abi, signers=signers)
@@ -677,7 +677,7 @@ class Tailscale(Source):
         line = _get_strict(url + ".sha256", 4096).decode(errors="replace").split()
         sha = _hex64(line[0]) if line else None
         if not sha:
-            raise ToolError("издатель не дал контрольную сумму — устанавливать не буду")
+            raise ToolError("издатель не опубликовал контрольную сумму — установка отменена")
         size = 0
         try:
             req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": P.UA})
@@ -1145,9 +1145,7 @@ def open_on_tv(key: str, state=None) -> None:
 # ================================================================ texts
 
 EN_PHRASES = [
-    ("Дополнительные модули — только из официальных источников. Перед установкой Fling сверяет "
-     "каждый файл с контрольной суммой издателя или его подписанным каталогом, а у приложений для ТВ "
-     "проверяет ещё и ключ разработчика.",
+    ("Программы и приложения только из официальных источников. Перед установкой Fling сверяет каждый файл с контрольной суммой издателя или его подписанным каталогом, а у приложений для ТВ проверяет и ключ разработчика.",
      "Extra modules, from official sources only. Before installing, Fling checks every file against "
      "the publisher's checksum or signed catalogue, and for TV apps also the developer's signing key."),
     ("Приложения для ТВ", "TV apps"),
@@ -1435,9 +1433,7 @@ class CatalogPage(QWidget):
         self._probed_ip = None
         v = QVBoxLayout(self); v.setContentsMargins(18, 6, 18, 16); v.setSpacing(10)
         self.again = F.small_button("Обновить", lambda: self.refresh(fresh=True))
-        v.addWidget(F.label("Дополнительные модули — только из официальных источников. Перед установкой Fling сверяет "
-                            "каждый файл с контрольной суммой издателя или его подписанным каталогом, а у приложений для ТВ "
-                            "проверяет ещё и ключ разработчика.", 11.5, T.fg_a(0.6), wrap=True))
+        v.addWidget(F.label("Программы и приложения только из официальных источников. Перед установкой Fling сверяет каждый файл с контрольной суммой издателя или его подписанным каталогом, а у приложений для ТВ проверяет и ключ разработчика.", 11.5, T.fg_a(0.6), wrap=True))
         # the TV strip
         self.strip = QFrame(); self.strip.setObjectName("tvstrip")
         self.strip.setStyleSheet(f"QFrame#tvstrip{{background:{K._css(T.acc_a(0.08))};border-radius:10px}}")

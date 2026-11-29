@@ -72,7 +72,7 @@ PHRASES = [
     ("Наведите на тему, чтобы посмотреть, как будет выглядеть панель.",
      "Hover over a theme to see how the panel will look."),
     ("Применить", "Apply"), ("Отменить", "Cancel"),
-    ("Чтобы применить тему, Fling перезапустится — это пара секунд.",
+    ("Чтобы применить тему, Fling перезапустится.",
      "Fling restarts to apply the theme; it takes a couple of seconds."),
     # the preview's sample content
     ("Лоу-фай для работы и учёбы", "Lo-fi beats to work and study to"),
@@ -81,9 +81,9 @@ PHRASES = [
     ("Язык", "Language"),
     ("Fling перезапустится на выбранном языке.", "Fling restarts in the chosen language."),
     ("Запускать при входе в систему", "Start at login"),
-    ("Fling ждёт в области уведомлений и откроется по клику или Win+Shift+C.",
+    ("Fling работает в области уведомлений, открывается по клику или Win+Shift+C.",
      "Fling waits in the notification area and opens with a click or Win+Shift+C."),
-    ("Fling ждёт в трее и откроется по клику.", "Fling waits in the tray and opens with a click."),
+    ("Fling работает в трее, открывается по клику.", "Fling waits in the tray and opens with a click."),
     ("Компактная панель", "Compact panel"),
     ("Отправка вкладок браузера", "Casting browser tabs"),
     ("Кнопка «Отправить эту вкладку» и подсказка про расширение для Chrome и Edge.",
@@ -139,7 +139,7 @@ PHRASES = [
     ("Проверить обновления", "Check for updates"), ("Проверяю…", "Checking…"),
     ("У вас последняя версия.", "You have the latest version."),
     ("Доступна версия ", "Version available: "), ("Скачать", "Download"),
-    ("Репозиторий пока закрыт, проверить автоматически нельзя. Загляните в «Выпуски» на GitHub.",
+    ("Репозиторий пока закрыт, автопроверка недоступна. Проверьте «Выпуски» на GitHub.",
      "The repository is private for now, so there's nothing to check automatically. See Releases on GitHub."),
     ("Не удалось связаться с GitHub.", "Couldn't reach GitHub."),
     ("Скопировать сведения", "Copy details"), ("Скопировано", "Copied"),
@@ -941,7 +941,7 @@ class SettingsWindow(QWidget):
 
         # Apply / Cancel
         bar = QHBoxLayout(); bar.setSpacing(8); bar.setContentsMargins(0, 8, 0, 0)
-        self.apply_note = note("Чтобы применить тему, Fling перезапустится — это пара секунд.", 10.5)
+        self.apply_note = note("Чтобы применить тему, Fling перезапустится.", 10.5)
         sp = self.apply_note.sizePolicy(); sp.setRetainSizeWhenHidden(True)
         self.apply_note.setSizePolicy(sp)
         bar.addWidget(self.apply_note, 1)
@@ -1109,8 +1109,8 @@ class SettingsWindow(QWidget):
         box, lay = card()
         self.t_login = toggle_row(
             "Запускать при входе в систему",
-            "Fling ждёт в области уведомлений и откроется по клику или Win+Shift+C." if sys.platform == "win32"
-            else "Fling ждёт в трее и откроется по клику.",
+            "Fling работает в области уведомлений, открывается по клику или Win+Shift+C." if sys.platform == "win32"
+            else "Fling работает в трее, открывается по клику.",
             F.login_enabled(), lambda on: on != F.login_enabled() and F.toggle_login())
         lay.addWidget(self.t_login)
         lay.addWidget(self._hr())
@@ -1536,8 +1536,7 @@ class SettingsWindow(QWidget):
             self.b_update.setEnabled(True)
             code = reply.attribute(QNetworkRequest.Attribute.HttpStatusCodeAttribute)
             if code == 404:
-                self.update_msg.setText(F.tr("Репозиторий пока закрыт, проверить автоматически нельзя. "
-                                             "Загляните в «Выпуски» на GitHub."))
+                self.update_msg.setText(F.tr("Репозиторий пока закрыт, автопроверка недоступна. Проверьте «Выпуски» на GitHub."))
                 return
             if reply.error() != QNetworkReply.NetworkError.NoError or code != 200:
                 self.update_msg.setText(F.tr("Не удалось связаться с GitHub."))

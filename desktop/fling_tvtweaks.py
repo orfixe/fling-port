@@ -1036,7 +1036,7 @@ ANIM_WORD = {"window_animation_scale": ("окна", "windows"), "transition_anim
 RISK_WORD = {SAFE: "Безопасно", CAUTION: "Осторожно", EXPERT: "Для опытных"}
 RISK_HINT = {
     SAFE: "Реклама, промо, телеметрия и демо-режимы: то, чем вы пользуетесь, продолжит работать.",
-    CAUTION: "Пропадёт какая-то функция — в описании сказано, какая.",
+    CAUTION: "Какая функция пропадёт, сказано в описании.",
     EXPERT: "Системные части, на которые опираются некоторые ТВ. Только если понимаете, что делаете.",
 }
 WARNING = ("Всё, что вы делаете здесь, — на ваш страх и риск. Fling не проверялся на вашем телевизоре, "
@@ -1116,8 +1116,7 @@ def _make_window_class():
             bt = QVBoxLayout(); bt.setSpacing(3)
             bt.addWidget(F.label("Внимание", 13, T.red, QFont.Weight.Bold))
             bt.addWidget(F.label(WARNING, 12, T.red, QFont.Weight.DemiBold, wrap=True))
-            bt.addWidget(F.label("Fling только отключает приложения (pm disable-user) — ничего не удаляет "
-                                 "и не стирает данные. Сам он ничего не меняет: только то, что вы выберете.",
+            bt.addWidget(F.label("Fling только отключает приложения (pm disable-user): ничего не удаляет и не стирает данные. Отключается только то, что вы выберете.",
                                  11, T.fg_a(0.7), wrap=True))
             bl.addLayout(bt, 1)
             v.addWidget(ban)
@@ -1260,8 +1259,7 @@ def _make_window_class():
             col.addLayout(top)
             now = ", ".join(f"{ANIM_WORD[k][_en()]} {det.anim.get(k) if det.anim.get(k) != 'null' else '1'}"
                             for k in ANIM_KEYS)
-            col.addWidget(F.label(_tr("Окна, переходы и анимации интерфейса в два раза короче — меню кажутся "
-                                      "быстрее. Сейчас: ") + now + _tr(". Прежние значения Fling запомнит и "
+            col.addWidget(F.label(_tr("Окна, переходы и анимации интерфейса в два раза короче. Сейчас: ") + now + _tr(". Прежние значения Fling запомнит и "
                                       "вернёт кнопкой «Вернуть всё»."), 11.5, T.fg_a(0.78), wrap=True))
             src = F.label(_src_html(Tweak("", "android", SAFE, "", "", "", ("devopts", "atvdt"))), 10.5,
                           T.fg_a(0.5), wrap=True)
@@ -1356,8 +1354,7 @@ def _make_window_class():
             if det.fire_os:
                 notes.append(_tr("Это Fire OS (Amazon), а не Google TV. Часть служб Amazon защищена и не "
                                  "отключится, а обновление Fire OS может включить отключённое обратно."))
-            notes.append(_tr("После обновления прошивки ТВ иногда включает приложения обратно — тогда просто "
-                             "отключите их снова."))
+            notes.append(_tr("После обновления прошивки ТВ может включить приложения обратно — отключите их снова."))
             self.note.setText("\n".join(notes))
             self.note.setVisible(bool(notes))
             mine = self._mine()

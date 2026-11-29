@@ -503,7 +503,7 @@ PHRASES = [
     ("Какие ТВ доступны через шлюз", "Which TVs the gateway serves"),
     ("На телефоне или ноутбуке добавьте ТВ по адресу ", "On the phone or laptop, add the TV by the address "),
     (" — это адрес этого компьютера в Tailscale.", " — that's this computer's Tailscale address."),
-    ("Tailscale на этом компьютере не подключён — шлюз включится сам, когда он подключится.",
+    ("Tailscale на этом компьютере не подключён. Шлюз включится, когда Tailscale подключится.",
      "Tailscale isn't connected on this computer; the gateway starts by itself once it is."),
     ("Отметьте телевизоры ниже.", "Tick the TVs below."),
     ("Пока нет телевизоров. Добавьте ТВ в окне «Подключение ТВ».",
@@ -707,7 +707,7 @@ PHRASES += [
      "Remote access is off. Pick a mode above and Fling walks you through it."),
     ("Не нужно на этой системе", "Not needed on this system"),
     ("Компьютер не засыпает, пока работает шлюз", "The computer stays awake while the gateway serves"),
-    ("На зарядке компьютер не уснёт сам; экран гаснет как обычно. Закрытая крышка всё равно усыпит.",
+    ("На зарядке компьютер не уходит в сон, экран гаснет как обычно. Если закрыть крышку, компьютер уснёт.",
      "On mains power the computer won't fall asleep by itself; the screen still turns off. Closing the lid "
      "still puts it to sleep."),
     ("От батареи компьютер может уснуть — подключите зарядку.",
@@ -717,7 +717,7 @@ PHRASES += [
     ("Адрес шлюза", "Gateway address"),
     ("Tailscale (автоматически)", "Tailscale (automatic)"),
     ("Пускает только из сети ", "Lets in only from the network "),
-    ("Этого адреса сейчас нет на компьютере — шлюз ждёт, пока VPN подключится.",
+    ("Этого адреса сейчас нет на компьютере. Шлюз ждёт подключения VPN.",
      "This address isn't on the computer right now; the gateway waits for the VPN to connect."),
     ("Свои пробросы", "Own forwards"),
     ("порт → адрес ТВ:порт и Enter, например 15555 → 192.0.2.21:5555",
@@ -944,7 +944,7 @@ class _Advanced:
         self.iface.setText(_tr(name) + "  ▾")
         self.iface_note.setText(
             (_tr("Пускает только из сети ") + snap["network"]) if snap["host"] or cur == "tailscale" else
-            _tr("Этого адреса сейчас нет на компьютере — шлюз ждёт, пока VPN подключится."))
+            _tr("Этого адреса сейчас нет на компьютере. Шлюз ждёт подключения VPN."))
         ex = gw.extra()
         key = repr(ex)
         if key != self.extras_drawn:                 # rebuild the rows only when they change
@@ -1158,7 +1158,7 @@ def mode_section(win, v):
                 st_awake.w.hide()
             else:
                 st_awake.set(True if want else (None if why == "battery" else False), {
-                    "held": "На зарядке компьютер не уснёт сам; экран гаснет как обычно. Закрытая крышка всё равно усыпит.",
+                    "held": "На зарядке компьютер не уходит в сон, экран гаснет как обычно. Если закрыть крышку, компьютер уснёт.",
                     "battery": "От батареи компьютер может уснуть — подключите зарядку.",
                     "switched-off": "Выключено: когда компьютер уснёт, ТВ станет недоступен."}.get(why, ""),
                     show_btn=True)
@@ -1182,7 +1182,7 @@ def mode_section(win, v):
                              _tr("Установите там Tailscale с тем же аккаунтом и добавьте ТВ в Fling по адресу {ip}.")
                              .replace("{ip}", host))
             else:
-                st_phone.set(False, "Tailscale на этом компьютере не подключён — шлюз включится сам, когда он подключится."
+                st_phone.set(False, "Tailscale на этом компьютере не подключён. Шлюз включится, когда Tailscale подключится."
                              if net else "")
         else:
             peers = [p for p in (net or {}).get("peers", []) if TS.tv_score(p.get("host", ""), p.get("os", "")) >= 1]

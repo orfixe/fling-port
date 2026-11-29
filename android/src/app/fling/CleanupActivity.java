@@ -277,7 +277,7 @@ public class CleanupActivity extends Activity {
             }
             card.addView(head);
             String hint = risk.equals(TvCleanup.SAFE) ? L.t("Реклама, промо, телеметрия и демо-режимы: то, чем вы пользуетесь, продолжит работать.")
-                    : risk.equals(TvCleanup.CAUTION) ? L.t("Пропадёт какая-то функция — в описании сказано, какая.")
+                    : risk.equals(TvCleanup.CAUTION) ? L.t("Какая функция пропадёт, сказано в описании.")
                     : L.t("Системные части, на которые опираются некоторые ТВ. Только если понимаете, что делаете.");
             TextView hv = ui.text(hint, 13, expert ? color : ui.fgA(0.6f), false);
             hv.setPadding(0, ui.dp(2), ui.dp(4), ui.dp(6));
@@ -301,7 +301,7 @@ public class CleanupActivity extends Activity {
         String[] words = {L.t("окна"), L.t("переходы"), L.t("анимации")};
         int wi = 0;
         for (String k : TvCleanup.ANIM_KEYS) now.append(now.length() > 0 ? ", " : "").append(words[wi++]).append(' ').append("null".equals(d.anim.get(k)) ? "1" : d.anim.get(k));
-        at.addView(ui.text(L.t("Окна, переходы и анимации интерфейса в два раза короче — меню кажутся быстрее. Сейчас: ") + now
+        at.addView(ui.text(L.t("Окна, переходы и анимации интерфейса в два раза короче. Сейчас: ") + now
                 + L.t(". Прежние значения Fling запомнит и вернёт кнопкой «Вернуть всё».") + (saved.isEmpty() ? "" : " " + L.t("изменено Fling")), 13, ui.fgA(0.6f), false));
 
         ar.addView(at, Ui.lpW(1));
@@ -311,7 +311,7 @@ public class CleanupActivity extends Activity {
 
         TextView note = ui.text(("amazon".equals(d.vendors.isEmpty() ? "" : d.vendors.get(d.vendors.size() - 1))
                 ? L.t("Это Fire OS (Amazon), а не Google TV. Часть служб Amazon защищена и не отключится, а обновление Fire OS может включить отключённое обратно.") + "\n" : "")
-                + L.t("После обновления прошивки ТВ иногда включает приложения обратно — тогда просто отключите их снова."), 12, ui.fgA(0.5f), false);
+                + L.t("После обновления прошивки ТВ может включить приложения обратно — отключите их снова."), 12, ui.fgA(0.5f), false);
         note.setPadding(ui.dp(6), 0, ui.dp(6), ui.dp(8));
         body.addView(note);
 

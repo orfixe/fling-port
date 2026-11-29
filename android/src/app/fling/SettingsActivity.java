@@ -430,7 +430,7 @@ public class SettingsActivity extends Activity {
             c.addView(ui.row(L.t("Проверить обновления"), "refresh", Updater.installedVersion(this), false, v -> updater.check(true)));
             c.addView(toggle(L.t("Сообщать о новых версиях"), L.t("Раз в день Fling проверяет обновления на GitHub, даже когда закрыт, и сообщает о новой версии."),
                     "upd_notify", true, () -> Updater.background(this)));
-            c.addView(toggle(L.t("Устанавливать обновления автоматически"), L.t("Новая версия скачивается и устанавливается сама, пока Fling закрыт. Android может один раз попросить подтверждение."),
+            c.addView(toggle(L.t("Устанавливать обновления автоматически"), L.t("Новая версия скачивается и устанавливается автоматически, пока Fling закрыт. Android может один раз попросить подтверждение."),
                     "upd_auto", true));
         }   // trailing: the version, short enough for 320 dp
         c.addView(ui.row(L.t("Как пользоваться"), "help", null, false, v -> Help.show(this, ui)));

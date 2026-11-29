@@ -76,12 +76,11 @@ PHRASES = [
     ("Ищу телевизоры Samsung…", "Looking for Samsung TVs…"),
     ("Телевизоры Samsung не найдены. Проверьте, что ТВ включён и в той же сети, или добавьте его по IP.",
      "No Samsung TVs found. Make sure the TV is on and on the same network, or add it by IP."),
-    ("Телевизоры не найдены ни в сети, ни по Wi‑Fi Direct. Включите ТВ и на нём — «Screen Mirroring» / «Зеркальное отображение».",
+    ("Телевизоры не найдены ни в сети, ни по Wi‑Fi Direct. Включите ТВ и на нём «Screen Mirroring» («Зеркальное отображение»).",
      "No TVs found on the network or over Wi‑Fi Direct. Turn the TV on and open Screen Mirroring on it."),
     ("Найдено телевизоров Samsung: {n}", "Samsung TVs found: {n}"),
     ("Найдено: {n} в сети, {m} по Wi‑Fi Direct", "Found: {n} on the network, {m} over Wi‑Fi Direct"),
-    ("{name} найден по Wi‑Fi Direct, без общей сети — работает зеркалирование экрана. Для пульта, приложений и файлов "
-     "нужна общая сеть с ТВ.",
+    ("{name} найден по Wi‑Fi Direct: доступно только зеркалирование экрана. Для пульта, приложений и файлов нужна общая сеть с ТВ.",
      "{name} was found over Wi‑Fi Direct, without a shared network — screen mirroring works. The remote, apps and "
      "files need the TV on the same network."),
     ("Зеркалировать экран", "Mirror screen"),
@@ -148,7 +147,7 @@ PHRASES = [
     ("Экран ТВ: {w}×{h}, без растяжения.", "The TV's screen: {w}×{h}, not stretched."),
     ("Экран только на ТВ, в его разрешении", "Screen on the TV only, at its own resolution"),
     ("ТВ — второй экран, в его разрешении", "The TV as a second screen, at its own resolution"),
-    ("Одна картинка на обоих экранах (на ТВ может растянуться)",
+    ("Одно изображение на обоих экранах (на ТВ может растянуться)",
      "The same picture on both screens (may be stretched on the TV)"),
     ("Играть / пауза", "Play / pause"), ("Без звука", "Mute"), ("Тише", "Volume down"),
     ("Громче", "Volume up"), ("Канал назад", "Channel down"), ("Канал вперёд", "Channel up"),
