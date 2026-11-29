@@ -44,8 +44,8 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ### Added (Android)
 - **Analog remote** in place of the arrow keys: a stick. Drag from any point of the circle for an
-  arrow that way, further for faster repeats (420 ms down to 100 ms at speed 1×); a tap is OK, a long press is
-  Back. Back and Home stay as keys under it; the volume stays in its own blocks (keys and the
+  arrow that way, further for faster repeats (420 ms down to 100 ms at speed 1×); a press near the edge is that arrow at once and repeats
+  while held; in the middle circle a tap is OK, a long press is Back. Back and Home stay as keys under it; the volume stays in its own blocks (keys and the
   scale). *Settings → Analog remote* off brings the arrow keys back.
 - **Held keys repeat.** A paired Android TV gets the key down and up, so it repeats the key itself
   as with its own remote (a held OK is a long press); other TVs get presses every 110 ms after

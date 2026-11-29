@@ -696,9 +696,9 @@ final class L {
         e("Перетащить", "Drag");
         e("Аналоговый пульт", "Analog remote");
         e("Круг вместо кнопок-стрелок.", "A circle instead of the arrow keys.");
-        e("Наклон — стрелки, дальше — быстрее. Касание — OK, удержание — «Назад».", "Lean for the arrows, further is faster. Tap for OK, hold for Back.");
-        e("Ведите палец от любой точки круга: стрелка в ту сторону, чем дальше — тем чаще. Касание — OK, удержание — «Назад». Кнопки возвращаются в Настройках.",
-                "Drag from any point of the circle: an arrow that way, further means faster repeats. Tap for OK, hold for Back. Settings bring the keys back.");
+        e("Край круга или наклон — стрелки. Центр: касание — OK, удержание — «Назад».", "The edge or a lean is an arrow. The middle: tap for OK, hold for Back.");
+        e("Нажмите у края круга или ведите палец: стрелка в ту сторону, чем дальше — тем чаще. В центре касание — OK, удержание — «Назад». Кнопки возвращаются в Настройках.",
+                "Press near the edge or drag: an arrow that way, further means faster repeats. In the middle a tap is OK, a hold is Back. Settings bring the keys back.");
         e("Плитки приложений ТВ. Удерживайте плитку и тяните, чтобы переставить.", "Tiles of the TV's apps. Hold a tile and drag to move it.");
         e("Тачпад: свайп — стрелки, касание — OK. Мышь: курсор на ТВ, нужна отладка.", "Touchpad: swipe for the arrows, tap for OK. Mouse: a pointer on the TV, needs debugging.");
         e("Кнопки громкости телефона тоже управляют ТВ.", "The phone's volume keys control the TV too.");

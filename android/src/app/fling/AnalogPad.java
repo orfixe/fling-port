@@ -11,7 +11,8 @@ import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
 
-/** A stick: lean it for an arrow key, further for faster repeats; tap is OK, a long press is Back. */
+/** A stick: lean it for an arrow key, further for faster repeats. Inside the middle circle a tap is
+ *  OK and a long press is Back; a touch outside it is the stick leaned that way at once. */
 final class AnalogPad extends View {
     interface Listener {
         void key(int code);
@@ -55,6 +56,7 @@ final class AnalogPad extends View {
 
     private float outer() { return Math.min(getWidth(), getHeight()) / 2f; }
     private float inner() { return outer() - ui.dp(2); }
+    private float center() { return inner() * 0.45f; }
     private float dead() { return inner() * 0.2f; }
     private float reach() { return inner() * 0.6f; }
 
@@ -77,10 +79,16 @@ final class AnalogPad extends View {
                 if (r > outer()) return false;
                 getParent().requestDisallowInterceptTouchEvent(true);
                 mode = STICK;
-                ox = x; oy = y; kx = ky = 0;
+                kx = ky = 0;
                 moved = held = false;
                 dir = 0;
-                postDelayed(longPress, LONG);
+                if (r > center()) {
+                    ox = cx; oy = cy;
+                    lean(x - cx, y - cy);
+                } else {
+                    ox = x; oy = y;
+                    postDelayed(longPress, LONG);
+                }
                 invalidate();
                 return true;
             }
@@ -132,7 +140,7 @@ final class AnalogPad extends View {
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeWidth(ui.dp(1.5f));
         p.setColor(Ui.alpha(ui.onSurfVar, 0.18f));
-        c.drawCircle(cx, cy, dead() + in * 0.34f, p);
+        c.drawCircle(cx, cy, center(), p);
 
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeWidth(ui.dp(2.4f));

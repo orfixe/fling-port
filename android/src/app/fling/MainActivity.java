@@ -2736,7 +2736,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         row.addView(new View(this), Ui.lp(ui.dp(96 * kf), 1));
         row.addView(home);
         dp.addView(row);
-        TextView hint = ui.text(L.t("Наклон — стрелки, дальше — быстрее. Касание — OK, удержание — «Назад»."), 12, ui.fgA(0.4f), false);
+        TextView hint = ui.text(L.t("Край круга или наклон — стрелки. Центр: касание — OK, удержание — «Назад»."), 12, ui.fgA(0.4f), false);
         hint.setGravity(Gravity.CENTER);
         dp.addView(hint, ui.margins(Ui.lp(-1, -2), 10, 8, 10, 14));
         return dp;
@@ -4280,7 +4280,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         steps.add(new Tour.Step(blocks.get("modes"), L.t("Кнопки · Тачпад · Мышь"),
                 L.t("Тачпад: свайп — стрелки, касание — OK. Мышь: курсор на ТВ, нужна отладка.")));
         if (analogBuilt) steps.add(new Tour.Step(blocks.get("pad"), L.t("Аналоговый пульт"),
-                L.t("Ведите палец от любой точки круга: стрелка в ту сторону, чем дальше — тем чаще. Касание — OK, удержание — «Назад». Кнопки возвращаются в Настройках.")));
+                L.t("Нажмите у края круга или ведите палец: стрелка в ту сторону, чем дальше — тем чаще. В центре касание — OK, удержание — «Назад». Кнопки возвращаются в Настройках.")));
         steps.add(new Tour.Step(blocks.get("volume"), L.t("Громкость"),
                 L.t("Кнопки громкости телефона тоже управляют ТВ.")));
         steps.add(new Tour.Step(blocks.get("type"), L.t("Ввод текста"),
