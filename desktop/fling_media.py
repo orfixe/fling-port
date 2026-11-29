@@ -407,12 +407,16 @@ def prepare_image(path: str, max_side: int = 3840) -> str | None:
 
 def clean_tmp(max_age: float = 2 * 86400):
     try:
-        for n in os.listdir(TMP):
-            p = os.path.join(TMP, n)
+        names = os.listdir(TMP)
+    except OSError:
+        return
+    for n in names:
+        p = os.path.join(TMP, n)
+        try:                       # one file in use (Windows) must not stop the rest
             if time.time() - os.path.getmtime(p) > max_age:
                 os.remove(p)
-    except OSError:
-        pass
+        except OSError:
+            pass
 
 
 # ---------------------------------------------------------------- routing
@@ -1334,13 +1338,18 @@ class Media(QObject):
             self._post(lambda: self._failed(gen, it, msg))
             return
         with self.proc_lock:
-            if gen != self.gen:                    # replaced while preparing
-                try:
-                    p.kill()
-                except OSError:
-                    pass
-                return
-            self.proc = p
+            replaced = gen != self.gen             # replaced while preparing
+            if not replaced:
+                self.proc = p
+        if replaced:
+            try:
+                p.kill()
+                p.wait(5)                          # reaped and its pipe closed (this is a worker thread)
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+            finally:
+                p.stdout.close()
+            return
         tail = []
         for raw in iter(p.stdout.readline, b""):
             line = raw.decode("utf-8", "replace").strip()
@@ -1350,6 +1359,7 @@ class Media(QObject):
             if line.startswith("Serving local file") or (kind == "web" and line.startswith("Playing ")):
                 self._post(lambda: self._loaded(gen, it))
         code = p.wait()
+        p.stdout.close()                           # a slideshow starts one process per photo
         text = "\n".join(tail)
         self._post(lambda: self._exited(gen, it, kind, code, text))
 

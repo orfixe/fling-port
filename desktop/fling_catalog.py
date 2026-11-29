@@ -1525,7 +1525,10 @@ class CatalogPage(QWidget):
         with self._lock:
             res, self._results = self._results, []
         for fn, r in res:
-            fn(r)
+            try:                           # one failing callback must not drop the others' results
+                fn(r)
+            except Exception as e:
+                print("catalog ui:", repr(e), flush=True)
         if K.REVISION[0] != self._rev:
             self._rev = K.REVISION[0]
             fresh = [j for a in APPS.values() if (j := K.job(a.job_key)) and j.finished.is_set()

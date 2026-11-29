@@ -69,10 +69,11 @@ def latest() -> dict:
                 "assets": assets}
     except Exception as e:
         print("update: api.github.com:", e, flush=True)
-    r = _get(f"{WEB}/releases/latest", follow=False)
-    loc = r.headers.get("Location", "")
+    with _get(f"{WEB}/releases/latest", follow=False) as r:
+        loc = r.headers.get("Location", "")
+        code = getattr(r, "status", None) or getattr(r, "code", "?")
     if "/releases/tag/" not in loc:
-        raise OSError(f"github.com: HTTP {getattr(r, 'status', getattr(r, 'code', '?'))}")
+        raise OSError(f"github.com: HTTP {code}")
     tag = loc.rsplit("/", 1)[-1]
     v = tag.lstrip("vV")
     base = f"{WEB}/releases/download/{tag}/"
@@ -132,7 +133,8 @@ def fetch_verified(rel: dict) -> str:
             raise OSError(f"the release has no {n}")
     os.makedirs(DIR, exist_ok=True)
     for f in os.listdir(DIR):                    # an older download: not needed any more
-        if not f.startswith(f"Fling-Setup-{v}") and f != "SHA256SUMS.txt" and f != "SHA256SUMS.txt.minisig":
+        # exactly this version's setup: "Fling-Setup-0.7.1" is also the start of "Fling-Setup-0.7.10.exe"
+        if f not in (f"Fling-Setup-{v}.exe", "SHA256SUMS.txt", "SHA256SUMS.txt.minisig"):
             try:
                 os.remove(os.path.join(DIR, f))
             except OSError:

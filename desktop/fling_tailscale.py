@@ -473,7 +473,10 @@ class KeepAlive(QObject):
 
     def tick(self):
         ip = self.ip
-        if not ip or self.busy:
+        if not ip:
+            return
+        if self.busy:                           # a ping for the previous TV is still out: try again
+            self.timer.start(1000)
             return
         self.busy = True
         adb_used = self.adb_used

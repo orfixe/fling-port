@@ -35,6 +35,7 @@ MAX_BODY = 64 * 1024
 class _Handler(BaseHTTPRequestHandler):
     server_version = "Fling"
     protocol_version = "HTTP/1.1"
+    timeout = 30                  # an idle kept-alive connection (or a short body) can't hold a thread forever
 
     # -- helpers
     def log_message(self, fmt, *args):          # keep the app log quiet
@@ -63,6 +64,11 @@ class _Handler(BaseHTTPRequestHandler):
     def _send(self, code: int, obj: dict | None, origin: str | None = None):
         body = b"" if obj is None else json.dumps(obj, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
+        if code >= 400:
+            # a refused POST leaves its body unread: on a kept-alive connection those bytes
+            # would be parsed as the next request
+            self.close_connection = True
+            self.send_header("Connection", "close")
         if origin:
             self.send_header("Access-Control-Allow-Origin", origin)
             self.send_header("Vary", "Origin")

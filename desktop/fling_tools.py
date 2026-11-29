@@ -263,16 +263,19 @@ def _shim(path: str) -> bool:
 
 # ---------------------------------------------------------------- tools.json (the choice)
 
-_STORE_LOCK = threading.Lock()
+# Reads take the lock too: on Windows a file open for reading can't be replaced, so a
+# resolve() on another thread made an os.replace() fail and the choice was lost.
+_STORE_LOCK = threading.RLock()
 
 
 def _load() -> dict:
-    try:
-        with open(STORE, encoding="utf-8") as f:
-            d = json.load(f)
-        return d if isinstance(d, dict) else {}
-    except Exception:
-        return {}
+    with _STORE_LOCK:
+        try:
+            with open(STORE, encoding="utf-8") as f:
+                d = json.load(f)
+            return d if isinstance(d, dict) else {}
+        except Exception:
+            return {}
 
 
 def _save(d: dict) -> None:
@@ -281,7 +284,15 @@ def _save(d: dict) -> None:
         os.makedirs(os.path.dirname(STORE), exist_ok=True)
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(d, f, indent=1, ensure_ascii=False)
-        os.replace(tmp, STORE)
+        for attempt in range(5):
+            try:
+                os.replace(tmp, STORE)
+                break
+            except PermissionError:
+                # Windows: another process (a second Fling, an antivirus) has it open; a moment
+                if attempt == 4:
+                    raise
+                time.sleep(0.02 * (attempt + 1))
     except OSError as e:
         print("tools.json:", e, flush=True)
         try:
@@ -1734,7 +1745,10 @@ class ToolsPage(QWidget):
         with self._lock:
             res, self._results = self._results, []
         for fn, r in res:
-            fn(r)
+            try:                           # one failing callback must not drop the others' results
+                fn(r)
+            except Exception as e:
+                print("toolkit ui:", repr(e), flush=True)
         if REVISION[0] != self._rev:
             self._rev = REVISION[0]
             fresh = [j for k in self.keys if (j := job(k)) and j.finished.is_set() and j.serial not in self._seen]

@@ -8633,7 +8633,13 @@ class Tray(QObject):
         self.icon.activated.connect(self.activated)
         self.icon.show()
         if not P.IS_LINUX:                 # no notify-send: show toasts from the tray icon
-            P.set_notifier(lambda msg: self.icon.showMessage("Fling", msg, tray_icon(), 4000))
+            def toast(msg):
+                show = lambda: self.icon.showMessage("Fling", msg, tray_icon(), 4000)
+                if threading.current_thread() is threading.main_thread():
+                    show()
+                else:                      # a worker thread (catt output, toolkit jobs): widgets only on the UI thread
+                    state.bridge.call.emit(show)
+            P.set_notifier(toast)
         # updates: checked by itself; on Windows downloaded, verified and installed when idle
         import fling_update
         self.updater = state.updater = fling_update.Updater(sys.modules[__name__], state, P.notify, QApplication.quit)

@@ -911,11 +911,14 @@ class FileServer:
         return f"http://{host}:{port}/{self.token}/{name}"
 
     def stop(self):
-        if self.httpd is not None:
-            self.httpd.shutdown()
-            self.httpd.server_close()
-            self.httpd = None
+        """Stops serving at once (path cleared: every request is refused); the server thread
+        is shut down in the background — shutdown() waits ~200 ms for serve_forever's poll,
+        and this runs on the UI thread when another TV is chosen."""
         self.path = ""
+        h, self.httpd = self.httpd, None
+        if h is not None:
+            threading.Thread(target=lambda: (h.shutdown(), h.server_close()), daemon=True,
+                             name="fling-sv-files-stop").start()
 
 
 # ---------------------------------------------------------------- the hub (inside the main panel)
