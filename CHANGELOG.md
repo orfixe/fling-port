@@ -10,6 +10,19 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Fixed (desktop)
+- **The panel no longer jumps when it opens from the tray.** It is laid out before it shows, the
+  "keyboard drives the TV" line is there from the first frame, and the TV / box volume sliders keep
+  their last level for 10 minutes instead of vanishing for a moment while a fresh one is read.
+- A panel taller than the screen (a laptop at 150 %, every block shown) scrolls inside instead of
+  being pushed up and cut off at the bottom by Windows. With a paired remote the wheel still moves
+  the TV's menus; the scrollbar scrolls the panel.
+
+### Changed (desktop)
+- **What plays takes one row:** ⏮ ⏪ ⏯ ⏩ ⏭ ■ and "cast this tab" as round keys like the remote's,
+  instead of five text rows and two more under them (the words are in the tooltips). Previous / next
+  show only for a YouTube queue.
+
 ### Changed (Android)
 - **The microphone key types by voice.** Hold it and speak (or tap, speak, pause): the phone's own
   speech recognition turns the speech into text, the words appear in the field as they are

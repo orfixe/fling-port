@@ -41,7 +41,7 @@ from PyQt6.QtNetwork import (QLocalServer, QLocalSocket, QNetworkAccessManager,
 from PyQt6.QtWidgets import (QApplication, QGraphicsOpacityEffect, QGridLayout, QHBoxLayout, QLabel,
                              QLineEdit, QMenu, QPushButton, QSizePolicy,
                              QSystemTrayIcon, QVBoxLayout, QWidget, QFrame,
-                             QSlider, QToolButton)
+                             QSlider, QToolButton, QScrollArea)
 import fling_media as M                      # formats, queues, slideshows, resume, recent casts
 M.F = sys.modules[__name__]
 
@@ -6507,13 +6507,29 @@ class Panel(QWidget):
         self._wheel = [0.0, 0.0, 0.0]  # accX, accY, last emit
         root = QVBoxLayout(self)
         root.setContentsMargins(1, 1, 1, 1)
-        root.setSizeConstraint(QVBoxLayout.SizeConstraint.SetFixedSize)
         self.body = QWidget()
         self.body.setFixedWidth(340)
-        root.addWidget(self.body)
+        # the body in a scroll area: a panel taller than the screen (a laptop at 150 %, every block
+        # shown) scrolls inside; it used to be pushed up and cut off at the bottom by Windows
+        self.scroll = QScrollArea()
+        self.scroll.setWidget(self.body)
+        self.scroll.setWidgetResizable(False)
+        self.scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.scroll.viewport().setAutoFillBackground(False)
+        self.scroll.setStyleSheet(
+            "QScrollArea{background:transparent;border:none}"
+            "QScrollBar:vertical{width:6px;background:transparent;margin:6px 0}"
+            f"QScrollBar::handle:vertical{{background:{Theme.css(T.fg_a(0.25))};border-radius:3px;min-height:40px}}"
+            "QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{height:0}"
+            "QScrollBar::add-page:vertical,QScrollBar::sub-page:vertical{background:transparent}")
+        self.scroll.viewport().installEventFilter(self)   # the wheel: the TV's menus when paired
+        root.addWidget(self.scroll)
         v = QVBoxLayout(self.body)
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(0)
+        self.body.installEventFilter(self)                 # its layout changes → the panel follows
 
         self.corner = CornerBar(self)
         v.addWidget(self.corner)
@@ -7230,6 +7246,15 @@ class Panel(QWidget):
     def eventFilter(self, obj, e):
         """Universal keyboard remote while the panel is open (except text fields)."""
         et = e.type()
+        if obj is getattr(self, "body", None) and et == QEvent.Type.LayoutRequest:
+            if self.isVisible() and not getattr(self, "_fit_queued", False):
+                self._fit_queued = True                   # grew / shrank: same edge to the taskbar
+                QTimer.singleShot(0, self._refit)
+            return False
+        if (et == QEvent.Type.Wheel and getattr(self, "scroll", None) is not None
+                and obj is self.scroll.viewport() and self.state.tv_paired):
+            self.wheelEvent(e)                             # paired: the wheel moves the TV's menus
+            return True
         # Let QLineEdit own the keyboard while typing on the TV / PIN / YouTube code
         if et == QEvent.Type.FocusIn and isinstance(obj, QLineEdit) and self.isAncestorOf(obj):
             self._ungrab_keys()
@@ -7757,20 +7782,24 @@ class Panel(QWidget):
                 w.setVisible(False)
         else:
             self.house.setVisible(True)
-        for w in (self.c_rows, self.c_tail, self.i_rows, self.i_clip):
+        for w in (self.i_rows, self.i_clip):
             w.setVisible(not compact)
+        # what plays: one row of round keys (⏮ ⏪ ⏯ ⏩ ⏭ ■ ▶TV) like the remote's, the words in the
+        # tooltips — the five rows and "Cast this tab / Stop" took half the panel while YouTube plays
+        self.c_rows.setVisible(False)
+        self.c_tail.setVisible(False)
         tabs_on = not s.conf.get("hide_tabs")            # Settings → General → Browser tabs
         if not tabs_on:
             self.i_rows.setVisible(False)
         self.c_cast.setVisible(tabs_on)
         self.i_bar_cast.setVisible(tabs_on)
-        self.c_bar.keys[0].setVisible(tabs_on)
-        self.c_bar.setVisible(compact)
+        self.c_bar.keys[-1].setVisible(tabs_on)          # ▶TV: cast this tab instead
+        self.c_bar.setVisible(True)
         self.i_bar.setVisible(compact)
+        self.c_bar_prev.setVisible(bool(s.yt_live))       # previous / next: a YouTube queue only
+        self.c_bar_next.setVisible(bool(s.yt_live))
+        self.c_bar_play.setIcon(glyph("pause" if s.is_playing else "play", 16, T.accent, 2.0))
         if compact:
-            self.c_bar_prev.setVisible(self.c_prev.isVisibleTo(self.c_rows))
-            self.c_bar_next.setVisible(self.c_next.isVisibleTo(self.c_rows))
-            self.c_bar_play.setIcon(glyph("pause" if s.is_playing else "play", 16, T.accent, 2.0))
             self.i_bar_cast.setEnabled(self.i_cast.isEnabled())
 
         # footer
@@ -7822,10 +7851,35 @@ class Panel(QWidget):
         p.setBrush(bg)
         p.drawRoundedRect(r, 10, 10)
 
+    def _reveal(self):
+        if self.isVisible():
+            self.place()
+        self.setWindowOpacity(1.0)
+
+    def _refit(self):
+        self._fit_queued = False
+        if self.isVisible():
+            self.place()
+
+    def _fit(self, av):
+        """The panel's size: the body's, but never taller than the screen (then it scrolls)."""
+        lay = self.body.layout()
+        lay.activate()
+        bh = lay.heightForWidth(340) if lay.hasHeightForWidth() else lay.sizeHint().height()
+        bh = max(bh, lay.minimumSize().height())
+        self.body.setFixedHeight(bh)
+        cap = av.height() - 2 * 8 - 2
+        if os.environ.get("FLING_PANEL_NO_CAP"):          # README shots: the whole panel
+            cap = 100000
+        h = min(bh, cap)
+        sb = self.scroll.verticalScrollBar().sizeHint().width() if bh > cap else 0
+        self.scroll.setFixedSize(340 + sb, h)
+        self.setFixedSize(340 + sb + 2, h + 2)
+
     def place(self):
-        self.adjustSize()
         scr = QGuiApplication.screenAt(QCursor.pos()) or QGuiApplication.primaryScreen()
         full, av = scr.geometry(), scr.availableGeometry()
+        self._fit(av)
         m = 8
         x = av.right() - self.width() - m
         if av.top() > full.top():                       # panel at top
@@ -7857,8 +7911,17 @@ class Panel(QWidget):
 
     def show_panel(self):
         self.sync()
+        h = getattr(self, "_keyhook", None)
+        if h is not None:                              # the "keyboard drives the TV" line before the
+            s = self.state                             # first frame: no growing by a line once open
+            self._show_kb_strip(self._kb_mode() != "off" and (s.remote_ready or s.panel == "casting"),
+                                self._kb_mode())
         self.place()
+        # shown see-through for the first layout passes, then placed and revealed: some rows get
+        # their real height only once on screen, and the panel used to jump by a line or two
+        self.setWindowOpacity(0.0)
         self.show()
+        QTimer.singleShot(80, self._reveal)
         self._blur()
         self.activateWindow()
         self.setFocus(Qt.FocusReason.ActiveWindowFocusReason)

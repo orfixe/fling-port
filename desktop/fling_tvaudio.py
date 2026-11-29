@@ -55,6 +55,8 @@ _HOLD_SHARE = 0.85
 _SETTLE_MS = 450
 _POLL_MS = 2500               # the level while the panel is open
 _STALE = 12.0                 # s: a level older than this no longer counts
+_SHOWN = 600.0                # s: the slider stays with the last level this long (the panel opens at
+                              #    its final layout; a fresh read updates the number, not the rows)
 
 
 def _soap(ip: str, action: str, timeout: float = 2.5, extra: str = "") -> str:
@@ -555,7 +557,7 @@ class TvAudio(QObject):
         """The panel shows this TV's volume (a fresh level is known)."""
         t = self.tv()
         return bool(t and self._tv and t["ip"] == self._tv["ip"] and self.level is not None
-                    and time.monotonic() - self._read_at < _STALE)
+                    and time.monotonic() - self._read_at < _SHOWN)
 
     def volume(self) -> dict:
         return {"level": self.level or 0, "max": 100, "muted": self.muted, "tv": (self._tv or {}).get("name")}
@@ -620,7 +622,7 @@ class TvAudio(QObject):
         over CEC: its keys move the TV then, not the box."""
         if self.cec_on():
             return None
-        if self.box_level is not None and self.box_max and time.monotonic() - self._box_at < _STALE:
+        if self.box_level is not None and self.box_max and time.monotonic() - self._box_at < _SHOWN:
             return {"level": self.box_level, "max": self.box_max}
         v = self.s.tv_volume if self.s.tv_paired else None
         if v and v.get("max"):

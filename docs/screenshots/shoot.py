@@ -104,6 +104,10 @@ def child(lang: str, shots: list[str]):
         tva.keys_only = lambda: False
         tva.volume = lambda: {"level": 24, "max": 100, "muted": False, "tv": "Samsung Q80 (55)"}
         tva.box_volume = lambda: {"level": 15, "max": 15, "muted": False}
+    if os.environ.get("FLING_SHOT_CASTING") == "1":  # a video plays on the TV (YouTube)
+        type(state).panel = property(lambda self: "casting")
+        state.status = {"state": "PLAYING", "app": "YouTube", "title": "Big Buck Bunny 60fps 4K",
+                        "subtitle": "Blender · YouTube", "current_time": 754, "duration": 634 * 1.0 + 300}
     panel = A.Panel(state)
     state._panel_ref = panel
     state.panel_visible = panel.isVisible
@@ -217,7 +221,7 @@ def main():
                          os.path.join(tmp, ".config", "fling.json")):        # Linux (~/.config)
                 with open(path, "w", encoding="utf-8") as f:
                     json.dump(conf_for(lang), f, ensure_ascii=False)
-            env = dict(os.environ, APPDATA=roam, LOCALAPPDATA=local, HOME=tmp, XDG_CONFIG_HOME=tmp)
+            env = dict(os.environ, FLING_PANEL_NO_CAP="1", APPDATA=roam, LOCALAPPDATA=local, HOME=tmp, XDG_CONFIG_HOME=tmp)
             subprocess.run([sys.executable, os.path.abspath(__file__), "--child", lang, *shots],
                            env=env, cwd=DESKTOP, timeout=180)
 
