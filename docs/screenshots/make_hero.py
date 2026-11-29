@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
 # Unofficial port of Fling by Damion Rashford and Tatiana - see CREDITS.md and NOTICE
-"""Compose docs/screenshots/hero.png: the Windows panel, the tray menu, the browser extension
+"""Compose docs/screenshots/hero.png: the Windows panel, the browser extension, KDE Plasma
 and Android as even cards in one row.
 
     python docs/screenshots/make_hero.py
@@ -56,9 +56,10 @@ def load():
     # browser extension popup (2x, 320 css px)
     e = QImage(os.path.join(HERE, "extension-popup-en.png"))
     shots.append(card(e, 320))
-    # the tray icon's menu: quick keys on top (2x)
-    t = QImage(os.path.join(HERE, "tray-menu-en.png"))
-    shots.append(card(t, 340))
+    # KDE panel: light panel on a dark wallpaper
+    l = QImage(os.path.join(HERE, "linux-panel-en.png"))
+    r = bbox(l, lambda c: c.lightness() > 200)
+    shots.append(card(l.copy(r), 340))
     # Android phone screen (1 dp = 1 px)
     a = QImage(os.path.join(HERE, "android-en.png"))      # the emulator in demo mode, 1080 px wide
     shots.append(card(a, 330))

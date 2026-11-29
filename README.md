@@ -30,8 +30,8 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/hero.png" width="100%" alt="Fling on Windows, in the tray, in the browser and on Android">
-  <br><sub>Windows panel · tray menu · browser extension · Android</sub>
+  <img src="docs/screenshots/hero.png" width="100%" alt="Fling on Windows, in the browser, on KDE Plasma and on Android">
+  <br><sub>Windows panel · browser extension · KDE Plasma · Android</sub>
 </p>
 
 > [!WARNING]
