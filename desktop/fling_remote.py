@@ -360,8 +360,42 @@ class Remote(QObject):
 
     # --- power. POWER toggles, so it is sent only when the TV itself has just reported the
     # opposite state over the remote session; otherwise the one-way WAKEUP / SLEEP keys.
+    def wake_box(self) -> bool:
+        """The box doesn't answer (asleep, network off): Wake-on-LAN to it and to the TV it's
+        plugged into, then wait for ADB and turn it on properly. False when no MAC is known."""
+        import fling_keepawake as KA
+        import fling_nettv as NT
+        s = self.s
+        ip = s.ip
+        if not ip or ":" in ip:
+            return False
+        sent = KA.wake(s.conf, ip, s.tva.tv(), NT.wake)
+        if not sent:
+            s._set(last_error="Не знаю MAC-адрес приставки — включите её пультом один раз, Fling его запомнит.")
+            return False
+        F.P.notify(tr("Бужу ТВ по сети…"))
+
+        def work():
+            return KA.wait_for(lambda: F.adb_wake_probe(ip))
+
+        def done(ok, e):
+            if s.ip != ip:
+                return
+            if ok:
+                F.P.notify(tr("ТВ проснулся"))
+                s.online[ip] = True                     # the green dot at once
+                s.bg(lambda: F.adb_cmd(ip, ["shell", "input", "keyevent", "KEYCODE_WAKEUP"], timeout=8))
+                s.changed.emit()
+            else:
+                s._set(last_error="ТВ не проснулся по сети. Включите его пультом один раз — Fling настроит "
+                                  "его, чтобы он оставался на связи во сне.")
+        s.bg(work, done)
+        return True
+
     def tv_on(self):
         s = self.s
+        if s.ip and s.online.get(s.ip) is False and not s.adb_ok():
+            return self.wake_box()             # asleep with its network off: wake it over the LAN
         if s.tv_paired and s.ip:
             if s.tv_on is not True:
                 s.atv.key(s.ip, K["power"] if s.tv_on is False else K["wakeup"])
@@ -369,8 +403,7 @@ class Remote(QObject):
             ip = s.ip
             s.bg(lambda: F.adb_cmd(ip, ["shell", "input", "keyevent", "KEYCODE_WAKEUP"], timeout=8))
         else:
-            s._set(last_error="Не могу включить ТВ: нет связи ни с пультом, ни с ADB.")
-            return False
+            return self.wake_box() or False    # no remote, no ADB: maybe it sleeps with the network off
         return True
 
     def tv_off(self):

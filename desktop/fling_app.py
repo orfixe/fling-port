@@ -50,6 +50,7 @@ import fling_catalog                   # extra modules from official sources (th
 import fling_devices as D              # the TV chooser window (search animation, cards, add by IP)
 import fling_tailscale as TS           # remote access over Tailscale: tailnet TVs, keep-alive, settings page
 TS.F = sys.modules[__name__]
+import fling_keepawake as KA           # the box stays reachable asleep; Wake-on-LAN
 import fling_gateway as GW           # this PC as a gateway to the TVs over Tailscale (no Tailscale on the TV)
 GW.F = sys.modules[__name__]
 import fling_samsung as SV           # Smart View for Samsung TVs: mirroring, remote, apps, DLNA
@@ -1052,10 +1053,16 @@ _ADB_FAILS: dict[str, int] = {}    # ip → failed checks in a row ("offline"): 
 _ADB_SAID: dict[str, str] = {}      # ip → the last state written to the log (once per change)
 
 
+_ADB_UP: list = []      # callbacks(ip) when a TV's ADB link comes up (State: keep it reachable asleep)
+
+
 def _adb_say(ip: str, state: str):
     if ip and _ADB_SAID.get(ip) != state:
         _ADB_SAID[ip] = state
         print(f"adb: {ip} {state}", flush=True)
+        if state == "device":
+            for cb in list(_ADB_UP):
+                threading.Thread(target=cb, args=(ip,), daemon=True).start()
 
 
 def _adb_remember(ip: str, state: str):
@@ -1153,6 +1160,23 @@ def adb_cmd(ip: str, args: list[str], timeout: int = 20) -> subprocess.Completed
 _TV_INFO_CMD = ("echo maker=$(getprop ro.product.manufacturer); echo model=$(getprop ro.product.model); "
                 "echo android=$(getprop ro.build.version.release); echo sdk=$(getprop ro.build.version.sdk); "
                 "echo screen=$(wm size | tail -n 1 | cut -d: -f2); echo data=$(df -h /data | tail -n 1)")
+
+
+def adb_wake_probe(ip: str) -> bool:
+    """After Wake-on-LAN: is the box back? A TCP check first (cheap), then one adb connect."""
+    import socket as _s
+    port = adb_port_for(ip)
+    try:
+        _s.create_connection((ip, port), timeout=1.5).close()
+    except OSError:
+        return False
+    serial = _adb_serial(ip)
+    P.run([_ADB, "connect", serial], capture_output=True, timeout=6)
+    r = P.run([_ADB, "-s", serial, "shell", "true"], capture_output=True, timeout=6)
+    if r.returncode == 0:
+        _adb_good(ip)
+        return True
+    return False
 
 
 def adb_tv_info(ip: str) -> dict:
@@ -1340,6 +1364,7 @@ class State(QObject):
         self.lounge.start()
         self.media = M.Media(self)       # queue / slideshow / resume / recent (fling_media.py)
         self.tailnet = TS.KeepAlive(self)
+        _ADB_UP.append(self._on_adb_up)      # the box stays reachable while it sleeps (fling_keepawake)
         self.sv = SV.Hub(self)               # Samsung / Miracast TVs: remote, apps, DLNA, mirroring
         self.tva = TA.TvAudio(self)          # the TV behind an Android TV box: its own volume 0–100
         self.online: dict[str, bool | None] = {}   # ip → answers right now (the green / red dots)
@@ -1541,6 +1566,21 @@ class State(QObject):
         notify_send(f"Устанавливаю на ТВ: {name}…")
         # its own thread: a big APK can take minutes and must not hold up the pool
         threading.Thread(target=run, daemon=True, name="fling-apk").start()
+
+    def _on_adb_up(self, ip: str):
+        """A TV's ADB just came up (a worker thread): learn its MAC and the TV-behind's, and
+        switch off what turns its network off in standby, unless that is switched off."""
+        try:
+            KA.learn(self.conf, ip)
+            tv = self.tva.tv() if self.ip == ip else None
+            if tv and tv.get("ip"):
+                KA.learn(self.conf, tv["ip"])
+            if self.conf.get("tv_keep_net", True):
+                done = KA.keep(lambda a, t: adb_cmd(ip, a, timeout=t), ip)
+                print(f"keepawake: {ip} {done or 'nothing to change'}", flush=True)
+            self.bridge.call.emit(lambda: save_conf(self.conf))
+        except Exception as e:
+            print("keepawake:", e, flush=True)
 
     def adb_ok(self) -> bool:
         """True when this TV recently answered as an authorized ADB device."""
@@ -3266,7 +3306,7 @@ EN_PHRASES += TS.PHRASES   # remote access over Tailscale (fling_tailscale.py)
 TRAY_PHRASES = [
     ("Включить или выключить ТВ", "Turn the TV on or off"), ("Продолжить", "Resume"),
 ]
-EN_PHRASES += GW.PHRASES + TRAY_PHRASES   # the gateway (fling_gateway.py), the tray remote
+EN_PHRASES += GW.PHRASES + TRAY_PHRASES + KA.PHRASES   # the gateway (fling_gateway.py), the tray remote
 EN_PHRASES += SV.PHRASES   # Smart View for Samsung TVs (fling_samsung.py)
 EN_PHRASES.sort(key=lambda kv: -len(kv[0]))
 EN_REGEX = [(re.compile(r"(\d+) с\b"), r"\1s")]
@@ -9072,7 +9112,9 @@ class Tray(QObject):
         h = QHBoxLayout(row); h.setContentsMargins(6, 4, 6, 4); h.setSpacing(2)
 
         def power():
-            if s.tv_on is False:
+            if s.ip and s.online.get(s.ip) is False:
+                rx.tv_on()                         # asleep with its network off: Wake-on-LAN first
+            elif s.tv_on is False:
                 rx.tv_on()
             elif s.tv_on is True:
                 rx.tv_off()

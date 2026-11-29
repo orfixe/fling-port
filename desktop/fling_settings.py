@@ -1145,6 +1145,11 @@ class SettingsWindow(QWidget):
             "Пока панель открыта, стрелки, Enter, Пробел, Backspace, Home и +/− уходят на ТВ. "
             "Esc закрывает панель.",
             self.state.conf.get("kb_capture", True), self._set_kb))
+        lay.addWidget(toggle_row(                     # fling_keepawake: the box stays on the network asleep
+            "Не терять связь со спящим ТВ",
+            "Приставка не отключает сеть во сне (Android: Low Power Standby, сон Wi‑Fi), поэтому её можно "
+            "включить с компьютера или телефона. Во сне она потребляет чуть больше.",
+            self.state.conf.get("tv_keep_net", True), self._set_keep_net))
         v.addWidget(box)
         # an Android TV box plugged into a TV: the TV's own volume (fling_tvaudio)
         box, lay = card()
@@ -1289,6 +1294,14 @@ class SettingsWindow(QWidget):
         v = page.layout()
         v.insertWidget(max(0, v.count() - 2), box)     # before the buttons row and the stretch
         self.touch_speed = sl
+
+    def _set_keep_net(self, on):
+        self.state.conf["tv_keep_net"] = bool(on)
+        F.save_conf(self.state.conf)
+        ip = self.state.ip
+        if on and ip and self.state.adb_ok():         # apply now, not at the next connection
+            import fling_keepawake as KA
+            self.state.bg(lambda: KA.keep(lambda a, t: F.adb_cmd(ip, a, timeout=t), ip))
 
     def _set_kb(self, on):
         p = self.holder
