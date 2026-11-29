@@ -2638,7 +2638,7 @@ EN_PHRASES = [  # longest first is applied automatically
      "The TV draws its own cursor (for apps that need one). It moves on its own and may not match the picture. Move the mouse past the picture's edge (or press Alt) to get it back."),
     ("Качество: авто", "Quality: auto"), ("Чётко", "Sharp"), ("Плавно", "Smooth"), ("Экономно", "Saver"),
     ("Быстро", "Fast"), ("сеть", "network"),
-    ("1280 px, 60 кадров/с — само снижается, если сеть не успевает", "1280 px, 60 frames/s — steps down by itself if the network can't keep up"),
+    ("До 1280 px, 60 кадров/с — само снижается, если сеть или ТВ не успевают", "Up to 1280 px, 60 frames/s — steps down by itself if the network or the TV can't keep up"),
     ("1920 px, 30 кадров/с — чётче, но задержка больше", "1920 px, 30 frames/s — sharper, but more delay"),
     ("960 px, 60 кадров/с — самая маленькая задержка, для игр", "960 px, 60 frames/s — the least delay, for games"),
     ("960 px, 2 Мбит/с — когда сеть медленная", "960 px, 2 Mbit/s — for a slow network"),
@@ -5360,7 +5360,7 @@ class LiveWindow(QWidget):
             self.restart()
 
     # --- picture quality and how it's doing
-    QUALITY_NAMES = (("auto", "Качество: авто", "1280 px, 60 кадров/с — само снижается, если сеть не успевает"),
+    QUALITY_NAMES = (("auto", "Качество: авто", "До 1280 px, 60 кадров/с — само снижается, если сеть или ТВ не успевают"),
                      ("clear", "Чётко", "1920 px, 30 кадров/с — чётче, но задержка больше"),
                      ("smooth", "Быстро", "960 px, 60 кадров/с — самая маленькая задержка, для игр"),
                      ("saver", "Экономно", "960 px, 2 Мбит/с — когда сеть медленная"))
