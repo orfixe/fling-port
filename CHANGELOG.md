@@ -30,6 +30,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ### Changed (desktop)
 - Smoother motion: keys fade on hover and release, the panel fades in, the ADB keys fade in; no motion when Windows animations are off.
+- Motion, the same 160 ms everywhere: the cast card, warnings, the PIN and YouTube rows fade in; the highlight slides between the mode tabs and in theme / language switches; switches slide their knob; app tiles fade on hover and release; the LIVE morph takes 200 ms instead of 300.
 - **The green Android in the footer opens ADB keys right in the panel**: a grid of icon keys (wake, sleep,
   home, screenshot, TV screen, TV settings, apps, developer options, close app, APK, console, optimise,
   tools, disconnect, reboot) instead of a text menu. A second click folds it.
