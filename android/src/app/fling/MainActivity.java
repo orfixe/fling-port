@@ -178,10 +178,25 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private ScrollView scroll;
     /** The page doesn't scroll: the remote stays where it is (the pin by the remote's header). */
     private boolean pinned, pinApplying;
-    private int pinOffset;
     private long pinUserUntil;
-    private final Runnable pinSave = () -> prefs.edit().putInt("pin_offset", pinOffset).apply();
-    private final Runnable pinHold = this::holdPin;
+    private final Runnable pinHold = () -> holdPin(false);
+    private final Runnable pinSnap = () -> holdPin(true);
+    private android.animation.ValueAnimator pinAnim;
+
+    /** The page eases to `want` (Material standard curve; the system's animation scale applies). */
+    private void pinScrollTo(int want) {
+        if (pinAnim != null) pinAnim.cancel();
+        int from = scroll.getScrollY();
+        pinAnim = android.animation.ValueAnimator.ofInt(from, want);
+        pinAnim.setDuration(Math.max(200, Math.min(380, 180 + Math.abs(want - from) / 3)));
+        pinAnim.setInterpolator(android.view.animation.AnimationUtils.loadInterpolator(this, android.R.interpolator.fast_out_slow_in));
+        pinAnim.addUpdateListener(a -> {
+            pinApplying = true;
+            scroll.scrollTo(0, (int) a.getAnimatedValue());
+            pinApplying = false;
+        });
+        pinAnim.start();
+    }
 
     private int remoteTop() {
         android.graphics.Rect r = new android.graphics.Rect(0, 0, tvCard.getWidth(), tvCard.getHeight());
@@ -197,13 +212,18 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         return typeEdit != null && typeEdit.hasFocus();
     }
 
-    /** Pinned: the remote stays at the place on the screen where the person left it. */
-    private void holdPin() {
-        if (!pinned || editLayout || tvCard == null || tvCard.getHeight() == 0 || !tvCard.isShown()) return;
-        if (SystemClock.uptimeMillis() < pinUserUntil || keyboardUp()) return;
+    /** Pinned: the remote's top is at the top of the screen. A remote taller than the screen
+     *  scrolls inside itself; anything further springs back. */
+    private void holdPin(boolean smooth) {
+        if (!pinned || editLayout || tvCard == null || tvCard.getHeight() == 0 || !tvCard.isShown() || keyboardUp()) return;
+        if (!smooth && (SystemClock.uptimeMillis() < pinUserUntil || (pinAnim != null && pinAnim.isRunning()))) return;
         int max = Math.max(0, scroll.getChildAt(0).getHeight() - scroll.getHeight() + scroll.getPaddingTop() + scroll.getPaddingBottom());
-        int want = Math.max(0, Math.min(max, remoteTop() - pinOffset));
-        if (want == scroll.getScrollY()) return;
+        int top = remoteTop();
+        int lo = Math.max(0, Math.min(max, top - scroll.getPaddingTop() - ui.dp(6)));
+        int hi = Math.max(lo, Math.min(max, top + tvCard.getHeight() - scroll.getHeight() + scroll.getPaddingBottom() + ui.dp(8)));
+        int at = scroll.getScrollY(), want = Math.max(lo, Math.min(hi, at));
+        if (want == at) return;
+        if (smooth) { pinScrollTo(want); return; }
         pinApplying = true;
         scroll.scrollTo(0, want);
         pinApplying = false;
@@ -211,13 +231,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     private void setPinned(boolean on) {
         pinned = on;
-        if (on) {
-            int off = remoteTop() - scroll.getScrollY();
-            pinOffset = off >= 0 && off < scroll.getHeight() / 2 ? off : ui.dp(8);
-            pinUserUntil = 0;
-            prefs.edit().putBoolean("pin_remote", true).putInt("pin_offset", pinOffset).apply();
-            holdPin();
-        } else prefs.edit().putBoolean("pin_remote", false).apply();
+        prefs.edit().putBoolean("pin_remote", on).remove("pin_offset").apply();
+        if (on) holdPin(true);
     }
     private View helpView, gearView;
     private View prevKey, nextKey, seekBack, seekFwd, gap1, gap2, hwHint;
@@ -3084,15 +3099,17 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         scroll = new ScrollView(this) {
             @Override public boolean dispatchTouchEvent(MotionEvent e) {
                 pinUserUntil = SystemClock.uptimeMillis() + 1500;
+                main.removeCallbacks(pinSnap);
+                int a = e.getActionMasked();
+                if (a == MotionEvent.ACTION_DOWN && pinAnim != null) pinAnim.cancel();
+                if (pinned && (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL)) main.postDelayed(pinSnap, 1000);
                 return super.dispatchTouchEvent(e);
             }
             @Override protected void onScrollChanged(int l, int t, int ol, int ot) {
                 super.onScrollChanged(l, t, ol, ot);
-                if (!pinned || pinApplying || editLayout || tvCard == null || SystemClock.uptimeMillis() >= pinUserUntil) return;
-                pinUserUntil = SystemClock.uptimeMillis() + 600;
-                pinOffset = remoteTop() - t;
-                main.removeCallbacks(pinSave);
-                main.postDelayed(pinSave, 800);
+                if (!pinned || pinApplying) return;
+                main.removeCallbacks(pinSnap);
+                main.postDelayed(pinSnap, 700);
             }
             @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
                 super.onLayout(changed, l, t, r, b);
@@ -3471,13 +3488,17 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         edit.setContentDescription(L.t("Настроить пульт"));
         hdr.addView(edit, ui.margins(Ui.lp(ui.dp(hk), ui.dp(hk)), 0, 0, 8, 0));
         pinned = prefs.getBoolean("pin_remote", false);
-        pinOffset = prefs.getInt("pin_offset", ui.dp(8));
         final FrameLayout pin = (FrameLayout) ui.key(pinned ? "pin_fill" : "pin", null, hk, false, null);
         pin.setContentDescription(L.t("Закрепить пульт"));
         pin.setOnClickListener(v -> {
             setPinned(!pinned);
-            ((ImageView) pin.getChildAt(0)).setImageDrawable(new Ui.Glyph(pinned ? "pin_fill" : "pin", ui.onTonal, 1.3f));
             v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
+            pin.animate().cancel();
+            pin.animate().scaleX(0.8f).scaleY(0.8f).setDuration(90).withEndAction(() -> {
+                ((ImageView) pin.getChildAt(0)).setImageDrawable(new Ui.Glyph(pinned ? "pin_fill" : "pin", ui.onTonal, 1.3f));
+                pin.animate().scaleX(1f).scaleY(1f).setDuration(240)
+                        .setInterpolator(new android.view.animation.OvershootInterpolator(2.2f)).start();
+            }).start();
             toast(pinned ? L.t("Пульт закреплён") : L.t("Пульт откреплён"));
         });
         hdr.addView(pin, ui.margins(Ui.lp(ui.dp(hk), ui.dp(hk)), 0, 0, 8, 0));

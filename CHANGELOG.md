@@ -11,9 +11,11 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 ## [Unreleased]
 
 ### Fixed (Android)
-- **The pinned remote lost its place after Fling was closed and opened again.** The place was put
-  back from a layout event that didn't come on every phone; it is now applied on each layout pass
-  of the page. Checked on a phone: restart, mode switches, Settings and back.
+- **Pin puts the remote at the top of the screen and keeps it there.** Tapping the pin eases the page
+  so the remote's top is at the top of the screen; a scroll away springs back a second after the
+  finger lifts (a touch stops the return); the same after Fling is closed and opened. A remote
+  taller than the screen scrolls inside itself. The pin key shrinks and springs back as its icon
+  changes. Before, a pinned remote lost its place after a cold start and the page scrolled freely.
 
 ### Changed (Android)
 - **Optimise TV: a liability line.** In red under the warning and in the "Disable…?" window: the
