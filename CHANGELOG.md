@@ -11,6 +11,8 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 ## [Unreleased]
 
 ### Fixed (Android)
+- The animation of the TV's menus (First steps, the empty TV list) no longer shows the name and the
+  network address of the box it was recorded on.
 - **Pin puts the remote at the top of the screen and keeps it there.** Tapping the pin eases the page
   so the remote's top is at the top of the screen; a scroll away springs back a second after the
   finger lifts (a touch stops the return); the same after Fling is closed and opened. A remote
