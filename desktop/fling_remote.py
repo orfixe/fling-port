@@ -42,7 +42,7 @@ K.update({str(d): 7 + d for d in range(10)})
 MAX_APPS = 15
 PKG_RE = re.compile(r"[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+")
 SLEEP_CHOICES = (15, 30, 45, 60, 90, 120)
-MODES = (("dpad", "Стрелки"), ("touch", "Тачпад"), ("mouse", "Мышь"), ("num", "Цифры"), ("media", "Медиа"))
+MODES = (("dpad", "Стрелки"), ("mouse", "Мышь"), ("num", "Цифры"), ("media", "Медиа"))
 
 # Names for packages found on the TV over ADB (only used to label them)
 KNOWN_APPS = {
@@ -64,8 +64,7 @@ _HIDDEN = {"com.google.android.tvlauncher", "com.google.android.apps.tv.launcher
 
 EN = [
     # modes
-    ("Стрелки", "Arrows"), ("Тачпад", "Touchpad"), ("Цифры", "Numbers"), ("Медиа", "Media"),
-    ("Чувствительность", "Sensitivity"), ("Меньше — нужно вести дальше на одну стрелку", "Lower — a longer drag per arrow"),
+    ("Стрелки", "Arrows"), ("Цифры", "Numbers"), ("Медиа", "Media"),
     ("Нужна отладка (ADB)", "Needs debugging (ADB)"), ("«Подключение ТВ…» → шаг 3", "“Connect TV…” → step 3"),
     ("Мышь управляет ТВ", "The mouse drives the TV"), ("Alt или Esc — отпустить", "Alt or Esc lets it go"),
     ("Щёлкните — мышь будет управлять ТВ", "Click to drive the TV with the mouse"),
@@ -74,8 +73,6 @@ EN = [
     ("Скорость %s · правый щелчок — изменить", "Speed %s · right-click to change"),
     ("Ведите по панели — стрелки\nЩелчок — OK\nПравая кнопка — Назад",
      "Drag on the pad for arrows\nClick for OK\nRight-click for Back"),
-    ("Тачпад: ведите — стрелки, щелчок — OK, правая кнопка — Назад, средняя — Домой",
-     "Touchpad: drag for arrows, click for OK, right-click for Back, middle-click for Home"),
     ("Канал +", "Channel +"), ("Канал −", "Channel −"), ("Источник", "Input"), ("Телегид", "Guide"),
     ("Инфо", "Info"), ("Источник сигнала (HDMI, антенна…)", "Input source (HDMI, antenna…)"),
     ("Телепрограмма", "TV guide"), ("Сведения о передаче", "Programme info"),
@@ -1336,104 +1333,6 @@ class AppGrid(QWidget):
 
 # ---------------------------------------------------------------- modes: arrows · touchpad · numbers · media
 
-class TouchPad(QWidget):
-    """Drag like on a laptop touchpad: every STEP pixels along the main direction is one
-    arrow press; a click without movement is OK; right button = Back, middle = Home."""
-    STEP = 52                    # px of drag per arrow at 1× (34 felt too twitchy); the slider under it scales it
-
-    def __init__(self, send, w=200, h=140):
-        super().__init__()
-        self.send = send                       # send(name) → TV key
-        self.setFixedSize(w, h)
-        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.setCursor(Qt.CursorShape.OpenHandCursor)
-        self.setToolTip("Тачпад: ведите — стрелки, щелчок — OK, правая кнопка — Назад, средняя — Домой")
-        self._start = self._last = None
-        self._acc = [0.0, 0.0]
-        self._moved = False
-        self._t0 = 0.0
-        self._flash = None                     # (direction, monotonic)
-
-    def mousePressEvent(self, e):
-        b = e.button()
-        if b == Qt.MouseButton.RightButton:
-            self._fire("back"); return
-        if b == Qt.MouseButton.MiddleButton:
-            self._fire("home"); return
-        if b != Qt.MouseButton.LeftButton:
-            return
-        self._start = self._last = e.position()
-        self._acc = [0.0, 0.0]
-        self._moved = False
-        self._t0 = time.monotonic()
-        self.setCursor(Qt.CursorShape.ClosedHandCursor)
-        self.update()
-
-    def mouseMoveEvent(self, e):
-        if self._last is None:
-            return
-        p = e.position()
-        self._acc[0] += p.x() - self._last.x()
-        self._acc[1] += p.y() - self._last.y()
-        self._last = p
-        ax, ay = self._acc
-        # one axis at a time, like a d-pad; the other axis' drift is dropped
-        if abs(ax) >= self.STEP and abs(ax) >= abs(ay):
-            self._fire("right" if ax > 0 else "left")
-            self._acc = [ax - math.copysign(self.STEP, ax), 0.0]
-        elif abs(ay) >= self.STEP:
-            self._fire("down" if ay > 0 else "up")
-            self._acc = [0.0, ay - math.copysign(self.STEP, ay)]
-        if (p - self._start).manhattanLength() > 6:
-            self._moved = True
-        self.update()
-
-    def mouseReleaseEvent(self, e):
-        if e.button() != Qt.MouseButton.LeftButton or self._start is None:
-            return
-        if not self._moved and time.monotonic() - self._t0 < 0.6:
-            self._fire("ok")
-        self._start = self._last = None
-        self.setCursor(Qt.CursorShape.OpenHandCursor)
-        self.update()
-
-    def _fire(self, name):
-        self.send(name)
-        self._flash = (name, time.monotonic())
-        self.update()
-        QTimer.singleShot(180, self.update)
-
-    def paintEvent(self, e):
-        T = F.T
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(T.surface2 if self._start is not None else T.surface1)
-        p.drawRoundedRect(r, 14, 14)
-        fl = self._flash
-        if fl and time.monotonic() - fl[1] < 0.17:      # a short glow on the edge that was "pressed"
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(T.primary)
-            w, h = self.width(), self.height()
-            edge = {"up": QRectF(w * .3, 4, w * .4, 4), "down": QRectF(w * .3, h - 8, w * .4, 4),
-                    "left": QRectF(4, h * .3, 4, h * .4), "right": QRectF(w - 8, h * .3, 4, h * .4)}.get(fl[0])
-            if edge is not None:
-                p.drawRoundedRect(edge, 2, 2)
-            elif fl[0] == "ok":
-                p.drawEllipse(QPointF(w / 2, h / 2), 16, 16)
-        if self._start is None:
-            p.setPen(T.fg_a(0.4))
-            p.setFont(F.font(10.5))
-            p.drawText(r.adjusted(10, 10, -10, -10), Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap,
-                       tr("Ведите по панели — стрелки\nЩелчок — OK\nПравая кнопка — Назад"))
-        elif self._last is not None:
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(T.primary)
-            p.drawEllipse(self._last, 7, 7)
-        p.end()
-
-
 def _text_key(text, tip, on, w=None, h=26):
     """A rounded key with a word on it (the Pill look without an icon)."""
     b = QPushButton()
@@ -1669,7 +1568,7 @@ class ModeStack(QWidget):
         v.addWidget(self.tabs_box)
         self.stack = QStackedWidget()
         v.addWidget(self.stack)
-        self.pages = {"dpad": dpad, "touch": self._touch_page(key), "mouse": self._mouse_page(),
+        self.pages = {"dpad": dpad, "mouse": self._mouse_page(),
                       "num": self._num_page(key), "media": self._media_page(key)}
         for m, _ in MODES:
             self.stack.addWidget(self.pages[m])
@@ -1710,51 +1609,6 @@ class ModeStack(QWidget):
             self.stack.setCurrentWidget(self.pages["dpad"])
         elif not bt_only:
             self.stack.setCurrentWidget(self.pages[self.mode])
-
-    def _touch_page(self, key):
-        page = QWidget()
-        pv = QVBoxLayout(page); pv.setContentsMargins(0, 0, 0, 0); pv.setSpacing(0)
-        w = QWidget()
-        pv.addWidget(w)
-        pv.addWidget(self._touch_speed_row())
-        row = QHBoxLayout(w); row.setContentsMargins(12, 8, 12, 4); row.setSpacing(6)
-        back = F.KeyButton("back", size=32, on=key("back")); back.setToolTip("Назад  (Backspace / Delete)")
-        home = F.KeyButton("home", size=32, on=key("home")); home.setToolTip("Домой  (Home / H)")
-        bottom = Qt.AlignmentFlag.AlignBottom
-        row.addStretch(1)
-        row.addWidget(back, 0, bottom)
-        row.addWidget(TouchPad(lambda n: controller(self.s).key(K[n])))
-        row.addWidget(home, 0, bottom)
-        row.addStretch(1)
-        return page
-
-    def _touch_speed_row(self):
-        """Under the touchpad: how much drag makes one arrow (the same setting as Settings → Remote)."""
-        w = QWidget()
-        r = QHBoxLayout(w); r.setContentsMargins(40, 2, 40, 2); r.setSpacing(10)
-        cap = F.label("Чувствительность", 10.5, F.T.fg_a(0.6))
-        sl = F.SlimSlider()
-        sl.setRange(2, 8)                       # quarters: 0.5× … 2×
-        sl.setValue(round(F.touchpad_speed(self.s.conf) * 4))
-        sl.fmt = lambda v: f"{v / 4:g}×".replace(".", ",")
-        sl.setToolTip("Меньше — нужно вести дальше на одну стрелку")
-        val = F.label(sl.fmt(sl.value()), 10.5, F.T.fg_a(0.7), QFont.Weight.DemiBold)
-        val.setFixedWidth(34)
-        val.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        save = QTimer(w, singleShot=True, interval=400)     # once the slider rests
-
-        def moved(v):
-            val.setText(sl.fmt(v))
-            self.s.conf["touchpad_speed"] = v / 4
-            F.apply_touchpad_speed(self.s.conf)
-            save.start()
-        sl.valueChanged.connect(moved)
-        save.timeout.connect(lambda: F.save_conf(self.s.conf))
-        r.addWidget(cap)
-        r.addWidget(sl, 1, Qt.AlignmentFlag.AlignVCenter)
-        r.addWidget(val)
-        self.touch_speed = sl
-        return w
 
     def _mouse_page(self):
         w = QWidget()

@@ -3152,7 +3152,6 @@ EN_PHRASES += [   # the TV list by kind, and the switch suggestion
      "The code window on the TV is closed. On the TV: Wireless debugging → “Pair with pairing code”, then type the new code."),
     ("Ждём «Разрешить» на экране ТВ…", "Waiting for “Allow” on the TV…"),
 ]
-EN_PHRASES += [("Скорость тачпада", "Touchpad speed")]   # Settings → Remote
 
 EN_PHRASES += [   # keyboard capture modes and the key guide
     ("⌨  Клавиатура у ТВ · Esc — закрыть · F1 — подсказка", "⌨  Keyboard drives the TV · Esc closes · F1 help"),
@@ -3356,23 +3355,6 @@ EN_PHRASES.sort(key=lambda kv: -len(kv[0]))
 EN_REGEX = [(re.compile(r"(\d+) с\b"), r"\1s")]
 R.bind(sys.modules[__name__])     # fling_remote reuses the helpers below and adds its phrases
 LY.bind(sys.modules[__name__])    # the panel layout the person picks (fling_layout)
-_TOUCH_STEP = getattr(R.TouchPad, "STEP", 34)    # px of drag per arrow at 1×
-
-
-def touchpad_speed(conf: dict) -> float:
-    """Settings → Remote → Touchpad speed: 0.5× … 2× (1× = the drag that made one arrow so far)."""
-    try:
-        v = float(conf.get("touchpad_speed", 1.0))
-    except (TypeError, ValueError):
-        v = 1.0
-    return min(2.0, max(0.5, v)) if v == v else 1.0
-
-
-def apply_touchpad_speed(conf: dict) -> None:
-    """Faster = less drag per arrow. The touchpad reads its STEP on every move, so this is live."""
-    R.TouchPad.STEP = max(8, round(_TOUCH_STEP / touchpad_speed(conf)))
-
-
 def lang() -> str:
     l = load_conf().get("lang", "auto")
     if l == "auto":
@@ -6501,7 +6483,6 @@ class Panel(QWidget):
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.state = state
         self.hidden_at = 0.0
-        apply_touchpad_speed(state.conf)
         install_file_drop(self, state)        # files dragged onto the panel go to the TV
         # Catch keys even when a child button has focus (arrows still drive the TV)
         QApplication.instance().installEventFilter(self)

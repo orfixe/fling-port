@@ -122,7 +122,7 @@ Fling in Safari → Settings → Extensions.
 | Pause / seek | Space, ← / → in the panel or the extension popup |
 | Install an app on the TV | Android badge in the panel → *Install APK…*, or right-click an `.apk` in Explorer → *Install on TV (Fling)*. Needs ADB (*Connect TV…* → ADB) |
 | TV arrows | the arrow keys on the keyboard while the panel is open, the arrows in the panel, or scroll over the panel |
-| Remote modes | under the app grid: Arrows, Touchpad (drag = arrows, click = OK), Numbers, Media |
+| Remote modes | under the app grid: Arrows, Mouse (click the pad: the mouse drives the TV's pointer; Alt or Esc gives it back), Numbers, Media |
 | Favourite apps, scenes, sleep timer | pin apps per TV; the **…** menu in the remote has scenes, the sleep timer and Turn on / Turn off |
 | Files, playlists, slideshows | drop files or folders on the panel, or *Files from this computer to the TV…*: they play as a queue with shuffle / repeat; subtitles next to a video are found automatically |
 | TV screen (LIVE) | **LIVE** at the top of the panel: the TV's screen in the panel, the mouse as the TV pointer (scrcpy, needs ADB) |

@@ -11,8 +11,9 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 ## [Unreleased]
 
 ### Changed (desktop)
-- **The touchpad is calmer and has a sensitivity slider right under it** (0.5×–2×, the same setting as
-  Settings → Remote). At 1× an arrow now takes 52 px of drag instead of 34.
+- **The remote's Touchpad tab is gone** (dragging the computer's mouse to make arrows was awkward): Arrows,
+  the keyboard's arrows, the wheel over the panel and the new Mouse tab do it better. Its speed setting
+  in Settings → Remote went with it.
 
 ### Added (desktop)
 - A **Catalog & tools** button in the panel's footer, next to the Android mark: opens the Catalog of TV

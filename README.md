@@ -114,7 +114,7 @@ The computer / phone and the TV must be on the same network (or on one tailnet �
 
 ### Remote
 - Power, app launcher, d-pad, volume, typing on the TV, voice search through the microphone.
-- **Remote modes** under the app grid: Arrows, Touchpad, Numbers, Media; scroll or swipe anywhere = d-pad.
+- **Remote modes** under the app grid: Arrows, Mouse (the computer's mouse drives a pointer on the TV), Numbers, Media; scroll or swipe anywhere = d-pad.
 - **Favourite apps per TV** (pin, reorder, rename, add by package), **scenes** and a **sleep timer**.
 - **App tiles** above the remote with the TV's own icons; **typing in any alphabet** (Cyrillic too)
   through Fling's small keyboard on the TV.
@@ -189,7 +189,7 @@ The computer / phone and the TV must be on the same network (or on one tailnet �
 | One-click **Connect TV** window | ✓ | ✓ | ✓ *First steps* | — |
 | Scroll / swipe anywhere = d-pad | ✓ | ✓ | ✓ | ✓ |
 | Phone volume keys, Quick Settings tile | — | — | ✓ | — |
-| Remote modes (touchpad, numbers, media keys), favourite apps, scenes | ✓ | ✓ | touchpad, mouse, own keys, app tiles | favourite apps |
+| Remote modes (mouse, numbers, media keys), favourite apps, scenes | ✓ | ✓ | touchpad, mouse, own keys, app tiles | favourite apps |
 | Sleep timer for the TV | ✓ | ✓ | ✓ | — |
 | Queue, playlists (m3u / pls), photo slideshow, subtitles, resume | ✓ | ✓ | queue ³ | — |
 | Cast photos, videos and music from the phone (Share → Cast to TV) | — | — | ✓ | — |
@@ -332,7 +332,7 @@ Each step shows ✓ done · ⏳ working · ! needs you on the TV · ✗ failed.
   session store (set `browser.sessionstore.interval` to `2000` in `about:config` for quick pick-up).
   Don't cast browser tabs? Press **Hide** under the extension hint in the panel — *Settings → General →
   Casting browser tabs* brings it back.
-- **Remote:** below the app grid switch between Arrows, Touchpad, Numbers and Media. The **…** menu
+- **Remote:** below the app grid switch between Arrows, Mouse, Numbers and Media. The **…** menu
   has scenes, the sleep timer and Turn on / Turn off; pin your favourite apps per TV.
 - **Files, playlists, slideshows:** drop files or folders on the panel, use *Files from this computer to the TV…*, or
   `fling play` / `fling slideshow`. Subtitles next to a video are picked up automatically.
@@ -443,7 +443,7 @@ desktop/             shared by Windows and Linux (PyQt6)
   fling_bridge.py    local HTTP bridge for the browser extensions (127.0.0.1 only)
   fling_help.py      texts of the built-in "How to use" guide (EN + RU, Windows variants)
   sf_icons.py        line icons in SF-Symbols style
-  fling_remote.py    remote modes (touchpad, numbers, media), favourite apps, scenes, sleep timer
+  fling_remote.py    remote modes (mouse, numbers, media), favourite apps, scenes, sleep timer
   fling_media.py     what can be cast and how: formats, queues, playlists, slideshows, subtitles
   fling_settings.py  Settings window (Appearance, General, Remote, Casting, About)
   fling_themes.py    theme presets and the "As the system" resolution

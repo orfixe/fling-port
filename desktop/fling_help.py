@@ -45,7 +45,7 @@ HELP = {
   [
    "Пульт",
    "• Стрелки, OK, «Назад», «Домой», громкость. Пока панель открыта, работают и клавиши клавиатуры.\n"
-   "• Режимы: «Стрелки», «Тачпад» (ведёте — меню двигается, клик — OK), «Мышь», «Цифры», «Медиа».\n"
+   "• Режимы: «Стрелки», «Мышь», «Цифры», «Медиа». Колёсико мыши над панелью тоже листает меню ТВ.\n"
    "• «Мышь»: щелчок по полю отдаёт мышь компьютера телевизору — на ТВ появляется курсор, левая кнопка "
    "щёлкает, правая — «Назад», колёсико прокручивает. Alt или Esc — вернуть мышь. Нужна отладка (шаг 3).\n"
    "• Плитки открывают приложения ТВ, со значками самого ТВ.\n"
@@ -155,7 +155,7 @@ HELP = {
   [
    "Remote",
    "• Arrows, OK, Back, Home, volume. While the panel is open, the keyboard's keys work too.\n"
-   "• Modes: Arrows, Touchpad (drag to move through menus, click for OK), Mouse, Numbers, Media.\n"
+   "• Modes: Arrows, Mouse, Numbers, Media. The mouse wheel over the panel moves through the TV's menus too.\n"
    "• Mouse: a click on the pad hands the computer's mouse to the TV — a pointer shows there, the left "
    "button clicks, the right one is Back, the wheel scrolls. Alt or Esc gives the mouse back. Needs debugging (step 3).\n"
    "• Tiles open the TV's apps, with the TV's own icons.\n"
