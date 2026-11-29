@@ -1004,7 +1004,8 @@ def bt_call(cmd: str, timeout=1.5) -> dict:
     c.settimeout(timeout)
     try:
         c.connect(BT_SOCK)
-        c.sendall(cmd.encode())
+        # one command per call: a line break inside typed text must not start a second one
+        c.sendall(cmd.replace("\r", " ").replace("\n", " ").encode())
         return json.loads(c.recv(65536).decode() or "{}")
     finally:
         c.close()

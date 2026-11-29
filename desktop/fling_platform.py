@@ -566,10 +566,17 @@ def trust_tool(exe: str) -> None:
     import hashlib
     folder = os.path.dirname(os.path.abspath(exe))
     found = {}
+    # Only the picked program and its known companions — not every .exe in that folder (a
+    # tool picked in Downloads must not make everything in Downloads trusted).
+    companions = {"adb.exe", "fastboot.exe", "scrcpy.exe", "scrcpy-noconsole.exe",
+                  "etc1tool.exe", "hprof-conv.exe", "make_f2fs.exe", "make_f2fs_casefold.exe",
+                  "mke2fs.exe", "sqlite3.exe"}
     try:
-        names = [n for n in os.listdir(folder) if n.lower().endswith(".exe")]
+        names = [n for n in os.listdir(folder) if n.lower() in companions]
     except OSError:
-        names = [os.path.basename(exe)]
+        names = []
+    if os.path.basename(exe) not in names:
+        names.append(os.path.basename(exe))
     for n in names:
         p = os.path.join(folder, n)
         try:
@@ -708,6 +715,11 @@ def start_guard() -> str:
     print(f"guard: {state} {detail}", flush=True)
     if state == "tampered":
         return state                        # never start a guard that is not ours
+    if state == "unsigned" and guard_required():
+        # A release build's file list must carry its signature: an unsigned list (signature
+        # gone or wrong) could vouch for any guard — don't start it, refuse like a changed file.
+        print("guard: unsigned list in a release build — refusing", flush=True)
+        return "tampered"
     try:
         _GUARD_PROC = subprocess.Popen([exe, "watch", str(os.getpid())], close_fds=True,
                                        creationflags=0x00000008 | 0x00000200 | 0x08000000)  # detached, no window
