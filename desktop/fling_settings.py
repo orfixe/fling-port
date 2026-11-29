@@ -1147,7 +1147,7 @@ class SettingsWindow(QWidget):
             "Esc закрывает панель.",
             self.state.conf.get("kb_capture", True), self._set_kb))
         v.addWidget(box)
-        # an Android TV box on a Samsung TV: the TV's own volume (fling_tvaudio)
+        # an Android TV box plugged into a TV: the TV's own volume (fling_tvaudio)
         box, lay = card()
         h = QHBoxLayout(); h.setSpacing(12)
         tv_col = QVBoxLayout(); tv_col.setSpacing(2)
@@ -1186,16 +1186,28 @@ class SettingsWindow(QWidget):
         tva = s.tva
         pref = tva._pref()
         t = tva.tv()
+        mode = tva.mode()
         if not tva._box():
-            self.tva_note.setText(F.tr("Для приставок Android TV (Mi TV Stick и т. п.), вставленных в телевизор Samsung."))
-        elif pref == "off":
+            self.tva_note.setText(F.tr("Для приставок Android TV (Mi TV Stick и т. п.), вставленных в телевизор."))
+        elif mode == "off":
             self.tva_note.setText(F.tr("Выключено: − / + меняют громкость самой приставки."))
+        elif t and mode == "net":
+            text = F.tr("По сети: ползунок и − / + меняют громкость телевизора «%s» (0–100).") % TA.clean_name(t.get("name", ""))
+            if t.get("kind") == "samsung":
+                text += " " + F.tr("По HDMI-CEC телевизоры Samsung громкость от приставки не принимают.")
+            self.tva_note.setText(text)
         elif t:
-            self.tva_note.setText(F.tr("Ползунок и − / + меняют громкость телевизора «%s» (0–100) по сети. "
-                                       "По HDMI-CEC телевизоры Samsung громкость от приставки не принимают.") % TA.clean_name(t.get("name", "")))
+            self.tva_note.setText(F.tr("По сети: − / + и «без звука» уходят на телевизор «%s». Уровень он не сообщает, "
+                                       "поэтому ползунок — только у самой приставки.") % TA.clean_name(t.get("name", "")))
+        elif mode == "cec":
+            self.tva_note.setText(F.tr("По HDMI-CEC: − / + уходят на приставку, а она передаёт их телевизору. Уровня громкости "
+                                       "по CEC не видно, поэтому ползунка нет."))
         else:
-            self.tva_note.setText(F.tr("Телевизор не найден: один раз подключите Samsung в "
-                                       "«Подключение ТВ…», чтобы управлять его громкостью."))
+            text = F.tr("Телевизор не найден: один раз подключите его в «Подключение ТВ…», чтобы управлять его "
+                        "громкостью по сети.")
+            if tva._vendor() != TA.SAMSUNG_CEC_VENDOR:      # a Samsung ignores CEC volume
+                text += " " + F.tr("Если у телевизора нет управления по сети, громкость пойдёт по HDMI-CEC.")
+            self.tva_note.setText(text)
         self.tva_btn.setText(F.tr("Авто") if pref is None else F.tr("Выкл.") if pref == "off"
                              else TA.clean_name((t or {}).get("name", pref))[:22])
         self.tva_btn.setEnabled(bool(tva._box()))
