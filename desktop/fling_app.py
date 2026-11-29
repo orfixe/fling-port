@@ -1351,9 +1351,11 @@ class State(QObject):
         self.status = {}
         self.volume = 50
         # Drop any saved IPv6 entries — Cast/ADB here are IPv4-only
-        self.devices = [d for d in self.conf.get("devices", []) if _is_ipv4(d.get("ip", ""))]
+        ok = lambda d: isinstance(d, dict) and isinstance(d.get("ip"), str) and _is_ipv4(d["ip"])
+        devs = self.conf.get("devices")
+        self.devices = [d for d in devs if ok(d)] if isinstance(devs, list) else []
         saved = self.conf.get("device")
-        self.device = saved if saved and _is_ipv4(saved.get("ip", "")) else (self.devices[0] if self.devices else None)
+        self.device = saved if ok(saved) else (self.devices[0] if self.devices else None)
         self.cast_in_flight = False
         self.scanning = False
         self.last_error = None
@@ -2126,6 +2128,11 @@ class State(QObject):
         self.sv.select(d)                  # Samsung: its remote; any other TV: closes it
         if not SV.is_sv(d):
             self.atv.connect(self.ip)
+        live = getattr(self, "_live", None)
+        if live is not None and live.isVisible():      # the picture follows the chosen TV
+            live.restart()
+        elif self.screen.running():
+            self.screen.stop()
         self.changed.emit()
         self.refresh()
 
