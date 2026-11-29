@@ -295,7 +295,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         host = prefs.getString("host", null);
         devName = prefs.getString("name", null);
         demo = BuildConfig.DEBUG && getIntent() != null && getIntent().getBooleanExtra("demo", false);
-        if (demo) { host = "192.0.2.20"; devName = L.t("Гостиная"); reachable = true; }
+        if (demo) { host = "192.0.2.20"; devName = L.t("Гостиная"); reachable = true; tvOn = true; tvApp = "com.google.android.youtube.tv"; }
         tilesId = devName;
         padMode = prefs.getInt("padMode", 0);
         lay = RemoteLayout.parse(prefs.getString("remote_layout", null));
@@ -1311,6 +1311,13 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private List<String[]> apps() {
         List<String[]> out = new ArrayList<>();
         String raw = prefs.getString(appsKey(), null);
+        if (demo && raw == null) {                                   // the demo TV: a usual set of tiles
+            String[][] d = {{"YouTube", "", "com.google.android.youtube.tv"}, {"Netflix", "", "com.netflix.ninja"},
+                    {"Prime Video", "", "com.amazon.amazonvideo.livingroom"}, {"Disney+", "", "com.disney.disneyplus"},
+                    {"Spotify", "", "com.spotify.tv.android"}, {"Plex", "", "com.plexapp.android"}};
+            for (String[] x : d) out.add(x.clone());
+            return out;
+        }
         if (raw != null) {
             try {
                 JSONArray a = new JSONArray(raw);
