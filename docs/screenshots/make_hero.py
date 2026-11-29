@@ -18,6 +18,7 @@ from PyQt6.QtGui import QColor, QImage, QLinearGradient, QPainter, QPainterPath,
 from PyQt6.QtWidgets import (QApplication, QGraphicsDropShadowEffect, QGraphicsPixmapItem,
                              QGraphicsScene)
 from PyQt6.QtGui import QPixmap
+from PyQt6.QtSvg import QSvgRenderer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCALE = 1.5           # output px per logical UI px
@@ -48,6 +49,28 @@ def card(img, logical_width):
     return out
 
 
+# under each card, the marks of where it runs, in the brands' colours (Simple Icons, CC0; see CREDITS)
+MARKS = ([("windows", "#0078D4")],
+         [("chrome", "#4285F4"), ("firefox", "#FF7139")],
+         [("kde", "#1D99F3")],
+         [("android", "#3DDC84")])
+MARK, MARK_GAP, MARK_TOP = 60, 26, 40
+
+
+def mark(name, colour):
+    """A Simple Icons SVG filled with one colour, MARK px square."""
+    with open(os.path.join(HERE, "os", f"{name}.svg"), encoding="utf-8") as f:
+        svg = f.read()
+    svg = svg.replace('fill="#ffffff"', "").replace("<svg ", f'<svg fill="{colour}" ', 1)
+    img = QImage(MARK, MARK, QImage.Format.Format_ARGB32_Premultiplied)
+    img.fill(Qt.GlobalColor.transparent)
+    p = QPainter(img)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    QSvgRenderer(svg.encode("utf-8")).render(p, QRectF(0, 0, MARK, MARK))
+    p.end()
+    return img
+
+
 def load():
     shots = []
     # Windows panel (offscreen render at 2x, 342 logical px: remote modes, favourite apps)
@@ -71,9 +94,19 @@ def main():
     shots = load()
     H = max(s.height() for s in shots)
     W = sum(s.width() for s in shots) + GAP * (len(shots) - 1) + 2 * MARGIN
-    scene = QGraphicsScene(0, 0, W, H + 2 * MARGIN)
+    BOTTOM = MARK_TOP + MARK                      # the marks' row under the cards
+    scene = QGraphicsScene(0, 0, W, H + 2 * MARGIN + BOTTOM)
     x = MARGIN
-    for s in shots:
+    for k, s in enumerate(shots):
+        row = MARKS[k] if k < len(MARKS) else []
+        rw = len(row) * MARK + (len(row) - 1) * MARK_GAP
+        mx = x + (s.width() - rw) / 2
+        for name, colour in row:
+            m = QGraphicsPixmapItem(QPixmap.fromImage(mark(name, colour)))
+            m.setTransformationMode(Qt.TransformationMode.SmoothTransformation)
+            m.setPos(QPointF(mx, MARGIN + H + MARK_TOP))
+            scene.addItem(m)
+            mx += MARK + MARK_GAP
         it = QGraphicsPixmapItem(QPixmap.fromImage(s))
         it.setTransformationMode(Qt.TransformationMode.SmoothTransformation)
         it.setPos(QPointF(x, MARGIN + (H - s.height()) / 2))     # centred on one line
@@ -82,13 +115,13 @@ def main():
         it.setGraphicsEffect(sh)
         scene.addItem(it)
         x += s.width() + GAP
-    out = QImage(int(W), int(H + 2 * MARGIN), QImage.Format.Format_ARGB32_Premultiplied)
+    out = QImage(int(W), int(H + 2 * MARGIN + BOTTOM), QImage.Format.Format_ARGB32_Premultiplied)
     out.fill(Qt.GlobalColor.transparent)
     p = QPainter(out)
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
     p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-    stage = QPainterPath(); stage.addRoundedRect(QRectF(0, 0, W, H + 2 * MARGIN), 36, 36)
-    g = QLinearGradient(0, 0, W, H + 2 * MARGIN)
+    stage = QPainterPath(); stage.addRoundedRect(QRectF(0, 0, W, H + 2 * MARGIN + BOTTOM), 36, 36)
+    g = QLinearGradient(0, 0, W, H + 2 * MARGIN + BOTTOM)
     g.setColorAt(0, QColor("#1d3b78")); g.setColorAt(0.55, QColor("#2a2a6e")); g.setColorAt(1, QColor("#3b2470"))
     p.fillPath(stage, g)
     glow = QRadialGradient(W * 0.5, -H * 0.2, W * 0.6)

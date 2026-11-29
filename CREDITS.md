@@ -37,9 +37,12 @@ blue-to-violet square — is the original Fling logo (`.github/logo.svg`, by Dam
 2026-08-29), used under the same Boost Software License 1.0. This port redraws it in code
 (`desktop/fling_app.py` `logo_pixmap`, `android/res/drawable/ic_fling_*`) and animates it.
 
-**OS marks in the README animation** (`docs/screenshots/os/`) come from
-[Simple Icons](https://simpleicons.org) (CC0 1.0); Android, Windows, Apple and Linux (Tux) marks
-are trademarks of their owners and only say which systems Fling runs on.
+**OS and browser marks in the README** (`docs/screenshots/os/`, under the cover and in the install
+table) come from [Simple Icons](https://simpleicons.org) (CC0 1.0), drawn in each brand's colour.
+Android, Windows, Apple, Linux (Tux), KDE, Google Chrome and Firefox marks are trademarks of their
+owners and only say which systems and browsers Fling runs on. The Android robot is reproduced or
+modified from work created and shared by Google and used according to terms described in the
+Creative Commons 3.0 Attribution License.
 
 **Wireless debugging pairing** (`android/src/app/fling/Spake2.java`, `AdbPair.java`) is written
 from the protocol as AOSP's adb (`pairing_connection`, `pairing_auth`; Apache-2.0) and

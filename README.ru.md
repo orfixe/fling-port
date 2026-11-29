@@ -31,7 +31,6 @@
 
 <p align="center">
   <img src="docs/screenshots/hero.png" width="100%" alt="Fling в Windows, в браузере, в KDE Plasma и на Android">
-  <br><sub>Панель в Windows · расширение для браузера · KDE Plasma · Android</sub>
 </p>
 
 > [!WARNING]
