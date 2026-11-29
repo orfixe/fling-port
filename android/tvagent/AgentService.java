@@ -37,6 +37,7 @@ public final class AgentService extends Service {
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private CursorOverlay cursor;                  // Fling's exact cursor for LIVE (socket fling-cursor)
+    private Link link;                             // Fling's control link (socket fling-agent)
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             check();
@@ -75,6 +76,8 @@ public final class AgentService extends Service {
         handler.post(tick);
         cursor = new CursorOverlay(this);
         cursor.start();
+        link = new Link(this);
+        link.start();
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
@@ -86,6 +89,7 @@ public final class AgentService extends Service {
     @Override public void onDestroy() {
         handler.removeCallbacksAndMessages(null);
         if (cursor != null) cursor.stop();
+        if (link != null) link.stop();
         try { unregisterReceiver(events); } catch (Throwable ignored) {}
         super.onDestroy();
     }

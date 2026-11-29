@@ -7,7 +7,7 @@
     <string name="running">Держит ТВ на связи с Fling</string>
     <string name="disk_low">На ТВ мало места (свободно %1$s). Приложения могут не обновиться.</string>
     <string name="ram_low">На ТВ мало свободной памяти (%1$s). Закройте ненужные приложения.</string>
-    <string name="hot">ТВ сильно нагрелся (%1$s). Дайте ему проветриться.</string>
+    <string name="hot">ТВ сильно нагрелся (%1$s). Дайте ему остыть.</string>
     <string name="wifi_weak">Слабый Wi‑Fi на ТВ (%1$s). Пульт и LIVE могут подтормаживать.</string>
     <string name="adb_off">На ТВ выключена отладка по сети: Fling не видит приложения, файлы и LIVE.</string>
     <string name="fixed">Fling вернул настройки, с которыми ТВ остаётся на связи во сне.</string>
