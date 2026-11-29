@@ -1099,6 +1099,7 @@ def _make_window_class():
             v.addWidget(self.dev)
             self.vend = F.label("", 11, T.fg_a(0.55), wrap=True)
             v.addWidget(self.vend)
+            self.dev.hide(); self.vend.hide()            # empty until the TV is read: no gap above the warning
 
             # the red warning, always on top
             ban = QFrame(); ban.setObjectName("warn")
@@ -1345,6 +1346,7 @@ def _make_window_class():
                                                     f"Android {android}" if android else "",
                                                     det.props.get("device", "")) if x))
             self.vend.setText(_tr("Профили: ") + ", ".join(_tr(VENDORS[v]["title"]) for v in det.vendors))
+            self.dev.show(); self.vend.setVisible(bool(det.vendors))
             notes = []
             if det.fire_os:
                 notes.append(_tr("Это Fire OS (Amazon), а не Google TV. Часть служб Amazon защищена и не "

@@ -42,6 +42,9 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
   replaces it, so the TV pairing tokens in it can be recovered. A fling.json with a UTF‑8 BOM is read.
 - Appearance: Cancel after picking a custom colour no longer saves that colour with the next Apply.
 - Appearance: the custom colour field opens without a pause.
+- Panel layout: the preview shrinks with a narrow Settings window instead of being cut off on the
+  right, and a tall panel is shown whole.
+- Optimise TV: no empty gap above the warning before the TV is read.
 
 ### Added (browser extension)
 - **"Cast to the TV?" on YouTube.** On a YouTube video page a small card asks whether to cast the video
