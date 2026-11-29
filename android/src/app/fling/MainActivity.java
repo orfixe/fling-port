@@ -1831,7 +1831,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 return;
             }
             if (Tailnet.connectMs(ip, 8009, 3000) < 0 && Tailnet.connectMs(ip, 6466, 3000) < 0) {
-                main.post(() -> showError(L.f("По адресу %s нет Chromecast, Google TV, Samsung или LG.", ip)));
+                main.post(() -> showError(L.f("По адресу %s нет ТВ, которым Fling умеет управлять.", ip)));
                 return;
             }
             try {   // the TV's own name from its DIAL device description

@@ -14,12 +14,18 @@ import java.util.List;
 final class TvLinks {
     final SamsungLink samsung;
     final WebOs webos;
+    final Roku roku;
+    final PhilipsTv philips;
+    final Viera viera;
     private final TvLink[] all;
 
     TvLinks(Context ctx, TvLink.Listener l) {
         samsung = new SamsungLink(ctx, l, h -> claimed(0, h));
         webos = new WebOs(ctx, l, h -> claimed(1, h));
-        all = new TvLink[]{samsung, webos};               // a new TV system: one more line here
+        roku = new Roku(ctx, l, h -> claimed(2, h));
+        philips = new PhilipsTv(ctx, l, h -> claimed(3, h));
+        viera = new Viera(ctx, l, h -> claimed(4, h));
+        all = new TvLink[]{samsung, webos, roku, philips, viera};   // a new TV system: one more line here
     }
 
     TvLink[] all() { return all; }

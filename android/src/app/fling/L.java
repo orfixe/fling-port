@@ -55,7 +55,12 @@ final class L {
         e("видеофайл", "video file");
         e("Адрес из настроек сети ТВ или из Tailscale", "The address from the TV's network settings or from Tailscale");
         e("Это не адрес. Пример: 192.168.1.50", "That's not an address. Example: 192.168.1.50");
-        e("По адресу %s нет Chromecast, Google TV, Samsung или LG.", "There's no Chromecast, Google TV, Samsung or LG at %s.");
+        e("По адресу %s нет ТВ, которым Fling умеет управлять.", "There's no TV Fling can control at %s.");
+        e("Этот ТВ не принимает текст", "This TV doesn't take text");
+        e("Этот ТВ не открывает ссылки", "This TV doesn't open links");
+        e("Этот ТВ не принимает файлы", "This TV doesn't take files");
+        e("Этот ТВ не включается по сети", "This TV can't be turned on over the network");
+        e("ТВ отклонил команду", "The TV refused the command");
         e("Tailscale включён. Добавьте ТВ по адресу из Tailscale.", "Tailscale is on. Add the TV by its Tailscale address.");
         e("Добавьте ТВ по адресу из Tailscale — ниже.", "Add the TV by its Tailscale address, below.");
         e("Включите, чтобы управлять ТВ вне дома.", "Turn it on to control the TV away from home.");
