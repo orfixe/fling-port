@@ -795,11 +795,19 @@ class ColorField(QWidget):
 
     def _image(self):
         if self._img is None or self._img.size() != self.size():
-            img = QImage(self.width(), self.height(), QImage.Format.Format_RGB32)
-            for y in range(self.height()):
-                sat = round(255 - (255 - 40) * y / max(1, self.height() - 1))
-                for x in range(self.width()):
-                    img.setPixelColor(x, y, QColor.fromHsl(round(359 * x / max(1, self.width() - 1)), sat, 128))
+            w, h = self.width(), self.height()
+            img = QImage(w, h, QImage.Format.Format_RGB32)
+            # at lightness 128 the HSL colour is grey blended with the full hue by saturation
+            hue = QLinearGradient(0.5, 0, max(1, w - 1) + 0.5, 0)
+            for d in (0, 60, 120, 180, 240, 300, 359):
+                hue.setColorAt(d / 359, QColor.fromHsl(d, 255, 128))
+            grey = QLinearGradient(0, 0.5, 0, max(1, h - 1) + 0.5)
+            grey.setColorAt(0, QColor(128, 128, 128, 0))
+            grey.setColorAt(1, QColor(128, 128, 128, 255 - 40))
+            p = QPainter(img)
+            p.fillRect(img.rect(), hue)
+            p.fillRect(img.rect(), grey)
+            p.end()
             self._img = img
         return self._img
 
@@ -953,6 +961,7 @@ class SettingsWindow(QWidget):
         self.saved["amoled"] = bool(self.saved["amoled"])
         self.custom = c["accent"] if TH.is_custom(c.get("accent")) else \
             (c.get("accent_custom") if TH.is_custom(c.get("accent_custom")) else None)
+        self.saved_custom = self.custom
         self.pend = dict(self.saved)
         self.hover_theme = self.hover_accent = ""
         self.sys_accent = F.system_accent()
@@ -1225,7 +1234,10 @@ class SettingsWindow(QWidget):
 
     def _cancel(self):
         self.pend = dict(self.saved)
-        self.custom_box.setVisible(False)
+        self.custom = self.saved_custom
+        if not self.custom:
+            self.hex.clear()
+        self.custom_box.setVisible(TH.is_custom(self.pend["accent"]))
         self._refresh_look()
 
     def _apply(self):

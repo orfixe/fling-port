@@ -38,6 +38,19 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 ### Fixed (desktop)
 - A fling.json that holds valid JSON but not an object (`[]`, `null`) no longer stops Fling from starting.
 - Two catalog install errors were shown in Russian in the English UI.
+- An unreadable fling.json is kept as `fling.json.bad-<time>` (and logged) before the next save
+  replaces it, so the TV pairing tokens in it can be recovered. A fling.json with a UTF‑8 BOM is read.
+- Appearance: Cancel after picking a custom colour no longer saves that colour with the next Apply.
+- Appearance: the custom colour field opens without a pause.
+- Panel layout: the preview shrinks with a narrow Settings window instead of being cut off on the
+  right, and a tall panel is shown whole.
+- Optimise TV: no empty gap above the warning before the TV is read.
+- LIVE follows the chosen TV: switching TVs restarted nothing, and the picture, mouse and keys
+  stayed on the previous TV while the header named the new one.
+- A fling.json whose `device` / `devices` are not TV entries no longer stops Fling from starting.
+- A panel taller than the screen scrolls to the ADB keys opened from the footer Android; they
+  opened below the visible part and pushed the footer out of view.
+- An arrow or volume key held while the panel or LIVE hides no longer keeps repeating on the TV.
 
 ### Added (browser extension)
 - **"Cast to the TV?" on YouTube.** On a YouTube video page a small card asks whether to cast the video

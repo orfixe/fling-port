@@ -79,11 +79,37 @@ P.UA = P.user_agent(VERSION)              # every request Fling makes introduces
 
 def load_conf() -> dict:
     try:
-        with open(CONF, encoding="utf-8") as f:
-            c = json.load(f)
-        return c if isinstance(c, dict) else {}
-    except Exception:
+        with open(CONF, "rb") as f:
+            raw = f.read()
+    except OSError:
         return {}
+    try:
+        c = json.loads(raw.decode("utf-8-sig"))
+        if isinstance(c, dict):
+            return c
+    except Exception:
+        pass
+    _keep_bad_conf(raw)
+    return {}
+
+
+def _keep_bad_conf(raw: bytes) -> None:
+    """A copy of an unreadable fling.json before the next save replaces it (TV pairing tokens)."""
+    if not raw.strip():
+        return
+    folder, name = os.path.split(CONF)
+    try:
+        for n in os.listdir(folder):
+            if n.startswith(name + ".bad-"):
+                with open(os.path.join(folder, n), "rb") as f:
+                    if f.read() == raw:
+                        return
+        bad = f"{CONF}.bad-{time.strftime('%Y%m%d-%H%M%S')}"
+        with open(os.open(bad, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as f:
+            f.write(raw)
+        print(f"fling: {CONF} is not valid settings, kept a copy in {bad}", file=sys.stderr)
+    except Exception as e:
+        print(f"fling: {CONF} is not valid settings, no copy kept: {e!r}", file=sys.stderr)
 
 _CONF_LOCK = threading.Lock()   # the UI thread and the YouTube (asyncio) thread both save
 
@@ -1325,9 +1351,11 @@ class State(QObject):
         self.status = {}
         self.volume = 50
         # Drop any saved IPv6 entries — Cast/ADB here are IPv4-only
-        self.devices = [d for d in self.conf.get("devices", []) if _is_ipv4(d.get("ip", ""))]
+        ok = lambda d: isinstance(d, dict) and isinstance(d.get("ip"), str) and _is_ipv4(d["ip"])
+        devs = self.conf.get("devices")
+        self.devices = [d for d in devs if ok(d)] if isinstance(devs, list) else []
         saved = self.conf.get("device")
-        self.device = saved if saved and _is_ipv4(saved.get("ip", "")) else (self.devices[0] if self.devices else None)
+        self.device = saved if ok(saved) else (self.devices[0] if self.devices else None)
         self.cast_in_flight = False
         self.scanning = False
         self.last_error = None
@@ -2100,6 +2128,11 @@ class State(QObject):
         self.sv.select(d)                  # Samsung: its remote; any other TV: closes it
         if not SV.is_sv(d):
             self.atv.connect(self.ip)
+        live = getattr(self, "_live", None)
+        if live is not None and live.isVisible():      # the picture follows the chosen TV
+            live.restart()
+        elif self.screen.running():
+            self.screen.stop()
         self.changed.emit()
         self.refresh()
 
@@ -4391,6 +4424,11 @@ class KeyButton(QPushButton):
             else:
                 self.clicked.connect(on)
 
+    def hideEvent(self, e):
+        if self.isDown():                    # hidden while held: no release comes, the repeat went on
+            self.setDown(False)
+        super().hideEvent(e)
+
     def set_scale(self, k: float):
         """Key size S / M / L (the panel layout): the same key, `k` times its own size."""
         size = round(self.base * k)
@@ -4488,12 +4526,19 @@ class DPadRing(QWidget):
         b.pressed.emit()                     # arrows act on press, like the dots themselves
         QTimer.singleShot(350, lambda: self._held is b and self._rep.start())
 
-    def mouseReleaseEvent(self, e):
+    def _let_go(self):
         if self._held is not None:
             self._held.setDown(False)
             self._held = None
             self._rep.stop()
+
+    def mouseReleaseEvent(self, e):
+        self._let_go()
         super().mouseReleaseEvent(e)
+
+    def hideEvent(self, e):
+        self._let_go()
+        super().hideEvent(e)
 
     def paintEvent(self, e):
         p = QPainter(self)
@@ -4562,6 +4607,13 @@ class Pill(QPushButton):
             self.pressed.connect(on)
         else:
             self.clicked.connect(on)
+        self._icons = icons
+
+    def hideEvent(self, e):
+        if self.isDown():
+            self.setDown(False)
+            self.setIcon(self._icons[0])
+        super().hideEvent(e)
 
 
 class Chip(QPushButton):
@@ -7594,6 +7646,13 @@ class Panel(QWidget):
         self.adb_pad_box.setVisible(on)
         if self.isVisible():
             QTimer.singleShot(0, self.place)
+            if on:
+                QTimer.singleShot(0, self._adb_pad_reveal)
+
+    def _adb_pad_reveal(self):
+        """A panel taller than the screen: scroll so the opened keys and the footer below them show."""
+        sb = self.scroll.verticalScrollBar()
+        sb.setValue(min(sb.maximum(), self.adb_pad_box.mapTo(self.body, QPoint(0, 0)).y()))
 
     def _adb_badge_click(self):
         """Footer Android: connect if off, otherwise its keys open right in the panel."""

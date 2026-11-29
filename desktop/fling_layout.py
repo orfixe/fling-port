@@ -195,14 +195,31 @@ def _icon(kind: str, size: int, color: QColor) -> QIcon:
 class PanelShot(QWidget):
     """The real panel, drawn small: its body rendered off screen and scaled to fit."""
 
-    W, MAX_H = 260, 560
+    W, MIN_W, MAX_H = 260, 100, 560
 
     def __init__(self, panel):
         super().__init__()
         self.panel = panel
         self.pm = None
-        self.setFixedWidth(self.W)
+        self.setMinimumWidth(self.MIN_W)        # a narrow Settings window: smaller, not cut off
+        self.setMaximumWidth(self.W)
         self.setMinimumHeight(200)
+
+    def sizeHint(self):
+        return QSize(self.W, self.height())
+
+    def minimumSizeHint(self):
+        return QSize(self.MIN_W, 200)
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        if e.oldSize().width() != e.size().width():
+            self._fit_height()
+
+    def _fit_height(self):
+        if self.pm is not None and self.pm.width() > 0:
+            k = (self.width() - 2) / (self.pm.width() / self.pm.devicePixelRatio())
+            self.setFixedHeight(min(self.MAX_H, round(self.pm.height() / self.pm.devicePixelRatio() * k) + 2))
 
     def refresh(self):
         p = self.panel
@@ -214,9 +231,7 @@ class PanelShot(QWidget):
         else:
             p._fit(scr.availableGeometry())
         self.pm = p.body.grab()
-        if self.pm.width() > 0:
-            k = (self.W - 2) / (self.pm.width() / self.pm.devicePixelRatio())
-            self.setFixedHeight(min(self.MAX_H, round(self.pm.height() / self.pm.devicePixelRatio() * k) + 2))
+        self._fit_height()
         self.update()
 
     def paintEvent(self, e):
@@ -229,9 +244,9 @@ class PanelShot(QWidget):
         p.fillRect(self.rect(), T.bg)
         if self.pm is not None and self.pm.width() > 0:
             dpr = self.pm.devicePixelRatio()
-            w = self.pm.width() / dpr
-            k = (self.width() - 2) / w
-            p.save(); p.translate(1, 1); p.scale(k, k)
+            w, h = self.pm.width() / dpr, self.pm.height() / dpr
+            k = min((self.width() - 2) / w, (self.height() - 2) / h)   # a tall panel: whole, narrower
+            p.save(); p.translate((self.width() - w * k) / 2, 1); p.scale(k, k)
             p.drawPixmap(0, 0, self.pm)
             p.restore()
         p.setClipping(False)
