@@ -10,6 +10,23 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Fixed (Android)
+- The token window of the updater no longer says the Fling repository is private: it says GitHub
+  didn't give the update without a token, which happens with a private copy of the repository.
+- English texts that said more or less than the Russian ones (update download, own keys, mouse
+  hints, the helper question); "Enable" / "Turn on" and "Source" / "Input" no longer depend on
+  which duplicate entry was read last.
+
+### Removed (Android)
+- Five strings nothing showed any more and 22 duplicate entries in the translation table.
+
+### Docs
+- README: the Android column of the feature table matches the app (LG webOS, YouTube TV code,
+  the TV's volume behind a box for every maker, Optimise TV, APK install, the TV's apps, gamepad,
+  infrared remote); the Android build is Gradle with AndroidX and Material, platform android-37.
+- docs/development.md: the Android version lives in `build.gradle.kts`, the release APK is built
+  by `windowsndroid-key.ps1 -Build`.
+
 ## [0.8.4] - 2026-11-29
 
 ### Changed (Android)

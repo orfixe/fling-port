@@ -7,7 +7,7 @@ desktop/    the app Windows and Linux both run (fling_app.py, fling_platform.py,
 windows/    install from source, and the script that builds Fling.exe
 linux/      installer, tray launcher, Bluetooth remote, terminal remote
 extension/  one source for the Chrome, Firefox and Safari builds
-android/    src/app/fling/*.java, res/, AndroidManifest.xml, build.sh
+android/    src/app/fling/*.java, flavors/, res/, AndroidManifest.xml, build.gradle.kts, build.sh
 docs/       guides and these notes
 ```
 
@@ -53,11 +53,11 @@ The Bluetooth service runs on its own: `python3 linux/bt_remote.py serve`, then
 
 ## Android
 
-Requirements: a JDK 17 or newer and the Android SDK with `platforms/android-36` and
+Requirements: JDK 17 and the Android SDK with `platforms/android-37` and
 current build-tools (`ANDROID_HOME`, default `~/Android/Sdk`).
 
 ```sh
-cd android && ./build.sh       # aapt2 → javac → d8 → zipalign → apksigner (debug key)
+cd android && ./build.sh       # Gradle (assembleGithubRelease) → zipalign → apksigner
 adb install -r Fling.apk
 ```
 
@@ -88,11 +88,11 @@ Every new user-visible string needs English and Russian:
 
 1. Update `CHANGELOG.md` (move items from *Unreleased* to a new version).
    Bump `VERSION` in `desktop/fling_app.py` and `extension/build.py`, and the
-   Android version name / code passed to `android/build.sh`.
+   Android `versionName` / `versionCode` in `android/build.gradle.kts`.
 2. Build what you are shipping and open it: `windows\build.ps1 -Official` for the setup and
    the zip (builds fling-guard and signs `fling.manifest`), `python extension/build.py` for the
-   extension zips, `android/build.sh` for the APK (signed with `~/.android/debug.keystore`,
-   the key every published APK uses — keep it, or phones can't update).
+   extension zips, `windows\android-key.ps1 -Build` for the APK (runs `android/build.sh` with the release
+   key and the rotation lineage from the old key — keep both, or phones can't update).
    Then sign `SHA256SUMS.txt` with `fling-sign` — see
    [SECURITY.md → For the maintainer](../SECURITY.md#for-the-maintainer-releasing).
 3. Make sure no personal data is in the code, screenshots or the APK

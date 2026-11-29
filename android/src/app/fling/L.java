@@ -70,7 +70,7 @@ final class L {
         e("Скачать в браузере", "Download in the browser");
         e("Обновление уже скачивается — ход загрузки в уведомлении.", "The update is already downloading — see the notification.");
         e("Установлена %s. Загрузка идёт в фоне, ход — в уведомлении. Связь с ТВ и настройки сохранятся.",
-          "You have %s. The update downloads in the background — the progress is in a notification, and you can close Fling. Pairing and settings are kept.");
+          "You have %s. The update downloads in the background; the progress is in the notification. Pairing and settings are kept.");
         e("Чтобы Fling мог поставить своё обновление, разрешите ему «Установку неизвестных приложений». Когда вернётесь, Fling сразу предложит обновиться.",
           "To install its update, Fling needs “Install unknown apps”. Allow it — when you come back, Fling offers the update right away.");
         e("Скачиваю обновление в фоне — ход загрузки в уведомлении.", "Downloading the update in the background — see the notification.");
@@ -96,14 +96,14 @@ final class L {
         e("Отчёт не получился: ", "The report failed: ");
         e("Устанавливать обновления автоматически", "Install updates automatically");
         e("Новая версия скачивается и устанавливается автоматически, пока Fling закрыт. Android может один раз попросить подтверждение.",
-                "A new version downloads and installs by itself while Fling is closed. Android may ask you to confirm once.");
+                "A new version downloads and installs automatically while Fling is closed. Android may ask you to confirm once.");
         e("Раз в день Fling проверяет обновления на GitHub, даже когда закрыт, и сообщает о новой версии.",
                 "Once a day Fling checks GitHub for updates, even when closed, and tells you about a new version.");
         e("Связь оборвалась, повторяю (%d из %d)…", "The connection dropped, trying again (%d of %d)…");
         e("Не найден сервер %s: нет интернета или DNS не отвечает.", "Can't find the server %s: no internet, or DNS isn't answering.");
         e("Сервер %s не ответил вовремя. Попробуйте ещё раз или в другой сети.", "The server %s didn't answer in time. Try again, or on another network.");
         e("Соединение с %s обрывается: возможно, его блокирует сеть или провайдер. Попробуйте другую сеть (Wi‑Fi ↔ мобильный интернет) или VPN, либо скачайте в браузере.",
-          "The connection to %s keeps dropping — this happens when the network or the provider blocks it. Try another network (Wi‑Fi ↔ mobile data) or a VPN, or download in the browser.");
+          "The connection to %s keeps dropping: the network or the provider may be blocking it. Try another network (Wi‑Fi ↔ mobile data) or a VPN, or download in the browser.");
         // Smart View for Samsung (Samsung.java)
         e("Зеркалировать экран", "Mirror screen");
         e("Включить ТВ по сети", "Turn the TV on over the network");
@@ -223,7 +223,7 @@ final class L {
         e("Связать", "Pair");
         e("Телевизор", "TV");
         e("Один раз свяжите телефон с ТВ, чтобы открыть приложения, стрелки, ввод текста, голосовой поиск и отправку YouTube-ссылок.",
-          "Pair once with the TV to unlock apps, the d-pad, typing, voice search and sending YouTube links.");
+          "Pair once with the TV to use apps, the d-pad, typing, voice search and sending YouTube links.");
         e("Связать с ТВ", "Pair with TV");
         // Settings → Keys and permissions
         e("Ключи и разрешения", "Keys and permissions");
@@ -255,11 +255,10 @@ final class L {
         e("У вас последняя версия (%s).", "You have the latest version (%s).");
         e("Не удалось проверить обновления: ", "Couldn't check for updates: ");
         e("В версии %s нет файла Fling.apk.", "Version %s has no Fling.apk file.");
-        e("Доступна версия %s", "Version %s is available");
         e("Позже", "Later");
         e("Токен не подошёл", "The token didn't work");
         e("Нужен токен GitHub", "A GitHub token is needed");
-        e("Репозиторий Fling приватный, поэтому GitHub отдаёт обновления только по токену. github.com → Settings → Developer settings → Fine-grained tokens → Generate: Repository access — только fling-port, Permissions → Contents — Read-only. Токен хранится только на этом телефоне.", "The Fling repository is private, so GitHub hands out updates only with a token. github.com → Settings → Developer settings → Fine-grained tokens → Generate: Repository access — only fling-port, Permissions → Contents — Read-only. The token is kept on this phone only.");
+        e("GitHub не отдаёт обновление без токена: так бывает с приватной копией репозитория. github.com → Settings → Developer settings → Fine-grained tokens → Generate: Repository access — только этот репозиторий, Permissions → Contents — Read-only. Токен хранится только на этом телефоне.", "GitHub doesn't give the update without a token: that happens with a private copy of the repository. github.com → Settings → Developer settings → Fine-grained tokens → Generate: Repository access — only this repository, Permissions → Contents — Read-only. The token is kept on this phone only.");
         e("Сохранить и проверить", "Save and check");
         e("Открыть GitHub", "Open GitHub");
         e("Разрешите установку", "Allow installation");
@@ -274,9 +273,7 @@ final class L {
         e("На телевизоре", "On the TV");
         e("Кнопки", "Buttons");
         e("Тачпад", "Touchpad");
-        
         e("Без звука", "Mute");
-        
         e("Кнопки громкости телефона тоже управляют ТВ", "The phone's volume buttons control the TV too");
         e("Напечатать на ТВ", "Type on TV");
         e("Слушаю — нажмите микрофон ещё раз, когда закончите.", "Listening — tap the mic again when done.");
@@ -305,7 +302,6 @@ final class L {
         e("Обновить данные", "Refresh");
         e("Свайп — стрелки · касание — OK", "Swipe — arrows · tap — OK");
         e("долгое нажатие — назад", "long press for Back");
-        e("Язык", "Language");
 
         // 0.4: phone files, playback notification, sleep timer, settings
         e("Сейчас на ТВ", "Now on TV");
@@ -315,7 +311,6 @@ final class L {
         e("Вперёд на 30 с", "Forward 30 s");
         e("Закрыть", "Close");
         e("На «%s»", "On “%s”");
-        e("На телевизоре", "On the TV");
         e("Предыдущий", "Previous");
         e("Следующий", "Next");
         e("Пауза", "Pause");
@@ -414,7 +409,6 @@ final class L {
         e("Отключить", "Disable");
         e("Отключить «%s»?", "Disable %s?");
         e("Приложение скроется с ТВ, пока его не включат.", "The app is hidden on the TV until enabled.");
-        e("Включить", "Enable");
         e("Удалить", "Uninstall");
         e("Удалить «%s»?", "Uninstall %s?");
         e("Системное приложение: ТВ может работать хуже. Вернуть можно здесь же.", "A system app: the TV may work worse. You can restore it here.");
@@ -443,7 +437,6 @@ final class L {
         e("%d д %d ч", "%d d %d h");
         e("%d ч %d мин", "%d h %d min");
         e("%d мин", "%d min");
-        e("Телевизор", "TV");
         e("Введите 6 цифр из окна на ТВ.", "Type the 6 digits from the window on the TV.");
         e("Код — 6 цифр с экрана ТВ.", "The code is the 6 digits on the TV screen.");
         e("Связываю…", "Pairing…");
@@ -457,7 +450,6 @@ final class L {
         e("Пульт закреплён", "Remote pinned");
         e("Пульт откреплён", "Remote unpinned");
         e("Скорость тачпада и мыши", "Touchpad and mouse speed");
-        e("Чувствительность", "Sensitivity");
         e("Через отладку: кнопки без задержки.", "Over debugging: keys with no delay.");
         e("Оптимизация ТВ", "Optimise TV");
         e("Отключить выбранное", "Disable selected");
@@ -484,7 +476,7 @@ final class L {
         e("переходы", "transitions");
         e("анимации", "animator");
         e("Это Fire OS (Amazon), а не Google TV. Часть служб Amazon защищена и не отключится, а обновление Fire OS может включить отключённое обратно.", "This is Fire OS (Amazon), not Google TV. Some Amazon services are protected and won't disable, and a Fire OS update may turn disabled apps back on.");
-        e("После обновления прошивки ТВ может включить приложения обратно — отключите их снова.", "After a firmware update the TV sometimes may turn apps back on — disable them again.");
+        e("После обновления прошивки ТВ может включить приложения обратно — отключите их снова.", "After a firmware update the TV may turn apps back on — disable them again.");
         e("Найдено на ТВ: %d, из них включено: %d. Ничего не отмечено — выберите сами.", "Found on the TV: %d, still on: %d. Nothing is ticked — choose yourself.");
         e("На этом ТВ нет приложений из списков Fling — чистить нечего.", "This TV has none of the apps on Fling's lists — nothing to clean up.");
         e("…и ещё %d", "…and %d more");
@@ -512,7 +504,6 @@ final class L {
         e("Показывает названия и иконки приложений ТВ.", "Shows the names and icons of the TV's apps.");
         e("1280 точек вместо 800: чётче, но менее плавно.", "1280 px instead of 800: sharper, less smooth.");
         e("Чёткий LIVE", "Sharp LIVE");
-        e("Повернуть", "Rotate");
         e("Отклик кнопок геймпада.", "Vibrate on button press.");
         e("Вибрация", "Vibration");
         e("Подключаю геймпад…", "Connecting the gamepad…");
@@ -625,7 +616,6 @@ final class L {
         e("Название", "Name");
         e("Канал −", "Channel −");
         e("Канал +", "Channel +");
-        e("Источник", "Source");
         e("Меню", "Menu");
         e("По ИК трансляции нет", "No casting over IR");
         e("добавлен по IP", "added by IP");
@@ -647,7 +637,7 @@ final class L {
         e("Переподключение…", "Reconnecting…");
         e("Снижаю качество…", "Lowering the quality…");
         e("Повторить", "Retry");
-        e("Видео с ТВ прервалось.", "The picture from the TV stopped.");
+        e("Видео с ТВ прервалось.", "The video from the TV stopped.");
         e("Телефон не может показать видео с этого ТВ.", "This phone can't play the video from this TV.");
         e("Касание — OK, свайп — стрелки, удержание — «Назад»", "Tap for OK, swipe for the arrows, press and hold for Back");
         e("Домой", "Home");
@@ -657,7 +647,6 @@ final class L {
         e("Вправо", "Right");
         e("Пауза / воспроизведение", "Play/pause");
         e("Клавиатура", "Keyboard");
-        e("%d мс", "%d ms");
         e("мс", "ms");
         // installing apps on the TV (InstallActivity)
         e("Установка на ТВ", "Install on TV");
@@ -670,7 +659,6 @@ final class L {
         e("Подключаюсь к ТВ…", "Connecting to the TV…");
         e("Устанавливаю…", "Installing…");
         e("Копирую OBB…", "Copying OBB…");
-        e("Установлено", "Installed");
         e("Отменено", "Cancelled");
         e("%s из %s МБ · %s МБ/с", "%s of %s MB · %s MB/s");
         e("частей: %d", "%d parts");
@@ -717,7 +705,7 @@ final class L {
         e("пинг %d мс", "ping %d ms");
         e("пинг —", "ping —");
         e("нет ответа", "no answer");
-        e("не установлен — ставит Fling для ПК", "not installed: Fling for the computer puts it there");
+        e("не установлен — ставит Fling для ПК", "not installed — Fling for the computer installs it");
         e("мало места", "low storage");
         e("мало памяти", "low memory");
         e("перегрев", "overheating");
@@ -726,55 +714,37 @@ final class L {
         e("работает ✓", "running ✓");
         e("Показать значки приложений?", "Show the apps' icons?");
         e("Fling поставит на ТВ помощник: он только читает названия и значки.",
-                "Fling puts a small helper on the TV: it only reads the apps' names and icons.");
+                "Fling installs a helper on the TV: it only reads the apps' names and icons.");
         e("Не нужно", "No, thanks");
-        e("Показать", "Show");
         e("Быстрый жест уводит курсор дальше, медленный — точно.", "A quick swipe goes further, a slow one is precise.");
         e("Мышь: касание — щелчок, два пальца — прокрутка. Удерживайте значок мыши — скорость.",
                 "Mouse: tap to click, two fingers to scroll. Hold the mouse icon for its speed.");
         e("Скорость курсора: %s×", "Pointer speed: %s×");
         e("Ускорение", "Acceleration");
-        e("Быстрый жест уводит курсор дальше. ТВ и так ускоряет мышь — обычно не нужно.",
-                "A quick swipe takes the pointer further. The TV accelerates the mouse already, so usually not needed.");
         e("При медленном движении пальца курсор идёт точно за ним.",
-                "A slow finger takes the pointer along with it over the picture.");
+                "With a slow move the pointer follows the finger exactly.");
         e("Связь с ТВ прервалась — подключаюсь снова.", "The link to the TV dropped. Connecting again.");
         e("ТВ не ответил вовремя — подключаюсь снова.", "The TV didn't answer in time. Connecting again.");
         e("ТВ не принял подключение. Он включён?", "The TV refused the connection. Is it on?");
         e("Свои кнопки: клавиша пульта, приложение, текст или громкость. Добавить — «+».",
-                "Make your own keys: any remote key, an app, text or a volume level. Press “+”.");
+                "Own keys: a remote key, an app, text or a volume level. Add with “+”.");
         e("Добавить кнопку", "Add a key");
-        e("Добавить", "Add");
         e("Переименовать", "Rename");
         e("Сдвинуть левее", "Move left");
         e("Сдвинуть правее", "Move right");
-        e("Название", "Name");
         e("Название кнопки", "Key name");
-        e("Сохранить", "Save");
         e("Навигация", "Navigation");
         e("Воспроизведение", "Playback");
         e("Каналы и цифры", "Channels and digits");
         e("Цветные кнопки", "Colour keys");
-        e("Питание", "Power");
         e("Другое", "Other");
-        e("Вверх", "Up");
-        e("Вниз", "Down");
-        e("Влево", "Left");
-        e("Вправо", "Right");
-        e("Меню", "Menu");
-        e("Поиск", "Search");
         e("Играть / пауза", "Play / pause");
         e("Стоп", "Stop");
         e("Назад 10 с", "Back 10 s");
         e("Вперёд 10 с", "Forward 10 s");
         e("Предыдущее", "Previous");
         e("Следующее", "Next");
-        e("Субтитры", "Subtitles");
         e("Аудиодорожка", "Audio track");
-        e("Громче", "Volume up");
-        e("Тише", "Volume down");
-        e("Канал +", "Channel +");
-        e("Канал −", "Channel −");
         e("Источник", "Input");
         e("Телегид", "Guide");
         e("Инфо", "Info");
@@ -794,7 +764,7 @@ final class L {
         e("Кнопка напечатает этот текст в поле, открытом на ТВ (поиск, логин).",
                 "The key types this text into the field open on the TV (search, sign-in).");
         e("Кнопка сразу поставит эту громкость (0–100).", "The key sets this volume at once (0–100).");
-        e("Нужно число от 0 до 100.", "A number from 0 to 100, please.");
+        e("Нужно число от 0 до 100.", "Enter a number from 0 to 100.");
         e("Громкость %s", "Volume %s");
         e("Ввод текста", "Typing");
         // self-check (Guard)

@@ -183,14 +183,14 @@ The computer / phone and the TV must be on the same network (or on one tailnet �
 | Play / pause, ±30 s, volume, stop | ✓ | ✓ | ✓ | ✓ |
 | **Real now-playing** (title, artist, artwork, time) via ADB | ✓ | ✓ | ✓ | ✓ |
 | Notification when the TV moves to the next video / track (can be turned off) | ✓ | ✓ | — | — |
-| YouTube "Link with TV code" (live video + position) | ✓ | ✓ | — | — |
+| YouTube "Link with TV code" (live video + position) | ✓ | ✓ | ✓ | — |
 | TV remote: power, app launcher, d-pad, volume, typing | ✓ | ✓ | ✓ | ✓ |
 | Voice search through the microphone | ✓ | ✓ | ✓ | — |
 | Laptop as a **Bluetooth LE remote** (HID over GATT) | — ² | ✓ | — | — |
-| One-click **Connect TV** window | ✓ | ✓ | — | — |
+| One-click **Connect TV** window | ✓ | ✓ | ✓ *First steps* | — |
 | Scroll / swipe anywhere = d-pad | ✓ | ✓ | ✓ | ✓ |
 | Phone volume keys, Quick Settings tile | — | — | ✓ | — |
-| Remote modes (touchpad, numbers, media keys), favourite apps, scenes | ✓ | ✓ | — | favourite apps |
+| Remote modes (touchpad, numbers, media keys), favourite apps, scenes | ✓ | ✓ | touchpad, mouse, own keys, app tiles | favourite apps |
 | Sleep timer for the TV | ✓ | ✓ | ✓ | — |
 | Queue, playlists (m3u / pls), photo slideshow, subtitles, resume | ✓ | ✓ | queue ³ | — |
 | Cast photos, videos and music from the phone (Share → Cast to TV) | — | — | ✓ | — |
@@ -201,23 +201,26 @@ The computer / phone and the TV must be on the same network (or on one tailnet �
 | **This computer as a gateway** to the TV over Tailscale (no Tailscale on the TV) | ✓ | ✓ | uses it | — |
 | **Quick keys** in the tray icon's menu (power, pause, mute) | ✓ | ✓ | — | — |
 | **Arrange the panel**: presets, block order, tiles per row, key size | ✓ | ✓ | ✓ | — |
-| **LG webOS, Roku, Philips, Panasonic** over their network remotes ⁶ | ✓ | ✓ | Roku, Philips, Panasonic | — |
+| **LG webOS, Roku, Philips, Panasonic** over their network remotes ⁶ | ✓ | ✓ | ✓ | — |
 | **Smart View**: Samsung TVs (remote, apps, DLNA) and Miracast mirroring, incl. Wi‑Fi Direct | ✓ ⁵ | ✓ mirroring via GNOME Network Displays ⁵ | ✓ Samsung; mirroring via the system Cast screen ⁵ | — |
-| Android TV box on a TV: the TV's and the box's volume | ✓ | ✓ | Samsung | — |
-| **Optimise TV**: switch off the maker's ad / telemetry apps | ✓ | ✓ | — | — |
+| Android TV box on a TV: the TV's and the box's volume | ✓ | ✓ | ✓ | — |
+| **Optimise TV**: switch off the maker's ad / telemetry apps | ✓ | ✓ | ✓ | — |
 | First-run welcome: language, then a short animated tour (skippable) | ✓ | ✓ | ✓ language + tips | — |
 | **Tools** window: find, install and update adb / scrcpy | ✓ | ✓ | — | — |
 | **Catalog**: official TV apps, checked before install | ✓ | ✓ | — | — |
 | Signed releases, guard against foreign processes | ✓ | — | — | — |
 | English / Russian UI | ✓ | ✓ | ✓ | ✓ |
 | TV screenshot over ADB (saved to Pictures/Fling) | ✓ | ✓ | ✓ | — |
-| Install an APK on the TV over ADB (pick a file, or right-click it in Explorer) | ✓ | ✓ | — | — |
+| Install an APK on the TV over ADB (pick a file, or right-click it in Explorer) | ✓ | ✓ | ✓ pick files on the phone | — |
+| The TV's apps: list, stop, disable, uninstall, save the APK | — | — | ✓ | — |
+| Gamepad on the phone screen for games on the TV (over ADB) | — | — | ✓ | — |
+| Infrared remote on phones with an IR emitter ⁷ | — | — | ✓ | — |
 
 <sub>¹ when the extension casts the tab. ² Windows doesn't let apps act as a Bluetooth keyboard / remote.
 ³ several shared files play one after another. ⁴ since 0.4.1, not yet tested on many devices.
 ⁵ since 0.5.0; see [docs/smart-view.md](docs/smart-view.md). Mirroring over Wi‑Fi Direct was tested on a
 Samsung hotel TV; the Samsung network remote and DLNA were tested against a protocol simulator, not a real TV yet.
-⁶ since 0.7.9; not yet tried on real sets.</sub>
+⁶ since 0.7.9; not yet tried on real sets. ⁷ not yet tried on a phone with an IR emitter.</sub>
 
 </details>
 
@@ -276,12 +279,12 @@ See [macos/README.md](macos/README.md#install-on-a-mac-recommended).
 ### Android
 
 Install [`Fling.apk`](https://github.com/orfixe/fling-port/releases/latest/download/Fling.apk) on the
-phone (allow installing from that source). No Google Play Services, no Gradle — plain Java built with
-the SDK command-line tools:
+phone (allow installing from that source). Java with AndroidX and Material, no Google Play Services;
+the build is Gradle (the wrapper is in the repository):
 
 ```sh
 cd android
-./build.sh        # needs ANDROID_HOME (platform android-36, build-tools) and a JDK 17+
+./build.sh        # needs ANDROID_HOME (platform android-37, build-tools) and JDK 17
 adb install -r Fling.apk
 ```
 
@@ -470,10 +473,13 @@ extension/
   build.py           → dist/chrome, dist/firefox, dist/safari + zips
   safari/            Xcode wrapper script for Safari
 android/
-  src/app/fling/     MainActivity, Ui, Atv (TV remote), Cast (Cast v2), Adb (ADB client), Discovery (mDNS),
-                     Proto (protobuf), Tls (self-signed client cert), L (i18n), PauseTile,
-                     MediaServer (phone files), CastService (notification), SleepTimer, SettingsActivity
-  res/, AndroidManifest.xml, build.sh
+  src/app/fling/     MainActivity, Ui, L (i18n), SettingsActivity; Atv (TV remote), Cast (Cast v2), Adb (ADB client),
+                     Discovery (mDNS); Samsung, WebOs, Roku, PhilipsTv, Viera (network remotes of other TVs);
+                     LiveActivity + Scrcpy (LIVE), FastKeys, GamepadActivity, IrRemote, TvAudio (TV behind a box),
+                     AppsActivity, InstallActivity, CleanupActivity (the TV's apps), MediaServer (phone files)
+  flavors/           github: self-update (Updater); play: no self-update
+  tvagent/, tvkeyboard/, tvtool/   what Fling installs or runs on the TV: Fling Agent, the keyboard, the helper
+  res/, AndroidManifest.xml, build.gradle.kts, build.sh
 docs/                guides, architecture, protocols, screenshots
 ```
 

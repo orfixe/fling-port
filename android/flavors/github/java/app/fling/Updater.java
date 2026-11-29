@@ -201,9 +201,9 @@ final class Updater {
         e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
         e.setText(token(prefs));
         ui.ask(a, rejected ? L.t("Токен не подошёл") : L.t("Нужен токен GitHub"),
-                L.t("Репозиторий Fling приватный, поэтому GitHub отдаёт обновления только по токену. "
+                L.t("GitHub не отдаёт обновление без токена: так бывает с приватной копией репозитория. "
                         + "github.com → Settings → Developer settings → Fine-grained tokens → Generate: "
-                        + "Repository access — только fling-port, Permissions → Contents — Read-only. "
+                        + "Repository access — только этот репозиторий, Permissions → Contents — Read-only. "
                         + "Токен хранится только на этом телефоне."),
                 e,
                 new String[]{L.t("Сохранить и проверить"), L.t("Открыть GitHub"), L.t("Отмена")},
