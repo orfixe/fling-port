@@ -43,6 +43,9 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
   the network or the quality setting is what slows it. Also `fling live-diagnose`.
 
 ### Changed
+- **"How to use" rewritten** on the computer and in the Android app: by task (connect, cast, remote,
+  LIVE, Fling Agent, a box in a TV, away from home), with what each step gives and the real button
+  names; the commands list has `tv-on`, `gateway` and `live-diagnose`.
 
 - **Catalog on old and 32-bit TVs**: the build for the TV's own processor comes before the
   universal APK (many boxes run 32-bit Android on a 64-bit chip), F-Droid versions are picked for
