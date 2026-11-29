@@ -65,6 +65,7 @@ _HIDDEN = {"com.google.android.tvlauncher", "com.google.android.apps.tv.launcher
 EN = [
     # modes
     ("Стрелки", "Arrows"), ("Тачпад", "Touchpad"), ("Цифры", "Numbers"), ("Медиа", "Media"),
+    ("Чувствительность", "Sensitivity"), ("Меньше — нужно вести дальше на одну стрелку", "Lower — a longer drag per arrow"),
     ("Нужна отладка (ADB)", "Needs debugging (ADB)"), ("«Подключение ТВ…» → шаг 3", "“Connect TV…” → step 3"),
     ("Мышь управляет ТВ", "The mouse drives the TV"), ("Alt или Esc — отпустить", "Alt or Esc lets it go"),
     ("Щёлкните — мышь будет управлять ТВ", "Click to drive the TV with the mouse"),
@@ -1338,7 +1339,7 @@ class AppGrid(QWidget):
 class TouchPad(QWidget):
     """Drag like on a laptop touchpad: every STEP pixels along the main direction is one
     arrow press; a click without movement is OK; right button = Back, middle = Home."""
-    STEP = 34
+    STEP = 52                    # px of drag per arrow at 1× (34 felt too twitchy); the slider under it scales it
 
     def __init__(self, send, w=200, h=140):
         super().__init__()
@@ -1711,7 +1712,11 @@ class ModeStack(QWidget):
             self.stack.setCurrentWidget(self.pages[self.mode])
 
     def _touch_page(self, key):
+        page = QWidget()
+        pv = QVBoxLayout(page); pv.setContentsMargins(0, 0, 0, 0); pv.setSpacing(0)
         w = QWidget()
+        pv.addWidget(w)
+        pv.addWidget(self._touch_speed_row())
         row = QHBoxLayout(w); row.setContentsMargins(12, 8, 12, 4); row.setSpacing(6)
         back = F.KeyButton("back", size=32, on=key("back")); back.setToolTip("Назад  (Backspace / Delete)")
         home = F.KeyButton("home", size=32, on=key("home")); home.setToolTip("Домой  (Home / H)")
@@ -1721,6 +1726,34 @@ class ModeStack(QWidget):
         row.addWidget(TouchPad(lambda n: controller(self.s).key(K[n])))
         row.addWidget(home, 0, bottom)
         row.addStretch(1)
+        return page
+
+    def _touch_speed_row(self):
+        """Under the touchpad: how much drag makes one arrow (the same setting as Settings → Remote)."""
+        w = QWidget()
+        r = QHBoxLayout(w); r.setContentsMargins(40, 2, 40, 2); r.setSpacing(10)
+        cap = F.label("Чувствительность", 10.5, F.T.fg_a(0.6))
+        sl = F.SlimSlider()
+        sl.setRange(2, 8)                       # quarters: 0.5× … 2×
+        sl.setValue(round(F.touchpad_speed(self.s.conf) * 4))
+        sl.fmt = lambda v: f"{v / 4:g}×".replace(".", ",")
+        sl.setToolTip("Меньше — нужно вести дальше на одну стрелку")
+        val = F.label(sl.fmt(sl.value()), 10.5, F.T.fg_a(0.7), QFont.Weight.DemiBold)
+        val.setFixedWidth(34)
+        val.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        save = QTimer(w, singleShot=True, interval=400)     # once the slider rests
+
+        def moved(v):
+            val.setText(sl.fmt(v))
+            self.s.conf["touchpad_speed"] = v / 4
+            F.apply_touchpad_speed(self.s.conf)
+            save.start()
+        sl.valueChanged.connect(moved)
+        save.timeout.connect(lambda: F.save_conf(self.s.conf))
+        r.addWidget(cap)
+        r.addWidget(sl, 1, Qt.AlignmentFlag.AlignVCenter)
+        r.addWidget(val)
+        self.touch_speed = sl
         return w
 
     def _mouse_page(self):

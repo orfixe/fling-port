@@ -10,6 +10,10 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Changed (desktop)
+- **The touchpad is calmer and has a sensitivity slider right under it** (0.5×–2×, the same setting as
+  Settings → Remote). At 1× an arrow now takes 52 px of drag instead of 34.
+
 ### Added (desktop)
 - A **Catalog & tools** button in the panel's footer, next to the Android mark: opens the Catalog of TV
   apps (the Tools tab is next to it). Before, it was only in the icon menu.
