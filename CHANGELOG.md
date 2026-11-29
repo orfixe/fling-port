@@ -40,8 +40,6 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
   - A TV that also has Android TV keeps Fling's normal remote. "Add by address" now takes a
     Samsung too.
 
-### Added (Windows, Linux)
-
 - **Arrange the panel yourself** (pencil in the corner): three presets (Classic, Compact, Big
   keys), move blocks up and down, hide them, tiles per row, key size S / M / L, Reset. The
   authorship lines, version, TV chooser, menus and warnings can't be moved or hidden.
