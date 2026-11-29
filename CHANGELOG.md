@@ -10,6 +10,11 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Changed (Android)
+- **Optimise TV: a liability line.** In red under the warning and in the "Disable…?" window: the
+  changes are at the person's own risk, Fling and its authors accept no liability. The same text as
+  on the computer.
+
 ### Changed (desktop)
 - The menu under the TV's name in the panel's footer no longer repeats that TV (with two ticks): it lists
   only the other TVs, then Find TV… and Add TV by IP…

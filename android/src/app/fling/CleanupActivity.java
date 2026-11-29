@@ -247,6 +247,9 @@ public class CleanupActivity extends Activity {
         TextView warn = ui.text(L.t("Fling не проверялся на этом ТВ, возможны сбои. Любое изменение отменяет кнопка «Вернуть всё»."), 13, ui.orange, false);
         warn.setPadding(0, ui.dp(8), 0, 0);
         top.addView(warn);
+        TextView liability = ui.text(L.t("Все изменения вы вносите на свой риск. Fling и его авторы не несут ответственности за последствия любых ваших действий с телевизором, включая сбои в работе и потерю функций."), 13, ui.red, false);
+        liability.setPadding(0, ui.dp(6), 0, 0);
+        top.addView(liability);
         body.addView(top, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 10));
 
         int on = 0;
@@ -369,7 +372,8 @@ public class CleanupActivity extends Activity {
         if (total == 0) return;
         if (total > 12) lines.append("\n").append(L.f("…и ещё %d", total - 12));
         ui.ask(this, L.f("Отключить на «%s»: %d?", d.title(), total),
-                L.t("Fling не проверялся на этом ТВ, возможны сбои. Любое изменение отменяет кнопка «Вернуть всё».") + "\n" + lines, null,
+                L.t("Fling не проверялся на этом ТВ, возможны сбои. Любое изменение отменяет кнопка «Вернуть всё».") + "\n" + lines,
+                ui.text(L.t("Все изменения вы вносите на свой риск. Fling и его авторы не несут ответственности за последствия любых ваших действий с телевизором, включая сбои в работе и потерю функций."), 13, ui.red, false),
                 new String[]{L.t("Да, отключить"), L.t("Отмена")}, new Runnable[]{() -> {
                     busy = true;
                     syncButtons();

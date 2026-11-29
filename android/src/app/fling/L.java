@@ -701,6 +701,8 @@ final class L {
         e("Размер кнопок", "Key size");
         e("Порядок — тяните блок за точки. Переключатель — показать или скрыть.", "Order: drag a block by its dots. Switch: show or hide.");
         e("Перетащить", "Drag");
+        e("Все изменения вы вносите на свой риск. Fling и его авторы не несут ответственности за последствия любых ваших действий с телевизором, включая сбои в работе и потерю функций.",
+                "You make all changes at your own risk. Fling and its authors accept no liability for the consequences of anything you do to your TV, including malfunctions and lost features.");
         e("Только в тёмной теме.", "Dark theme only.");
         e("Аналоговый пульт", "Analog remote");
         e("Круг вместо кнопок-стрелок.", "A circle instead of the arrow keys.");
