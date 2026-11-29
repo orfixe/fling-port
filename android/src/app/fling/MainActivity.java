@@ -941,6 +941,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         if (m == null || host == null) return m;
         if (!m.equals(L.t("Не удалось связаться с ТВ. Он включён и в той же сети Wi‑Fi или Tailscale?"))
                 && !m.equals(L.t("ТВ не отвечает."))) return m;
+        if (Boolean.TRUE.equals(reachable)) return m;               // the TV answers: the network isn't the cause
         if (Tailnet.isTailnetHost(host)) return L.t("ТВ не отвечает через Tailscale.");
         try {
             byte[] tv = java.net.InetAddress.getByName(host).getAddress();   // a numeric address: no lookup

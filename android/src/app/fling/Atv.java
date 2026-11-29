@@ -153,7 +153,7 @@ final class Atv {
                 Tls.closeQuietly(pairSock);
                 pairSock = Tls.connect(host, 6467, true, 8000);
                 this.host = host;
-                sendPair(outer().msg(10, new Proto.W().str(1, "atvremote").str(2, "Fling (Android)")));
+                sendPair(outer().msg(10, new Proto.W().str(1, "atvremote").str(2, clientName())));
                 if (!recvPair().has(11)) throw new IOException("unexpected reply");
                 Proto.W enc = new Proto.W().varint(1, 3).varint(2, 6);
                 sendPair(outer().msg(20, new Proto.W().msg(1, enc).varint(3, 1)));
@@ -408,6 +408,17 @@ final class Atv {
     }
 
     private interface ThrowingSend { void run() throws Exception; }
+
+    /** The TV keeps one pairing per client name, so every phone pairs under its own:
+     *  the name the person gave the phone, else its model. */
+    private String clientName() {
+        String n = null;
+        try { n = android.provider.Settings.Global.getString(ctx.getContentResolver(), "device_name"); } catch (Exception ignored) {}
+        if (n == null || n.trim().isEmpty()) n = android.os.Build.MODEL;
+        n = n == null ? "" : n.replaceAll("[\\p{Cntrl}]", " ").trim();
+        if (n.length() > 28) n = n.substring(0, 28).trim();
+        return "Fling (" + (n.isEmpty() ? "Android" : n) + ")";
+    }
 
     void key(String host, int code) {
         TvLink k = link(host);

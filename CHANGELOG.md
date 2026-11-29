@@ -11,6 +11,10 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 ## [Unreleased]
 
 ### Fixed (Android)
+- **Each phone pairs under its own name** ("Fling (<the phone's name>)"): the TV keeps one pairing per
+  name, so two phones paired as "Fling (Android)" unpaired each other.
+- No "The phone isn't connected to Wi‑Fi" / "different Wi‑Fi networks" when the TV answers: the real
+  error is shown.
 - The animation of the TV's menus (First steps, the empty TV list) no longer shows the name and the
   network address of the box it was recorded on.
 - **Pin puts the remote at the top of the screen and keeps it there.** Tapping the pin eases the page
