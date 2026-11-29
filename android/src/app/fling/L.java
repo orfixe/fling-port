@@ -692,4 +692,13 @@ final class L {
         e("Установка прервана", "Installation aborted");
         e("Файл повреждён", "The file is damaged");
     }
+
+    static {
+        // self-check (Guard)
+        e("Эта копия Fling изменена и не работает с ТВ.", "This copy of Fling was modified and won't work with a TV.");
+        e("Скачать Fling с GitHub", "Get Fling from GitHub");
+        e("Файл %s повреждён — переустановите Fling", "The file %s is damaged — reinstall Fling");
+        e("Файл обновления повреждён", "The update file is damaged");
+        e("Файл обновления не от Fling", "The update file isn't from Fling");
+    }
 }

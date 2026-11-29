@@ -9,7 +9,6 @@ import android.content.SharedPreferences;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -92,7 +91,7 @@ final class TvCleanup {
     static synchronized void load(Context c) throws Exception {
         if (tweaks != null) return;
         byte[] raw;
-        try (InputStream in = c.getAssets().open("tv-cleanup.json")) { raw = Samsung.readAll(in, 1 << 20); }
+        raw = Guard.asset(c, "tv-cleanup.json");                         // the checksum from the build
         JSONObject o = new JSONObject(new String(raw, StandardCharsets.UTF_8));
         JSONArray v = o.getJSONArray("vendors");
         for (int i = 0; i < v.length(); i++) {

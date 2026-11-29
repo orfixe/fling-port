@@ -288,6 +288,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         ui = new Ui(this);
         prefs = getSharedPreferences("fling", MODE_PRIVATE);
         look = lookNow();
+        if (!Guard.genuine(this)) { blocked = true; Guard.showBlocked(this, ui); return; }   // a repacked APK: no TV
         host = prefs.getString("host", null);
         devName = prefs.getString("name", null);
         tilesId = devName;
@@ -310,8 +311,12 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         sync();
     }
 
+    /** A repacked APK (Guard): only the message is on screen, nothing talks to a TV. */
+    private boolean blocked;
+
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
+        if (blocked) return;
         setIntent(i);
         handleIntent(i);
         sync();
@@ -319,6 +324,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     @Override protected void onResume() {
         super.onResume();
+        if (blocked) return;
         if (!look.equals(lookNow())) { recreate(); return; }   // back from Settings with a new theme or language
         resumed = true;
         { float sv = sensOf(prefs.getInt("pointer_sens", 50)); Ui.padSens = sv; MouseGestures.sens = sv; }   // Settings: touchpad and mouse speed
@@ -360,6 +366,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     @Override protected void onPause() {
         super.onPause();
+        if (blocked) return;
         resumed = false;
         if (TvRemoteService.foregroundAtv == atv) TvRemoteService.foregroundAtv = null;
         main.removeCallbacks(poll);
@@ -374,6 +381,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     @Override protected void onDestroy() {
         destroyed = true;
+        if (blocked) { super.onDestroy(); return; }
         if (setupDlg != null) setupDlg.dismiss();  // comes back after the restart
         main.removeCallbacksAndMessages(null);    // pending polls, ticks and result posts
         super.onDestroy();
@@ -1114,7 +1122,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
-        if (req != REQ_FILES || res != RESULT_OK || data == null) return;
+        if (blocked || req != REQ_FILES || res != RESULT_OK || data == null) return;
         ArrayList<Uri> uris = new ArrayList<>();
         if (data.getClipData() != null)
             for (int k = 0; k < data.getClipData().getItemCount(); k++) uris.add(data.getClipData().getItemAt(k).getUri());
@@ -2098,6 +2106,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     };
 
     @Override public boolean onKeyDown(int code, KeyEvent e) {
+        if (blocked) return super.onKeyDown(code, e);
         if ((code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN) && ir.handles(host) && volKeys()) {
             if (e.getRepeatCount() == 0) ir.down(host, code == KeyEvent.KEYCODE_VOLUME_UP ? Atv.VOL_UP : Atv.VOL_DOWN);   // held: IR repeats
             return true;
@@ -2119,6 +2128,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     }
 
     @Override public boolean onKeyUp(int code, KeyEvent e) {
+        if (blocked) return super.onKeyUp(code, e);
         if ((code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN) && ir.handles(host) && volKeys()) { ir.up(); return true; }
         if ((code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN) && host != null && volKeys()
                 && (paired() || adbOk() || behind() != null || (st != null && st.volume >= 0))) return true;
@@ -2141,7 +2151,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     }
 
     @Override public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
-        if (req == REQ_NOTIFY) return;   // without it the playback controls just stay hidden
+        if (blocked || req == REQ_NOTIFY) return;   // without it the playback controls just stay hidden
         if (req == REQ_MIC && res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) atv.voiceBegin(host);
         else if (req == REQ_MIC) showError(L.t("Без доступа к микрофону голосовой поиск не работает."));
     }

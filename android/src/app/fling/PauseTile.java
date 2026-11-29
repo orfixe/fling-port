@@ -41,7 +41,7 @@ public class PauseTile extends TileService {
     @Override public void onClick() {
         L.init(this);
         String h = host();
-        if (atv().paired(h)) {
+        if (Guard.genuine(this) && atv().paired(h)) {
             atv().key(h, Atv.PLAY_PAUSE);
             return;
         }

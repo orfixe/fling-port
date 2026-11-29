@@ -320,6 +320,7 @@ final class Updater {
         for (int hop = 0; hop < 6; hop++) {
             URL u = new URL(url);
             host[0] = u.getHost();
+            if (!"https".equals(u.getProtocol())) throw new HttpStatus(host[0], code);   // never plain HTTP
             c = (HttpURLConnection) u.openConnection();
             c.setInstanceFollowRedirects(false);
             c.setConnectTimeout(15000); c.setReadTimeout(30000);
@@ -365,6 +366,7 @@ final class Updater {
     // ---- install
 
     static void install(Context ctx, File apk, String version) throws Exception {
+        Guard.checkUpdate(ctx, apk);                                // our package, our key
         PackageInstaller pi = ctx.getPackageManager().getPackageInstaller();
         PackageInstaller.SessionParams sp = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
         sp.setAppPackageName(ctx.getPackageName());

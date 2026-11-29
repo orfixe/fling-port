@@ -8,10 +8,8 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.util.Base64;
 
-import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
-import java.io.InputStream;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.List;
@@ -213,12 +211,7 @@ final class TvIcons {
     }
 
     private static byte[] asset(Context c) throws Exception {
-        try (InputStream in = c.getAssets().open("tv-icons.dex")) {
-            ByteArrayOutputStream o = new ByteArrayOutputStream();
-            byte[] b = new byte[8192];
-            for (int n; (n = in.read(b)) > 0; ) o.write(b, 0, n);
-            return o.toByteArray();
-        }
+        return Guard.asset(c, "tv-icons.dex");                             // the checksum from the build
     }
 
     private static String sha256(byte[] d) throws Exception {
