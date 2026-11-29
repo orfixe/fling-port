@@ -1,0 +1,892 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 orfixe and the Fling port contributors
+# Unofficial port of Fling by Damion Rashford and Tatiana - see CREDITS.md and NOTICE
+"""More TVs over their own network remotes — the same four systems as the phone app:
+
+  webos    LG webOS: SSAP, JSON over a WebSocket (wss://TV:3001, older sets ws://TV:3000). The
+           first time the TV asks on its screen, then hands out a key Fling keeps. Remote keys go
+           over a second socket the TV names.
+  roku     Roku TVs (TCL, Hisense, Sharp, Philips… "Roku TV") and boxes: ECP, HTTP on port 8060.
+  philips  Philips without Android TV: JointSpace, JSON over HTTP on port 1925.
+  viera    Panasonic Viera: UPnP SOAP on port 55000 (sets that want a code first refuse).
+
+fling_samsung.Hub hands the panel's keys, typing, apps, links and files to the remote of the
+selected TV's kind, so the panel works on these TVs like on a Samsung. A TV where the Android
+TV remote answers (port 6466) is never taken as one of these.
+
+The first part of the file is the text of the protocols with no Qt in it
+(desktop/tests/test_nettv.py checks it); none of it has run against a real TV of these makers.
+"""
+from __future__ import annotations
+
+import json
+import queue
+import re
+import socket
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+
+KINDS = {"webos": "LG", "roku": "Roku", "philips": "Philips", "viera": "Panasonic"}
+PORTS = {"webos": (3001, 3000), "roku": (8060,), "philips": (1925,), "viera": (55000,)}
+LABEL = {"webos": "LG · webOS", "roku": "Roku", "philips": "Philips · JointSpace", "viera": "Panasonic · Viera"}
+WAKEUP = 224
+
+
+def is_net(d) -> bool:
+    return bool(d) and d.get("kind") in KINDS
+
+
+def status_text(kind: str, state: str) -> str:
+    return {"ready": LABEL[kind], "waiting": "Подтвердите на экране ТВ", "connecting": "Подключаюсь к ТВ…",
+            "denied": "ТВ не разрешил подключение"}.get(state, f"{KINDS[kind]} · ТВ не отвечает")
+
+
+def _tag(xml: str, name: str) -> str:
+    m = re.search(rf"<{re.escape(name)}(?:\s[^>]*)?>([^<]*)</{re.escape(name)}>", xml or "")
+    if not m:
+        return ""
+    return (m[1].strip().replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", '"')
+            .replace("&apos;", "'").replace("&amp;", "&"))
+
+
+def _esc(s: str) -> str:
+    return (s or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+
+
+def _enc(s: str) -> str:
+    return urllib.parse.quote(s or "", safe="")
+
+
+_YT = re.compile(r"(?:v=|youtu\.be/|shorts/|embed/|live/)([A-Za-z0-9_-]{6,})")
+_DIGITS = {7 + i: str(i) for i in range(10)}
+
+# ---------------------------------------------------------------- LG webOS (SSAP)
+
+URI_POINTER = "ssap://com.webos.service.networkinput/getPointerInputSocket"
+URI_OFF = "ssap://system/turnOff"
+URI_APPS = "ssap://com.webos.applicationManager/listLaunchPoints"
+URI_LAUNCH = "ssap://system.launcher/launch"
+URI_OPEN = "ssap://system.launcher/open"
+URI_MEDIA = "ssap://media.viewer/open"
+URI_TEXT = "ssap://com.webos.service.ime/insertText"
+URI_DELETE = "ssap://com.webos.service.ime/deleteCharacters"
+URI_ENTER = "ssap://com.webos.service.ime/sendEnterKey"
+URI_NET = "ssap://com.webos.service.connectionmanager/getinfo"
+URI_SW = "ssap://com.webos.service.update/getCurrentSWInformation"
+WEBOS_ST = "urn:lge-com:service:webos-second-screen:1"
+WEBOS_YOUTUBE = "youtube.leanback.v4"
+WEBOS_PERMISSIONS = [
+    "LAUNCH", "LAUNCH_WEBAPP", "APP_TO_APP", "CONTROL_AUDIO", "CONTROL_DISPLAY", "CONTROL_POWER",
+    "CONTROL_INPUT_JOYSTICK", "CONTROL_INPUT_MEDIA_PLAYBACK", "CONTROL_INPUT_MEDIA_RECORDING",
+    "CONTROL_INPUT_TEXT", "CONTROL_INPUT_TV", "CONTROL_MOUSE_AND_KEYBOARD", "READ_CURRENT_CHANNEL",
+    "READ_INPUT_DEVICE_LIST", "READ_INSTALLED_APPS", "READ_NETWORK_STATE", "READ_RUNNING_APPS",
+    "READ_TV_CHANNEL_LIST", "WRITE_NOTIFICATION_TOAST"]
+WEBOS_KEYS = {
+    19: "UP", 20: "DOWN", 21: "LEFT", 22: "RIGHT", 23: "ENTER", 4: "BACK", 111: "EXIT", 3: "HOME",
+    82: "MENU", 176: "MENU", 24: "VOLUMEUP", 25: "VOLUMEDOWN", 164: "MUTE", 166: "CHANNELUP",
+    167: "CHANNELDOWN", 126: "PLAY", 127: "PAUSE", 86: "STOP", 89: "REWIND", 88: "REWIND",
+    90: "FASTFORWARD", 87: "FASTFORWARD", 165: "INFO", 172: "GUIDE", 175: "CC", 178: "INPUT_HUB",
+    84: "SEARCH", 183: "RED", 184: "GREEN", 185: "YELLOW", 186: "BLUE", **_DIGITS}
+_WEBOS_APPS = (("netflix", "netflix", "netflix"), ("primevideo", "amazon", "amazon"), ("amazon", "amazon", "amazon"),
+               ("disney", "disney", "com.disney.disneyplus-prod"), ("spotify", "spotify", "spotify-beehive"),
+               ("plex", "plex", "cdp-30"))
+
+
+def webos_register(client_key: str | None) -> str:
+    p = {"forcePairing": False, "pairingType": "PROMPT",
+         "manifest": {"manifestVersion": 1, "permissions": WEBOS_PERMISSIONS}}
+    if client_key:
+        p["client-key"] = client_key
+    return json.dumps({"type": "register", "id": "reg", "payload": p})
+
+
+def webos_request(id_: str, uri: str, payload: dict | None = None) -> str:
+    m = {"type": "request", "id": id_, "uri": uri}
+    if payload:
+        m["payload"] = payload
+    return json.dumps(m)
+
+
+def webos_button(name: str) -> str:
+    return f"type:button\nname:{name}\n\n"
+
+
+def webos_socket(path: str | None) -> tuple[str, int, str] | None:
+    """(scheme, port, path) of the socket the TV named for remote keys; None when it is no such address."""
+    m = re.fullmatch(r"(wss?)://(?:\[[^\]/]+\]|[^/:\s]+)(?::(\d{1,5}))?(/[\x21-\x7e]*)?", (path or "").strip())
+    if not m:
+        return None
+    port = int(m[2]) if m[2] else (443 if m[1] == "wss" else 80)
+    return (m[1], port, m[3] or "/") if 1 <= port <= 65535 else None
+
+
+def webos_launch_points(payload: dict) -> list[tuple[str, str]]:
+    """(title, id) of the TV's home-screen apps, in its order."""
+    out, seen = [], set()
+    for a in (payload or {}).get("launchPoints") or []:
+        if not isinstance(a, dict):
+            continue
+        id_, title = str(a.get("id") or ""), str(a.get("title") or "").strip()
+        if title and id_ not in seen and re.fullmatch(r"[A-Za-z0-9][\w.\-]{0,120}", id_):
+            seen.add(id_)
+            out.append((title, id_))
+    return out[:200]
+
+
+def webos_macs(payload: dict) -> list[str]:
+    out = []
+    p = payload or {}
+    for s in ((p.get("wiredInfo") or {}).get("macAddress"), (p.get("wifiInfo") or {}).get("macAddress"), p.get("device_id")):
+        hexs = re.sub(r"[^0-9a-fA-F]", "", str(s or "")).lower()
+        if len(hexs) == 12 and hexs != "0" * 12 and re.fullmatch(r"[0-9a-fA-F:\-. ]+", str(s)):
+            mac = ":".join(hexs[i:i + 2] for i in range(0, 12, 2))
+            if mac not in out:
+                out.append(mac)
+    return out
+
+
+def _id_with(word: str, usual: str, apps) -> str:
+    ids = [i for _, i in apps]
+    if usual in ids:
+        return usual
+    return next((i for i in ids if word in i.lower()), usual)
+
+
+def webos_launch(link: str, apps) -> tuple[str, dict] | None:
+    """A tile's id or link, or a web page → (uri, payload); None when the TV has no such app."""
+    link = (link or "").strip()
+    if not link:
+        return None
+    if any(i == link for _, i in apps):
+        return URI_LAUNCH, {"id": link}
+    s = link.lower()
+    if "youtube" in s or "youtu.be" in s:
+        p = {"id": _id_with("youtube", WEBOS_YOUTUBE, apps)}
+        yt = _YT.search(link)
+        if yt:
+            p["contentId"] = "v=" + yt[1]
+            p["params"] = {"contentTarget": "https://www.youtube.com/tv?v=" + yt[1]}
+        return URI_LAUNCH, p
+    for word, in_id, usual in _WEBOS_APPS:
+        if word in s:
+            return URI_LAUNCH, {"id": _id_with(in_id, usual, apps)}
+    if s.startswith(("http://", "https://")):
+        return URI_OPEN, {"target": link}               # the TV's browser
+    if not apps and re.fullmatch(r"[A-Za-z0-9][\w.\-]{0,120}", link):
+        return URI_LAUNCH, {"id": link}                 # the list isn't read yet
+    return None
+
+
+def webos_media(url: str, title: str, mime: str) -> dict:
+    return {"target": url, "title": title or "", "description": "", "mimeType": mime or "video/mp4",
+            "iconSrc": "", "loop": False}
+
+
+# ---------------------------------------------------------------- Roku (ECP)
+
+ROKU_ST = "roku:ecp"
+ROKU_PLAYER = "15985"                                   # "Play on Roku"
+ROKU_KEYS = {19: "Up", 20: "Down", 21: "Left", 22: "Right", 23: "Select", 66: "Enter", 67: "Backspace",
+             4: "Back", 3: "Home", 24: "VolumeUp", 25: "VolumeDown", 164: "VolumeMute", 85: "Play",
+             126: "Play", 127: "Play", 89: "Rev", 88: "Rev", 90: "Fwd", 87: "Fwd", 165: "Info", 82: "Info",
+             176: "Info", 166: "ChannelUp", 167: "ChannelDown", 84: "Search", 26: "Power", 223: "PowerOff",
+             224: "PowerOn"}
+_ROKU_APPS = (("netflix", "netflix", "12"), ("primevideo", "prime", "13"), ("amazon", "prime", "13"),
+              ("disney", "disney", "291097"), ("spotify", "spotify", "22297"), ("plex", "plex", "13535"),
+              ("tubi", "tubi", "41468"))
+
+
+def roku_lit(ch: str) -> str:
+    return "/keypress/Lit_" + _enc(ch)
+
+
+def roku_info(xml: str) -> dict | None:
+    if "<device-info" not in (xml or ""):
+        return None
+    name = _tag(xml, "user-device-name") or _tag(xml, "friendly-device-name") or _tag(xml, "default-device-name") or "Roku"
+    model = _tag(xml, "friendly-model-name") or f"{_tag(xml, 'vendor-name')} {_tag(xml, 'model-name')}".strip()
+    mac = _tag(xml, "ethernet-mac") if _tag(xml, "supports-ethernet") == "true" else ""
+    return {"name": name, "model": f"Roku {model}".strip(), "mac": (mac or _tag(xml, "wifi-mac")).lower()}
+
+
+def roku_apps(xml: str) -> list[tuple[str, str]]:
+    out, seen = [], set()
+    for attrs, name in re.findall(r"<app\s+([^>]*)>([^<]*)</app>", xml or ""):
+        m = re.search(r'\bid="([A-Za-z0-9][\w.\-]{0,60})"', attrs)
+        name = name.strip().replace("&apos;", "'").replace("&quot;", '"').replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+        if m and name and m[1] not in seen:
+            seen.add(m[1])
+            out.append((name, m[1]))
+    return out[:300]
+
+
+def _roku_id(word: str, usual: str, apps) -> str | None:
+    for name, id_ in apps:
+        if word in name.lower().replace(" ", ""):
+            return id_
+    return None if apps else usual                      # the list is read and has none: not on this TV
+
+
+def roku_launch(link: str, apps) -> str | None:
+    link = (link or "").strip()
+    if not link:
+        return None
+    if any(i == link for _, i in apps):
+        return "/launch/" + link
+    s = link.lower()
+    if "youtube" in s or "youtu.be" in s:
+        id_ = _roku_id("youtube", "837", apps)
+        yt = _YT.search(link)
+        return None if id_ is None else f"/launch/{id_}" + (f"?contentId={yt[1]}&mediaType=live" if yt else "")
+    for word, in_name, usual in _ROKU_APPS:
+        if word in s:
+            id_ = _roku_id(in_name, usual, apps)
+            return None if id_ is None else "/launch/" + id_
+    if not apps and "://" not in s and re.fullmatch(r"[A-Za-z0-9][\w.\-]{0,60}", link):
+        return "/launch/" + link
+    return None
+
+
+def roku_play(url: str, title: str, mime: str) -> str:
+    m = (mime or "").lower()
+    if m.startswith("image/"):
+        return f"/input/{ROKU_PLAYER}?t=p&u={_enc(url)}&tr=crossfade"
+    if m.startswith("audio/"):
+        fmt = "m4a" if any(x in m for x in ("mp4", "aac", "m4a")) else "flac" if "flac" in m else "mp3"
+        return f"/input/{ROKU_PLAYER}?t=a&u={_enc(url)}&songname={_enc(title)}&songformat={fmt}"
+    fmt = "hls" if "mpegurl" in m or ".m3u8" in url.lower() else "mkv" if "matroska" in m else "dash" if "dash" in m else "mp4"
+    return f"/input/{ROKU_PLAYER}?t=v&u={_enc(url)}&videoName={_enc(title)}&videoFormat={fmt}"
+
+
+# ---------------------------------------------------------------- Philips (JointSpace)
+
+PHILIPS_KEYS = {19: "CursorUp", 20: "CursorDown", 21: "CursorLeft", 22: "CursorRight", 23: "Confirm", 66: "Confirm",
+                4: "Back", 3: "Home", 24: "VolumeUp", 25: "VolumeDown", 164: "Mute", 26: "Standby", 223: "Standby",
+                85: "PlayPause", 126: "Play", 127: "Pause", 86: "Stop", 89: "Rewind", 90: "FastForward",
+                87: "Next", 88: "Previous", 165: "Info", 166: "ChannelStepUp", 167: "ChannelStepDown",
+                175: "Subtitle", 178: "Source", 82: "Options", 176: "Options", 84: "Find", 183: "RedColour",
+                184: "GreenColour", 185: "YellowColour", 186: "BlueColour", **{k: "Digit" + v for k, v in _DIGITS.items()}}
+
+
+def philips_system(text: str) -> dict | None:
+    """{name, model, api} from GET /system; None when it isn't a JointSpace answer."""
+    try:
+        m = json.loads(text)
+    except ValueError:
+        return None
+    if not isinstance(m, dict) or not ({"api_version", "menulanguage", "softwareversion"} & m.keys()
+                                       or {"name", "model"} <= m.keys()):
+        return None
+    api = m.get("api_version") if isinstance(m.get("api_version"), dict) else {}
+    major = api.get("Major", 1)
+    major = major if isinstance(major, int) and 1 <= major <= 9 else 1
+    return {"name": str(m.get("name") or "").strip() or "Philips TV",
+            "model": ("Philips " + str(m.get("model") or "").strip()).strip(), "api": major}
+
+
+def philips_macs(text: str) -> list[str]:
+    try:
+        devs = json.loads(text)
+    except ValueError:
+        return []
+    wired, other = [], []
+    for d in devs if isinstance(devs, list) else []:
+        mac = str((d or {}).get("mac") or "") if isinstance(d, dict) else ""
+        if len(re.sub(r"[^0-9a-fA-F]", "", mac)) == 12:
+            (wired if "eth" in str(d.get("type") or "").lower() else other).append(mac.lower())
+    return wired + other
+
+
+# ---------------------------------------------------------------- Panasonic Viera
+
+VIERA_NRC = "urn:panasonic-com:service:p00NetworkControl:1"
+UPNP_AVT = "urn:schemas-upnp-org:service:AVTransport:1"
+_VIERA = {19: "UP", 20: "DOWN", 21: "LEFT", 22: "RIGHT", 23: "ENTER", 66: "ENTER", 4: "RETURN", 3: "HOME",
+          24: "VOLUP", 25: "VOLDOWN", 164: "MUTE", 26: "POWER", 223: "POWER", 126: "PLAY", 85: "PLAY", 127: "PAUSE",
+          86: "STOP", 89: "REW", 90: "FF", 87: "SKIP_NEXT", 88: "SKIP_PREV", 165: "INFO", 166: "CH_UP",
+          167: "CH_DOWN", 172: "EPG", 175: "STTL", 178: "CHG_INPUT", 82: "MENU", 176: "MENU", 111: "CANCEL",
+          183: "RED", 184: "GREEN", 185: "YELLOW", 186: "BLUE", **{k: "D" + v for k, v in _DIGITS.items()}}
+VIERA_KEYS = {k: f"NRC_{v}-ONOFF" for k, v in _VIERA.items()}
+
+
+def soap(service: str, action: str, **args) -> tuple[str, str]:
+    """A UPnP SOAP call: (the SOAPACTION header's value, the body)."""
+    inner = "".join(f"<{k}>{_esc(str(v))}</{k}>" for k, v in args.items())
+    body = ('<?xml version="1.0" encoding="utf-8"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" '
+            's:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body>'
+            f'<u:{action} xmlns:u="{service}">{inner}</u:{action}></s:Body></s:Envelope>')
+    return f'"{service}#{action}"', body
+
+
+def av_set_uri(url: str, title: str, mime: str) -> tuple[str, str]:
+    mime = mime or "video/mp4"
+    cls = ("object.item.audioItem.musicTrack" if mime.startswith("audio/") else
+           "object.item.imageItem.photo" if mime.startswith("image/") else "object.item.videoItem")
+    didl = ('<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" xmlns:dc="http://purl.org/dc/elements/1.1/" '
+            'xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/"><item id="0" parentID="-1" restricted="1">'
+            f'<dc:title>{_esc(title or "Fling")}</dc:title><upnp:class>{cls}</upnp:class>'
+            f'<res protocolInfo="http-get:*:{_esc(mime)}:*">{_esc(url)}</res></item></DIDL-Lite>')
+    return soap(UPNP_AVT, "SetAVTransportURI", InstanceID=0, CurrentURI=url, CurrentURIMetaData=didl)
+
+
+def viera_info(xml: str) -> dict | None:
+    if "p00NetworkControl" not in (xml or "") and "panasonic" not in _tag(xml, "manufacturer").lower():
+        return None
+    return {"name": _tag(xml, "friendlyName") or "Panasonic Viera",
+            "model": ("Panasonic " + (_tag(xml, "modelNumber") or _tag(xml, "modelName"))).strip()}
+
+
+# ---------------------------------------------------------------- talking to a TV (blocking: off the UI thread)
+
+class Refused(Exception):
+    """The TV answered with an HTTP error: it is there, it said no."""
+
+
+def http(method: str, url: str, body: str | None = None, ctype: str | None = None, headers: dict | None = None,
+         timeout: float = 4.0, limit: int = 512 * 1024) -> bytes:
+    data = None if method == "GET" else (body or "").encode()
+    req = urllib.request.Request(url, data=data, method=method, headers=dict(headers or {}))
+    if ctype:
+        req.add_header("Content-Type", ctype)
+    try:
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=timeout) as r:
+            return r.read(limit)
+    except urllib.error.HTTPError as e:
+        raise Refused(f"HTTP {e.code}") from None
+
+
+def _open(ip: str, port: int, timeout: float = 0.6) -> bool:
+    try:
+        with socket.create_connection((ip, port), timeout=timeout):
+            return True
+    except OSError:
+        return False
+
+
+def _ws_hello(ip: str, timeout: float = 2.5) -> bool:
+    """Asks an address "who is there" in webOS's protocol (the TV shows nothing): True when it answers."""
+    import base64
+    import os
+    import ssl
+    for tls, port in ((True, 3001), (False, 3000)):
+        try:
+            raw = socket.create_connection((ip, port), timeout=timeout)
+        except OSError:
+            continue
+        try:
+            raw.settimeout(timeout)
+            s = raw
+            if tls:
+                ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+                ctx.check_hostname = False
+                ctx.verify_mode = ssl.CERT_NONE          # the TV's certificate is self-signed
+                s = ctx.wrap_socket(raw)
+            key = base64.b64encode(os.urandom(16)).decode()
+            s.sendall((f"GET / HTTP/1.1\r\nHost: {ip}:{port}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                       f"Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n").encode())
+            head = b""
+            while b"\r\n\r\n" not in head and len(head) < 8192:
+                chunk = s.recv(1024)
+                if not chunk:
+                    break
+                head += chunk
+            if b" 101" not in head.split(b"\r\n", 1)[0]:
+                continue
+            msg = json.dumps({"type": "hello", "id": "hello"}).encode()
+            mask = os.urandom(4)
+            s.sendall(bytes([0x81, 0x80 | len(msg)]) + mask + bytes(b ^ mask[i & 3] for i, b in enumerate(msg)))
+            got = head.split(b"\r\n\r\n", 1)[1] + s.recv(4096)
+            return b'"type"' in got
+        except (OSError, ValueError):
+            continue
+        finally:
+            try:
+                raw.close()
+            except OSError:
+                pass
+    return False
+
+
+def identify(ip: str, hints: str = "", location: str = "") -> dict | None:
+    """What kind of TV answers at this address: {ip, name, model, kind, …} or None. `hints`:
+    what its SSDP answers said (lower case); `location`: its UPnP description, when one came."""
+    atv = None
+
+    def android_tv() -> bool:                           # Fling's normal remote drives such a TV
+        nonlocal atv
+        if atv is None:
+            atv = _open(ip, 6466)
+        return atv
+
+    try:
+        if _open(ip, 8060) and not android_tv():
+            i = roku_info(http("GET", f"http://{ip}:8060/query/device-info", timeout=2.5).decode("utf-8", "replace"))
+            if i:
+                return dict(i, ip=ip, kind="roku")
+        if _open(ip, 55000):
+            i = viera_info(http("GET", f"http://{ip}:55000/nrc/ddd.xml", timeout=2.5).decode("utf-8", "replace"))
+            if i:
+                return dict(i, ip=ip, kind="viera")
+        if (_open(ip, 3001) or _open(ip, 3000)) and ("lge" in hints or "webos" in hints or _ws_hello(ip)):
+            name, model = "LG webOS TV", "LG"
+            if location.startswith("http://"):
+                try:
+                    u = urllib.parse.urlparse(location)
+                    xml = http("GET", f"http://{ip}:{u.port or 80}{u.path or '/'}", timeout=2.5).decode("utf-8", "replace")
+                    name = _tag(xml, "friendlyName") or name
+                    model = ("LG " + (_tag(xml, "modelNumber") or _tag(xml, "modelName"))).strip()
+                except Exception:
+                    pass
+            return {"ip": ip, "name": name, "model": model, "kind": "webos"}
+        if _open(ip, 1925) and not android_tv():
+            for path in ("system", "1/system"):
+                try:
+                    i = philips_system(http("GET", f"http://{ip}:1925/{path}", timeout=2.5).decode("utf-8", "replace"))
+                except Refused:
+                    continue
+                if i:
+                    try:
+                        macs = philips_macs(http("GET", f"http://{ip}:1925/{i['api']}/network/devices", timeout=2.5).decode("utf-8", "replace"))
+                        if macs:
+                            i["mac"] = macs[0]
+                    except Exception:
+                        pass
+                    return dict(i, ip=ip, kind="philips")
+    except Exception:
+        pass
+    return None
+
+
+_SSDP_ST = (WEBOS_ST, ROKU_ST, VIERA_NRC, "urn:schemas-upnp-org:device:MediaRenderer:1")
+
+
+def discover(timeout: float = 3.0, skip=()) -> list[dict]:
+    """LG, Roku, Philips and Panasonic TVs on the network (SSDP, then each address says what it is)."""
+    seen: dict[str, list[str]] = {}
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
+    try:
+        s.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 2)
+        s.settimeout(0.4)
+        for st in _SSDP_ST:
+            msg = f'M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: "ssdp:discover"\r\nMX: 2\r\nST: {st}\r\n\r\n'
+            for _ in range(2):
+                s.sendto(msg.encode(), ("239.255.255.250", 1900))
+        end = time.time() + timeout
+        while time.time() < end and len(seen) < 64:
+            try:
+                data, addr = s.recvfrom(65535)
+            except socket.timeout:
+                continue
+            except OSError:
+                break
+            text = data.decode(errors="replace")
+            loc = re.search(r"(?im)^location:\s*(\S+)", text)
+            had = seen.setdefault(addr[0], ["", ""])
+            had[0] += text.lower()
+            if loc and ("lge" in text.lower() or not had[1]):
+                had[1] = loc.group(1)
+    except OSError:
+        pass
+    finally:
+        s.close()
+    ips = [ip for ip in sorted(seen) if ip not in skip]
+    if not ips:
+        return []
+    with ThreadPoolExecutor(max_workers=min(8, len(ips))) as ex:
+        found = ex.map(lambda ip: identify(ip, seen[ip][0], seen[ip][1]), ips)
+    return [d for d in found if d]
+
+
+def wake(mac: str, ip: str | None = None) -> bool:
+    hexs = re.sub(r"[^0-9a-fA-F]", "", mac or "")
+    if len(hexs) != 12:
+        return False
+    packet = b"\xff" * 6 + bytes.fromhex(hexs) * 16
+    targets = {"255.255.255.255"}
+    if ip and ip.count(".") == 3:
+        targets.add(".".join(ip.split(".")[:3] + ["255"]))
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+        for _ in range(3):
+            for t in targets:
+                for port in (9, 7):
+                    try:
+                        s.sendto(packet, (t, port))
+                    except OSError:
+                        pass
+    finally:
+        s.close()
+    return True
+
+
+# ---------------------------------------------------------------- the remotes (Qt)
+
+def make_remotes(conf: dict, save) -> dict:
+    """kind → its remote. Built here so the protocol part above imports without Qt."""
+    from PyQt6.QtCore import QObject, QTimer, QUrl, pyqtSignal
+
+    class Remote(QObject):
+        """States as fling_samsung.SamsungRemote: off, connecting, waiting, ready, denied, error."""
+        state_changed = pyqtSignal(str)
+        said = pyqtSignal(str)                          # a short message for the panel
+        kind = ""
+
+        def __init__(self):
+            super().__init__()
+            self.tv: dict | None = None
+            self.state = "off"
+            self.apps: list[tuple[str, str]] = []
+
+        def _set(self, st: str):
+            if st != self.state:
+                self.state = st
+                self.state_changed.emit(st)
+
+        def text(self, s: str) -> bool:
+            self.said.emit("Этот ТВ не принимает текст")
+            return True
+
+        def launch(self, link: str) -> bool:
+            self.said.emit("Этот ТВ не открывает ссылки")
+            return True
+
+        def play(self, url: str, title: str, mime: str):
+            raise RuntimeError("Этот ТВ не принимает файлы")
+
+    class HttpRemote(Remote):
+        """Roku, Philips, Panasonic: no lasting connection — "ready" means the TV answered the
+        last request. One worker thread sends the requests in order."""
+        _result = pyqtSignal(object, object)            # (generation, state or message)
+
+        def __init__(self):
+            super().__init__()
+            self._q: queue.Queue = queue.Queue()
+            self._gen = 0
+            self._result.connect(self._on_result)
+            threading.Thread(target=self._loop, daemon=True, name=f"fling-{self.kind}").start()
+
+        def _loop(self):
+            while True:
+                gen, fn, ok = self._q.get()
+                if gen != self._gen:
+                    continue                            # another TV was chosen meanwhile
+                try:
+                    fn()
+                    if ok:
+                        self._result.emit(gen, "ready")
+                except Refused as e:
+                    print(f"{self.kind}: refused: {e}", flush=True)
+                    self._result.emit(gen, ("say", "ТВ отклонил команду"))
+                except Exception as e:
+                    print(f"{self.kind}: no answer: {e!r}", flush=True)
+                    self._result.emit(gen, "error")
+
+        def _on_result(self, gen, res):
+            if gen != self._gen:
+                return
+            if isinstance(res, tuple):
+                self.said.emit(res[1])
+            else:
+                self._set(res)
+
+        def _do(self, fn, ok=True) -> bool:
+            if self.tv is None:
+                return False
+            self._q.put((self._gen, fn, ok))
+            return True
+
+        def connect_to(self, tv: dict):
+            self._gen += 1
+            self.tv = tv
+            self.apps = []
+            self._set("connecting")
+            self._do(lambda: self._hello(tv))
+
+        def close(self):
+            self._gen += 1
+            self.tv = None
+            self._set("off")
+
+        def _hello(self, tv):
+            raise NotImplementedError
+
+        def _url(self, path: str) -> str:
+            return f"http://{self.tv['ip']}:{PORTS[self.kind][0]}{path}"
+
+    class Roku(HttpRemote):
+        kind = "roku"
+
+        def _hello(self, tv):
+            if not roku_info(http("GET", f"http://{tv['ip']}:8060/query/device-info", timeout=2.5).decode("utf-8", "replace")):
+                raise OSError("not a Roku")
+            try:
+                self.apps = roku_apps(http("GET", f"http://{tv['ip']}:8060/query/apps").decode("utf-8", "replace"))
+            except Exception:
+                pass
+
+        def _post(self, path: str):
+            url = self._url(path)
+            return self._do(lambda: http("POST", url, ""))
+
+        def key(self, code: int) -> bool:
+            k = ROKU_KEYS.get(int(code))
+            return self._post("/keypress/" + k) if k else True
+
+        def text(self, s: str) -> bool:
+            tv = self.tv
+            return self._do(lambda: [http("POST", f"http://{tv['ip']}:8060{roku_lit(ch)}", "") for ch in s]) if tv else False
+
+        def launch(self, link: str) -> bool:
+            path = roku_launch(link, self.apps)
+            if path is None:
+                self.said.emit("Этого приложения нет на ТВ.")
+                return True
+            return self._post(path)
+
+        def play(self, url: str, title: str, mime: str):
+            http("POST", self._url(roku_play(url, title, mime)), "")
+
+    class Philips(HttpRemote):
+        kind = "philips"
+
+        def _base(self, tv=None) -> str:
+            tv = tv or self.tv
+            return f"http://{tv['ip']}:1925/{tv.get('api') or 1}/"
+
+        def _hello(self, tv):
+            for path in ("system", "1/system"):
+                try:
+                    i = philips_system(http("GET", f"http://{tv['ip']}:1925/{path}", timeout=2.5).decode("utf-8", "replace"))
+                except Refused:
+                    continue
+                if i:
+                    tv["api"] = i["api"]
+                    return
+            raise OSError("not a Philips")
+
+        def key(self, code: int) -> bool:
+            k = PHILIPS_KEYS.get(int(code))
+            if not k:
+                return True
+            tv, base = self.tv, self._base() if self.tv else ""
+
+            def send():
+                if int(code) == 223:                    # the sleep timer: never turn a sleeping TV on
+                    try:
+                        if b"standby" in http("GET", base + "powerstate", timeout=2.5).lower():
+                            return
+                    except Refused:
+                        pass
+                http("POST", base + "input/key", json.dumps({"key": k}), "application/json")
+            return self._do(send) if tv else False
+
+    class Viera(HttpRemote):
+        kind = "viera"
+
+        def _hello(self, tv):
+            if not viera_info(http("GET", f"http://{tv['ip']}:55000/nrc/ddd.xml", timeout=2.5).decode("utf-8", "replace")):
+                raise OSError("not a Viera")
+
+        def _call(self, path: str, call: tuple[str, str]):
+            http("POST", self._url(path), call[1], 'text/xml; charset="utf-8"', {"SOAPACTION": call[0]})
+
+        def key(self, code: int) -> bool:
+            k = VIERA_KEYS.get(int(code))
+            if not k:
+                return True
+            return self._do(lambda: self._call("/nrc/control_0", soap(VIERA_NRC, "X_SendKey", X_KeyEvent=k)))
+
+        def play(self, url: str, title: str, mime: str):
+            self._call("/dmr/control_0", av_set_uri(url, title, mime))
+            self._call("/dmr/control_0", soap(UPNP_AVT, "Play", InstanceID=0, Speed=1))
+
+    class WebOs(Remote):
+        kind = "webos"
+
+        def __init__(self):
+            super().__init__()
+            from PyQt6.QtWebSockets import QWebSocket
+            self._QWebSocket = QWebSocket
+            self.ws = None
+            self.ptr = None
+            self._plain = False
+            self._seq = 0
+            self._pending: list = []                    # keys pressed while their socket was opening
+            self._play_pause = True                     # play / pause is two buttons on this TV
+            self._timer = QTimer(self)
+            self._timer.setSingleShot(True)
+            self._timer.timeout.connect(self._on_wait)
+
+        def _socket(self, url: str, on_text, on_closed, on_error):
+            ws = self._QWebSocket("", parent=self)
+            ws.sslErrors.connect(lambda _errs, w=ws: w.ignoreSslErrors())   # the TV's certificate is self-signed
+            ws.textMessageReceived.connect(on_text)
+            ws.disconnected.connect(lambda w=ws: on_closed(w))
+            err = getattr(ws, "errorOccurred", None) or getattr(ws, "error", None)
+            if err is not None:
+                err.connect(lambda *_a, w=ws: on_error(w))
+            ws.open(QUrl(url))
+            return ws
+
+        def _keys(self) -> dict:
+            return conf.setdefault("webos_keys", {})
+
+        def connect_to(self, tv: dict, plain: bool = False):
+            self.close()
+            self.tv, self._plain = tv, plain
+            self.apps = []
+            self._set("connecting")
+            url = f"ws://{tv['ip']}:3000/" if plain else f"wss://{tv['ip']}:3001/"
+            ws = self._socket(url, self._on_message, self._on_closed, self._on_error)
+            ws.connected.connect(lambda w=ws: w is self.ws and w.sendTextMessage(
+                webos_register(self._keys().get(tv.get("mac") or tv["ip"]) or self._keys().get(tv["ip"]))))
+            self.ws = ws
+            self._timer.start(8000)
+
+        def close(self):
+            self._timer.stop()
+            for name in ("ptr", "ws"):
+                ws = getattr(self, name)
+                setattr(self, name, None)
+                if ws is not None:
+                    ws.abort()
+                    ws.deleteLater()
+            self._pending = []
+            self._set("off")
+
+        def _fail(self):
+            tv = self.tv
+            if tv and not self._plain and self.state == "connecting":
+                self.connect_to(tv, plain=True)         # a set that has only the open port
+            else:
+                self._timer.stop()
+                self._set("error")
+
+        def _on_error(self, ws):
+            if ws is self.ws and self.state == "connecting" and ws.state().name != "ConnectedState":
+                self._fail()
+
+        def _on_closed(self, ws):
+            if ws is not self.ws:
+                return
+            if self.state == "connecting":
+                self._fail()
+            elif self.state != "denied":
+                self._set("error" if self.state != "ready" else "off")
+
+        def _on_wait(self):
+            if self.state == "connecting":
+                self._fail()                            # nothing at all in 8 s
+            elif self.state == "waiting":
+                self._set("error")                      # nobody answered the TV's question
+
+        def _request(self, uri: str, payload: dict | None = None, id_: str | None = None) -> bool:
+            if self.ws is None or self.state != "ready":
+                return False
+            self._seq += 1
+            self.ws.sendTextMessage(webos_request(id_ or f"c{self._seq}", uri, payload))
+            return True
+
+        def _on_message(self, text: str):
+            try:
+                m = json.loads(text)
+            except ValueError:
+                return
+            if not isinstance(m, dict):
+                return
+            typ, id_ = m.get("type"), m.get("id")
+            p = m.get("payload") if isinstance(m.get("payload"), dict) else {}
+            tv = self.tv
+            if typ == "registered":
+                self._timer.stop()
+                key = p.get("client-key")
+                if key and tv:
+                    self._keys()[tv["ip"]] = str(key)
+                    save()
+                self._set("ready")
+                for id2, uri in (("ptr", URI_POINTER), ("apps", URI_APPS), ("net", URI_NET), ("sw", URI_SW)):
+                    self._request(uri, None, id2)
+            elif typ == "error" and id_ == "reg":
+                self._timer.stop()
+                self._set("denied" if str(m.get("error") or "").strip().startswith("403") else "error")
+            elif typ == "response" and id_ == "reg" and p.get("pairingType") and self.state == "connecting":
+                self._set("waiting")                    # the TV asks on its screen
+                self._timer.start(60000)
+            elif typ == "response" and id_ == "ptr":
+                self._open_pointer(p.get("socketPath"))
+            elif typ == "response" and id_ == "apps":
+                self.apps = webos_launch_points(p)
+            elif typ == "response" and id_ in ("net", "sw") and tv:
+                macs = webos_macs(p)
+                if macs and (id_ == "net" or not tv.get("mac")) and tv.get("mac") != macs[0]:
+                    tv["mac"] = macs[0]                 # to turn it on later (Wake-on-LAN)
+                    save()
+
+        def _open_pointer(self, path):
+            u = webos_socket(path)
+            if not u or not self.tv:
+                return
+            old, self.ptr = self.ptr, None
+            if old is not None:
+                old.abort()
+                old.deleteLater()
+            ws = self._socket(f"{u[0]}://{self.tv['ip']}:{u[1]}{u[2]}", lambda _t: None,
+                              lambda w: setattr(self, "ptr", None) if w is self.ptr else None, lambda w: None)
+
+            def opened(w=ws):
+                if w is self.ptr:
+                    for name, at in self._pending:
+                        if time.monotonic() - at < 4:           # an older press is not what the person wants now
+                            w.sendTextMessage(webos_button(name))
+                self._pending = []
+            ws.connected.connect(opened)
+            self.ptr = ws
+
+        def _button(self, name: str) -> bool:
+            if self.state != "ready":
+                return False
+            if self.ptr is not None and self.ptr.state().name == "ConnectedState":
+                self.ptr.sendTextMessage(webos_button(name))
+            else:
+                self._pending = (self._pending + [(name, time.monotonic())])[-8:]
+                if self.ptr is None:
+                    self._request(URI_POINTER, None, "ptr")
+            return True
+
+        def key(self, code: int) -> bool:
+            code = int(code)
+            if code in (26, 223):
+                return self._request(URI_OFF)
+            if code == 66:
+                return self._request(URI_ENTER)         # the keyboard's Enter
+            if code == 67:
+                return self._request(URI_DELETE, {"count": 1})
+            if code == 85:
+                name = "PAUSE" if self._play_pause else "PLAY"
+                self._play_pause = not self._play_pause
+            else:
+                name = WEBOS_KEYS.get(code)
+            return self._button(name) if name else True
+
+        def text(self, s: str) -> bool:
+            return self._request(URI_TEXT, {"text": s, "replace": 0})
+
+        def launch(self, link: str) -> bool:
+            r = webos_launch(link, self.apps)
+            if r is None:
+                self.said.emit("Этого приложения нет на ТВ.")
+                return True
+            self._play_pause = True
+            return self._request(*r)
+
+        def play(self, url: str, title: str, mime: str):
+            self._play_pause = True
+            if not self._request(URI_MEDIA, webos_media(url, title, mime)):
+                raise RuntimeError("Нет соединения с ТВ")
+
+    return {r.kind: r for r in (WebOs(), Roku(), Philips(), Viera())}

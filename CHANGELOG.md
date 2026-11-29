@@ -23,6 +23,21 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
     Sets that ask for a code on the screen first (2018 and later) are not supported yet.
   - A TV that also has Android TV keeps Fling's normal remote.
 
+### Added (Windows, Linux)
+
+- **LG, Roku, Philips and Panasonic TVs over their own network remotes**, as in the Android
+  app: found on the network with the others, grouped by maker in the TV list, or added by
+  address. None of them has been tried on a real set yet.
+  - **LG webOS**: keys, typing, apps and YouTube links, a page in the TV's browser, a file or
+    a stream from the computer, off, on over Wake-on-LAN. The TV asks on its screen once.
+  - **Roku TVs** (TCL, Hisense, Sharp, Philips… "Roku TV") and Roku boxes: keys, typing, apps
+    and YouTube links, a file or a stream from the computer, power.
+  - **Philips without Android TV** (JointSpace): keys, standby, on over Wake-on-LAN.
+  - **Panasonic Viera**: keys, a file or a stream from the computer. Sets that ask for a code
+    first (2018 and later) are not supported yet.
+  - A TV that also has Android TV keeps Fling's normal remote. "Add by address" now takes a
+    Samsung too.
+
 ## [0.7.8] - 2026-11-29
 
 ### Added (Android)
