@@ -52,6 +52,7 @@ TS.F = sys.modules[__name__]
 import fling_samsung as SV           # Smart View for Samsung TVs: mirroring, remote, apps, DLNA
 import fling_tvaudio as TA           # the TV behind an Android TV box: its volume, not the box's
 import fling_fastkeys as FK          # ADB keys over one open scrcpy control session
+import fling_layout as LY           # the panel layout: block order, hidden blocks, tiles, key size
 import fling_live as LV              # LIVE picture: codec the TV encodes in hardware, scrcpy flags
 import fling_tvtweaks                # Optimise TV: switch off the maker's ad / telemetry preinstalls
 import fling_welcome                 # first run: language, then an animated tour (skippable)
@@ -3262,6 +3263,7 @@ EN_PHRASES += SV.PHRASES   # Smart View for Samsung TVs (fling_samsung.py)
 EN_PHRASES.sort(key=lambda kv: -len(kv[0]))
 EN_REGEX = [(re.compile(r"(\d+) с\b"), r"\1s")]
 R.bind(sys.modules[__name__])     # fling_remote reuses the helpers below and adds its phrases
+LY.bind(sys.modules[__name__])    # the panel layout the person picks (fling_layout)
 _TOUCH_STEP = getattr(R.TouchPad, "STEP", 34)    # px of drag per arrow at 1×
 
 
@@ -3781,6 +3783,14 @@ class CornerBar(QWidget):
         self.gear.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.gear.setStyleSheet(self.compact.styleSheet())
         self.gear.clicked.connect(lambda: (panel.hide(), open_settings(panel)))
+        self.edit = QToolButton()                       # the panel layout: blocks, tiles, key size
+        self.edit.setIcon(LY.pencil_icon(15)); self.edit.setIconSize(QSize(15, 15))
+        self.edit.setToolTip("Изменить вид панели")
+        self.edit.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.edit.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.edit.setStyleSheet(self.compact.styleSheet())
+        self.edit.clicked.connect(panel.toggle_editor)
+        lay.addWidget(self.edit)
         lay.addWidget(self.help)
         lay.addWidget(self.gear)
         lay.addWidget(self.compact)
@@ -4205,16 +4215,15 @@ class KeyButton(QPushButton):
     """
     def __init__(self, glyph_name=None, text=None, size=30, accented=False, on=None, repeat=False):
         super().__init__()
-        self.setFixedSize(size, size)
+        self.base = size
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.accented = accented
         if glyph_name:
             self.setIcon(glyph(glyph_name, 16, T.fg, 2.0))
-            self.setIconSize(QSize(int(size * .5), int(size * .5)))
         else:
             self.setText(text)
-            self.setFont(font(size * .3, QFont.Weight.DemiBold))
+        self.set_scale(1.0)
         if on:
             if repeat:
                 # Fire on press and keep sending while held (no clicked — that would double-fire)
@@ -4224,6 +4233,15 @@ class KeyButton(QPushButton):
                 self.pressed.connect(on)
             else:
                 self.clicked.connect(on)
+
+    def set_scale(self, k: float):
+        """Key size S / M / L (the panel layout): the same key, `k` times its own size."""
+        size = round(self.base * k)
+        self.setFixedSize(size, size)
+        if self.text():
+            self.setFont(font(size * .3, QFont.Weight.DemiBold))
+        else:
+            self.setIconSize(QSize(int(size * .5), int(size * .5)))
 
     def colors(self) -> tuple[QColor, QColor]:
         """(background, text) for the key's state right now."""
@@ -4269,19 +4287,29 @@ class DPadRing(QWidget):
     same distance from it."""
     def __init__(self, up, down, left, right, ok, diameter=140):
         super().__init__()
-        self.setFixedSize(diameter, diameter)
-        c = diameter / 2
-        r = c - 5 - up.width() / 2          # arrow centres, just inside the rim
-        for b, dx, dy in ((up, 0, -1), (down, 0, 1), (left, -1, 0), (right, 1, 0), (ok, 0, 0)):
+        self.base = diameter
+        self._keys = ((up, 0, -1), (down, 0, 1), (left, -1, 0), (right, 1, 0), (ok, 0, 0))
+        for b, _, _ in self._keys:
             b.setParent(self)
-            b.move(round(c + dx * r - b.width() / 2), round(c + dy * r - b.height() / 2))
         self._arrows = {"up": up, "down": down, "left": left, "right": right}
-        self._ok_r = ok.width() / 2
+        self.set_scale(1.0)
         self._held = None
         self._rep = QTimer(self)
         self._rep.setInterval(110)          # same hold-to-repeat as the arrow dots
         self._rep.timeout.connect(lambda: self._held and self._held.pressed.emit())
         self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def set_scale(self, k: float):
+        """The ring and its keys at `k` times their size (key size S / M / L)."""
+        d = round(self.base * k)
+        self.setFixedSize(d, d)
+        c = d / 2
+        for b, _, _ in self._keys:
+            b.set_scale(k)
+        r = c - 5 - self._arrows["up"].width() / 2          # arrow centres, just inside the rim
+        for b, dx, dy in self._keys:
+            b.move(round(c + dx * r - b.width() / 2), round(c + dy * r - b.height() / 2))
+        self._ok_r = self._keys[-1][0].width() / 2
 
     def _sector(self, pos):
         """Like a real d-pad, the whole quarter of the ring is the key, not just the dot."""
@@ -6335,6 +6363,24 @@ class Panel(QWidget):
                                   lambda: QApplication.clipboard().setText("uv tool install catt")))
         v.addWidget(self.setup)
 
+        # the panel layout editor (the pencil in the corner): hidden until opened
+        self.editor = None
+        self.editor_box = QWidget()
+        ev = QVBoxLayout(self.editor_box); ev.setContentsMargins(10, 4, 10, 4); ev.setSpacing(0)
+        self.editor_box.hide()
+        v.addWidget(self.editor_box)
+        # the blocks the person may reorder and hide (fling_layout.BLOCKS), in one column
+        self.flow = QWidget()
+        self.flow_l = QVBoxLayout(self.flow); self.flow_l.setContentsMargins(0, 0, 0, 0); self.flow_l.setSpacing(0)
+        v.addWidget(self.flow)
+        v_main = v
+
+        def block():
+            w = QWidget()
+            lay = QVBoxLayout(w); lay.setContentsMargins(0, 0, 0, 0); lay.setSpacing(0)
+            return w, lay
+        self.b_cast, v = block()
+
         # ---- casting
         self.casting = QWidget()
         cl = QVBoxLayout(self.casting); cl.setContentsMargins(0, 0, 0, 0); cl.setSpacing(0)
@@ -6475,6 +6521,8 @@ class Panel(QWidget):
         il.addWidget(self.i_vol)
         v.addWidget(self.idle)
 
+        # pairing / setup / Bluetooth rows: always right above the first remote block
+        self.b_status, v = block()
         self.sep_remote = Separator()
         v.addWidget(self.sep_remote)
 
@@ -6529,8 +6577,8 @@ class Panel(QWidget):
         bl2.addWidget(small_button("Готово", lambda: (setattr(state, "bt_setup", False), state.changed.emit())))
         v.addWidget(self.r_bt)
 
-        self.r_ctl = QWidget()
-        rl = QVBoxLayout(self.r_ctl); rl.setContentsMargins(0, 0, 0, 0); rl.setSpacing(0)
+        # the remote, as blocks: On the TV · Apps · Arrows and modes · Volume · Keyboard and mic
+        self.b_tv, rl = block()
         hdr = QHBoxLayout(); hdr.setContentsMargins(14, 10, 14, 8); hdr.setSpacing(8)
         hv = QVBoxLayout(); hv.setSpacing(2)
         lab = label("НА ТЕЛЕВИЗОРЕ", 9.5, T.fg_a(0.55), QFont.Weight.Bold)
@@ -6547,8 +6595,10 @@ class Panel(QWidget):
         self.r_sleep = R.SleepRow(state)      # "Sleep timer: the TV turns off in N min"
         rl.addWidget(self.r_sleep)
         # favourite apps of this TV (pin / reorder / add by package), see fling_remote
+        self.b_apps, rl = block()
         self.grid_box = R.AppGrid(state, self)
         rl.addWidget(self.grid_box)
+        self.b_modes, rl = block()
         k = lambda n: (lambda: state.tv_key(KEY[n]))
         # Round pad like a physical remote; Back · Home below its sides
         # (self._dpad: lit up for a moment when the same key comes from the laptop keyboard)
@@ -6556,6 +6606,7 @@ class Panel(QWidget):
         # modes: Arrows (the pad) · Touchpad · Numbers · Media
         self.modes = R.ModeStack(state, pad)
         rl.addWidget(self.modes)              # keyboard keys: in each button's tooltip
+        self.b_vol, rl = block()              # the whole volume block moves / hides as one
         # TV volume: the level the TV reports, as a slider; TVs that don't report one keep the keys
         self.r_vol = VolumeRow(state)
         self.r_vol.layout().setContentsMargins(14, 8, 14, 4)
@@ -6575,6 +6626,7 @@ class Panel(QWidget):
         vu.setToolTip("Громкость +  (+ / ])")
         vk.addWidget(vd); vk.addWidget(vm); vk.addWidget(vu)
         rl.addWidget(self.vol_keys)
+        self.b_kb, rl = block()
         # Keyboard icon → reveal type field (sendText over Android TV Remote, as in Damion's Fling)
         ty = QVBoxLayout(); ty.setContentsMargins(14, 4, 14, 9); ty.setSpacing(3)
         tr = QHBoxLayout(); tr.setSpacing(6)
@@ -6603,7 +6655,11 @@ class Panel(QWidget):
         self.listening = label("Слушаю — нажмите микрофон ещё раз, когда закончите.", 10, T.red)
         ty.addWidget(self.listening)
         rl.addLayout(ty)
-        v.addWidget(self.r_ctl)
+        v = v_main
+        self.blocks = {"cast": self.b_cast, "tv": self.b_tv, "apps": self.b_apps, "modes": self.b_modes,
+                       "volume": self.b_vol, "keyboard": self.b_kb}
+        self.r_blocks = (self.b_tv, self.b_apps, self.b_modes, self.b_vol, self.b_kb)
+        self._ctl_on = False
 
         self.r_fail = label("", 11, T.fg_a(0.6), wrap=True)
         self.r_fail_box = padded(self.r_fail, 14, 0, 14, 7)
@@ -6707,7 +6763,8 @@ class Panel(QWidget):
         self.lang_seg = MiniSeg(["RU", "EN"], 0 if LANG == "ru" else 1,
                                 lambda i: self._toggle_lang() if ("ru", "en")[i] != LANG else None)
         qs.addWidget(self.lang_seg)
-        v.addLayout(qs)
+        self.b_quick = QWidget(); self.b_quick.setLayout(qs)     # may be hidden (layout), never moved
+        v.addWidget(self.b_quick)
         cr = QHBoxLayout(); cr.setContentsMargins(14, 0, 10, 6); cr.setSpacing(6)
         cr.addWidget(credit, 1)
         v.addLayout(cr)
@@ -6730,6 +6787,10 @@ class Panel(QWidget):
         self._keyhook = P.RemoteKeyHook(lambda vk, shift, rep: state.bridge.call.emit(
             lambda: self._hook_key(vk, shift, rep))) if P.IS_WIN else None
         self._was_editing = False
+        self.layout_now = LY.load(state.conf)
+        self._order = None
+        self._scale = None
+        self.apply_layout(self.layout_now, sync=False)
         state.changed.connect(self.sync)
         state.changed.connect(self._update_keyhook)
         self.sync()
@@ -7227,6 +7288,70 @@ class Panel(QWidget):
             self.hide()
             self.open_setup()
 
+    # --- the panel layout (fling_layout): block order, hidden blocks, tiles per row, key size
+    def apply_layout(self, lay, sync=True):
+        lay = self.layout_now = LY.normalize(lay)
+        order = tuple(lay["order"])
+        if order != self._order:
+            self._order = order
+            for w in (*self.blocks.values(), self.b_status):
+                self.flow_l.removeWidget(w)
+            # the pairing rows go right above the first remote block; the separator between
+            # the cast card and the remote sits on the cast card's side that faces the remote
+            at = order.index("cast")
+            items = [self.blocks[b] for b in order if b != "cast"]
+            items.insert(0, self.b_status)
+            items.insert(0 if at == 0 else at + 1, self.b_cast)
+            for i, w in enumerate(items):
+                self.flow_l.insertWidget(i, w)
+            st, cl = self.b_status.layout(), self.b_cast.layout()
+            st.removeWidget(self.sep_remote); cl.removeWidget(self.sep_remote)
+            (st if at == 0 else cl).insertWidget(0, self.sep_remote)
+        k = LY.key_scale(lay)
+        if k != self._scale:
+            self._scale = k
+            for b in self.modes.findChildren(KeyButton):
+                if not isinstance(b.parent(), DPadRing):
+                    b.set_scale(k)
+            for ring in self.modes.findChildren(DPadRing):
+                ring.set_scale(k)
+        self.grid_box.set_layout(lay["tiles"], {"s": 22, "m": 24, "l": 30}[lay["keys"]])
+        self.b_quick.setVisible("quick" not in lay["hidden"])
+        if sync:
+            self.sync()
+
+    def _show_blocks(self):
+        hidden = self.layout_now["hidden"]
+        for b, w in self.blocks.items():
+            if b == "cast":
+                continue                          # the idle card hides itself (sync); casting always shows
+            # the "Helper on the TV" consent row stays reachable while the apps are hidden
+            keep = b == "apps" and self.grid_box.ask.isVisibleTo(self.grid_box)
+            w.setVisible(self._ctl_on and (b not in hidden or keep))
+
+    def toggle_editor(self):
+        if self.editor is not None:
+            self.close_editor(keep=False)
+            return
+        self.editor = LY.LayoutEditor(self)
+        self.editor_box.layout().addWidget(self.editor)
+        self.editor_box.show()
+        if self.isVisible():
+            QTimer.singleShot(0, self.place)
+
+    def close_editor(self, keep: bool):
+        if self.editor is None:
+            return
+        self.editor_box.hide()
+        self.editor.setParent(None)
+        self.editor.deleteLater()
+        self.editor = None
+        self.grid_box.set_edit(False, place=False)
+        if not keep:                               # back to what fling.json holds
+            self.apply_layout(LY.load(self.state.conf))
+        if self.isVisible():
+            QTimer.singleShot(0, self.place)
+
     def toggle_compact(self):
         s = self.state
         s.conf["compact"] = not s.conf.get("compact")
@@ -7239,7 +7364,7 @@ class Panel(QWidget):
         panel = s.panel
         self.setup.setVisible(panel == "setup")
         self.casting.setVisible(panel == "casting")
-        self.idle.setVisible(panel.startswith("idle"))
+        self.idle.setVisible(panel.startswith("idle") and "cast" not in self.layout_now["hidden"])
         url = s.tab["url"] if s.tab else None
 
         if panel == "casting":
@@ -7338,7 +7463,8 @@ class Panel(QWidget):
             self.r_bt_state.setText("Служба Bluetooth-пульта не запущена.")
         else:
             self.r_bt_state.setText("Окно сопряжения закрылось — нажмите «Подключить как Bluetooth-пульт» ещё раз.")
-        self.r_ctl.setVisible(show_remote and idle_like and ready)
+        self._ctl_on = show_remote and idle_like and ready
+        self._show_blocks()
         if sv and not ready:                       # Samsung not connected yet: no remote section to set apart
             self.sep_remote.hide()                 # (it left a double separator above "Mirror screen")
         # one volume control: with the remote's own (slider or − / +) on screen, the casting card
@@ -7419,7 +7545,7 @@ class Panel(QWidget):
         self.corner.sync(compact)
         if compact:
             for w in (self.sep_remote, self.r_starting_box, self.r_pin, self.r_setup, self.r_bt,
-                      self.r_ctl, self.r_fail_box, self.house):
+                      *self.r_blocks, self.r_fail_box, self.house):
                 w.setVisible(False)
         else:
             self.house.setVisible(True)
@@ -7543,6 +7669,8 @@ class Panel(QWidget):
         self._was_editing = False
         self.hidden_at = time.monotonic()
         self._wheel = [0.0, 0.0, 0.0]
+        if self.editor is not None:                # closed without «Готово»: what was saved
+            QTimer.singleShot(0, lambda: self.close_editor(keep=False))
         super().hideEvent(e)
 
     # ScrollRemote.swift + ScrollNav.swift: wheel/touchpad anywhere → d-pad

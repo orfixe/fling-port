@@ -829,7 +829,7 @@ class Tile(QPushButton):
         self.grid, self.index, self.app = grid, index, app
         self.pkg = app.get("pkg")
         self.name = tile_name(app)
-        self.setFixedHeight(24)
+        self.setFixedHeight(grid.tile_h)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
@@ -995,6 +995,8 @@ class AppGrid(QWidget):
         self.chips: list = []
         self.plus = None
         self._cols = 4
+        self.per_row = 0                  # tiles per row from the panel layout; 0: as below
+        self.tile_h = 24
         self._key = None
         self._active = object()
         self._listed: set = set()         # TVs whose app list was read in this run
@@ -1011,8 +1013,8 @@ class AppGrid(QWidget):
                 w.setParent(None)        # gone from the panel now, freed on the next loop turn
                 w.deleteLater()
         self.chips = []
-        cols = 3 if any(TI.icon_file(a.get("pkg")) for a in apps) else 4   # with icons: wider tiles
-        for c in range(4):
+        cols = self.per_row or (3 if any(TI.icon_file(a.get("pkg")) for a in apps) else 4)   # with icons: wider tiles
+        for c in range(max(cols, self.grid.columnCount(), 4)):
             self.grid.setColumnStretch(c, 1 if c < cols else 0)
         self._cols = cols
         for i, a in enumerate(apps):
@@ -1022,6 +1024,7 @@ class AppGrid(QWidget):
         plus = F.Chip("", lambda: None)
         plus.setIcon(icon("plus", 12, F.T.on_tonal))
         plus.setIconSize(QSize(12, 12))
+        plus.setFixedHeight(self.tile_h)
         plus.setToolTip(tr("Добавить приложение с ТВ"))
         plus.clicked.disconnect()
         plus.clicked.connect(lambda: self._add_menu(plus.mapToGlobal(plus.rect().bottomLeft())))
@@ -1054,6 +1057,13 @@ class AppGrid(QWidget):
         if adb and not ask and self.panel.isVisible():
             self._read_tv()
             self._want_icons(apps)
+
+    def set_layout(self, per_row: int, tile_h: int = 24):
+        """Tiles per row (0: Fling picks) and the tile height, from the panel layout."""
+        if (per_row, tile_h) != (self.per_row, self.tile_h):
+            self.per_row, self.tile_h = per_row, tile_h
+            self._key = None                  # build the tiles again
+            self.sync()
 
     def set_edit(self, on: bool, place=True):
         if on == self.edit:
