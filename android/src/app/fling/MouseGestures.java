@@ -30,6 +30,14 @@ final class MouseGestures {
 
     private static final int IDLE = 0, PENDING = 1, MOVE = 2, DRAG = 3, TWO = 4, SCROLL = 5, DONE = 6;
 
+    /** LIVE: TV pointer counts per phone dp, so a slow finger moves the pointer as far as it
+     *  moves over the picture (the TV's 1920 logical px ÷ the picture's width in dp). 1 elsewhere. */
+    float scale = 1f;
+    /** The person's speed for this place (LIVE: 0.5–2.5, saved), on top of `sens`. */
+    float speed = 1f;
+    /** Fling's own speed curve. Off in LIVE by default: the TV accelerates the pointer itself. */
+    boolean accel = true;
+
     private final View view;
     private final Sink sink;
     private final float density, slop;
@@ -176,9 +184,10 @@ final class MouseGestures {
         float dx = dxPx / density, dy = dyPx / density;
         float speed = (float) Math.hypot(dx, dy) / Math.max(1, dt);
         float t = Math.max(0f, Math.min(1f, (speed - SPEED_SLOW) / (SPEED_FAST - SPEED_SLOW)));
-        float gain = GAIN_SLOW + (GAIN_FAST - GAIN_SLOW) * t * t * (3 - 2 * t);
-        resX += dx * gain * sens;
-        resY += dy * gain * sens;
+        float gain = accel ? GAIN_SLOW + (GAIN_FAST - GAIN_SLOW) * t * t * (3 - 2 * t) : GAIN_SLOW;
+        float k = gain * sens * speed * scale;
+        resX += dx * k;
+        resY += dy * k;
         int cx = (int) resX, cy = (int) resY;            // whole counts; the rest waits for the next move
         resX -= cx;
         resY -= cy;

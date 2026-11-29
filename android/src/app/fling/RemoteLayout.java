@@ -12,7 +12,7 @@ import java.util.Set;
 /** How the person arranged the remote on the main screen: the order of its blocks, the hidden
  *  ones, tiles per row, key size, and where the link card goes. Plain Java (no Android), kept
  *  in prefs "fling" / "remote_layout" as one line:
- *    v1|order=apps,modes,pad,volume,sliders,sleep,type|hide=sleep|link=below|cols=0|size=1|preset=classic
+ *    v1|order=apps,modes,pad,volume,custom,sliders,sleep,type|hide=sleep|link=below|cols=0|size=1|preset=classic
  *  Unknown fields, blocks and values are dropped on load and missing blocks come back in their
  *  default place, so an older or newer Fling reads it safely.
  *
@@ -21,10 +21,10 @@ import java.util.Set;
  *  steps dialogs are not blocks: no layout can move or hide them. */
 final class RemoteLayout {
     /** The remote's blocks in their default order. */
-    static final List<String> BLOCKS = Arrays.asList("apps", "modes", "pad", "volume", "sliders", "sleep", "type");
+    static final List<String> BLOCKS = Arrays.asList("apps", "modes", "pad", "volume", "custom", "sliders", "sleep", "type");
     /** Blocks that may be hidden: every block of the remote, and the link card. */
     static final Set<String> HIDABLE = new LinkedHashSet<>(Arrays.asList(
-            "apps", "modes", "pad", "volume", "sliders", "sleep", "type", "link"));
+            "apps", "modes", "pad", "volume", "custom", "sliders", "sleep", "type", "link"));
     static final String[] PRESETS = {"classic", "compact", "large"};
     /** Key size factors: S, M, L. */
     static final float[] SIZE = {0.85f, 1f, 1.15f};
@@ -41,14 +41,14 @@ final class RemoteLayout {
         switch (id) {
             case "compact":       // everything on one screen: small keys, the rarely used blocks off
                 l.order.clear();
-                l.order.addAll(Arrays.asList("modes", "pad", "volume", "apps", "type", "sliders", "sleep"));
+                l.order.addAll(Arrays.asList("modes", "pad", "volume", "custom", "apps", "type", "sliders", "sleep"));
                 l.hidden.addAll(Arrays.asList("sliders", "sleep"));
                 l.cols = 4;
                 l.size = 0;
                 break;
             case "large":         // big keys first, three wide tiles, the plain buttons only
                 l.order.clear();
-                l.order.addAll(Arrays.asList("pad", "volume", "apps", "type", "sliders", "sleep", "modes"));
+                l.order.addAll(Arrays.asList("pad", "volume", "custom", "apps", "type", "sliders", "sleep", "modes"));
                 l.hidden.add("modes");
                 l.cols = 3;
                 l.size = 2;

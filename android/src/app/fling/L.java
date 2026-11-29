@@ -711,6 +711,73 @@ final class L {
         e("Стрелки", "Arrow keys");
         e("Громкость", "Volume");
         e("Ползунки громкости", "Volume sliders");
+        e("Свои кнопки", "Own keys");
+        e("Мышь: касание — щелчок, два пальца — прокрутка. Удерживайте значок мыши — скорость.",
+                "Mouse: tap to click, two fingers to scroll. Hold the mouse icon for its speed.");
+        e("Скорость курсора: %s×", "Pointer speed: %s×");
+        e("Ускорение", "Acceleration");
+        e("Быстрый жест уводит курсор дальше. ТВ и так ускоряет мышь — обычно не нужно.",
+                "A quick swipe takes the pointer further. The TV accelerates the mouse already, so usually not needed.");
+        e("Медленное движение пальца ведёт курсор вслед за ним по картинке.",
+                "A slow finger takes the pointer along with it over the picture.");
+        e("Связь с ТВ прервалась — подключаюсь снова.", "The link to the TV dropped. Connecting again.");
+        e("ТВ не ответил вовремя — подключаюсь снова.", "The TV didn't answer in time. Connecting again.");
+        e("ТВ не принял подключение. Он включён?", "The TV refused the connection. Is it on?");
+        e("Соберите свои кнопки: любая кнопка пульта, приложение, текст или громкость. Нажмите «+».",
+                "Make your own keys: any remote key, an app, text or a volume level. Press “+”.");
+        e("Добавить кнопку", "Add a key");
+        e("Добавить", "Add");
+        e("Переименовать", "Rename");
+        e("Сдвинуть левее", "Move left");
+        e("Сдвинуть правее", "Move right");
+        e("Название", "Name");
+        e("Название кнопки", "Key name");
+        e("Сохранить", "Save");
+        e("Навигация", "Navigation");
+        e("Воспроизведение", "Playback");
+        e("Каналы и цифры", "Channels and digits");
+        e("Цветные кнопки", "Colour keys");
+        e("Питание", "Power");
+        e("Другое", "Other");
+        e("Вверх", "Up");
+        e("Вниз", "Down");
+        e("Влево", "Left");
+        e("Вправо", "Right");
+        e("Меню", "Menu");
+        e("Поиск", "Search");
+        e("Играть / пауза", "Play / pause");
+        e("Стоп", "Stop");
+        e("Назад 10 с", "Back 10 s");
+        e("Вперёд 10 с", "Forward 10 s");
+        e("Предыдущее", "Previous");
+        e("Следующее", "Next");
+        e("Субтитры", "Subtitles");
+        e("Аудиодорожка", "Audio track");
+        e("Громче", "Volume up");
+        e("Тише", "Volume down");
+        e("Канал +", "Channel +");
+        e("Канал −", "Channel −");
+        e("Источник", "Input");
+        e("Телегид", "Guide");
+        e("Инфо", "Info");
+        e("Красная", "Red");
+        e("Зелёная", "Green");
+        e("Жёлтая", "Yellow");
+        e("Синяя", "Blue");
+        e("Вкл / выкл", "On / off");
+        e("Включить", "Turn on");
+        e("Сон", "Sleep");
+        e("Приложение с ТВ", "An app on the TV");
+        e("Свой текст", "Own text");
+        e("Громкость на уровень", "Volume to a level");
+        e("Сначала добавьте приложение на плитки — его можно будет поставить и сюда.",
+                "Add the app to the tiles first, then it can go here too.");
+        e("Что напечатать на ТВ", "What to type on the TV");
+        e("Кнопка напечатает этот текст в поле, открытом на ТВ (поиск, логин).",
+                "The key types this text into the field open on the TV (search, sign-in).");
+        e("Кнопка сразу поставит эту громкость (0–100).", "The key sets this volume at once (0–100).");
+        e("Нужно число от 0 до 100.", "A number from 0 to 100, please.");
+        e("Громкость %s", "Volume %s");
         e("Ввод текста", "Typing");
         // self-check (Guard)
         e("Эта копия Fling изменена и не работает с ТВ.", "This copy of Fling was modified and won't work with a TV.");

@@ -204,7 +204,10 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         return w <= 0 ? 1f : Math.max(0.7f, Math.min(1f, (w - 76) / 314f));
     }
 
-    private boolean adbOk() { return "ok".equals(Adb.lastState); }
+    private boolean adbOk() { return demo || "ok".equals(Adb.lastState); }
+    /** Debug builds only: a demo TV for screenshots and layout work, no network
+     *  (`adb shell am start -n app.fling/.MainActivity --ez demo true`). Keys do nothing. */
+    private boolean demo;
     /** ADB works, or nothing is known yet in this run and it worked on this TV last time: the
      *  fast channel starts at once instead of after the first poll. */
     private boolean adbLikely() {
@@ -291,9 +294,12 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         if (!Guard.genuine(this)) { blocked = true; Guard.showBlocked(this, ui); return; }   // a repacked APK: no TV
         host = prefs.getString("host", null);
         devName = prefs.getString("name", null);
+        demo = BuildConfig.DEBUG && getIntent() != null && getIntent().getBooleanExtra("demo", false);
+        if (demo) { host = "192.0.2.20"; devName = L.t("Гостиная"); reachable = true; }
         tilesId = devName;
         padMode = prefs.getInt("padMode", 0);
         lay = RemoteLayout.parse(prefs.getString("remote_layout", null));
+        custom = CustomKeys.parse(prefs.getString("custom_keys", null));
         cast = new Cast(this, this);
         adb = new Adb(this);
         yt = new YtLounge(this);
@@ -488,7 +494,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private void openLive() {
         if (host == null) { showError(L.t("Устройство не выбрано")); return; }
         if (noAdbHere()) return;
-        if (!"ok".equals(Adb.lastState)) {
+        if (!demo && !"ok".equals(Adb.lastState)) {
             showError("unauthorized".equals(Adb.lastState) || "asking".equals(Adb.lastState)
                     ? L.t("Подтвердите на ТВ «Разрешить отладку» и нажмите LIVE ещё раз.")
                     : L.t("Для LIVE нужна отладка: Настройки → «Первые шаги»."));
@@ -497,7 +503,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         }
         try {
             startActivity(new Intent().setClassName(this, "app.fling.LiveActivity")
-                    .putExtra("host", host).putExtra("port", 5555));
+                    .putExtra("host", host).putExtra("port", 5555).putExtra("demo", demo));
         } catch (Exception e) { showError(e.getMessage()); }
     }
 
@@ -505,14 +511,14 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private void openGamepad() {
         if (host == null) { showError(L.t("Устройство не выбрано")); return; }
         if (noAdbHere()) return;
-        if (!"ok".equals(Adb.lastState)) {
+        if (!demo && !"ok".equals(Adb.lastState)) {
             showError(L.t("Геймпад работает через отладку по Wi‑Fi — Настройки → «Первые шаги»."));
             adbNext = 0; pollAdb();
             return;
         }
         try {
             startActivity(new Intent().setClassName(this, "app.fling.GamepadActivity")
-                    .putExtra("host", host).putExtra("port", 5555));
+                    .putExtra("host", host).putExtra("port", 5555).putExtra("demo", demo));
         } catch (Exception e) { showError(e.getMessage()); }
     }
 
@@ -665,7 +671,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         });
     }
 
-    private boolean paired() { return atv.paired(host); }
+    private boolean paired() { return demo || atv.paired(host); }
 
     /** The TV the chosen box is plugged into (its CEC says so), or null. */
     private String behind() { return ir.handles(host) ? null : tva.tv(host, prefs.getBoolean("tv_behind", true)); }
@@ -830,7 +836,22 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         main.post(() -> { st = c; sync(); });
     }
 
-    @Override public void onError(String message) { main.post(() -> showError(precise(message))); }
+    @Override public void onError(String message) {
+        if (demo) return;                                           // the demo TV has no network
+        main.post(() -> showError(precise(human(message))));
+    }
+
+    /** A socket's own words ("connection closed", "Connection reset", "timeout") say nothing to a
+     *  person: the TV dropped the link, and Fling connects again by itself. */
+    private static String human(String m) {
+        if (m == null) return null;
+        String l = m.toLowerCase(Locale.ROOT);
+        if (l.equals("connection closed") || l.contains("connection reset") || l.contains("broken pipe")
+                || l.contains("socket closed") || l.equals("eof")) return L.t("Связь с ТВ прервалась — подключаюсь снова.");
+        if (l.contains("timed out") || l.contains("timeout")) return L.t("ТВ не ответил вовремя — подключаюсь снова.");
+        if (l.contains("refused")) return L.t("ТВ не принял подключение. Он включён?");
+        return m;
+    }
 
     /** Why the TV can't be reached, as far as the phone can tell. */
     private String offlineCause() { return precise(L.t("ТВ не отвечает.")); }
@@ -987,7 +1008,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private void say(String m) { notice(m, false); }
 
     private void showError(String m) {
-        if (m == null) { hideNotice.run(); return; }
+        if (m == null || demo) { hideNotice.run(); return; }        // the demo TV: no network, no errors
         if (DevicePicker.error(m)) return;                // the chooser is open: say it there
         notice(m, true);
     }
@@ -1608,7 +1629,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             appChoices(idx, ids);
             return;
         }
-        if (!"ok".equals(Adb.lastState)) {
+        if (!demo && !"ok".equals(Adb.lastState)) {
             showError(L.t("Для списка приложений нужна отладка: Настройки → «Первые шаги»."));
             return;
         }
@@ -2257,6 +2278,214 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     // ================================================================ arranging the remote
 
+    // ================================================================ the person's own keys
+
+    private CustomKeys custom = new CustomKeys();
+    private LinearLayout customGrid;
+
+    private void saveCustom() {
+        prefs.edit().putString("custom_keys", custom.toString()).apply();
+        buildCustom();
+    }
+
+    /** The grid: each key a round button with its name under it, then "+". Empty: one line that
+     *  says what it is, and "+". Tap: run it; long press: rename / move / remove. */
+    private void buildCustom() {
+        if (customGrid == null) return;
+        customGrid.removeAllViews();
+        final int cols = lay.cols == 0 ? (narrow() ? 3 : 4) : narrow() ? Math.min(3, lay.cols) : lay.cols;
+        final int ks = Math.round(52 * RemoteLayout.SIZE[lay.size]);
+        if (custom.keys.isEmpty()) {
+            TextView hint = ui.text(L.t("Соберите свои кнопки: любая кнопка пульта, приложение, текст или громкость. Нажмите «+»."),
+                    13, ui.fgA(0.55f), false);
+            customGrid.addView(hint, ui.margins(Ui.lp(-1, -2), 2, 0, 2, 10));
+        }
+        int n = custom.keys.size() + (custom.keys.size() < CustomKeys.MAX ? 1 : 0);
+        LinearLayout r = null;
+        for (int i = 0; i < n; i++) {
+            if (i % cols == 0) {
+                r = ui.row();
+                r.setGravity(Gravity.TOP);
+                customGrid.addView(r, ui.margins(Ui.lp(-1, -2), 0, i == 0 ? 0 : 10, 0, 0));
+            }
+            LinearLayout cell = ui.col();
+            cell.setGravity(Gravity.CENTER_HORIZONTAL);
+            View key;
+            TextView name;
+            if (i < custom.keys.size()) {
+                final int idx = i;
+                final CustomKeys.Key k = custom.keys.get(i);
+                String word = k.icon.isEmpty() ? shortWord(k) : null;
+                key = ui.key(k.icon.isEmpty() ? null : k.icon, word, ks, false, v -> runCustom(k));
+                key.setOnLongClickListener(v -> { customMenu(v, idx); return true; });
+                key.setContentDescription(k.label);
+                name = ui.text(k.label, 12, ui.fgA(0.7f), false);
+            } else {
+                key = ui.key(null, "+", ks, false, v -> addCustom());
+                ((TextView) ((FrameLayout) key).getChildAt(0)).setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, ks * 0.42f);
+                key.setContentDescription(L.t("Добавить кнопку"));
+                name = ui.text(L.t("Добавить"), 12, ui.fgA(0.5f), false);
+            }
+            cell.addView(key, Ui.lp(ui.dp(ks), ui.dp(ks)));
+            name.setSingleLine(true);
+            name.setEllipsize(TextUtils.TruncateAt.END);
+            name.setGravity(Gravity.CENTER);
+            cell.addView(name, ui.margins(Ui.lp(-1, -2), 0, 5, 0, 0));
+            r.addView(cell, Ui.lpW(1));
+        }
+        for (int i = n % cols == 0 ? cols : n % cols; i < cols; i++) r.addView(new View(this), Ui.lpW(1));   // the last row keeps the columns
+    }
+
+    /** A key without a glyph shows a short word: "OK", "5", "CH+", the first letters of its name. */
+    private static String shortWord(CustomKeys.Key k) {
+        String l = k.label.trim();
+        if ("k".equals(k.kind)) {
+            switch (k.value) {
+                case "166": return "CH+";
+                case "167": return "CH−";
+                case "183": return "●";
+                case "184": return "●";
+                case "185": return "●";
+                case "186": return "●";
+            }
+        }
+        if (l.length() <= 3) return l;
+        return "v".equals(k.kind) ? k.value + "%" : l.substring(0, 2);
+    }
+
+    private void runCustom(CustomKeys.Key k) {
+        if (host == null) { showError(L.t("Устройство не выбрано")); return; }
+        switch (k.kind) {
+            case "k": tvKey(Integer.parseInt(k.value)); break;
+            case "a": launchTile(new String[]{k.label, "", k.value}); break;
+            case "t": typeOnTv(k.value); break;
+            case "v": {
+                int v = Integer.parseInt(k.value);
+                String tv = behind();
+                if (tv != null) walkBehind(tv, v);                    // the TV behind the box: there at once
+                else { volPending = v; main.removeCallbacks(sendVolume); main.post(sendVolume); }
+                break;
+            }
+            default:
+        }
+    }
+
+    private void customMenu(View anchor, int idx) {
+        PopupMenu pm = new PopupMenu(this, anchor);
+        pm.getMenu().add(0, 1, 0, L.t("Переименовать"));
+        if (idx > 0) pm.getMenu().add(0, 2, 1, L.t("Сдвинуть левее"));
+        if (idx < custom.keys.size() - 1) pm.getMenu().add(0, 3, 2, L.t("Сдвинуть правее"));
+        pm.getMenu().add(0, 4, 3, L.t("Удалить"));
+        pm.setOnMenuItemClickListener(it -> {
+            switch (it.getItemId()) {
+                case 1: renameCustom(idx); break;
+                case 2: custom.move(idx, -1); saveCustom(); break;
+                case 3: custom.move(idx, 1); saveCustom(); break;
+                case 4: custom.keys.remove(idx); saveCustom(); break;
+                default:
+            }
+            return true;
+        });
+        pm.show();
+    }
+
+    private void renameCustom(int idx) {
+        final CustomKeys.Key k = custom.keys.get(idx);
+        final EditText e = ui.field(L.t("Название"), false);
+        e.setText(k.label);
+        e.setSelection(e.length());
+        ui.ask(this, L.t("Название кнопки"), null, e, new String[]{L.t("Отмена"), L.t("Сохранить")}, new Runnable[]{null, () -> {
+            String t = e.getText().toString().trim();
+            if (!t.isEmpty()) { k.label = t.length() > 24 ? t.substring(0, 24) : t; saveCustom(); }
+        }});
+    }
+
+    /** "+": the catalogue by group, then apps from the TV, text and a volume level. */
+    private void addCustom() {
+        LinearLayout col = ui.col();
+        final android.app.Dialog[] dlg = new android.app.Dialog[1];
+        for (CustomKeys.Choice[] g : CustomKeys.GROUPS) {
+            col.addView(pickerHeader(L.t(g[0].label)));
+            LinearLayout grid = null;
+            for (int i = 1; i < g.length; i++) {
+                if ((i - 1) % 3 == 0) { grid = ui.row(); col.addView(grid, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 6)); }
+                final CustomKeys.Choice c = g[i];
+                TextView chip = ui.chip(L.t(c.label), v -> {
+                    if (dlg[0] != null) dlg[0].dismiss();
+                    custom.add(new CustomKeys.Key("k", String.valueOf(c.code), L.t(c.label), c.icon));
+                    saveCustom();
+                });
+                chip.setSingleLine(true);
+                chip.setEllipsize(TextUtils.TruncateAt.END);
+                chip.setGravity(Gravity.CENTER);
+                grid.addView(chip, ui.margins(Ui.lpW(1), 3, 0, 3, 0));
+            }
+            for (int i = (g.length - 1) % 3; i != 0 && i < 3; i++) grid.addView(new View(this), ui.margins(Ui.lpW(1), 3, 0, 3, 0));
+        }
+        col.addView(pickerHeader(L.t("Другое")));
+        col.addView(ui.row(L.t("Приложение с ТВ"), "tv_play", null, false, v -> { dlg[0].dismiss(); addCustomApp(); }));
+        col.addView(ui.row(L.t("Свой текст"), "send", null, false, v -> { dlg[0].dismiss(); addCustomText(); }));
+        col.addView(ui.row(L.t("Громкость на уровень"), "spk_wave", null, false, v -> { dlg[0].dismiss(); addCustomVolume(); }));
+        android.widget.ScrollView sv = new android.widget.ScrollView(this) {
+            @Override protected void onMeasure(int w, int hs) {
+                int max = (int) (getResources().getDisplayMetrics().heightPixels * 0.6f);
+                super.onMeasure(w, MeasureSpec.makeMeasureSpec(max, MeasureSpec.AT_MOST));
+            }
+        };
+        sv.addView(col);
+        dlg[0] = ui.ask(this, L.t("Добавить кнопку"), null, sv, new String[]{L.t("Отмена")}, new Runnable[]{null});
+    }
+
+    private TextView pickerHeader(String t) {
+        TextView h = ui.label(t);
+        h.setPadding(ui.dp(4), ui.dp(12), 0, ui.dp(6));
+        return h;
+    }
+
+    private void addCustomApp() {
+        List<String[]> list = apps();
+        if (list.isEmpty()) { say(L.t("Сначала добавьте приложение на плитки — его можно будет поставить и сюда.")); return; }
+        LinearLayout col = ui.col();
+        final android.app.Dialog[] dlg = new android.app.Dialog[1];
+        for (String[] a : list) {
+            if (a[2].isEmpty()) continue;
+            col.addView(ui.row(a[0], "tv_play", null, false, v -> {
+                dlg[0].dismiss();
+                custom.add(new CustomKeys.Key("a", a[2], a[0], ""));
+                saveCustom();
+            }));
+        }
+        dlg[0] = ui.ask(this, L.t("Приложение с ТВ"), null, col, new String[]{L.t("Отмена")}, new Runnable[]{null});
+    }
+
+    private void addCustomText() {
+        final EditText text = ui.field(L.t("Что напечатать на ТВ"), false);
+        final EditText name = ui.field(L.t("Название кнопки"), false);
+        LinearLayout col = ui.col();
+        col.addView(text);
+        col.addView(name, ui.margins(Ui.lp(-1, -2), 0, 10, 0, 0));
+        ui.ask(this, L.t("Свой текст"), L.t("Кнопка напечатает этот текст в поле, открытом на ТВ (поиск, логин)."), col,
+                new String[]{L.t("Отмена"), L.t("Добавить")}, new Runnable[]{null, () -> {
+                    String t = text.getText().toString();
+                    if (t.isEmpty()) return;
+                    String n = name.getText().toString().trim();
+                    custom.add(new CustomKeys.Key("t", t, n.isEmpty() ? (t.length() > 12 ? t.substring(0, 12) + "…" : t) : n, "send"));
+                    saveCustom();
+                }});
+    }
+
+    private void addCustomVolume() {
+        final EditText lvl = ui.field("20", false);
+        lvl.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        ui.ask(this, L.t("Громкость на уровень"), L.t("Кнопка сразу поставит эту громкость (0–100)."), lvl,
+                new String[]{L.t("Отмена"), L.t("Добавить")}, new Runnable[]{null, () -> {
+                    String v = lvl.getText().toString().trim();
+                    if (!CustomKeys.valid("v", v)) { say(L.t("Нужно число от 0 до 100.")); return; }
+                    custom.add(new CustomKeys.Key("v", v, L.f("Громкость %s", v), "spk_wave"));
+                    saveCustom();
+                }});
+    }
+
     /** The remote as the person arranged it (prefs "remote_layout"); RemoteLayout validates it. */
     private RemoteLayout lay = new RemoteLayout();
     /** Arranging now (the pencil): the blocks show their bars, hidden ones stay dimmed. */
@@ -2438,7 +2667,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     /** "Готово" keeps it; Back puts the layout from before back. */
     private void finishEdit(boolean save) {
         if (save) prefs.edit().putString("remote_layout", lay.toString()).apply();
-        else if (layBefore != null) { lay = layBefore; rebuildKeys(); buildApps(); }
+        else if (layBefore != null) { lay = layBefore; rebuildKeys(); buildApps(); buildCustom(); }
         layBefore = null;
         setEditLayout(false);
         if (save) toast(L.t("Пульт сохранён"));
@@ -2449,6 +2678,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         lay = l;
         rebuildKeys();
         buildApps();
+        buildCustom();
         fillEditPanel();
         applyLayout();
     }
@@ -2480,9 +2710,9 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         }
         editPanel.addView(pr, ui.margins(Ui.lp(-1, -2), 6, 0, 6, 6));
         editPanel.addView(optionRow(L.t("Плиток в ряд"), ui.segmentedCompact(new String[]{L.t("Авто"), "3", "4"},
-                lay.cols == 0 ? 0 : lay.cols - 2, i -> { lay.cols = i == 0 ? 0 : i + 2; lay.preset = "custom"; buildApps(); applyLayout(); })));
+                lay.cols == 0 ? 0 : lay.cols - 2, i -> { lay.cols = i == 0 ? 0 : i + 2; lay.preset = "custom"; buildApps(); buildCustom(); applyLayout(); })));
         editPanel.addView(optionRow(L.t("Размер кнопок"), ui.segmentedCompact(new String[]{"S", "M", "L"},
-                lay.size, i -> { lay.size = i; lay.preset = "custom"; rebuildKeys(); buildApps(); applyLayout(); })));
+                lay.size, i -> { lay.size = i; lay.preset = "custom"; rebuildKeys(); buildApps(); buildCustom(); applyLayout(); })));
         TextView hint = ui.text(L.t("Стрелки — порядок, переключатель — показать или скрыть"), 12, ui.fgA(0.5f), false);
         editPanel.addView(hint, ui.margins(Ui.lp(-1, -2), 10, 6, 10, 0));
         LinearLayout btns = ui.row();
@@ -2556,7 +2786,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         };
         scroll.setBackgroundColor(ui.page);
         scroll.setFillViewport(true);
-        scroll.setClipToPadding(false);
+        scroll.setClipToPadding(true);                              // nothing under the status bar while scrolling
         root = ui.col();
         root.setPadding(ui.dp(14), ui.dp(10), ui.dp(14), ui.dp(20));
         // phones get the full width, tablets a centered column like the panel
@@ -2599,16 +2829,16 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         });
 
         // header
+        // two lines: "Fling" with LIVE, ? and Settings beside it; under them, the full width, what it
+        // is and the TV (its dot). No in-app logo: the title lines up with the cards.
+        LinearLayout headerBox = ui.col();
+        headerBox.setPadding(ui.dp(4), ui.dp(6), ui.dp(4), ui.dp(16));
         LinearLayout header = ui.row();
-        header.setPadding(ui.dp(6), ui.dp(6), ui.dp(4), ui.dp(14));   // no in-app logo: the title lines up with the cards
         LinearLayout ht = ui.col();
-        ht.setPadding(0, 0, ui.dp(12), 0);
         TextView title = ui.text("Fling", 26, ui.fg, true);
         ht.addView(title);
         subtitleHeader = ui.text(L.t("Пульт и трансляция на телевизор"), 13, ui.fgA(0.5f), false);
-        subtitleHeader.setPadding(0, ui.dp(3), 0, 0);
-        if (narrow()) subtitleHeader.setVisibility(View.GONE);     // no room beside the buttons
-        ht.addView(subtitleHeader);
+        subtitleHeader.setPadding(0, ui.dp(2), 0, 0);
         pathChip = ui.text("", 14, ui.fgA(0.8f), true);                 // ● TV name: green / red / grey
         pathChip.setSingleLine(true);
         pathChip.setEllipsize(TextUtils.TruncateAt.END);
@@ -2622,7 +2852,6 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             say(pathLabel());
             main.removeCallbacks(probe); main.post(probe);
         });
-        ht.addView(pathChip, pc);
         header.addView(ht, Ui.lpW(1));
         liveKey = ui.text("● LIVE", 13, ui.red, true);                // same name as the desktop's LIVE
         liveKey.setGravity(Gravity.CENTER);
@@ -2644,14 +2873,17 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         gear.setContentDescription(L.t("Настройки"));
         gearView = gear;
         header.addView(gear, ui.margins(Ui.lp(ui.dp(36), ui.dp(36)), 8, 0, 0, 0));
-        root.addView(header);
+        headerBox.addView(header);
+        headerBox.addView(subtitleHeader);
+        headerBox.addView(pathChip, pc);
+        root.addView(headerBox);
 
         buildNowCard();
         buildLinkCard();
         buildTvCard();
         buildFooter();
         root.removeView(tvCard);                                     // the remote: right under the header
-        root.addView(tvCard, root.indexOfChild(header) + 1);
+        root.addView(tvCard, root.indexOfChild(headerBox) + 1);
         applyLayout();
     }
 
@@ -2941,7 +3173,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
         // app grid, 4 per row: the user's own per TV (long press a tile, "+" adds one)
         appGrid = ui.col();
-        appGrid.setPadding(ui.dp(6), 0, ui.dp(6), ui.dp(10));
+        appGrid.setPadding(ui.dp(10), 0, ui.dp(10), ui.dp(12));
         buildApps();
         block("apps", L.t("Приложения")).body.addView(appGrid);
         irHide.add(appGrid);
@@ -2986,6 +3218,11 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         irPad = new IrUi.Pad(this, ui, ir, kf, () -> host);         // IR TVs: digits, channels, source
         irPad.setVisibility(View.GONE);
         vb.body.addView(irPad);
+        // the person's own keys: any TV key, an app, text or a volume level, in their order (CustomKeys)
+        customGrid = ui.col();
+        customGrid.setPadding(ui.dp(10), ui.dp(14), ui.dp(10), ui.dp(10));
+        block("custom", L.t("Свои кнопки")).body.addView(customGrid);
+        buildCustom();
         Block sb = block("sliders", L.t("Ползунки громкости"));
         // the volume as sliders (like the PC panel): the TV, and under it the box when they differ
         tvVolLabel = ui.text("", 13, ui.fgA(0.6f), false);
@@ -3020,7 +3257,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
         // type + mic
         LinearLayout ty = ui.row();
-        ty.setPadding(ui.dp(6), ui.dp(6), ui.dp(6), 0);
+        ty.setPadding(ui.dp(10), ui.dp(8), ui.dp(10), ui.dp(4));
         typeEdit = ui.field(L.t("Напечатать на ТВ"), false);
         typeEdit.setImeOptions(EditorInfo.IME_ACTION_SEND);
         typeEdit.setOnEditorActionListener((v, a, e) -> {

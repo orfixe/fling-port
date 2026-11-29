@@ -210,7 +210,7 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
             lpB.bottomMargin = ui.dp(14);
             overlay.addView(bottomKeys, lpB);
             below.setVisibility(View.GONE);
-            if (handle != null && session != null) handle.setVisibility(View.VISIBLE);
+            if (handle != null && (session != null || (BuildConfig.DEBUG && getIntent().getBooleanExtra("demo", false)))) handle.setVisibility(View.VISIBLE);
         }
         frame.setLayoutParams(fl);
     }
@@ -258,6 +258,10 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
     // ------------------------------------------------------------ connection
 
     private void connect(boolean again) {
+        if (BuildConfig.DEBUG && getIntent().getBooleanExtra("demo", false)) {   // debug builds: the keys only, no TV
+            status.setVisibility(View.GONE);
+            return;
+        }
         if (!resumed || !surfaceReady) return;
         disconnect();
         final int g = gen;
@@ -544,6 +548,18 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
                 .withEndAction(() -> hint.setVisibility(View.GONE)).start(), 5000);
     }
 
+    /** The first time the mouse goes on: how it works and where its settings are. */
+    private void mouseHint() {
+        SharedPreferences p = getSharedPreferences("fling", Context.MODE_PRIVATE);
+        if (p.getBoolean("live_mouse_hint", false)) return;
+        p.edit().putBoolean("live_mouse_hint", true).apply();
+        hint.setText(L.t("Мышь: касание — щелчок, два пальца — прокрутка. Удерживайте значок мыши — скорость."));
+        hint.setVisibility(View.VISIBLE);
+        hint.setAlpha(1f);
+        h.postDelayed(() -> hint.animate().alpha(0f).setDuration(400)
+                .withEndAction(() -> hint.setVisibility(View.GONE)).start(), 6000);
+    }
+
     // ------------------------------------------------------------ keys
 
     private void sendKey(int action, int code, int repeat) {
@@ -673,9 +689,48 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
 
     // ------------------------------------------------------------ mouse
 
+    /** Long press on the mouse key: speed (0.5–2.5×) and Fling's own acceleration, saved. */
+    private void mouseSettings() {
+        final android.content.SharedPreferences p = getSharedPreferences("fling", MODE_PRIVATE);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        final TextView speedName = ui.text("", 14, ui.fg, false);
+        col.addView(speedName);
+        final Ui.Slider sp = ui.new Slider();
+        sp.set(Math.round((mouse.speed - 0.5f) / 2f * 100));
+        Runnable say = () -> speedName.setText(L.f("Скорость курсора: %s×", String.format(java.util.Locale.ROOT, "%.1f", 0.5f + sp.value * 2f / 100)));
+        say.run();
+        sp.listener = (v, user) -> {
+            mouse.speed = 0.5f + v * 2f / 100;
+            p.edit().putFloat("live_mouse_speed", mouse.speed).apply();
+            say.run();
+        };
+        col.addView(sp, new LinearLayout.LayoutParams(-1, ui.dp(40)));
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout names = new LinearLayout(this);
+        names.setOrientation(LinearLayout.VERTICAL);
+        names.addView(ui.text(L.t("Ускорение"), 14, ui.fg, false));
+        names.addView(ui.text(L.t("Быстрый жест уводит курсор дальше. ТВ и так ускоряет мышь — обычно не нужно."), 12, ui.fgA(0.55f), false));
+        row.addView(names, new LinearLayout.LayoutParams(0, -2, 1f));
+        final Ui.M3Switch acc = ui.new M3Switch(mouse.accel);
+        acc.onChange = () -> { mouse.accel = acc.on; p.edit().putBoolean("live_mouse_accel", acc.on).apply(); };
+        row.addView(acc, new LinearLayout.LayoutParams(-2, -2));
+        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, -2);
+        rl.topMargin = ui.dp(14);
+        col.addView(row, rl);
+        ui.ask(this, L.t("Мышь"), L.t("Медленное движение пальца ведёт курсор вслед за ним по картинке."), col,
+                new String[]{L.t("Сбросить"), L.t("Готово")}, new Runnable[]{() -> {
+                    mouse.speed = 1f; mouse.accel = false;
+                    p.edit().remove("live_mouse_speed").remove("live_mouse_accel").apply();
+                }, null});
+    }
+
     private void toggleMouse() {
         mouseOn = !mouseOn;
         styleMouseKey();
+        if (mouseOn) mouseHint();
         Scrcpy.Session s = session;
         if (s == null) return;
         if (mouseOn) plugMouse(s);
@@ -881,8 +936,17 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         bottom.addView(holdButton("spk_plus", 0, L.t("Громче"), KeyEvent.KEYCODE_VOLUME_UP));
         bottom.addView(button(null, R.drawable.ic_live_keyboard, L.t("Клавиатура"), v -> showKeyboard()));
         mouseKey = button(null, R.drawable.ic_live_mouse, L.t("Мышь"), v -> toggleMouse());
+        mouseKey.setOnLongClickListener(v -> { mouseSettings(); return true; });   // speed, acceleration
         bottom.addView(mouseKey);
         mouse = new MouseGestures(root, this::sendMouse);
+        android.content.SharedPreferences mp = getSharedPreferences("fling", MODE_PRIVATE);
+        mouse.speed = mp.getFloat("live_mouse_speed", 1f);
+        mouse.accel = mp.getBoolean("live_mouse_accel", false);
+        // a slow finger moves the pointer as far as it moves over the picture (the TV: 1920 logical px)
+        frame.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            float wDp = (r - l) / getResources().getDisplayMetrics().density;
+            if (wDp > 50) mouse.scale = 1920f / wDp;
+        });
         // upright: the keys live in a column under the video (filled by arrange())
         below = new LinearLayout(this);
         below.setOrientation(LinearLayout.VERTICAL);
@@ -996,14 +1060,16 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         p.setOrientation(vertical ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
         p.setGravity(Gravity.CENTER);
         p.setBackground(rounded(PANEL, 26));
-        p.setPadding(ui.dp(2), ui.dp(2), ui.dp(2), ui.dp(2));
+        p.setPadding(ui.dp(6), ui.dp(6), ui.dp(6), ui.dp(6));
         return p;
     }
 
     /** A 48 dp icon button: a Ui glyph by name, or a drawable resource. */
     private ImageView button(String glyph, int res, String desc, View.OnClickListener on) {
         ImageView b = new ImageView(this);
-        b.setLayoutParams(new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)));
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48));
+        blp.setMargins(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(4));        // discs apart: they ran into one strip
+        b.setLayoutParams(blp);
         b.setScaleType(ImageView.ScaleType.FIT_CENTER);
         int pad = ui.dp(12);
         b.setPadding(pad, pad, pad, pad);
