@@ -2700,6 +2700,8 @@ EN_PHRASES = [  # longest first is applied automatically
     ("ADB-консоль…", "ADB console…"), ("Журнал Fling", "Fling log"),
     ("Fling — экран ТВ", "Fling — TV screen"),
     ("Fling — ADB-консоль", "Fling — ADB console"), ("ADB-консоль", "ADB console"),
+    ("Разработчик", "Developer"), ("Закрыть", "Close app"), ("Консоль", "Console"),
+    ("Оптимизация", "Optimise"), ("Перезагрузка", "Reboot"),
     ("LIVE — экран ТВ вживую, управление мышью", "LIVE — the TV screen live, control it with the mouse"),
     ("Щёлкните по экрану ТВ — мышь станет курсором на ТВ. Alt — вернуть мышь. Клавиатура в окне печатает на ТВ.",
      "Click the TV screen — the mouse becomes a pointer on the TV. Alt gives it back. The keyboard types on the TV."),
@@ -6963,6 +6965,11 @@ class Panel(QWidget):
         # Notify / start-at-login live only in the tray menu — keeps the panel short
         v.addWidget(MenuRow("Выйти из Fling", icon="quit", shortcut="Ctrl+Q", on=QApplication.quit))
         v = v_main
+        self.adb_pad = None                # the green Android's keys, built on first open
+        self.adb_pad_box = QWidget()
+        QVBoxLayout(self.adb_pad_box).setContentsMargins(10, 4, 10, 6)
+        self.adb_pad_box.hide()
+        v.addWidget(self.adb_pad_box)
         v.addWidget(Separator())
 
         # footer: status dot · TV name · ADB android · switcher
@@ -7527,44 +7534,67 @@ class Panel(QWidget):
         save_conf(self.state.conf)
         self.state.changed.emit()
 
+    ADB_PAD = (   # (action, icon, label): the green Android's keys, same icons as Connect TV
+        ("wake", "sun", "Разбудить"), ("sleep", "moon", "Усыпить"), ("home", "home", "Домой"),
+        ("screenshot", "camera", "Снимок"), ("screen", "tv", "Экран ТВ"),
+        ("settings", "gear", "Настройки ТВ"), ("apps", "apps", "Приложения"),
+        ("devopts", "code", "Разработчик"), ("force_stop", "app_x", "Закрыть"),
+        ("apk", "install", "APK"), ("console", "terminal", "Консоль"),
+        ("tvtweaks", "bolt", "Оптимизация"), ("tools", "sliders", "Инструменты"),
+        ("disconnect", "unlink", "Отключить ADB"), ("reboot", "power", "Перезагрузка"),
+    )
+
+    def _adb_pad_build(self):
+        pad = QWidget(); pad.setObjectName("adbpad")
+        pad.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
+        pad.setStyleSheet(f"QWidget#adbpad{{background:{Theme.css(T.surface1)};border-radius:10px}}")
+        g = QGridLayout(pad); g.setContentsMargins(6, 6, 6, 6); g.setHorizontalSpacing(2); g.setVerticalSpacing(2)
+        for i, (act, ic, title) in enumerate(self.ADB_PAD):
+            b = QToolButton()
+            b.setText(tr(title)); b.setToolTip(tr(title))
+            danger = act == "reboot"
+            b.setIcon(line_icon(ic, 17, T.red if danger else T.fg_a(0.8))); b.setIconSize(QSize(17, 17))
+            b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
+            b.setFont(font(9.5))
+            b.setFixedHeight(46)
+            b.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            b.setStyleSheet(f"QToolButton{{border:none;border-radius:8px;padding:3px 0 2px 0;background:transparent;"
+                            f"color:{Theme.css(T.red if danger else T.fg_a(0.75))}}}"
+                            f"QToolButton:hover{{background:{Theme.css(T.tonal)};color:{Theme.css(T.on_tonal)}}}"
+                            f"QToolButton:pressed{{background:{Theme.css(T.primary)};color:{Theme.css(T.on_primary)}}}")
+            b.clicked.connect(lambda _=False, a=act: self._adb_pad_do(a))
+            g.addWidget(b, i // 4, i % 4)
+        for c in range(4):
+            g.setColumnStretch(c, 1)
+        return pad
+
+    def _adb_pad_do(self, act):
+        if act == "screen":
+            self.state.screen.toggle(act)
+        elif act == "tools":
+            self.hide(); fling_tools.open_window()
+        elif act == "tvtweaks":
+            self.hide(); fling_tvtweaks.open_window(self.state)
+        elif act in ("console", "apk", "reboot"):
+            self.hide(); adb_tool(self.state, act)
+        else:
+            adb_tool(self.state, act)
+
+    def _adb_pad_toggle(self, show=None):
+        on = not self.adb_pad_box.isVisible() if show is None else show
+        if on and self.adb_pad is None:
+            self.adb_pad = self._adb_pad_build()
+            self.adb_pad_box.layout().addWidget(self.adb_pad)
+        self.adb_pad_box.setVisible(on)
+        if self.isVisible():
+            QTimer.singleShot(0, self.place)
+
     def _adb_badge_click(self):
-        """Footer Android: connect if off, otherwise a menu of everyday ADB actions."""
+        """Footer Android: connect if off, otherwise its keys open right in the panel."""
         if self.state.adb_ok():
-            m = QMenu(self)
-            for title, act in (
-                ("Разбудить", "wake"),
-                ("Усыпить", "sleep"),
-                ("Домой", "home"),
-                ("Снимок экрана", "screenshot"),
-                ("Экран ТВ в отдельном окне", "screen"),
-                ("ADB-консоль…", "console"),
-                (None, None),
-                ("Настройки", "settings"),
-                ("Приложения", "apps"),
-                ("Для разработчиков", "devopts"),
-                ("Закрыть приложение", "force_stop"),
-                ("Установить APK…", "apk"),
-                ("Перезагрузить…", "reboot"),
-                ("Отключить ADB", "disconnect"),
-                (None, None),
-                ("Подключение ТВ…", "setup"),
-                ("Инструменты…", "tools"),
-            ):
-                if title is None:
-                    m.addSeparator(); continue
-                if act == "setup":
-                    m.addAction(title, lambda: (self.hide(), self.open_setup()))
-                elif act == "tools":
-                    m.addAction(title, lambda: (self.hide(), fling_tools.open_window()))
-                elif act == "screen":
-                    a = m.addAction(title, lambda a=act: self.state.screen.toggle(a))
-                    a.setCheckable(True); a.setChecked(self.state.screen.running(act))
-                elif act in ("console", "apk", "reboot"):
-                    # a window or a question of its own: the popup would close under it anyway
-                    m.addAction(title, lambda a=act: (self.hide(), adb_tool(self.state, a)))
-                else:
-                    m.addAction(title, lambda a=act: adb_tool(self.state, a))
-            m.exec(self.adb_badge.mapToGlobal(self.adb_badge.rect().bottomLeft()))
+            self._adb_pad_toggle()
         elif not P.adb_available():                 # nothing to connect with: install adb first
             self.hide()
             fling_tools.open_window()
@@ -7862,6 +7892,8 @@ class Panel(QWidget):
                 pass
             elif self.adb_badge._state != want:
                 self.adb_badge.set_state(want)
+            if want != "ok" and self.adb_pad_box.isVisible():
+                self.adb_pad_box.hide()
         if self.isVisible():
             QTimer.singleShot(0, self.place)
 

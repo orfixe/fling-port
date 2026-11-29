@@ -29,6 +29,9 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
   on the computer.
 
 ### Changed (desktop)
+- **The green Android in the footer opens ADB keys right in the panel**: a grid of icon keys (wake, sleep,
+  home, screenshot, TV screen, TV settings, apps, developer options, close app, APK, console, optimise,
+  tools, disconnect, reboot) instead of a text menu. A second click folds it.
 - The menu under the TV's name in the panel's footer no longer repeats that TV (with two ticks): it lists
   only the other TVs, then Find TV… and Add TV by IP…
 
