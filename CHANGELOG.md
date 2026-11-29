@@ -38,6 +38,10 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 ### Fixed (desktop)
 - A fling.json that holds valid JSON but not an object (`[]`, `null`) no longer stops Fling from starting.
 - Two catalog install errors were shown in Russian in the English UI.
+- An unreadable fling.json is kept as `fling.json.bad-<time>` (and logged) before the next save
+  replaces it, so the TV pairing tokens in it can be recovered. A fling.json with a UTF‑8 BOM is read.
+- Appearance: Cancel after picking a custom colour no longer saves that colour with the next Apply.
+- Appearance: the custom colour field opens without a pause.
 
 ### Added (browser extension)
 - **"Cast to the TV?" on YouTube.** On a YouTube video page a small card asks whether to cast the video

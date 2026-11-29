@@ -79,11 +79,37 @@ P.UA = P.user_agent(VERSION)              # every request Fling makes introduces
 
 def load_conf() -> dict:
     try:
-        with open(CONF, encoding="utf-8") as f:
-            c = json.load(f)
-        return c if isinstance(c, dict) else {}
-    except Exception:
+        with open(CONF, "rb") as f:
+            raw = f.read()
+    except OSError:
         return {}
+    try:
+        c = json.loads(raw.decode("utf-8-sig"))
+        if isinstance(c, dict):
+            return c
+    except Exception:
+        pass
+    _keep_bad_conf(raw)
+    return {}
+
+
+def _keep_bad_conf(raw: bytes) -> None:
+    """A copy of an unreadable fling.json before the next save replaces it (TV pairing tokens)."""
+    if not raw.strip():
+        return
+    folder, name = os.path.split(CONF)
+    try:
+        for n in os.listdir(folder):
+            if n.startswith(name + ".bad-"):
+                with open(os.path.join(folder, n), "rb") as f:
+                    if f.read() == raw:
+                        return
+        bad = f"{CONF}.bad-{time.strftime('%Y%m%d-%H%M%S')}"
+        with open(os.open(bad, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as f:
+            f.write(raw)
+        print(f"fling: {CONF} is not valid settings, kept a copy in {bad}", file=sys.stderr)
+    except Exception as e:
+        print(f"fling: {CONF} is not valid settings, no copy kept: {e!r}", file=sys.stderr)
 
 _CONF_LOCK = threading.Lock()   # the UI thread and the YouTube (asyncio) thread both save
 
