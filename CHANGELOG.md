@@ -29,6 +29,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
   on the computer.
 
 ### Changed (desktop)
+- Smoother motion: keys fade on hover and release, the panel fades in, the ADB keys fade in; no motion when Windows animations are off.
 - **The green Android in the footer opens ADB keys right in the panel**: a grid of icon keys (wake, sleep,
   home, screenshot, TV screen, TV settings, apps, developer options, close app, APK, console, optimise,
   tools, disconnect, reboot) instead of a text menu. A second click folds it.

@@ -30,7 +30,7 @@ import fling_remote as R          # remote modes, favourite apps, scenes, sleep 
 P.prepare_qt_env()
 
 from PyQt6.QtCore import (QObject, Qt, QTimer, QRect, QRectF, QPoint, QPointF, QSize, QUrl,
-                          QEvent, QPropertyAnimation, QEasingCurve,
+                          QEvent, QPropertyAnimation, QEasingCurve, QVariantAnimation,
                           QSequentialAnimationGroup,
                           pyqtSignal)
 from PyQt6.QtGui import (QAction, QColor, QFont, QIcon, QLinearGradient, QPainter,
@@ -3515,6 +3515,73 @@ BTN_H = 28
 BTN_R = 8
 CARD_R = 12
 
+# One motion for every widget: short, eased out, and none when Windows has animations off.
+ANIM_MS = 160
+EASE = QEasingCurve.Type.OutCubic
+_MOTION = None
+
+
+def motion() -> bool:
+    global _MOTION
+    if _MOTION is None:
+        _MOTION = not os.environ.get("FLING_NO_MOTION")
+        if _MOTION and sys.platform == "win32":
+            try:
+                import ctypes
+                v = ctypes.c_int(1)
+                if ctypes.windll.user32.SystemParametersInfoW(0x1042, 0, ctypes.byref(v), 0):   # SPI_GETCLIENTAREAANIMATION
+                    _MOTION = bool(v.value)
+            except Exception:
+                pass
+    return _MOTION
+
+
+class Tween(QVariantAnimation):
+    """One eased float; `to()` heads from wherever it is now."""
+    def __init__(self, owner, step, v=0.0, ms=ANIM_MS):
+        super().__init__(owner)
+        self.v, self.ms, self._step = float(v), ms, step
+        self.setEasingCurve(EASE)
+        self.valueChanged.connect(self._on)
+
+    def _on(self, x):
+        self.v = float(x)
+        self._step(self.v)
+
+    def to(self, b, ms=None, now=False):
+        b = float(b)
+        self.stop()
+        if now or not motion() or abs(self.v - b) < 1e-3:
+            self.v = b
+            self._step(b)
+            return
+        self.setDuration(ms or self.ms)
+        self.setStartValue(self.v); self.setEndValue(b)
+        self.start()
+
+
+def fade_in(w, ms=ANIM_MS):
+    """The widget's contents fade in where they already stand: no size change, no wait for input."""
+    if not motion() or w.graphicsEffect() is not None:
+        return
+    fx = QGraphicsOpacityEffect(w)
+    fx.setOpacity(0.0)
+    w.setGraphicsEffect(fx)
+
+    def step(v):
+        try:
+            fx.setOpacity(v)
+        except RuntimeError:
+            pass
+
+    def end():
+        if w.graphicsEffect() is fx:
+            w.setGraphicsEffect(None)
+    t = Tween(w, step, 0.0, ms)
+    t.finished.connect(end)
+    t.finished.connect(t.deleteLater)
+    t.to(1.0)
+
 
 def primary_css(radius=BTN_R, pad="padding:0 16px;") -> str:
     c = Theme.css
@@ -4405,17 +4472,43 @@ class KeyButton(QPushButton):
         if self.isDown() or self.isChecked():
             return T.primary, T.on_primary
         bg, fg = (T.primary_container, T.on_primary_container) if self.accented else (T.tonal, T.on_tonal)
-        if self.underMouse() and self.isEnabled():
-            bg = Theme.mix(bg, fg, 0.10) if self.accented else T.tonal_hover
+        hov, prs = self._fx()
+        if hov > 0 and self.isEnabled():
+            bg = Theme.mix(bg, Theme.mix(bg, fg, 0.10) if self.accented else T.tonal_hover, hov)
+        if prs > 0:
+            bg, fg = Theme.mix(bg, T.primary, prs), Theme.mix(fg, T.on_primary, prs)
         return bg, fg
 
+    def _fx(self):
+        tw = getattr(self, "_tw", None)
+        return (tw[0].v, tw[1].v) if tw else (0.0, 0.0)
+
+    def _tweens(self):
+        tw = getattr(self, "_tw", None)
+        if tw is None:                                   # made on first touch: forty keys open the panel
+            tw = self._tw = (Tween(self, lambda _: self.update(), ms=120),
+                             Tween(self, lambda _: self.update(), ms=180))
+        return tw
+
     def enterEvent(self, e):
-        self.update()
+        self._tweens()[0].to(1.0)
         super().enterEvent(e)
 
     def leaveEvent(self, e):
-        self.update()
+        self._tweens()[0].to(0.0)
         super().leaveEvent(e)
+
+    def setDown(self, down):
+        super().setDown(down)
+        self._tweens()[1].to(1.0 if down else 0.0, now=down)
+
+    def mousePressEvent(self, e):
+        super().mousePressEvent(e)
+        self._tweens()[1].to(1.0, now=True)
+
+    def mouseReleaseEvent(self, e):
+        super().mouseReleaseEvent(e)
+        self._tweens()[1].to(0.0)
 
     def paintEvent(self, e):
         p = QPainter(self)
@@ -7591,8 +7684,11 @@ class Panel(QWidget):
         if on and self.adb_pad is None:
             self.adb_pad = self._adb_pad_build()
             self.adb_pad_box.layout().addWidget(self.adb_pad)
+        was = self.adb_pad_box.isVisible()
         self.adb_pad_box.setVisible(on)
         if self.isVisible():
+            if on and not was:
+                fade_in(self.adb_pad_box)
             QTimer.singleShot(0, self.place)
 
     def _adb_badge_click(self):
@@ -7917,7 +8013,10 @@ class Panel(QWidget):
     def _reveal(self):
         if self.isVisible():
             self.place()
-        self.setWindowOpacity(1.0)
+        if getattr(self, "_fade", None) is None:
+            self._fade = Tween(self, self.setWindowOpacity, ms=120)
+        self._fade.v = self.windowOpacity()
+        self._fade.to(1.0)
 
     def _refit(self):
         self._fit_queued = False
@@ -7996,6 +8095,8 @@ class Panel(QWidget):
         self.state.refresh()
 
     def hideEvent(self, e):
+        if getattr(self, "_fade", None) is not None:
+            self._fade.stop()
         self._ungrab_keys()
         if getattr(self, "_keyhook", None):
             self._keyhook.active = False
