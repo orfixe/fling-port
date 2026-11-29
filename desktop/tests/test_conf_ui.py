@@ -83,5 +83,32 @@ class ColorFieldTest(unittest.TestCase):
                 self.assertLessEqual(abs(a - b), 6, (x, y, got.name(), want.name()))
 
 
+class HeldKeyTest(unittest.TestCase):
+    def test_hidden_while_held_stops_repeating(self):
+        import time
+        from PyQt6.QtCore import QPoint, Qt
+        from PyQt6.QtTest import QTest
+        from PyQt6.QtWidgets import QVBoxLayout, QWidget
+        if F.T is None:
+            F.T = F.Theme(APP, {})
+        n = {"up": 0, "vol": 0}
+        pad, _ = F.build_dpad(lambda k: (lambda: n.__setitem__("up", n["up"] + 1)) if k == "up" else (lambda: None))
+        ring = pad.findChild(F.DPadRing)
+        vol = F.Pill("plus", "+", lambda: n.__setitem__("vol", n["vol"] + 1), repeat=True)
+        host = QWidget(); lay = QVBoxLayout(host); lay.addWidget(pad); lay.addWidget(vol)
+        host.show()
+        QTest.mousePress(ring, Qt.MouseButton.LeftButton, pos=QPoint(ring.width() // 2, 8))
+        QTest.mousePress(vol, Qt.MouseButton.LeftButton, pos=QPoint(5, 5))
+        QTest.qWait(600)
+        self.assertGreater(n["up"], 1)
+        self.assertGreater(n["vol"], 1)
+        host.hide()
+        held = dict(n)
+        end = time.monotonic() + 0.6
+        while time.monotonic() < end:
+            APP.processEvents(); time.sleep(0.02)
+        self.assertEqual(n, held)
+
+
 if __name__ == "__main__":
     unittest.main()

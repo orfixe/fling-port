@@ -50,6 +50,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - A fling.json whose `device` / `devices` are not TV entries no longer stops Fling from starting.
 - A panel taller than the screen scrolls to the ADB keys opened from the footer Android; they
   opened below the visible part and pushed the footer out of view.
+- An arrow or volume key held while the panel or LIVE hides no longer keeps repeating on the TV.
 
 ### Added (browser extension)
 - **"Cast to the TV?" on YouTube.** On a YouTube video page a small card asks whether to cast the video

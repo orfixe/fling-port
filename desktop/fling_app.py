@@ -4424,6 +4424,11 @@ class KeyButton(QPushButton):
             else:
                 self.clicked.connect(on)
 
+    def hideEvent(self, e):
+        if self.isDown():                    # hidden while held: no release comes, the repeat went on
+            self.setDown(False)
+        super().hideEvent(e)
+
     def set_scale(self, k: float):
         """Key size S / M / L (the panel layout): the same key, `k` times its own size."""
         size = round(self.base * k)
@@ -4521,12 +4526,19 @@ class DPadRing(QWidget):
         b.pressed.emit()                     # arrows act on press, like the dots themselves
         QTimer.singleShot(350, lambda: self._held is b and self._rep.start())
 
-    def mouseReleaseEvent(self, e):
+    def _let_go(self):
         if self._held is not None:
             self._held.setDown(False)
             self._held = None
             self._rep.stop()
+
+    def mouseReleaseEvent(self, e):
+        self._let_go()
         super().mouseReleaseEvent(e)
+
+    def hideEvent(self, e):
+        self._let_go()
+        super().hideEvent(e)
 
     def paintEvent(self, e):
         p = QPainter(self)
@@ -4595,6 +4607,13 @@ class Pill(QPushButton):
             self.pressed.connect(on)
         else:
             self.clicked.connect(on)
+        self._icons = icons
+
+    def hideEvent(self, e):
+        if self.isDown():
+            self.setDown(False)
+            self.setIcon(self._icons[0])
+        super().hideEvent(e)
 
 
 class Chip(QPushButton):
