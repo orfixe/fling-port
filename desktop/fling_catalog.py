@@ -3,8 +3,8 @@
 # Unofficial port of Fling by Damion Rashford and Tatiana - see CREDITS.md and NOTICE
 """Catalog: extra modules from official sources only (the "Каталог" tab of the Tools window).
 
-  * TV apps — free / open-source Android apps that fit a casting and remote tool (VLC,
-    Kodi, Jellyfin, Moonlight, LocalSend, Tailscale, F-Droid, Material Files). Fling downloads the
+  * TV apps — Android apps that fit a casting and remote tool (VLC, Kodi, Jellyfin, Moonlight,
+    LocalSend, Tailscale, F-Droid, Material Files; ezMod, a store of app mods). Fling downloads the
     APK built for the TV's processor from the project's own channel, verifies it and
     installs it over ADB; shows which are already on the TV, opens and removes them;
   * PC programs — registered as ordinary toolkit tools (fling_tools.Tool, catalog=True),
@@ -25,6 +25,9 @@ how far it is trusted:
   F-Droid     f-droid.org's index: entry.jar is signed with the F-Droid repository key
               (pinned below); it gives the SHA-256 of index-v2.json, and that index gives
               the SHA-256, size and signer of every APK.
+  Direct      one fixed APK link on the publisher's site that publishes no checksum or version
+              (ezMod). The weakest: the pinned signing key is the only check — a file signed by
+              anyone else is refused; the card says so.
 
 On top of the checksum, every APK must be signed by the developer's own certificate
 (pinned per app below, or the signer the signed F-Droid index lists) and must carry the
@@ -688,6 +691,29 @@ class Tailscale(Source):
         return Release(ver, url, name, size, sha256=sha, page=self.page, abi="")
 
 
+class Direct(Source):
+    """One APK at a fixed link on the publisher's own site, no checksum and no version published
+    (ezMod). Redirects are refused; the size and date come from a HEAD request. Release.trust =
+    "signer": the download is then checked only by the developer's pinned key (check_apk)."""
+
+    def __init__(self, name: str, page: str, url: str):
+        self.name, self.page, self.url = name, page, url
+
+    def latest(self, abis, j=None):
+        size, date = 0, ""
+        req = urllib.request.Request(self.url, method="HEAD", headers={"User-Agent": P.UA})
+        with _STRICT.open(req, timeout=15) as r:
+            size = int(r.headers.get("Content-Length") or 0)
+            lm = r.headers.get("Last-Modified") or ""
+        try:
+            from email.utils import parsedate_to_datetime
+            date = parsedate_to_datetime(lm).strftime("%d.%m.%Y") if lm else ""
+        except (TypeError, ValueError):
+            date = ""
+        name = os.path.basename(urlparse(self.url).path) or "app.apk"
+        return Release("", self.url, name, size, sha256=None, page=self.page, abi="", trust="signer", date=date)
+
+
 def short_version(v: str) -> str:
     """"1.104.7-tfb3b9b296-g226f029a3" → "1.104.7" for display (build tags stay in the log)."""
     m = re.match(r"\d+(?:\.\d+)+", v or "")
@@ -800,6 +826,17 @@ add(TvApp(
     homepage="https://github.com/zhanghai/MaterialFiles",
     source=GitHub("zhanghai/MaterialFiles", {"": r"app-release-universal\.apk"}),
     signers=("873b9b60c77cf7f3cd5fae66d0fe112c4a86973e118ee8a29c346c4c673c97f0",), tile=("MF", "#3c8d40"),
+))
+
+add(TvApp(
+    key="ezmod", title="ezMod", pkg="com.blackmods.ezmod",
+    purpose="Магазин приложений и модов для Android TV и телефонов. Сайт не публикует контрольную сумму — "
+            "Fling проверяет только ключ подписи разработчика.",
+    license="Закрытая, есть платная версия", license_url="https://ezmod.ru/terms.html",
+    homepage="https://ezmod.ru/",
+    source=Direct("ezmod.ru", "https://ezmod.ru/", "https://ezmod.ru/release_build/ezmod.apk"),
+    # read from ezmod.apk 2.4.3.9 (2026-11-25) and the same app already on a TV: one key
+    signers=("6d9f6c67335a80dc838791970ed2b76b5190a381527e533326920409be9cc751",), tile=("ez", "#7cb342"),
 ))
 
 add(TvApp(
@@ -1069,7 +1106,7 @@ def _install_once(app: TvApp, j: K.Job, ip: str, abis: list[str]) -> str:
     finally:
         shutil.rmtree(work_dir, ignore_errors=True)
     print(f"catalog: {app.pkg} {apk.version_name} signer {apk.signers[0]} ({apk.scheme}) "
-          f"sha256 {rel.sha256} from {rel.url}", flush=True)
+          f"sha256 {_sha} ({'publisher' if rel.sha256 else 'computed, signer-only'}) from {rel.url}", flush=True)
     j.message = "Установлено на ТВ: {name} {version}. Подпись разработчика проверена."
     return short_version(apk.version_name) or rel.version
 
@@ -1127,6 +1164,13 @@ def install_on_tv(key: str, state=None, on_done: Callable[[bool, str], None] | N
 # ================================================================ texts
 
 EN_PHRASES = [
+    ("Файл на сайте от {d}", "The file on the site is from {d}"), ("файл на сайте от {d}", "the file on the site is from {d}"),
+    ("Версию сайт не сообщает", "The site doesn't say the version"), ("Обновить с сайта", "Update from the site"),
+    ("Магазин приложений и модов для Android TV и телефонов. Сайт не публикует контрольную сумму — "
+     "Fling проверяет только ключ подписи разработчика.",
+     "A store of apps and mods for Android TV and phones. The site publishes no checksum — Fling checks "
+     "only the developer's signing key."),
+    ("Закрытая, есть платная версия", "Closed source, with a paid version"),
     ("Программы и приложения только из официальных источников. Перед установкой Fling сверяет каждый файл с контрольной суммой издателя или его подписанным каталогом, а у приложений для ТВ проверяет и ключ разработчика.",
      "Extra modules, from official sources only. Before installing, Fling checks every file against "
      "the publisher's checksum or signed catalogue, and for TV apps also the developer's signing key."),
@@ -1298,6 +1342,8 @@ class AppCard(QFrame):
             if rel and rel.version:
                 newer = bool(have) and parse_version(rel.version) > parse_version(short_version(have))
                 line += " · " + (_tr("доступна {v}").format(v=rel.version) if newer else _tr("это последняя версия"))
+        elif rel and rel.trust == "signer":
+            line = _tr("Файл на сайте от {d}").format(d=rel.date) if rel.date else _tr("Версию сайт не сообщает")
         elif rel and rel.version:
             line = _tr("Последняя версия {v}").format(v=rel.version)
             if rel.abi and tv.abis:
@@ -1312,8 +1358,12 @@ class AppCard(QFrame):
         K._clear(self.actions)
         can = known and not running
         if not running:
-            if have is None or newer:
-                b = K._primary(_tr("Обновить до {v}").format(v=rel.version) if newer else _tr("Установить на ТВ"),
+            direct = bool(rel and rel.trust == "signer")
+            if direct and have is not None and rel.date:
+                self.info.setText(F.typo_ru(line + " · " + _tr("файл на сайте от {d}").format(d=rel.date)))
+            if have is None or newer or direct:
+                b = K._primary(_tr("Обновить с сайта") if direct and have is not None else
+                               _tr("Обновить до {v}").format(v=rel.version) if newer else _tr("Установить на ТВ"),
                                self._install)
                 b.setEnabled(can)
                 if not can:                        # the strip above says what to do

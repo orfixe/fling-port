@@ -88,6 +88,8 @@ class Release:
     page: str = ""
     abi: str = ""                 # Android APKs: the processor it is built for ("" = all)
     signers: list = field(default_factory=list)   # APKs: signer certificate SHA-256s the index lists
+    trust: str = "checksum"       # "signer": no checksum is published — only a pinned signing key checks it
+    date: str = ""                # "signer" sources: the file's date on the publisher's site
 
 
 @dataclass
@@ -593,7 +595,7 @@ step = _step                          # for workers outside this module (fling_c
 
 def _download(rel: Release, j: Job) -> tuple[str, str]:
     """Archive into ROOT/.downloads (a cancelled download resumes); returns (path, sha256)."""
-    if not rel.sha256 and not rel.sha1:
+    if not rel.sha256 and not rel.sha1 and rel.trust != "signer":
         raise ToolError("издатель не опубликовал контрольную сумму — установка отменена")
     if rel.size and rel.size > MAX_DOWNLOAD:
         raise ToolError("архив подозрительно большой — отменено")

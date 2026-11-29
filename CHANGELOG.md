@@ -11,6 +11,12 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 ## [Unreleased]
 
 ### Added (desktop)
+- **ezMod in the Catalog** (a store of apps and mods for Android TV), from ezmod.ru's own link. The site
+  publishes no checksum or version, so this source is checked by the developer's pinned signing key only
+  (a file signed by anyone else is refused) — the card says so and shows the file's date on the site.
+  Installed over the copy on a Mi TV Stick (same key, data kept).
+
+### Added (desktop)
 - **Mouse mode in the remote** (Arrows · Touchpad · **Mouse** · Numbers · Media): a click on the pad hands
   the computer's mouse to the TV — a real mouse is plugged into the TV over the fast-keys scrcpy session
   (UHID, as the Android app), Android TV shows its pointer; left clicks, right is Back, the wheel scrolls.
