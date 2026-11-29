@@ -171,9 +171,6 @@ def make(F=None, state=None) -> str:
     return path
 
 
-ISSUES = "https://github.com/orfixe/fling-port/issues/new"
-
-
 def reveal(path: str) -> None:
     """Show the file in Explorer / Finder / the file manager, selected where possible."""
     try:

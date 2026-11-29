@@ -1821,9 +1821,6 @@ class State(QObject):
         kind, _ = classify(self.tab["url"] if self.tab else None)
         return "idle_castable" if kind != "none" else "idle_blocked"
 
-    @property
-    def block_reason(self):
-        return classify(self.tab["url"] if self.tab else None)[1]
 
     @property
     def progress(self):
@@ -3433,8 +3430,6 @@ toggle_login = P.toggle_login
 # (themes with a live preview, About) in fling_settings.
 import fling_themes
 ACCENTS = fling_themes.ACCENTS
-THEMES = ("auto", *fling_themes.PRESETS)
-
 
 def system_dark(app) -> bool:
     """The system's own light/dark choice (before Fling overrides anything)."""
@@ -7612,7 +7607,6 @@ class Panel(QWidget):
             self.yt_ok.setVisible(not busy); self.yt_cancel.setVisible(not busy); self.yt_wait.setVisible(busy)
             self.yt_edit.setEnabled(not busy)
             self.c_prev.setVisible(s.yt_live); self.c_next.setVisible(s.yt_live)
-            self.c_stop_text = None
         elif panel.startswith("idle"):
             yid = youtube_id(url) if url else None
             tabs_on = not s.conf.get("hide_tabs")
@@ -8046,7 +8040,6 @@ class AdbBadge(QWidget):
     def __init__(self, size=22, compact=False, parent=None):
         super().__init__(parent)
         self._state = "off"          # off | run | ok | err
-        self._err = ""
         self._size = size
         self._compact = compact
         lay = QHBoxLayout(self); lay.setContentsMargins(0, 0, 0, 0); lay.setSpacing(6)
@@ -8077,7 +8070,7 @@ class AdbBadge(QWidget):
 
     def set_state(self, st: str, err: str = ""):
         """off=red inactive, run=orange busy, ok=green, err=red + message."""
-        self._state, self._err = st, err or ""
+        self._state = st
         color = {"off": T.red, "run": T.orange, "ok": T.green, "err": T.red}.get(st, T.red)
         self.btn.setIcon(glyph("android", self._size, color))
         self.btn.setIconSize(QSize(self._size, self._size))

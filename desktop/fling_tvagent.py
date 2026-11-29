@@ -66,7 +66,6 @@ PHRASES = [
      "Couldn't measure: Fling Agent's cursor isn't visible on the TV (its settings or the screen saver "
      "are open). Open the TV's home screen and try again."),
     ("пинг", "ping"),
-    ("Задержка видео", "Video latency"),
     ("Пинг до ТВ", "Ping to the TV"),
     ("Как идёт видео", "How the video goes"),
     ("Отклик замерил Fling Agent: курсор в углу ТВ и время, когда он появился здесь.",

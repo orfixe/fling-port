@@ -57,15 +57,6 @@ WS_PORT_TLS, WS_PORT = 8002, 8001
 DLNA_PORT = 9197
 CHANNEL = "/api/v2/channels/samsung.remote.control"
 
-# Fallback app list (Tizen app ids) for TVs that don't answer "installed apps".
-DEFAULT_APPS = [
-    ("YouTube", "111299001912"),
-    ("Netflix", "3201907018807"),
-    ("Prime Video", "3201910019365"),
-    ("Disney+", "3201901017640"),
-    ("Spotify", "3201606009684"),
-    ("Plex", "3201512006963"),
-]
 BROWSER_APP = "org.tizen.browser"
 
 PHRASES = [
@@ -143,12 +134,7 @@ PHRASES = [
     ("По Wi‑Fi Direct можно только зеркалировать экран — нажмите «Зеркалировать экран».",
      "Over Wi‑Fi Direct only screen mirroring works — press Mirror screen."),
     ("На Samsung можно отправить видео, музыку или фото.", "You can send videos, music or photos to a Samsung."),
-    ("Экран на ТВ", "Screen on the TV"),
     ("Экран ТВ: {w}×{h}, без растяжения.", "The TV's screen: {w}×{h}, not stretched."),
-    ("Экран только на ТВ, в его разрешении", "Screen on the TV only, at its own resolution"),
-    ("ТВ — второй экран, в его разрешении", "The TV as a second screen, at its own resolution"),
-    ("Одно изображение на обоих экранах (на ТВ может растянуться)",
-     "The same picture on both screens (may be stretched on the TV)"),
     ("Играть / пауза", "Play / pause"), ("Без звука", "Mute"), ("Тише", "Volume down"),
     ("Громче", "Volume up"), ("Канал назад", "Channel down"), ("Канал вперёд", "Channel up"),
     ("Гр −", "Vol −"), ("Гр +", "Vol +"), ("Назад", "Back"), ("Домой", "Home"), ("Меню", "Menu"),
@@ -261,28 +247,6 @@ def wake(mac: str, ip: str | None = None) -> bool:
 
 
 # ---------------------------------------------------------------- mirroring (Miracast)
-
-def miracast_supported() -> bool | None:
-    """Windows: does `netsh wlan show drivers` say Wireless Display is supported?
-    None when it can't tell (no Wi-Fi service, other OS, unknown wording)."""
-    if not P.IS_WIN:
-        return None
-    try:
-        out = P.run(["netsh", "wlan", "show", "drivers"], capture_output=True, timeout=6).stdout
-    except Exception:
-        return None
-    text = out.decode("utf-8", errors="replace")
-    if "�" in text:
-        text = out.decode("cp866", errors="replace")
-    for line in text.splitlines():
-        low = line.lower()
-        if "wireless display" in low or "беспроводной дисплей" in low or "беспроводного дисплея" in low:
-            val = line.split(":", 1)[-1].strip().lower()
-            if val.startswith(("yes", "да")):
-                return True
-            if val.startswith(("no", "нет")):
-                return False
-    return None
 
 
 # Windows' own list of Wi-Fi Direct (Miracast) displays — the same one its Cast panel shows.

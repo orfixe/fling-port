@@ -1018,7 +1018,6 @@ class AppGrid(QWidget):
 
         self.chips: list = []
         self.plus = None
-        self._cols = 4
         self.per_row = 0                  # tiles per row from the panel layout; 0: as below
         self.tile_h = 24
         self._key = None
@@ -1040,7 +1039,6 @@ class AppGrid(QWidget):
         cols = self.per_row or (3 if any(TI.icon_file(a.get("pkg")) for a in apps) else 4)   # with icons: wider tiles
         for c in range(max(cols, self.grid.columnCount(), 4)):
             self.grid.setColumnStretch(c, 1 if c < cols else 0)
-        self._cols = cols
         for i, a in enumerate(apps):
             ch = Tile(self, i, a)
             self.chips.append(ch)

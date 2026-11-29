@@ -693,9 +693,6 @@ class Media(QObject):
             return self.items[self.order[self.pos]]
         return None
 
-    @property
-    def queue_live(self) -> bool:
-        return self.count > 1 and self.phase != "idle"
 
     @property
     def slideshow(self) -> bool:

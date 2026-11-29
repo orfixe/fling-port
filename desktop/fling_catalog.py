@@ -1124,24 +1124,6 @@ def install_on_tv(key: str, state=None, on_done: Callable[[bool, str], None] | N
     return j
 
 
-def is_on_tv(key: str) -> str | None:
-    """Version of catalog app `key` on the chosen TV ("" if unknown), None if it is not
-    installed or ADB is not connected. Read-only ADB; call off the UI thread."""
-    info = tv_probe(tv_basic())
-    if not info.adb or info.error:
-        return None
-    return info.installed.get(APPS[key].pkg)
-
-
-def open_on_tv(key: str, state=None) -> None:
-    """Open catalog app `key` on the TV the way the panel opens apps (remote, else ADB).
-    UI thread."""
-    s = state if state is not None else (_STATE[0] if _STATE else None)
-    if s is not None:
-        import fling_remote as R
-        R.controller(s).launch({"pkg": APPS[key].pkg, "name": APPS[key].title})
-
-
 # ================================================================ texts
 
 EN_PHRASES = [

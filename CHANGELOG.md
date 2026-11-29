@@ -27,6 +27,10 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - docs/development.md: the Android version lives in `build.gradle.kts`, the release APK is built
   by `windowsndroid-key.ps1 -Build`.
 
+### Removed (desktop)
+- Unused code on the computer: helpers nothing called (catalog "open on TV", Miracast support probe,
+  queue state), write-only fields, translations of removed buttons and an unused import.
+
 ## [0.8.4] - 2026-11-29
 
 ### Changed (Android)
