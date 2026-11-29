@@ -59,6 +59,7 @@ import fling_samsung as SV           # Smart View for Samsung TVs: mirroring, re
 import fling_tvaudio as TA           # the TV behind an Android TV box: its volume, not the box's
 import fling_fastkeys as FK          # ADB keys over one open scrcpy control session
 import fling_layout as LY           # the panel layout: block order, hidden blocks, tiles, key size
+import fling_pin as PIN             # the pinned remote window
 import fling_live as LV              # LIVE picture: codec the TV encodes in hardware, scrcpy flags
 import fling_tvtweaks                # Optimise TV: switch off the maker's ad / telemetry preinstalls
 import fling_welcome                 # first run: language, then an animated tour (skippable)
@@ -3361,6 +3362,7 @@ EN_PHRASES.sort(key=lambda kv: -len(kv[0]))
 EN_REGEX = [(re.compile(r"(\d+) с\b"), r"\1s")]
 R.bind(sys.modules[__name__])     # fling_remote reuses the helpers below and adds its phrases
 LY.bind(sys.modules[__name__])    # the panel layout the person picks (fling_layout)
+PIN.bind(sys.modules[__name__])
 def lang() -> str:
     l = load_conf().get("lang", "auto")
     if l == "auto":
@@ -3882,6 +3884,19 @@ def _draw_glyph(name, size=14, color=None, weight=1.7):
     elif name == "tv":
         p.drawRoundedRect(QRectF(s*.1, s*.2, s*.8, s*.54), s*.08, s*.08)
         p.drawLine(QPoint(int(s*.32), int(s*.86)), QPoint(int(s*.68), int(s*.86)))
+    elif name == "clip":                                     # paperclip: pin the remote
+        p.translate(c, c); p.rotate(40); p.scale(.84, .84); p.translate(-c, -c)
+        p.setPen(QPen(pen.color(), 1.5 * s / 14, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap,
+                      Qt.PenJoinStyle.RoundJoin))
+        pa = QPainterPath(); pa.moveTo(s*.58, s*.36); pa.lineTo(s*.58, s*.70)
+        pa.arcTo(QRectF(s*.42, s*.62, s*.16, s*.16), 0, -180); pa.lineTo(s*.42, s*.24)
+        pa.arcTo(QRectF(s*.42, s*.075, s*.33, s*.33), 180, -180); pa.lineTo(s*.75, s*.72)
+        pa.arcTo(QRectF(s*.25, s*.47, s*.5, s*.5), 0, -180); pa.lineTo(s*.25, s*.42)
+        p.drawPath(pa)
+    elif name == "ontop":                                    # a window in front of another
+        p.drawRoundedRect(QRectF(s*.12, s*.36, s*.46, s*.42), s*.06, s*.06)
+        p.setBrush(color or T.fg)
+        p.drawRoundedRect(QRectF(s*.42, s*.16, s*.46, s*.42), s*.06, s*.06)
     elif name == "close":                                    # ✕ drawn: the ✕ character made Windows
         p.drawLine(QPointF(s*.25, s*.25), QPointF(s*.75, s*.75))   # search every font (~150 ms)
         p.drawLine(QPointF(s*.75, s*.25), QPointF(s*.25, s*.75))
@@ -3948,6 +3963,14 @@ class CornerBar(QWidget):
         self.gear.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.gear.setStyleSheet(self.compact.styleSheet())
         self.gear.clicked.connect(lambda: (panel.hide(), open_settings(panel)))
+        self.pin = QToolButton()
+        self.pin.setIcon(glyph("clip", 15, T.fg_a(0.6))); self.pin.setIconSize(QSize(15, 15))
+        self.pin.setToolTip("Закрепить пульт")
+        self.pin.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.pin.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.pin.setStyleSheet(self.compact.styleSheet())
+        self.pin.clicked.connect(lambda: PIN.pin(panel))
+        lay.addWidget(self.pin)
         lay.addWidget(self.help)
         lay.addWidget(self.gear)
         lay.addWidget(self.compact)
@@ -7958,6 +7981,8 @@ class Panel(QWidget):
     def toggle(self):
         if self.isVisible():
             self.hide()
+        elif PIN.bring_forward(self.state):
+            pass
         elif time.monotonic() - self.hidden_at > 0.35:  # click on tray closed it just now
             self.show_panel()
 
@@ -9807,6 +9832,7 @@ def main():
     state._panel_ref = panel
     state.panel_visible = panel.isVisible
     tray = Tray(state, panel)
+    PIN.restore(state)
     GW.attach(state)                               # forwards nothing until switched on
     if "auto" in (conf0.get("theme", "auto"), conf0.get("accent", "auto")):
         follow_system_scheme(app)
