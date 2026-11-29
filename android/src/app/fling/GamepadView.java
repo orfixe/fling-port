@@ -8,7 +8,6 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Typeface;
-import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
 
@@ -45,18 +44,6 @@ final class GamepadView extends View {
             new Ctl(C_BUTTON, BACK, "SELECT"), new Ctl(C_BUTTON, GUIDE, "HOME"), new Ctl(C_BUTTON, START, "START"),
             new Ctl(C_CLOSE, 0, "✕"), new Ctl(C_BUTTON, LS, "LTS"), new Ctl(C_BUTTON, RS, "RTS"),
             new Ctl(C_SETTINGS, 0, "⚙")};
-    private static final Map ABXY_COLORS = new Map();
-    private static final class Map {
-        int of(String l) {
-            switch (l) {
-                case "A": return 0xFF5BC236;
-                case "B": return 0xFFE5484D;
-                case "X": return 0xFF3E8BFF;
-                case "Y": return 0xFFF2B636;
-                default: return 0xFFFFFFFF;
-            }
-        }
-    }
 
     private final Listener l;
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);

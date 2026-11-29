@@ -115,13 +115,6 @@ final class MediaServer {
         pool = null;
     }
 
-    static boolean serves(String url) {
-        if (url == null || token == null || !url.contains("/" + token + "/")) return false;
-        synchronized (items) {
-            for (Item i : items.values()) if (url.equals(i.url)) return true;
-        }
-        return false;
-    }
 
     // ------------------------------------------------------------ server
 

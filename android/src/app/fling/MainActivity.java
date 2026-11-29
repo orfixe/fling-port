@@ -377,7 +377,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         if (!look.equals(lookNow())) { recreate(); return; }   // back from Settings with a new theme or language
         resumed = true;
         boolean hap = prefs.getBoolean("haptics", true);
-        if (dpadBox != null && (analogBuilt != prefs.getBoolean("analog_pad", true) || hap != Ui.haptics)) {
+        if (dpadBox != null && (analogBuilt != prefs.getBoolean("analog_pad", false) || hap != Ui.haptics)) {
             Ui.haptics = hap;
             rebuildKeys();
             sync();
@@ -1929,16 +1929,6 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         return !nameClash(d) ? d.name : ir.handles(d.host) ? d.name + " (" + L.t("ИК") + ")" : d.name + " (" + d.host + ")";
     }
 
-    /** Menu line: name + hints (address on a name clash, remote paired, added by IP). */
-    private String menuLabel(Discovery.Device d) {
-        List<String> marks = new ArrayList<>();
-        if (nameClash(d)) marks.add(d.host);                 // tell identical names apart
-        if (atv.paired(d.host)) marks.add("Android TV Remote ✓");   // network remote already paired
-        if (Tailnet.isTailnetHost(d.host)) marks.add("Tailscale");   // remote access address
-        else if (isManual(d)) marks.add(L.t("по IP"));       // not found by discovery
-        return (d.host.equals(host) ? "✓  " : "") + d.name + (marks.isEmpty() ? "" : "  ·  " + String.join(", ", marks));
-    }
-
     /** The TV chooser (DevicePicker): Wi‑Fi, ADB and Tailscale in one screen, searching at once. */
     private void openPicker() {
         DevicePicker.show(this, ui, new DevicePicker.Host() {
@@ -2743,7 +2733,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     }
 
     private LinearLayout buildDpad(float kf) {
-        analogBuilt = prefs.getBoolean("analog_pad", true);
+        analogBuilt = prefs.getBoolean("analog_pad", false);
         if (analogBuilt) return buildAnalog(kf);
         LinearLayout dp = ui.col();
         dp.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -4535,9 +4525,6 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         fast.show(resumed && adbLikely() && prefs.getBoolean("fast_keys", true)
                 && host != null && links.of(host) == null && !ir.handles(host), host);
 
-        // footer
-        android.graphics.drawable.GradientDrawable g = ui.oval(host == null || reachable == null ? ui.fgA(0.3f)
-                : reachable ? ui.green : ui.red);
         irSync();
     }
 

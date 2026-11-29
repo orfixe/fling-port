@@ -140,7 +140,6 @@ final class L {
         e("Подсказки повторяет кнопка «?».", "The “?” button shows these tips again.");
         e("Как пользоваться", "How to use");
         e("Понятно", "Got it");
-        e("по IP", "by IP");
         e("Адрес телевизора", "The TV's address");
         e("Добавить", "Add");
         // remote access (Tailscale) and the path chip

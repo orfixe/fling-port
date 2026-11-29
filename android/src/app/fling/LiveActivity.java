@@ -62,7 +62,6 @@ import java.util.concurrent.Executors;
 public final class LiveActivity extends Activity implements SurfaceHolder.Callback {
     static final String EXTRA_HOST = "host", EXTRA_PORT = "port";
 
-    private static final int HIDE_MS = 3000;
     private static final int REPEAT_FIRST_MS = 400, REPEAT_EVERY_MS = 110;
     private static final int MAX_RETRIES = 6;
     private static final int MAX_LOWER = 2;                     // adaptive quality: at most two steps down
@@ -1167,12 +1166,6 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         android.graphics.Paint.FontMetrics fm = p.getFontMetrics();
         c.drawText("OK", s / 2f, s / 2f - (fm.ascent + fm.descent) / 2, p);
         return bm;
-    }
-
-    /** One tap: sideways if upright, upright if sideways (then it stays so). */
-    private void rotate() {
-        setRequestedOrientation(portrait ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
     }
 
     private TextView pill(String s) {

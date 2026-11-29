@@ -710,8 +710,6 @@ final class Samsung {
         return "video/mp4";
     }
 
-    void runBg(Runnable r) { bgPool.execute(r); }
-
     // ------------------------------------------------------------ helpers
 
     static byte[] readAll(InputStream in, int limit) throws IOException {

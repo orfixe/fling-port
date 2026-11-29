@@ -462,11 +462,6 @@ final class Cast {
         command(() -> sendNow(RECEIVER, NS_RECV, req("SET_VOLUME").put("volume", new JSONObject().put("level", v))));
     }
 
-    void setMuted(boolean m) {
-        synchronized (st) { st.muted = m; }
-        command(() -> sendNow(RECEIVER, NS_RECV, req("SET_VOLUME").put("volume", new JSONObject().put("muted", m))));
-    }
-
     void load(String url, String title) {
         java.util.List<Media> one = new java.util.ArrayList<>();
         one.add(new Media(url, title, contentType(url)));

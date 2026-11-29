@@ -43,10 +43,10 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
   typing and the microphone, own keys, arranging the remote.
 
 ### Added (Android)
-- **Analog remote** in place of the arrow keys: a stick. Drag from any point of the circle for an
-  arrow that way, further for faster repeats (420 ms down to 100 ms at speed 1×); a press near the edge is that arrow at once and repeats
-  while held; in the middle circle a tap is OK, a long press is Back. Back and Home stay as keys under it; the volume stays in its own blocks (keys and the
-  scale). *Settings → Analog remote* off brings the arrow keys back.
+- **Analog remote** as an option (*Settings → Analog remote*, off by default): a stick in place of
+  the arrow keys. A press near the edge is that arrow at once and repeats while held; a drag leans
+  the stick, further for faster repeats (420 ms down to 100 ms at speed 1×); in the middle circle a
+  tap is OK, a long press is Back. Back and Home stay as keys under it.
 - **Held keys repeat.** A paired Android TV gets the key down and up, so it repeats the key itself
   as with its own remote (a held OK is a long press); other TVs get presses every 110 ms after
   0.4 s. The volume keys repeat too. Before, a held key repeated only over the ADB channel.
@@ -71,6 +71,9 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Samsung: the play / pause / stop keys under *Turn the TV on over the network* were flattened ovals.
 
 ### Removed (Android)
+- Unused code: seven members nothing called (now-playing shortcut, Cast mute, a media-server check,
+  the LIVE rotate key's handler, an old TV menu label, gamepad colours, a Samsung helper) and seven
+  unused imports.
 - The TV voice session of the remote protocol (it worked on no tested TV).
 
 ### Fixed (Android)
