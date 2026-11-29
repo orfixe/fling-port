@@ -48,6 +48,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from PyQt6.QtCore import QObject, QTimer, QUrl, pyqtSignal
 
+import fling_nettv as NT            # LG, Roku, Philips, Panasonic: their own network remotes
 import fling_platform as P
 
 F = None          # fling_app, set by fling_app right after the import
@@ -127,6 +128,17 @@ PHRASES = [
     ("Miracast · Wi‑Fi Direct — только зеркалирование экрана", "Miracast · Wi‑Fi Direct — screen mirroring only"),
     ("Samsung · пульт по сети", "Samsung · network remote"), ("Подключаюсь к ТВ…", "Connecting to the TV…"),
     ("Samsung · ТВ не отвечает", "Samsung · the TV doesn't answer"),
+    (" · ТВ не отвечает", " · the TV doesn't answer"),
+    ("Подтвердите на экране ТВ", "Confirm on the TV screen"),
+    ("ТВ не разрешил подключение", "The TV didn't allow the connection"),
+    ("ТВ отклонил команду", "The TV refused the command"),
+    ("Этот ТВ не принимает текст", "This TV doesn't take text"),
+    ("Этот ТВ не открывает ссылки", "This TV doesn't open links"),
+    ("Этот ТВ не принимает файлы", "This TV doesn't take files"),
+    ("Этот ТВ не включается по сети", "This TV can't be turned on over the network"),
+    ("Этого приложения нет на ТВ.", "This app isn't on the TV."),
+    ("Нет соединения с ТВ", "No connection to the TV"),
+    ("На этот ТВ можно отправить видео, музыку или фото.", "This TV takes videos, music and photos."),
     ("Это приложение Fling не знает на Samsung — откройте его пультом.",
      "Fling doesn't know this app on Samsung — open it with the remote."),
     ("По Wi‑Fi Direct можно только зеркалировать экран — нажмите «Зеркалировать экран».",
@@ -943,8 +955,9 @@ def _safe(work):
 
 
 def is_sv(d) -> bool:
-    """A Samsung TV (remote over the network) or a Miracast display (mirroring only)."""
-    return bool(d) and d.get("kind") in ("samsung", "miracast")
+    """A TV the Hub drives instead of the Android TV remote: a Samsung, an LG / Roku / Philips /
+    Panasonic (fling_nettv), or a Miracast display (mirroring only)."""
+    return bool(d) and (d.get("kind") in ("samsung", "miracast") or NT.is_net(d))
 
 
 def is_miracast(d) -> bool:
@@ -990,9 +1003,14 @@ class Hub(QObject):
         self.conf = conf
         self.bridge = _Bridge()
         self.server = FileServer()
-        self.remote = SamsungRemote(conf["tokens"], self._save)
-        self.remote.state_changed.connect(self._on_remote)
-        self.remote.apps_changed.connect(self._on_apps)
+        self.samsung = SamsungRemote(conf["tokens"], self._save)
+        # LG, Roku, Philips, Panasonic: one remote per system; LG's key lives in the same settings
+        self.net = NT.make_remotes(conf, self._save)
+        for r in self.net.values():
+            r.state_changed.connect(lambda st, r=r: self._on_net(r, st))
+            r.said.connect(self._say)
+        self.samsung.state_changed.connect(self._on_remote)
+        self.samsung.apps_changed.connect(self._on_apps)
         self.apps: list[tuple] = []
         self.dlna_loc: dict[str, str] = {}
         self.tv_dev = None               # the TV's display once mirroring is on (Windows)
@@ -1013,6 +1031,29 @@ class Hub(QObject):
             self._msg = None
             self.state._set(last_error=None)
 
+    def _net(self):
+        """The remote of the selected LG / Roku / Philips / Panasonic, or None."""
+        d = self.state.device
+        return self.net.get(d.get("kind")) if NT.is_net(d) else None
+
+    @property
+    def remote(self):
+        """The remote of the selected TV (state, connect_to, close): Samsung's unless the TV is
+        one of fling_nettv's."""
+        r = self._net()
+        return r if r is not None else self.samsung
+
+    def forget_permissions(self):
+        """Settings: every TV asks on its screen again (Samsung's tokens, LG's keys)."""
+        self.conf.setdefault("tokens", {}).clear()
+        self.conf.setdefault("webos_keys", {}).clear()
+        self.samsung.close()
+        for r in self.net.values():
+            r.close()
+        self._save()
+        if self.device:
+            self.select(self.device)
+
     @property
     def device(self):
         d = self.state.device
@@ -1021,7 +1062,10 @@ class Hub(QObject):
     @property
     def ready(self) -> bool:
         d = self.device
-        return bool(d) and d.get("kind") == "samsung" and self.remote.state == "ready"
+        r = self._net()
+        if r is not None:
+            return r.state == "ready"
+        return bool(d) and d.get("kind") == "samsung" and self.samsung.state == "ready"
 
     def status_text(self) -> str:
         d = self.device
@@ -1029,8 +1073,11 @@ class Hub(QObject):
             return ""
         if is_miracast(d):
             return "Miracast · Wi‑Fi Direct — только зеркалирование экрана"
+        r = self._net()
+        if r is not None:
+            return NT.status_text(d["kind"], r.state)
         return {"ready": "Samsung · пульт по сети", "waiting": "Нажмите «Разрешить» на экране ТВ",
-                "connecting": "Подключаюсь к ТВ…"}.get(self.remote.state, "Samsung · ТВ не отвечает")
+                "connecting": "Подключаюсь к ТВ…"}.get(self.samsung.state, "Samsung · ТВ не отвечает")
 
     # ---- discovery
     def scan(self, done):
@@ -1039,20 +1086,32 @@ class Hub(QObject):
             box = {}
             t = threading.Thread(target=lambda: box.update(m=miracast_sinks()), daemon=True)
             t.start()
+            n = threading.Thread(target=lambda: box.update(n=_safe(NT.discover)), daemon=True)
+            n.start()
             tvs, dlna = discover()
             t.join(30)
-            return tvs, dlna, box.get("m", [])
+            n.join(20)
+            return tvs, dlna, box.get("m", []), box.get("n")
 
         def finish(res):
             if isinstance(res, Exception):
                 print("smartview: scan", res, flush=True)
                 done([])
                 return
-            tvs, dlna, mira = res
+            tvs, dlna, mira, net = res
             self.dlna_loc.update(dlna)
             now = time.monotonic()
             self.mira_seen = {m["name"]: now for m in mira}
             out = [dict(t, kind="samsung") for t in tvs]
+            have = {t["ip"] for t in out}
+            old = {d["ip"]: d for d in self.state.devices if NT.is_net(d)}
+            for d in net if isinstance(net, list) else []:
+                if d["ip"] in have:
+                    continue
+                was = old.get(d["ip"]) or {}
+                out.append({**(was if was.get("kind") == d["kind"] else {}), **d})   # its MAC, learnt earlier, stays
+            if not isinstance(net, list):                  # the search failed: keep the ones Fling knew
+                out += [d for d in old.values() if d["ip"] not in have]
             names = {t["name"] for t in out}
             for m in mira:
                 if m["name"] not in names:
@@ -1062,17 +1121,37 @@ class Hub(QObject):
         self.bridge.run(work, finish)
 
     def probe(self, ip, done):
-        """Add by IP: is it a Samsung? done(device or None)."""
-        self.bridge.run(lambda: device_info(ip), lambda r: done(dict(r, kind="samsung") if isinstance(r, dict) else None))
+        """Add by IP: is it a Samsung, an LG, a Roku, a Philips or a Panasonic? done(device or None)."""
+        def work():
+            info = device_info(ip)
+            return dict(info, kind="samsung") if info else NT.identify(ip)
+        self.bridge.run(work, lambda r: done(r if isinstance(r, dict) else None))
 
     # ---- selection and the remote
     def select(self, d):
         self._clear()
         self.server.stop()               # the file shared with the previous TV stops being served
+        for r in self.net.values():
+            r.close()
         if d and d.get("kind") == "samsung":
-            self.remote.connect_to(d)
+            self.samsung.connect_to(d)
         else:
-            self.remote.close()
+            self.samsung.close()
+            if NT.is_net(d):
+                self.net[d["kind"]].connect_to(d)
+        self.state.changed.emit()
+
+    def _on_net(self, r, st):
+        if r is not self._net():
+            return
+        if st == "ready":
+            self._clear()
+        elif st == "waiting":
+            self._say("Подтвердите на экране ТВ")
+        elif st == "denied":
+            self._say("ТВ не разрешил подключение")
+        elif st == "error":
+            self._say("ТВ не отвечает — он выключен или в другой сети.")
         self.state.changed.emit()
 
     def _on_remote(self, st):
@@ -1094,22 +1173,39 @@ class Hub(QObject):
 
     def _reconnect(self):
         d = self.device
-        if d and d.get("kind") == "samsung" and self.remote.state in ("off", "error"):
-            self.remote.connect_to(d)
+        r = self._net()
+        if r is not None:
+            if r.state in ("off", "error"):
+                r.connect_to(d)
+            return
+        if d and d.get("kind") == "samsung" and self.samsung.state in ("off", "error"):
+            self.samsung.connect_to(d)
 
     def key(self, code: int):
         d = self.device
         if not d or is_miracast(d):
             return
-        if code == WAKEUP or (code == 26 and self.remote.state in ("off", "error")):
+        r = self._net()
+        if r is not None:
+            if code == WAKEUP or (code == 26 and r.state in ("off", "error")):
+                self.power_on()
+            elif not r.key(code):
+                self._reconnect()
+            return
+        if code == WAKEUP or (code == 26 and self.samsung.state in ("off", "error")):
             self.power_on()
             return
         name = ANDROID_KEYS.get(int(code))
-        if name and not self.remote.key(name):
+        if name and not self.samsung.key(name):
             self._reconnect()
 
     def text(self, s: str):
-        if s and not self.remote.text(s):
+        r = self._net()
+        if r is not None:
+            if s and not r.text(s):
+                self._reconnect()
+            return
+        if s and not self.samsung.text(s):
             self._reconnect()
 
     def _app_for(self, link: str):
@@ -1124,17 +1220,46 @@ class Hub(QObject):
         return None, None
 
     def launch(self, link: str):
+        r = self._net()
+        if r is not None:
+            if not r.launch(link):
+                self._reconnect()
+            return
         aid, typ = self._app_for(link)
         if aid:
-            self.remote.launch(aid, typ or 2)
+            self.samsung.launch(aid, typ or 2)
         elif re.match(r"https?://", link or ""):
-            self.remote.launch(BROWSER_APP, 4, link)
+            self.samsung.launch(BROWSER_APP, 4, link)
         else:
             self._say("Это приложение Fling не знает на Samsung — откройте его пультом.")
 
     def power_on(self):
         d = self.device
         if not d:
+            return
+        r = self._net()
+        if r is not None:
+            if d["kind"] == "viera":
+                self._say("Этот ТВ не включается по сети")
+                return
+            if d["kind"] == "roku":
+                r.key(NT.WAKEUP)                          # a Roku TV that sleeps lightly answers this
+            if not NT.wake(d.get("mac") or "", d["ip"]):
+                if d["kind"] != "roku":
+                    self._say("Не знаю MAC-адрес ТВ — включите его один раз пультом, чтобы Fling его запомнил.")
+                return
+            self._say(_t("Включаю {name}…", name=d["name"]))
+            tries = {"n": 0}
+
+            def again():
+                tries["n"] += 1
+                if self._net() is not r or self.state.device is not d or r.state == "ready":
+                    return
+                if r.state in ("off", "error"):
+                    r.connect_to(d)
+                if tries["n"] < 8:
+                    QTimer.singleShot(2500, again)
+            QTimer.singleShot(2500, again)
             return
         if not d.get("mac"):
             self._say("Не знаю MAC-адрес ТВ — включите его один раз пультом, чтобы Fling его запомнил.")
@@ -1149,7 +1274,7 @@ class Hub(QObject):
             def done(info):
                 if isinstance(info, dict) and info.get("power", "on") == "on":
                     self._clear()
-                    self.remote.connect_to(d)
+                    self.samsung.connect_to(d)
                 elif tries["n"] < 10:
                     QTimer.singleShot(1500, poll)
                 else:
@@ -1164,15 +1289,24 @@ class Hub(QObject):
         if not d or is_miracast(d):
             self._say("По Wi‑Fi Direct можно только зеркалировать экран — нажмите «Зеркалировать экран».")
             return
+        r = self._net()
+        if r is not None:
+            path = urllib.parse.urlparse(url).path.lower()
+            if path.endswith(_MEDIA_EXT):
+                self._play_net(r, url, title or urllib.parse.urlparse(url).netloc, mimetypes.guess_type(path)[0] or "video/mp4")
+            elif not r.launch(url):                       # YouTube → its app; a page → the TV's browser, if it has one
+                self._reconnect()
+                self._say("ТВ не отвечает — он выключен или в другой сети.")
+            return
         path = urllib.parse.urlparse(url).path.lower()
         if path.endswith(_MEDIA_EXT):
             mime = mimetypes.guess_type(path)[0] or "video/mp4"
             self._dlna(url, title or urllib.parse.urlparse(url).netloc, mime)
             return
         yid = re.search(r"(?:v=|youtu\.be/|/shorts/)([\w-]{11})", url)
-        if yid and self.remote.launch("111299001912", 2, f"v={yid.group(1)}"):
+        if yid and self.samsung.launch("111299001912", 2, f"v={yid.group(1)}"):
             return
-        if not self.remote.launch(BROWSER_APP, 4, url):
+        if not self.samsung.launch(BROWSER_APP, 4, url):
             self._reconnect()
             self._say("ТВ не отвечает — он выключен или в другой сети.")
 
@@ -1182,12 +1316,31 @@ class Hub(QObject):
             self._say("По Wi‑Fi Direct можно только зеркалировать экран — нажмите «Зеркалировать экран».")
             return
         files = [p for p in paths if os.path.isfile(p) and p.lower().endswith(_MEDIA_EXT)]
+        r = self._net()
         if not files:
-            self._say("На Samsung можно отправить видео, музыку или фото.")
+            self._say("На этот ТВ можно отправить видео, музыку или фото." if r is not None
+                      else "На Samsung можно отправить видео, музыку или фото.")
             return
         path = files[0]
         url = self.server.share(path, d["ip"])
+        if r is not None:
+            self._play_net(r, url, os.path.basename(path), mimetypes.guess_type(path)[0] or "video/mp4")
+            return
         self._dlna(url, os.path.basename(path), mimetypes.guess_type(path)[0] or "video/mp4")
+
+    def _play_net(self, r, url, title, mime):
+        """A file or a stream in the TV's own player (LG, Roku, Panasonic)."""
+        self._say(_t("Отправляю на ТВ: {title}", title=title))
+
+        def done(res):
+            if isinstance(res, Exception):
+                self._say(_t("ТВ не принял файл: {err}", err=F.tr(str(res))))
+            else:
+                self._clear()
+        if r.kind == "webos":                              # over its open socket: on this thread
+            done(_safe(lambda: r.play(url, title, mime)))
+        else:
+            self.bridge.run(lambda: r.play(url, title, mime), done)
 
     def _dlna(self, url, title, mime):
         d = self.device
@@ -1297,5 +1450,7 @@ class Hub(QObject):
             QTimer.singleShot(2500, lambda: self.bridge.run(lambda: fix_display(dev), lambda _r: None))
 
     def close(self):
-        self.remote.close()
+        self.samsung.close()
+        for r in self.net.values():
+            r.close()
         self.server.stop()

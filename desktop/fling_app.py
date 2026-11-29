@@ -1865,7 +1865,7 @@ class State(QObject):
         self.changed.emit()
 
     # ---- is a TV reachable right now: the footer dot, the TV menu and the chooser cards
-    _PROBE_PORTS = {"samsung": (8001, 8002, 9197), None: (8009, 8008, 6466, 5555)}
+    _PROBE_PORTS = {"samsung": (8001, 8002, 9197), **SV.NT.PORTS, None: (8009, 8008, 6466, 5555)}
 
     def tv_status(self, d) -> bool | None:
         """True: answers now · False: doesn't · None: not checked yet / can't tell."""
@@ -1873,13 +1873,13 @@ class State(QObject):
 
     # what kind of TV: the list is grouped by it (Android TV first: it can do the most)
     KINDS = (("androidtv", "Android TV и Google TV"), ("chromecast", "Chromecast"),
-             ("samsung", "Samsung"), ("miracast", "Повтор экрана (Miracast)"))
+             ("samsung", "Samsung"), *SV.NT.KINDS.items(), ("miracast", "Повтор экрана (Miracast)"))
     _ATV_WORDS = ("google tv", "android tv", "mitv", "mi tv", "bravia", "shield", "tcl", "hisense",
                   "philips", "sharp", "realme", "oneplus", "xiaomi", "sber", "yandex", "haier", "tv box")
 
     def device_kind(self, d) -> str:
         k = d.get("kind")
-        if k in ("samsung", "miracast"):
+        if k in ("samsung", "miracast") or k in SV.NT.KINDS:
             return k
         ports = self.caps.get(d["ip"], ())
         if 6466 in ports or 6467 in ports or 5555 in ports or self.atv.paired(d["ip"]):
@@ -1911,7 +1911,7 @@ class State(QObject):
             seen = mira_seen.get(d["name"])
             return (True if seen and time.monotonic() - seen < 300 else None), ()
         import select, socket as _s
-        ports = State._PROBE_PORTS.get(d.get("kind") if d.get("kind") == "samsung" else None)
+        ports = State._PROBE_PORTS.get(d.get("kind"), State._PROBE_PORTS[None])
         socks, port_of, open_ = [], {}, set()
         try:                                         # all ports at once: about 1 s for a TV that's gone
             for port in ports:
@@ -2037,6 +2037,10 @@ class State(QObject):
         def work():
             if via == "tailscale":
                 return TS.probe_tv(ip, name)
+            own = SV.device_info(ip)                   # a TV with its own network remote: no Cast port to ask
+            own = dict(own, kind="samsung") if own else SV.NT.identify(ip)   # … or an LG, Roku, Philips, Panasonic
+            if own:
+                return dict(own, manual=True)
             import socket as _s
             c = _s.socket(_s.AF_INET, _s.SOCK_STREAM); c.settimeout(2)  # IPv4 only
             try:
