@@ -10,6 +10,14 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Changed (Android)
+- **The update notification shows what's new.** Expanded, it lists the release's changes; a tap opens
+  "Fling X" with the list and Update / Later / Skip at once (it used to just open Fling). The list comes
+  from the release notes, in Russian when the notes have a Russian part.
+
+### Changed
+- Update and other notifications on the computer and Android are short and plain.
+
 ## [0.8.3] - 2026-11-29
 
 ### Fixed

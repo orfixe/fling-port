@@ -80,6 +80,7 @@ final class L {
         e("Загрузка обновления", "Update download");
         e("Ход загрузки новой версии.", "The progress of a new version's download.");
         e("Новая версия Fling %s", "New version: Fling %s");
+        e("Что нового", "What's new");
         e("Установлена %s.", "Installed: %s.");
         e("Обновление скачано", "Update downloaded");
         e("Fling %s скачан", "Fling %s is downloaded");

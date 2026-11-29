@@ -22,7 +22,10 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import android.text.InputType;
+import android.view.View;
 import android.widget.EditText;
+import android.widget.ScrollView;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import org.json.JSONArray;
@@ -136,11 +139,43 @@ final class Updater {
 
     // ---- UI
 
+    static final String ACTION_OFFER = "app.fling.UPDATE_OFFER";
+
+    /** The "new version" notification was tapped: show what's new with "Update" at once.
+     *  True when the intent was that tap (the caller then does nothing else with it). */
+    boolean fromIntent(Intent i) {
+        if (i == null || !ACTION_OFFER.equals(i.getAction())) return false;
+        Release r = Release.from(i);
+        i.setAction(Intent.ACTION_MAIN);                 // not again on rotation
+        NotificationManager nm = a.getSystemService(NotificationManager.class);
+        if (nm != null) nm.cancel(N_AVAILABLE);
+        String have = installedVersion(a);
+        if (r == null || !newer(r.version, have)) { toast(L.f("У вас последняя версия (%s).", have)); return true; }
+        main.post(() -> { if (!a.isFinishing()) offer(r, have); });
+        return true;
+    }
+
     private void offer(Release r, String have) {
         if (!r.hasApk()) { toast(L.f("В версии %s нет файла Fling.apk.", r.version)); return; }
-        ui.ask(a, L.f("Доступна версия %s", r.version),
+        View notes = null;
+        if (r.notes != null && !r.notes.isEmpty()) {                 // "what's new": the release notes, scrollable
+            TextView t = ui.text(r.notes, 14, ui.fgA(0.8f), false);
+            t.setLineSpacing(ui.dp(3), 1f);
+            ScrollView sv = new ScrollView(a) {
+                @Override protected void onMeasure(int w, int h) {
+                    int max = (int) (getResources().getDisplayMetrics().heightPixels * 0.42f);
+                    super.onMeasure(w, MeasureSpec.makeMeasureSpec(max, MeasureSpec.AT_MOST));
+                }
+            };
+            sv.addView(t);
+            android.widget.LinearLayout col = ui.col();
+            col.addView(ui.text(L.t("Что нового"), 16, ui.fg, true));
+            col.addView(sv, ui.margins(Ui.lp(-1, -2), 0, 8, 0, 0));
+            notes = col;
+        }
+        ui.ask(a, L.f("Fling %s", r.version),
                 L.f("Установлена %s. Загрузка идёт в фоне, ход — в уведомлении. Связь с ТВ и настройки сохранятся.", have),
-                null,
+                notes,
                 new String[]{L.t("Обновить"), L.t("Позже"), L.t("Пропустить эту версию")},
                 new Runnable[]{() -> { prefs.edit().remove("upd_skip").apply(); download(r); }, null, () -> skip(a, r.version)});
     }
@@ -450,9 +485,16 @@ final class Updater {
     /** "Version X is out" with "Update": the download starts in the background. */
     static void notifyAvailable(Context ctx, Release r) {
         String have = installedVersion(ctx);
+        Intent open = r.into(new Intent(ctx, MainActivity.class).setAction(ACTION_OFFER)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+        String text = L.f("Установлена %s.", have);
         Notification n = note(ctx, CH_UPDATES)
                 .setContentTitle(L.f("Новая версия Fling %s", r.version))
-                .setContentText(L.f("Установлена %s.", have))
+                .setContentText(text)
+                .setStyle(new Notification.BigTextStyle().bigText(
+                        r.notes == null || r.notes.isEmpty() ? text : text + "\n\n" + r.notes))
+                .setContentIntent(PendingIntent.getActivity(ctx, 13, open,
+                        PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT))
                 .setAutoCancel(true)
                 .addAction(new Notification.Action.Builder(null, L.t("Обновить"), UpdateService.pending(ctx, r)).build())
                 .addAction(new Notification.Action.Builder(null, L.t("Пропустить эту версию"),
@@ -494,7 +536,7 @@ final class Updater {
     // ---- release info
 
     static final class Release {
-        String version, tag, url; long apkId; long apkSize;
+        String version, tag, url, notes; long apkId; long apkSize;
 
         boolean hasApk() { return apkId != 0 || (tag != null && !tag.isEmpty()); }
 
@@ -506,7 +548,7 @@ final class Updater {
         String json() {
             try {
                 return new JSONObject().put("version", version).put("tag", tag).put("url", url)
-                        .put("id", apkId).put("size", apkSize).toString();
+                        .put("id", apkId).put("size", apkSize).put("notes", notes == null ? "" : notes).toString();
             } catch (Exception e) { return ""; }
         }
 
@@ -520,13 +562,14 @@ final class Updater {
                 r.url = o.optString("url", null);
                 r.apkId = o.optLong("id");
                 r.apkSize = o.optLong("size");
+                r.notes = o.optString("notes", "");
                 return r;
             } catch (Exception e) { return null; }
         }
 
         Intent into(Intent i) {
             return i.putExtra("upd_version", version).putExtra("upd_tag", tag).putExtra("upd_url", url)
-                    .putExtra("upd_id", apkId).putExtra("upd_size", apkSize);
+                    .putExtra("upd_id", apkId).putExtra("upd_size", apkSize).putExtra("upd_notes", notes);
         }
 
         static Release from(Intent i) {
@@ -537,6 +580,7 @@ final class Updater {
             r.url = i.getStringExtra("upd_url");
             r.apkId = i.getLongExtra("upd_id", 0);
             r.apkSize = i.getLongExtra("upd_size", 0);
+            r.notes = i.getStringExtra("upd_notes");
             return r;
         }
 
@@ -561,6 +605,7 @@ final class Updater {
             Release r = new Release();
             r.tag = o.optString("tag_name", "");
             r.version = r.tag.replaceFirst("^[vV]", "");
+            r.notes = WhatsNew.of(o.optString("body", ""), !L.english());
             JSONArray as = o.optJSONArray("assets");
             for (int k = 0; as != null && k < as.length(); k++) {
                 JSONObject x = as.getJSONObject(k);

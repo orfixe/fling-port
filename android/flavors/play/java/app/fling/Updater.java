@@ -24,4 +24,6 @@ final class Updater {
     static void background(Context ctx) {}
 
     void check(boolean manual) {}
+
+    boolean fromIntent(android.content.Intent i) { return false; }
 }

@@ -1076,6 +1076,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     private void handleIntent(Intent i) {
         if (i == null) return;
+        if (updater != null && updater.fromIntent(i)) return;        // the "new version" notification
         ArrayList<Uri> files = sharedFiles(i);
         if (files != null) {
             i.setAction(Intent.ACTION_MAIN);   // don't recast on rotation
