@@ -41,6 +41,7 @@ LATEST_API = "https://api.github.com/repos/orfixe/fling-port/releases/latest"
 
 PAGES = (   # key, sidebar title, icon, tile colour
     ("appearance", "Оформление", "palette", "#af52de"),
+    ("layout", "Вид панели", "layout", "#ff9f0a"),
     ("general", "Основные", "gear", "#8e8e93"),
     ("remote", "Пульт", "remote", "#0a84ff"),
     ("cast", "Трансляция", "cast", "#30b158"),
@@ -249,6 +250,11 @@ def paint_icon(p: QPainter, name, r: QRectF, color: QColor, weight=1.6):
         pa.addEllipse(c, s * .36, s * .36)
         cut = QPainterPath(); cut.addEllipse(at(.66, .34), s * .3, s * .3)
         p.drawPath(pa.subtracted(cut))
+    elif name == "layout":                                 # the panel: stacked blocks
+        p.drawRoundedRect(QRectF(x0 + s * .2, y0 + s * .14, s * .6, s * .72), s * .1, s * .1)
+        p.drawLine(at(.34, .36), at(.66, .36))
+        p.drawLine(at(.34, .5), at(.66, .5))
+        p.drawLine(at(.34, .64), at(.54, .64))
     elif name == "info":
         p.drawEllipse(c, s * .38, s * .38)
         p.drawLine(at(.5, .46), at(.5, .7))
@@ -932,6 +938,10 @@ class SettingsWindow(QWidget):
         F.restart_ui()
 
     # ----------------------------------------------------------- Appearance
+    def _page_layout(self):
+        import fling_layout as LY
+        return LY.LayoutPage(self.state, self.holder, heading, section, note)
+
     def _page_appearance(self):
         T = F.T
         w, v = self._page()

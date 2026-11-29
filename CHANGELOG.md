@@ -72,6 +72,10 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
   show only for a YouTube queue.
 
 ### Changed (desktop)
+- **Panel layout moved to Settings → Panel layout.** Presets, blocks (show / hide, up / down), tiles per row
+  and key size are saved and shown on the panel at once, with a live preview of the panel. «Шаг назад» undoes
+  the last change, «Вернуть как было» restores the layout the window opened with, «По умолчанию» the default.
+  The pencil is gone from the panel. Tile order stays in the tile's right-click menu.
 - All windows share one look: margins, heading size, button height and radius, fields, cards, menus,
   tooltips and scroll bars. Filled buttons take the accent's tonal pair, so text stays readable on
   light accents. The Help window background now matches the theme. ADB console has a heading.

@@ -18,9 +18,10 @@ move or hide them: `normalize` drops every id it does not know.
 """
 from __future__ import annotations
 
-from PyQt6.QtCore import QPointF, QSize, Qt
+from PyQt6.QtCore import QEvent, QPointF, QRectF, QSize, Qt, QTimer
 from PyQt6.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath, QPen, QPixmap, QGuiApplication
-from PyQt6.QtWidgets import QHBoxLayout, QPushButton, QToolButton, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import (QFrame, QGridLayout, QHBoxLayout, QPushButton, QToolButton, QVBoxLayout,
+                             QWidget)
 
 F = None          # the fling_app module (bind)
 
@@ -132,11 +133,11 @@ def key_scale(lay: dict) -> float:
 # ---------------------------------------------------------------- texts
 
 PHRASES = [(ru, en) for ru, en in (*BLOCKS.values(), *FIXED.values(), *PRESET_NAMES.values())] + [
-    ("Вид панели", "Panel layout"), ("Изменить вид панели", "Edit the panel layout"),
-    ("В ряд", "Per row"), ("Кнопки", "Keys"), ("Авто", "Auto"),
-    ("Переставить плитки", "Arrange tiles"), ("Сбросить", "Reset"), ("Готово", "Done"),
-    ("Отмена", "Cancel"), ("Выше", "Up"), ("Ниже", "Down"),
-    ("Показать", "Show"), ("Скрыть", "Hide"),
+    ("Вид панели", "Panel layout"), ("Шаблон", "Preset"), ("Блоки", "Blocks"),
+    ("Плиток в ряд", "Tiles per row"), ("Размер кнопок", "Key size"), ("Авто", "Auto"),
+    ("Порядок плиток — правый клик по плитке в панели.", "Tile order: right-click a tile in the panel."),
+    ("Шаг назад", "Undo"), ("Вернуть как было", "Revert"), ("По умолчанию", "Default"),
+    ("Выше", "Up"), ("Ниже", "Down"), ("Показать", "Show"), ("Скрыть", "Hide"),
 ]
 
 
@@ -162,7 +163,7 @@ def preset_name(pid: str) -> str:
 # ---------------------------------------------------------------- the editor
 
 def _icon(kind: str, size: int, color: QColor) -> QIcon:
-    """pencil · eye · eye_off · up · down, drawn (crisp at any scale)."""
+    """eye · eye_off · up · down, drawn (crisp at any scale)."""
     scr = QGuiApplication.primaryScreen()
     dpr = (scr.devicePixelRatio() if scr else 1.0) * 2
     pm = QPixmap(int(size * dpr), int(size * dpr))
@@ -175,14 +176,7 @@ def _icon(kind: str, size: int, color: QColor) -> QIcon:
     pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
     p.setPen(pen)
     s = size
-    if kind == "pencil":
-        path = QPainterPath(QPointF(s * .22, s * .78))
-        for x, y in ((s * .26, s * .6), (s * .66, s * .2), (s * .8, s * .34), (s * .4, s * .74)):
-            path.lineTo(x, y)
-        path.closeSubpath()
-        p.drawPath(path)
-        p.drawLine(QPointF(s * .58, s * .28), QPointF(s * .72, s * .42))
-    elif kind in ("eye", "eye_off"):
+    if kind in ("eye", "eye_off"):
         path = QPainterPath(QPointF(s * .1, s * .5))
         path.quadTo(s * .5, s * .1, s * .9, s * .5)
         path.quadTo(s * .5, s * .9, s * .1, s * .5)
@@ -198,106 +192,181 @@ def _icon(kind: str, size: int, color: QColor) -> QIcon:
     return QIcon(pm)
 
 
-def pencil_icon(size=15, color=None) -> QIcon:
-    return _icon("pencil", size, color or F.T.fg_a(0.6))
+class PanelShot(QWidget):
+    """The real panel, drawn small: its body rendered off screen and scaled to fit."""
 
-
-class LayoutEditor(QWidget):
-    """Inside the panel, at the top: presets, the blocks (up / down, show / hide), tiles per
-    row, key size. Every change shows at once below; «Готово» keeps it, «Сбросить» brings
-    back the default, closing the panel without «Готово» brings back what was saved."""
+    W, MAX_H = 260, 560
 
     def __init__(self, panel):
         super().__init__()
         self.panel = panel
-        self.setObjectName("layed")
-        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
-        T, css = F.T, F.Theme.css
-        self.setStyleSheet(f"QWidget#layed{{background:{css(T.surface1)};border-radius:10px}}")
-        self.lay = load(panel.state.conf)
-        v = QVBoxLayout(self)
-        v.setContentsMargins(10, 8, 10, 8)
-        v.setSpacing(5)
-        top = QHBoxLayout(); top.setSpacing(4)
-        top.addWidget(F.label("Вид панели", 11.5, T.fg, QFont.Weight.DemiBold), 1)
-        top.addWidget(self._link("Сбросить", lambda: self._set(preset(DEFAULT))))
-        v.addLayout(top)
-        pr = QHBoxLayout(); pr.setSpacing(4)
+        self.pm = None
+        self.setFixedWidth(self.W)
+        self.setMinimumHeight(200)
+
+    def refresh(self):
+        p = self.panel
+        if p is None:
+            return
+        scr = QGuiApplication.screenAt(p.pos()) or QGuiApplication.primaryScreen()
+        if p.isVisible():
+            p.place()
+        else:
+            p._fit(scr.availableGeometry())
+        self.pm = p.body.grab()
+        if self.pm.width() > 0:
+            k = (self.W - 2) / (self.pm.width() / self.pm.devicePixelRatio())
+            self.setFixedHeight(min(self.MAX_H, round(self.pm.height() / self.pm.devicePixelRatio() * k) + 2))
+        self.update()
+
+    def paintEvent(self, e):
+        T = F.T
+        p = QPainter(self); p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        clip = QPainterPath(); clip.addRoundedRect(r, 12, 12)
+        p.setClipPath(clip)
+        p.fillRect(self.rect(), T.bg)
+        if self.pm is not None and self.pm.width() > 0:
+            dpr = self.pm.devicePixelRatio()
+            w = self.pm.width() / dpr
+            k = (self.width() - 2) / w
+            p.save(); p.translate(1, 1); p.scale(k, k)
+            p.drawPixmap(0, 0, self.pm)
+            p.restore()
+        p.setClipping(False)
+        p.setPen(QPen(T.fg_a(0.14), 1)); p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawRoundedRect(r, 12, 12)
+        p.end()
+
+
+class LayoutPage(QWidget):
+    """Settings → Panel layout. Each change is saved and shown on the panel at once;
+    «Шаг назад» steps back one change, «Вернуть как было» restores the layout the page was
+    opened with, «По умолчанию» the default."""
+
+    def __init__(self, state, panel, heading, section, note):
+        super().__init__()
+        T = F.T
+        self.state, self.panel = state, panel
+        self.lay = load(state.conf)
+        self.start = dict(self.lay)
+        self.history: list[dict] = []
+        root = QVBoxLayout(self); root.setContentsMargins(*F.PAGE_MARGINS); root.setSpacing(F.PAGE_SPACING)
+        root.addWidget(heading("Вид панели"))
+        body = QHBoxLayout(); body.setSpacing(22)
+        left = QVBoxLayout(); left.setSpacing(8)
+
+        left.addWidget(section("Шаблон"))
+        pr = QHBoxLayout(); pr.setSpacing(6)
         self.presets = {}
         for pid in PRESETS:
             b = QPushButton(preset_name(pid))
-            b.setFont(F.font(10.5))
-            b.setFixedHeight(24)
+            b.setFont(F.font(12))
+            b.setFixedHeight(F.BTN_H)
             b.setCursor(Qt.CursorShape.PointingHandCursor)
-            b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             b.clicked.connect(lambda _=False, p=pid: self._set(preset(p)))
             self.presets[pid] = b
             pr.addWidget(b)
-        v.addLayout(pr)
-        self.rows_box = QVBoxLayout(); self.rows_box.setSpacing(0)
-        v.addLayout(self.rows_box)
+        pr.addStretch(1)
+        left.addLayout(pr)
+
+        left.addWidget(section("Блоки"))
+        box = QFrame(); box.setObjectName("lcard"); box.setStyleSheet(F.card_css("lcard"))
+        self.rows_box = QVBoxLayout(box); self.rows_box.setContentsMargins(10, 6, 10, 6); self.rows_box.setSpacing(0)
         self.rows = {}
         for b in (*MOVABLE, *FIXED):
             self.rows[b] = self._row(b)
-        # tiles per row · key size, on one line
-        g = QHBoxLayout(); g.setSpacing(5)
-        g.addWidget(F.label("В ряд", 10.5, T.fg_a(0.7)))
+        left.addWidget(box)
+
+        g = QGridLayout(); g.setHorizontalSpacing(10); g.setVerticalSpacing(8); g.setContentsMargins(0, 6, 0, 0)
+        g.addWidget(F.label("Плиток в ряд", 12, T.fg_a(0.75)), 0, 0)
         self.tiles = F.MiniSeg([F.tr("Авто"), *map(str, TILES[1:])], 0,
                                lambda i: self._set({**self.lay, "tiles": TILES[i], "preset": None}))
-        g.addWidget(self.tiles)
-        g.addStretch(1)
-        g.addWidget(F.label("Кнопки", 10.5, T.fg_a(0.7)))
+        g.addWidget(self.tiles, 0, 1, Qt.AlignmentFlag.AlignLeft)
+        g.addWidget(F.label("Размер кнопок", 12, T.fg_a(0.75)), 1, 0)
         self.keys = F.MiniSeg(["S", "M", "L"], 1,
                               lambda i: self._set({**self.lay, "keys": "sml"[i], "preset": None}))
-        g.addWidget(self.keys)
-        v.addLayout(g)
-        # arrange tiles · cancel · done
-        e = QHBoxLayout(); e.setSpacing(6)
-        self.arrange = self._link("Переставить плитки", lambda: self.panel.grid_box.set_edit(True))
-        e.addWidget(self.arrange)
-        e.addStretch(1)
-        e.addWidget(F.small_button("Отмена", self.cancel))
-        done = F.small_button("Готово", self.done)
-        done.setStyleSheet(F.tonal_css(6, "padding:0 10px;", accent=True))
-        e.addWidget(done)
-        v.addLayout(e)
+        g.addWidget(self.keys, 1, 1, Qt.AlignmentFlag.AlignLeft)
+        g.setColumnStretch(2, 1)
+        left.addLayout(g)
+        left.addWidget(note("Порядок плиток — правый клик по плитке в панели."))
+
+        acts = QHBoxLayout(); acts.setSpacing(8); acts.setContentsMargins(0, 8, 0, 0)
+        self.b_undo = self._button("Шаг назад", self.undo)
+        self.b_revert = self._button("Вернуть как было", self.revert)
+        self.b_default = self._button("По умолчанию", lambda: self._set(preset(DEFAULT)))
+        for b in (self.b_undo, self.b_revert, self.b_default):
+            acts.addWidget(b)
+        acts.addStretch(1)
+        left.addLayout(acts)
+        left.addStretch(1)
+        body.addLayout(left, 1)
+
+        right = QVBoxLayout(); right.setSpacing(6)
+        right.addWidget(F.label("Предпросмотр", 11, T.fg_a(0.55), QFont.Weight.DemiBold))
+        self.shot = PanelShot(panel)
+        right.addWidget(self.shot)
+        right.addStretch(1)
+        if panel is not None:
+            body.addLayout(right, 0)
+        root.addLayout(body, 1)
         self._paint()
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        win = self.window()
+        if not getattr(self, "_watching", False):
+            win.installEventFilter(self)
+            self._watching = True
+            self._fresh = True
+        lay = load(self.state.conf)
+        if self._fresh:                     # the Settings window was opened anew
+            self._fresh = False
+            self.start, self.history = dict(lay), []
+        elif not same(lay, self.lay):       # changed elsewhere (the tiles' menu)
+            self.history.append(self.lay)
+        self.lay = self._named(lay)
+        self._paint()
+        QTimer.singleShot(0, self.shot.refresh)
+
+    def eventFilter(self, obj, e):
+        if e.type() == QEvent.Type.Hide and obj is self.window():
+            self._fresh = True
+        return False
+
+    def _button(self, text, fn):
+        b = QPushButton(F.tr(text))
+        b.setFont(F.font(12))
+        b.setFixedHeight(F.BTN_H)
+        b.setCursor(Qt.CursorShape.PointingHandCursor)
+        b.setStyleSheet(F.secondary_css())
+        b.clicked.connect(fn)
+        return b
 
     def _row(self, block):
         T = F.T
         w = QWidget()
-        h = QHBoxLayout(w); h.setContentsMargins(0, 0, 0, 0); h.setSpacing(2)
+        h = QHBoxLayout(w); h.setContentsMargins(0, 3, 0, 3); h.setSpacing(4)
         eye = self._tool(lambda: self._set(toggle(self.lay, block)))
         h.addWidget(eye)
-        lab = F.label(name(block), 11, T.fg)
+        lab = F.label(name(block), 12.5, T.fg)
         h.addWidget(lab, 1)
         up = down = None
         if block in BLOCKS:
-            up = self._tool(lambda: self._set(move(self.lay, block, -1)), _icon("up", 14, T.fg_a(0.75)), "Выше")
-            down = self._tool(lambda: self._set(move(self.lay, block, 1)), _icon("down", 14, T.fg_a(0.75)), "Ниже")
+            up = self._tool(lambda: self._set(move(self.lay, block, -1)), _icon("up", 16, T.fg_a(0.75)), "Выше")
+            down = self._tool(lambda: self._set(move(self.lay, block, 1)), _icon("down", 16, T.fg_a(0.75)), "Ниже")
             h.addWidget(up); h.addWidget(down)
         self.rows_box.addWidget(w)
         return {"w": w, "eye": eye, "label": lab, "up": up, "down": down}
 
-    def _link(self, text, fn):
-        b = QPushButton(F.tr(text))
-        b.setFont(F.font(10.5))
-        b.setCursor(Qt.CursorShape.PointingHandCursor)
-        b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        b.setStyleSheet(f"QPushButton{{border:none;background:transparent;padding:2px 4px;"
-                        f"color:{F.Theme.css(F.T.accent)}}}")
-        b.clicked.connect(fn)
-        return b
-
     def _tool(self, fn, icon=None, tip=None):
         b = QToolButton()
-        b.setFixedSize(24, 21)
-        b.setIconSize(QSize(14, 14))
+        b.setFixedSize(28, 26)
+        b.setIconSize(QSize(16, 16))
         b.setCursor(Qt.CursorShape.PointingHandCursor)
-        b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        b.setStyleSheet(f"QToolButton{{border:none;border-radius:5px;background:transparent}}"
-                        f"QToolButton:hover{{background:{F.Theme.css(F.T.tonal)}}}"
-                        f"QToolButton:disabled{{background:transparent}}")
+        b.setStyleSheet(f"QToolButton{{border:none;border-radius:6px;background:transparent}}"
+                        f"QToolButton:hover{{background:{F.Theme.css(F.T.tonal)}}}")
         if icon is not None:
             b.setIcon(icon)
         if tip:
@@ -306,41 +375,56 @@ class LayoutEditor(QWidget):
         b.clicked.connect(fn)
         return b
 
-    def _set(self, lay):
-        self.lay = normalize(lay)
-        if self.lay.get("preset") is None:              # by hand, yet the same as a preset
+    @staticmethod
+    def _named(lay):
+        lay = normalize(lay)
+        if lay.get("preset") is None:
             for pid in PRESETS:
-                if same(self.lay, preset(pid)):
-                    self.lay["preset"] = pid
+                if same(lay, preset(pid)):
+                    lay["preset"] = pid
+        return lay
+
+    def _set(self, lay, record=True):
+        lay = self._named(lay)
+        if same(lay, self.lay) and lay.get("preset") == self.lay.get("preset"):
+            return
+        if record:
+            self.history.append(self.lay)
+        self.lay = lay
+        c = self.state.conf
+        store(c, lay)
+        F.save_conf(c)
+        if self.panel is not None:
+            self.panel.apply_layout(lay)
         self._paint()
-        self.panel.apply_layout(self.lay)
+        QTimer.singleShot(0, self.shot.refresh)
+
+    def undo(self):
+        if self.history:
+            self._set(self.history.pop(), record=False)
+
+    def revert(self):
+        self._set(self.start)
 
     def _paint(self):
         T, css = F.T, F.Theme.css
         lay = self.lay
         for pid, b in self.presets.items():
-            b.setStyleSheet(F.tonal_css(6, "padding:0 6px;", accent=lay.get("preset") == pid))
-        for i, block in enumerate(lay["order"]):         # rows in the panel's own order
+            b.setStyleSheet(F.tonal_css(F.BTN_R, "padding:0 14px;", accent=lay.get("preset") == pid))
+        for i, block in enumerate(lay["order"]):
             self.rows_box.removeWidget(self.rows[block]["w"])
             self.rows_box.insertWidget(i, self.rows[block]["w"])
         for block, r in self.rows.items():
             off = block in lay["hidden"]
-            r["eye"].setIcon(_icon("eye_off" if off else "eye", 14, T.fg_a(0.4 if off else 0.75)))
+            r["eye"].setIcon(_icon("eye_off" if off else "eye", 16, T.fg_a(0.4 if off else 0.75)))
             r["eye"].setToolTip(F.tr("Показать" if off else "Скрыть"))
             r["label"].setStyleSheet(f"color:{css(T.fg_a(0.4) if off else T.fg)};background:transparent")
             if r["up"] is not None:
                 i = lay["order"].index(block)
-                r["up"].setVisible(i > 0)                   # the place stays: rows keep their arrows aligned
+                r["up"].setVisible(i > 0)
                 r["down"].setVisible(i < len(lay["order"]) - 1)
         self.tiles._select(TILES.index(lay["tiles"]))
         self.keys._select("sml".index(lay["keys"]))
-        self.arrange.setVisible("apps" not in lay["hidden"])
-
-    def done(self):
-        c = self.panel.state.conf
-        store(c, self.lay)
-        F.save_conf(c)
-        self.panel.close_editor(keep=True)
-
-    def cancel(self):
-        self.panel.close_editor(keep=False)
+        self.b_undo.setEnabled(bool(self.history))
+        self.b_revert.setEnabled(not same(lay, self.start))
+        self.b_default.setEnabled(not same(lay, preset(DEFAULT)))

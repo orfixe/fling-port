@@ -118,7 +118,7 @@ The computer / phone and the TV must be on the same network (or on one tailnet â
 - **Favourite apps per TV** (pin, reorder, rename, add by package), **scenes** and a **sleep timer**.
 - **App tiles** above the remote with the TV's own icons; **typing in any alphabet** (Cyrillic too)
   through Fling's small keyboard on the TV.
-- **Arrange the panel** (the pencil): three presets, block order, hidden blocks, tiles per row, key size.
+- **Panel layout** (Settings â†’ Panel layout): three presets, block order, hidden blocks, tiles per row, key size; changes apply at once, with Undo, Revert and Default.
 - **Quick keys in the tray icon's menu** (right-click): TV power, pause and mute as icons, without
   opening the panel; everything else about the TV stays in the panel.
 - The laptop as a **Bluetooth LE remote** when the network remote isn't paired (Linux).

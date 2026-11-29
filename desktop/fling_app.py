@@ -3942,14 +3942,6 @@ class CornerBar(QWidget):
         self.gear.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.gear.setStyleSheet(self.compact.styleSheet())
         self.gear.clicked.connect(lambda: (panel.hide(), open_settings(panel)))
-        self.edit = QToolButton()                       # the panel layout: blocks, tiles, key size
-        self.edit.setIcon(LY.pencil_icon(15)); self.edit.setIconSize(QSize(15, 15))
-        self.edit.setToolTip("Изменить вид панели")
-        self.edit.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.edit.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.edit.setStyleSheet(self.compact.styleSheet())
-        self.edit.clicked.connect(panel.toggle_editor)
-        lay.addWidget(self.edit)
         lay.addWidget(self.help)
         lay.addWidget(self.gear)
         lay.addWidget(self.compact)
@@ -6651,12 +6643,6 @@ class Panel(QWidget):
                                   lambda: QApplication.clipboard().setText("uv tool install catt")))
         v.addWidget(self.setup)
 
-        # the panel layout editor (the pencil in the corner): hidden until opened
-        self.editor = None
-        self.editor_box = QWidget()
-        ev = QVBoxLayout(self.editor_box); ev.setContentsMargins(10, 4, 10, 4); ev.setSpacing(0)
-        self.editor_box.hide()
-        v.addWidget(self.editor_box)
         # the blocks the person may reorder and hide (fling_layout.BLOCKS), in one column
         self.flow = QWidget()
         self.flow_l = QVBoxLayout(self.flow); self.flow_l.setContentsMargins(0, 0, 0, 0); self.flow_l.setSpacing(0)
@@ -7627,29 +7613,6 @@ class Panel(QWidget):
             keep = b == "apps" and self.grid_box.ask.isVisibleTo(self.grid_box)
             w.setVisible(self._ctl_on and (b not in hidden or keep))
 
-    def toggle_editor(self):
-        if self.editor is not None:
-            self.close_editor(keep=False)
-            return
-        self.editor = LY.LayoutEditor(self)
-        self.editor_box.layout().addWidget(self.editor)
-        self.editor_box.show()
-        if self.isVisible():
-            QTimer.singleShot(0, self.place)
-
-    def close_editor(self, keep: bool):
-        if self.editor is None:
-            return
-        self.editor_box.hide()
-        self.editor.setParent(None)
-        self.editor.deleteLater()
-        self.editor = None
-        self.grid_box.set_edit(False, place=False)
-        if not keep:                               # back to what fling.json holds
-            self.apply_layout(LY.load(self.state.conf))
-        if self.isVisible():
-            QTimer.singleShot(0, self.place)
-
     def toggle_compact(self):
         s = self.state
         s.conf["compact"] = not s.conf.get("compact")
@@ -8004,8 +7967,6 @@ class Panel(QWidget):
         self._was_editing = False
         self.hidden_at = time.monotonic()
         self._wheel = [0.0, 0.0, 0.0]
-        if self.editor is not None:                # closed without «Готово»: what was saved
-            QTimer.singleShot(0, lambda: self.close_editor(keep=False))
         super().hideEvent(e)
 
     # ScrollRemote.swift + ScrollNav.swift: wheel/touchpad anywhere → d-pad
