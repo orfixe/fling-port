@@ -7627,6 +7627,13 @@ class Panel(QWidget):
         self.adb_pad_box.setVisible(on)
         if self.isVisible():
             QTimer.singleShot(0, self.place)
+            if on:
+                QTimer.singleShot(0, self._adb_pad_reveal)
+
+    def _adb_pad_reveal(self):
+        """A panel taller than the screen: scroll so the opened keys and the footer below them show."""
+        sb = self.scroll.verticalScrollBar()
+        sb.setValue(min(sb.maximum(), self.adb_pad_box.mapTo(self.body, QPoint(0, 0)).y()))
 
     def _adb_badge_click(self):
         """Footer Android: connect if off, otherwise its keys open right in the panel."""
