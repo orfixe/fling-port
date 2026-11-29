@@ -288,9 +288,11 @@ public class SettingsActivity extends Activity {
             c.addView(r);
             c.addView(ui.separator());
         }
+        c.addView(toggle(L.t("Аналоговый пульт"), L.t("Круг вместо кнопок-стрелок."), "analog_pad", true));
+        c.addView(ui.separator());
         c.addView(toggle(L.t("Быстрые кнопки"), L.t("Через отладку: кнопки без задержки."), "fast_keys", true));
         c.addView(ui.separator());
-        c.addView(toggle(L.t("Вибрация"), L.t("Отклик кнопок геймпада."), "haptics", true));
+        c.addView(toggle(L.t("Вибрация"), L.t("Отклик кнопок пульта и геймпада."), "haptics", true));
         c.addView(ui.separator());
         c.addView(toggle(L.t("Кнопки громкости управляют ТВ"), L.t("Пока Fling открыт."), "volKeys", true));
         c.addView(ui.separator());

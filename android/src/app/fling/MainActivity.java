@@ -307,6 +307,11 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         tva = new TvAudio(this, links);
         ir = new IrRemote(this);
         fast = new FastKeys(this, ir);
+        fast.held = new FastKeys.Held() {
+            @Override public void down(int code) { holdDown(code); }
+            @Override public void up(int code) { holdUp(code); }
+        };
+        Ui.haptics = prefs.getBoolean("haptics", true);
         if (ir.handles(host) && (!ir.available() || ir.set(host) == null)) { host = null; devName = null; }   // gone: pick again
         atv.links = links;                               // their addresses: the remote goes over the TV's own
         discovery = new Discovery(this, this);
@@ -332,6 +337,12 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         if (blocked) return;
         if (!look.equals(lookNow())) { recreate(); return; }   // back from Settings with a new theme or language
         resumed = true;
+        boolean hap = prefs.getBoolean("haptics", true);
+        if (dpadBox != null && (analogBuilt != prefs.getBoolean("analog_pad", true) || hap != Ui.haptics)) {
+            Ui.haptics = hap;
+            rebuildKeys();
+            sync();
+        }
         { float sv = sensOf(prefs.getInt("pointer_sens", 50)); Ui.padSens = sv; MouseGestures.sens = sv; }   // Settings: touchpad and mouse speed
         TvRemoteService.foregroundAtv = atv;                          // the notification's keys go through this session
         maybeSetup();
@@ -380,6 +391,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         watchNetwork(false);
         discovery.stop();
         if (dictation != null) dictation.cancel();
+        holdUp(heldKey);
         if (mouseBox != null) mouseBox.show(false, null, adbOk());   // unplug the mouse from the TV
         if (fast != null) fast.show(false, null);
     }
@@ -2603,7 +2615,92 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         return Math.max(0.6f, Math.min(base * RemoteLayout.SIZE[lay.size], Math.max(base, fit)));
     }
 
+    private boolean analogBuilt;
+    private int heldKey = -1;
+    private boolean heldByTv;
+    private final Runnable heldRepeat = new Runnable() {
+        @Override public void run() {
+            if (heldKey < 0) return;
+            tvKey(heldKey);
+            main.postDelayed(this, 110);
+        }
+    };
+
+    /** A paired Android TV gets the key down and repeats it itself; any other TV gets presses on a timer. */
+    private void holdDown(int code) {
+        holdUp(heldKey);
+        final String h = host;
+        if (h == null) return;
+        boolean vol = code == Atv.VOL_UP || code == Atv.VOL_DOWN || code == Atv.MUTE;
+        heldKey = code;
+        heldByTv = own() == null && atv.paired(h) && !(vol && behind() != null);
+        if (heldByTv) { atv.hold(h, code, true); return; }
+        tvKey(code);
+        if (code != Atv.OK && code != Atv.HOME && code != Atv.BACK && code != Atv.MUTE) main.postDelayed(heldRepeat, 420);
+    }
+
+    private void holdUp(int code) {
+        if (heldKey < 0 || code != heldKey) return;
+        main.removeCallbacks(heldRepeat);
+        if (heldByTv && host != null) atv.hold(host, heldKey, false);
+        heldKey = -1;
+    }
+
+    private View volHold(View k, int code) {
+        k.setOnTouchListener((v, e) -> {
+            if (ir.handles(host)) {
+                if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY); ir.down(host, code); }
+                else if (e.getActionMasked() == MotionEvent.ACTION_UP || e.getActionMasked() == MotionEvent.ACTION_CANCEL) ir.up();
+                return false;
+            }
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    v.getParent().requestDisallowInterceptTouchEvent(true);
+                    v.setPressed(true);
+                    v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+                    holdDown(code);
+                    break;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    v.setPressed(false);
+                    holdUp(code);
+                    break;
+            }
+            return true;
+        });
+        return k;
+    }
+
+    private LinearLayout buildAnalog(float kf) {
+        LinearLayout dp = ui.col();
+        dp.setGravity(Gravity.CENTER_HORIZONTAL);
+        dp.setPadding(0, ui.dp(8), 0, ui.dp(6));
+        AnalogPad pad = new AnalogPad(this, ui, new AnalogPad.Listener() {
+            @Override public void key(int code) { tvKey(code); }
+            @Override public void volume(int d) { tvKey(d > 0 ? Atv.VOL_UP : Atv.VOL_DOWN); }
+        });
+        int size = ui.dp(Math.min(248 * kf, 300));
+        dp.addView(pad, Ui.lp(size, size));
+        LinearLayout row = ui.row();
+        row.setGravity(Gravity.CENTER);
+        row.setPadding(0, ui.dp(10), 0, 0);
+        View back = fast.hold(ui.key("back", null, 50 * kf, false, v -> tvKey(Atv.BACK)), Atv.BACK, () -> host);
+        back.setContentDescription(L.t("Назад"));
+        View home = fast.hold(ui.key("home", null, 50 * kf, false, v -> tvKey(Atv.HOME)), Atv.HOME, () -> host);
+        home.setContentDescription(L.t("Домой"));
+        row.addView(back);
+        row.addView(new View(this), Ui.lp(ui.dp(96 * kf), 1));
+        row.addView(home);
+        dp.addView(row);
+        TextView hint = ui.text(L.t("Наклон — стрелки, дальше — быстрее. Касание — OK. Обод — громкость."), 12, ui.fgA(0.4f), false);
+        hint.setGravity(Gravity.CENTER);
+        dp.addView(hint, ui.margins(Ui.lp(-1, -2), 10, 8, 10, 0));
+        return dp;
+    }
+
     private LinearLayout buildDpad(float kf) {
+        analogBuilt = prefs.getBoolean("analog_pad", true);
+        if (analogBuilt) return buildAnalog(kf);
         LinearLayout dp = ui.col();
         dp.setGravity(Gravity.CENTER_HORIZONTAL);
         dp.setPadding(0, ui.dp(6), 0, ui.dp(6));
@@ -2635,7 +2732,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             final int code = codes[i];
             View k = ui.key(vol[i][0], null, 56 * kf, false, v -> { v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP); tvKey(code); });
             k.setContentDescription(L.t(vol[i][1]));
-            ir.hold(k, code, () -> host);
+            volHold(k, code);
             LinearLayout.LayoutParams kp = Ui.lp(ui.dp(56 * kf), ui.dp(56 * kf));
             kp.setMargins(ui.dp(i == 0 ? 0 : 14), 0, ui.dp(i == 2 ? 0 : 14), 0);
             vk.addView(k, kp);
@@ -3429,10 +3526,14 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         samBox.addView(ui.row(L.t("Включить ТВ по сети"), "power", null, false, v -> { TvLink k = own(); if (k != null) k.wake(host); }));
         LinearLayout tr = ui.row();
         samOnly.add(tr);
-        tr.setPadding(ui.dp(10), ui.dp(4), ui.dp(10), ui.dp(4));
-        tr.addView(ui.key("play", null, 42, false, v -> sam.transport(host, "Play")), Ui.lpW(1));
-        tr.addView(ui.key("pause", null, 42, false, v -> sam.transport(host, "Pause")), Ui.lpW(1));
-        tr.addView(ui.key("stop", null, 42, false, v -> sam.transport(host, "Stop")), Ui.lpW(1));
+        tr.setGravity(Gravity.CENTER);
+        tr.setPadding(ui.dp(10), ui.dp(6), ui.dp(10), ui.dp(8));
+        String[][] dl = {{"play", "Play", "Воспроизвести"}, {"pause", "Pause", "Пауза"}, {"stop", "Stop", "Стоп"}};
+        for (String[] d : dl) {
+            View k = ui.key(d[0], null, 48, false, v -> sam.transport(host, d[1]));
+            k.setContentDescription(L.t(d[2]));
+            tr.addView(k, ui.margins(Ui.lp(ui.dp(48), ui.dp(48)), 12, 0, 12, 0));
+        }
         samBox.addView(tr);
         tvCard.addView(samBox);
         addCard(tvCard);
@@ -4131,6 +4232,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 L.t("Плитки приложений ТВ. Удерживайте плитку и тяните, чтобы переставить.")));
         steps.add(new Tour.Step(blocks.get("modes"), L.t("Кнопки · Тачпад · Мышь"),
                 L.t("Тачпад: свайп — стрелки, касание — OK. Мышь: курсор на ТВ, нужна отладка.")));
+        if (analogBuilt) steps.add(new Tour.Step(blocks.get("pad"), L.t("Аналоговый пульт"),
+                L.t("Ведите палец от любой точки круга: стрелка в ту сторону, чем дальше — тем чаще. Касание — OK, удержание — «Назад». Обод крутят для громкости. Кнопки возвращаются в Настройках.")));
         steps.add(new Tour.Step(blocks.get("volume"), L.t("Громкость"),
                 L.t("Кнопки громкости телефона тоже управляют ТВ.")));
         steps.add(new Tour.Step(blocks.get("type"), L.t("Ввод текста"),

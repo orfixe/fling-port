@@ -23,8 +23,20 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
   typing and the microphone, own keys, arranging the remote.
 
 ### Added (Android)
+- **Analog remote** in place of the arrow keys: a stick inside a ring. Drag from any point of the
+  circle for an arrow that way, further for faster repeats (360 ms down to 70 ms); a tap is OK, a
+  long press is Back; turning the ring changes the volume, one step per 18°. Back and Home stay as
+  keys under it. *Settings → Analog remote* off brings the arrow keys back.
+- **Held keys repeat.** A paired Android TV gets the key down and up, so it repeats the key itself
+  as with its own remote (a held OK is a long press); other TVs get presses every 110 ms after
+  0.4 s. The volume keys repeat too. Before, a held key repeated only over the ADB channel.
+- **Vibration** on the remote's keys; *Settings → Vibration* now switches it for the remote and the
+  gamepad together.
 - **Fling Agent from the phone**: "⋯" → *Install Fling Agent* (or *Update*) puts the agent on the TV
   over ADB, grants what it needs and starts it. Before, only Fling on the computer could.
+
+### Fixed (Android)
+- Samsung: the play / pause / stop keys under *Turn the TV on over the network* were flattened ovals.
 
 ### Removed (Android)
 - The TV voice session of the remote protocol (it worked on no tested TV).

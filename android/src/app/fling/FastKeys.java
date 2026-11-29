@@ -112,7 +112,23 @@ final class FastKeys {
                 }
                 return false;                                      // the ripple and the click go on
             }
-            if (!cs.ready(hh)) return false;                       // the usual way
+            if (!cs.ready(hh)) {
+                if (held == null) return false;
+                switch (e.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        disallow(v);
+                        v.setPressed(true);
+                        v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                        held.down(code);
+                        break;
+                    case MotionEvent.ACTION_UP:
+                    case MotionEvent.ACTION_CANCEL:
+                        v.setPressed(false);
+                        held.up(code);
+                        break;
+                }
+                return true;
+            }
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     disallow(v);
@@ -134,6 +150,14 @@ final class FastKeys {
         });
         return key;
     }
+
+    interface Held {
+        void down(int code);
+        void up(int code);
+    }
+
+    /** Where a held key goes when the channel isn't up. */
+    Held held;
 
     private void release() {
         h.removeCallbacks(repeat);

@@ -415,6 +415,11 @@ final class Atv {
         command(host, () -> send(new Proto.W().msg(10, new Proto.W().varint(1, code).varint(2, 3)).out()));
     }
 
+    /** The key held down (true) or let go: the TV repeats it itself, as with its own remote. */
+    void hold(String host, int code, boolean down) {
+        command(host, () -> send(new Proto.W().msg(10, new Proto.W().varint(1, code).varint(2, down ? 1 : 2)).out()));
+    }
+
     /** Sleep timer: turns the TV off only if it is on (POWER toggles, so a sleeping TV must not get it).
      *  Runs done() in every case, on the remote's thread. */
     void powerOff(String host, Runnable done) {

@@ -374,6 +374,9 @@ final class Ui {
 
     // ------------------------------------------------------------ keys, chips, pills
 
+    /** Settings → "Вибрация". */
+    static boolean haptics = true;
+
     View key(String glyph, String label, float sizeDp, boolean accented, View.OnClickListener on) {
         FrameLayout f = new FrameLayout(ctx);
         f.setBackground(rippleOval(accented ? primC : tonal));
@@ -392,7 +395,7 @@ final class Ui {
         }
         f.setClickable(true);
         f.setOnClickListener(on);
-        f.setHapticFeedbackEnabled(true);
+        f.setHapticFeedbackEnabled(haptics);
         return f;
     }
 

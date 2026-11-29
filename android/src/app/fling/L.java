@@ -506,7 +506,7 @@ final class L {
         e("Показывает названия и иконки приложений ТВ.", "Shows the names and icons of the TV's apps.");
         e("1280 точек вместо 800: чётче, но менее плавно.", "1280 px instead of 800: sharper, less smooth.");
         e("Чёткий LIVE", "Sharp LIVE");
-        e("Отклик кнопок геймпада.", "Vibrate on button press.");
+        e("Отклик кнопок пульта и геймпада.", "Remote and gamepad keys vibrate when pressed.");
         e("Вибрация", "Vibration");
         e("Подключаю геймпад…", "Connecting the gamepad…");
         e("Геймпад работает через отладку по Wi‑Fi — Настройки → «Первые шаги».", "The gamepad works over Wi‑Fi debugging — Settings → \"First steps\".");
@@ -696,6 +696,11 @@ final class L {
         e("Размер кнопок", "Key size");
         e("Порядок — тяните блок за точки. Переключатель — показать или скрыть.", "Order: drag a block by its dots. Switch: show or hide.");
         e("Перетащить", "Drag");
+        e("Аналоговый пульт", "Analog remote");
+        e("Круг вместо кнопок-стрелок.", "A circle instead of the arrow keys.");
+        e("Наклон — стрелки, дальше — быстрее. Касание — OK. Обод — громкость.", "Lean for the arrows, further is faster. Tap for OK. The ring is the volume.");
+        e("Ведите палец от любой точки круга: стрелка в ту сторону, чем дальше — тем чаще. Касание — OK, удержание — «Назад». Обод крутят для громкости. Кнопки возвращаются в Настройках.",
+                "Drag from any point of the circle: an arrow that way, further means faster repeats. Tap for OK, hold for Back. Turn the ring for the volume. Settings bring the keys back.");
         e("Плитки приложений ТВ. Удерживайте плитку и тяните, чтобы переставить.", "Tiles of the TV's apps. Hold a tile and drag to move it.");
         e("Тачпад: свайп — стрелки, касание — OK. Мышь: курсор на ТВ, нужна отладка.", "Touchpad: swipe for the arrows, tap for OK. Mouse: a pointer on the TV, needs debugging.");
         e("Кнопки громкости телефона тоже управляют ТВ.", "The phone's volume keys control the TV too.");
