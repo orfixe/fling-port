@@ -2836,6 +2836,7 @@ EN_PHRASES = [  # longest first is applied automatically
     ("Отмена", "Cancel"), ("Отправить скопированную ссылку", "Cast copied link"),
     ("Отправить эту вкладку вместо текущего видео", "Cast this tab instead of the current video"), ("Отправить эту вкладку", "Cast this tab"),
     ("Не в сети — Fling не достаёт до этого ТВ", "Offline — Fling can't reach this TV"),
+    ("Каталог приложений и инструменты", "App catalog and tools"),
     ("Нажмите, чтобы переключить телевизор", "Click to switch TVs"), ("Проверяю связь…", "Checking…"),
     ("Не в сети", "Offline"), ("В сети", "Online"),
     ("Убрать отправку вкладок из панели — вернуть можно в Настройках",
@@ -3744,6 +3745,9 @@ def _draw_glyph(name, size=14, color=None, weight=1.7):
         pa.lineTo(c, s*.6)
         p.drawPath(pa)
         p.drawPoint(QPoint(int(c), int(s*.72)))              # the dot
+    elif name == "apps":                                     # Catalog & tools: four tiles
+        for x0, y0 in ((.14, .14), (.56, .14), (.14, .56), (.56, .56)):
+            p.drawRoundedRect(QRectF(s*x0, s*y0, s*.3, s*.3), s*.08, s*.08)
     elif name == "camera":
         p.drawRoundedRect(QRectF(s*.12, s*.3, s*.76, s*.52), s*.08, s*.08)
         path((s*.36, s*.3), (s*.42, s*.18), (s*.58, s*.18), (s*.64, s*.3))
@@ -6948,6 +6952,18 @@ class Panel(QWidget):
         ft.addWidget(self.dev_name, 1)
         ft.addWidget(self.ts_note)
         ft.addWidget(self.adb_badge, 0, Qt.AlignmentFlag.AlignVCenter)
+        # the Catalog of TV apps and the tools (adb, scrcpy), one click from the footer
+        self.tools_btn = QToolButton()
+        self.tools_btn.setIcon(glyph("apps", 16, T.fg_a(0.75)))
+        self.tools_btn.setIconSize(QSize(16, 16))
+        self.tools_btn.setFixedSize(26, 26)
+        self.tools_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.tools_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.tools_btn.setToolTip("Каталог приложений и инструменты")
+        self.tools_btn.setStyleSheet(f"QToolButton{{border:none;border-radius:6px;background:transparent}}"
+                                     f"QToolButton:hover{{background:{Theme.css(T.fg_a(0.09))}}}")
+        self.tools_btn.clicked.connect(lambda: (self.hide(), fling_tools.open_window(tab="catalog")))
+        ft.addWidget(self.tools_btn, 0, Qt.AlignmentFlag.AlignVCenter)
         ft.addWidget(self.switch)
         fw = QWidget(); fw.setLayout(ft)
         # the TV in use is away and another one answers: switch in one click (State._think)

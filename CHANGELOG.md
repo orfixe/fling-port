@@ -11,6 +11,10 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 ## [Unreleased]
 
 ### Added (desktop)
+- A **Catalog & tools** button in the panel's footer, next to the Android mark: opens the Catalog of TV
+  apps (the Tools tab is next to it). Before, it was only in the icon menu.
+
+### Added (desktop)
 - **ezMod in the Catalog** (a store of apps and mods for Android TV), from ezmod.ru's own link. The site
   publishes no checksum or version, so this source is checked by the developer's pinned signing key only
   (a file signed by anyone else is refused) — the card says so and shows the file's date on the site.
