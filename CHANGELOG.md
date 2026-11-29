@@ -10,6 +10,8 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+## [0.7.9] - 2026-11-29
+
 ### Added (Android)
 
 - **More TVs over their own network remote**, found on the Wi‑Fi like the others and listed
@@ -37,6 +39,45 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
     first (2018 and later) are not supported yet.
   - A TV that also has Android TV keeps Fling's normal remote. "Add by address" now takes a
     Samsung too.
+
+### Added (Windows, Linux)
+
+- **Arrange the panel yourself** (pencil in the corner): three presets (Classic, Compact, Big
+  keys), move blocks up and down, hide them, tiles per row, key size S / M / L, Reset. The
+  authorship lines, version, TV chooser, menus and warnings can't be moved or hidden.
+- **Material You colours**: keys, tiles, tabs and sliders take tones of the accent (or the
+  Windows accent), the accent while pressed; every theme keeps its background, Black stays
+  black. The panel opens about twice as fast.
+- **Touchpad speed** (0.5x-2x) in Settings.
+- **The TV behind a box: any maker**, not only Samsung (LG, Philips, Panasonic, Roku, UPnP
+  TVs); the Samsung's slider sets the level at once.
+- **One window to find and choose the TV**, also from Connect TV.
+
+### Changed (Windows, Linux)
+
+- **LIVE uses the TV's hardware video codec**: on boxes whose H.264 is software (a Mi box:
+  8-19 frames/s) it switches to hardware H.265 (40-57 frames/s, about half the delay), with a
+  fall back to H.264 if the TV refuses; faster start and restart; LIVE windows a killed Fling
+  left behind are closed.
+
+### Fixed (Windows, Linux)
+
+- The panel no longer stalls ~0.2 s when switching TVs (Samsung file server); notifications
+  from background work are shown safely; Tailscale's link check no longer stops after a TV
+  switch during a ping; chosen tools are no longer lost on Windows; the browser-extension
+  bridge closes bad connections and limits requests; old installers are cleaned by exact name.
+
+### Security (Windows, Linux)
+
+- A TV's Miracast name can no longer inject a PowerShell command.
+- The installer's signature is checked again right before it runs.
+- The official build refuses an unsigned file list; a chosen tool is trusted alone, not its
+  whole folder.
+
+### Fixed (Android)
+
+- **The Samsung behind a box: a big slider move sets the level at once** instead of walking it
+  key by key (which could stop halfway and open apps from the TV's menu).
 
 ## [0.7.8] - 2026-11-29
 
