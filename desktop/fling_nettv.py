@@ -343,7 +343,8 @@ def viera_info(xml: str) -> dict | None:
 # ---------------------------------------------------------------- talking to a TV (blocking: off the UI thread)
 
 class Refused(Exception):
-    """The TV answered with an HTTP error: it is there, it said no."""
+    """The TV answered with an HTTP error: it is there, it said no. `code`: the HTTP status."""
+    code = 0
 
 
 def http(method: str, url: str, body: str | None = None, ctype: str | None = None, headers: dict | None = None,
@@ -353,10 +354,22 @@ def http(method: str, url: str, body: str | None = None, ctype: str | None = Non
     if ctype:
         req.add_header("Content-Type", ctype)
     try:
-        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=timeout) as r:
+        with urllib.request.build_opener(urllib.request.ProxyHandler({}),
+                                         urllib.request.HTTPSHandler(context=_insecure())).open(req, timeout=timeout) as r:
             return r.read(limit)
     except urllib.error.HTTPError as e:
-        raise Refused(f"HTTP {e.code}") from None
+        err = Refused(f"HTTP {e.code}")
+        err.code = e.code
+        raise err from None
+
+
+def _insecure():
+    """TLS for a TV on the home network: its certificate is self-signed, so it is not checked."""
+    import ssl
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+    return ctx
 
 
 def _open(ip: str, port: int, timeout: float = 0.6) -> bool:
@@ -522,6 +535,688 @@ def wake(mac: str, ip: str | None = None) -> bool:
     finally:
         s.close()
     return True
+
+
+# ---------------------------------------------------------------- volume (blocking: off the UI thread)
+#
+# The TV's own volume for the "TV behind an Android TV box" feature: read the level (0–100) and
+# mute, set a level, volume keys — over the TV's network protocol. Every call blocks for at
+# most a few seconds, never raises and never makes the TV ask anything on its screen.
+
+URI_GET_VOLUME = "ssap://audio/getVolume"
+URI_SET_VOLUME = "ssap://audio/setVolume"
+URI_VOLUME_UP = "ssap://audio/volumeUp"
+URI_VOLUME_DOWN = "ssap://audio/volumeDown"
+URI_SET_MUTE = "ssap://audio/setMute"
+UPNP_RC = "urn:schemas-upnp-org:service:RenderingControl:1"
+UPNP_RENDERER = "urn:schemas-upnp-org:device:MediaRenderer:1"
+VOLUME_UP, VOLUME_DOWN, VOLUME_MUTE = 24, 25, 164
+_SSDP_PORT = 1900
+_T = 2.5                                                 # one request's timeout, seconds
+
+# HDMI-CEC vendor ids (IEEE OUIs the TV reports in <Device Vendor ID>) → the kind that drives its
+# volume. Source: libCEC include/cectypes.h, enum cec_vendor_id (Pulse-Eight), and Android's
+# HdmiControlService dumpsys. Brands with no network volume of their own get "upnp": most of
+# their sets are DLNA MediaRenderers. Hisense and TCL report no id of their own that is
+# documented anywhere reliable, so they stay unknown (None).
+CEC_VENDORS = {
+    0x0000F0: "samsung",
+    0x00E091: "webos",       # LG
+    0x00903E: "philips",
+    0x008045: "viera",       # Panasonic
+    0x080046: "upnp",        # Sony (Bravia: RenderingControl on port 52323)
+    0x08001F: "upnp",        # Sharp
+    0x534850: "upnp",        # Sharp ("SHP")
+    0x000039: "upnp",        # Toshiba
+    0x000CE7: "upnp",        # Toshiba
+    0x00D0D5: "upnp",        # Grundig
+    0x000982: "upnp",        # Loewe
+    0x6B746D: "upnp",        # Vizio
+}
+
+
+def vendor_kind(cec_vendor_id: int) -> str | None:
+    try:
+        return CEC_VENDORS.get(int(cec_vendor_id))
+    except (TypeError, ValueError):
+        return None
+
+
+def _to100(raw: float, lo: float, hi: float) -> int:
+    if hi <= lo:
+        return 0
+    return max(0, min(100, round((raw - lo) * 100 / (hi - lo))))
+
+
+def _from100(level: int, lo: int, hi: int) -> int:
+    level = max(0, min(100, int(level)))
+    return lo + round(level * (hi - lo) / 100) if hi > lo else lo
+
+
+def _int(v) -> int | None:
+    if isinstance(v, bool):
+        return None
+    try:
+        return int(float(v))
+    except (TypeError, ValueError):
+        return None
+
+
+def _truth(v) -> bool:
+    return v is True or str(v).strip().lower() in ("1", "true", "on", "yes")
+
+
+class VolumeBackend:
+    """One TV system's volume. All methods block (call them on a worker thread), return within
+    a few seconds and never raise. `tv`: {"ip", …} as Fling keeps it; `conf`: Fling's settings
+    (state.conf, or its "samsung" section — both are looked in for stored keys)."""
+    kind = ""
+    can_read = False                                     # the level is known
+    can_set = False                                      # an absolute level can be set
+
+    def read(self, tv: dict, conf: dict) -> tuple[int, bool] | None:
+        """(level 0..100, muted), or None."""
+        return None
+
+    def set(self, tv: dict, conf: dict, level: int) -> bool:
+        """level 0..100; True when the TV took it."""
+        return False
+
+    def key(self, tv: dict, conf: dict, code: int) -> bool:
+        """Android keycodes 24 volume up, 25 down, 164 mute; True when the TV took it."""
+        return False
+
+
+# ------------------------------------------- LG webOS: a small blocking WebSocket client (RFC 6455)
+
+class _Ws:
+    def __init__(self, sock, rest: bytes):
+        self.s, self.buf = sock, rest
+
+    @classmethod
+    def open(cls, host: str, port: int, tls: bool, deadline: float, path: str = "/") -> "_Ws":
+        import base64
+        import os
+        raw = socket.create_connection((host, port), timeout=max(0.05, min(1.5, deadline - time.monotonic())))
+        try:
+            raw.settimeout(max(0.05, deadline - time.monotonic()))
+            s = _insecure().wrap_socket(raw) if tls else raw
+            key = base64.b64encode(os.urandom(16)).decode()
+            s.sendall((f"GET {path} HTTP/1.1\r\nHost: {host}:{port}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                       f"Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n").encode())
+            head = b""
+            while b"\r\n\r\n" not in head:
+                if len(head) > 16384:
+                    raise ValueError("no WebSocket")
+                chunk = s.recv(4096)
+                if not chunk:
+                    raise ValueError("closed")
+                head += chunk
+            head, rest = head.split(b"\r\n\r\n", 1)
+            if b" 101" not in head.split(b"\r\n", 1)[0]:
+                raise ValueError("no WebSocket")
+            return cls(s, rest)
+        except BaseException:
+            raw.close()
+            raise
+
+    def close(self):
+        try:
+            self.s.close()
+        except OSError:
+            pass
+
+    def _send(self, op: int, data: bytes):
+        import os
+        n = len(data)
+        head = bytes([0x80 | op]) + (bytes([0x80 | n]) if n < 126 else bytes([0x80 | 126]) + n.to_bytes(2, "big")
+                                     if n < 65536 else bytes([0x80 | 127]) + n.to_bytes(8, "big"))
+        mask = os.urandom(4)
+        self.s.sendall(head + mask + bytes(b ^ mask[i & 3] for i, b in enumerate(data)))
+
+    def send(self, text: str):
+        self._send(0x1, text.encode())
+
+    def _read(self, n: int, deadline: float) -> bytes:
+        while len(self.buf) < n:
+            left = deadline - time.monotonic()
+            if left <= 0:
+                raise socket.timeout("timed out")
+            self.s.settimeout(left)
+            chunk = self.s.recv(65536)
+            if not chunk:
+                raise ConnectionError("closed")
+            self.buf += chunk
+        out, self.buf = self.buf[:n], self.buf[n:]
+        return out
+
+    def recv(self, deadline: float) -> str | None:
+        """The next text message; None when the other end closed."""
+        parts = b""
+        while True:
+            b0, b1 = self._read(2, deadline)
+            n = b1 & 0x7F
+            if n == 126:
+                n = int.from_bytes(self._read(2, deadline), "big")
+            elif n == 127:
+                n = int.from_bytes(self._read(8, deadline), "big")
+            if n > 1024 * 1024:
+                raise ValueError("frame too big")
+            mask = self._read(4, deadline) if b1 & 0x80 else b""
+            data = self._read(n, deadline)
+            if mask:
+                data = bytes(b ^ mask[i & 3] for i, b in enumerate(data))
+            op = b0 & 0x0F
+            if op == 0x8:
+                return None
+            if op == 0x9:
+                self._send(0xA, data)
+                continue
+            if op in (0x1, 0x0):
+                parts += data
+                if b0 & 0x80:
+                    return parts.decode("utf-8", "replace")
+            # 0x2 binary, 0xA pong: not ours
+
+
+def _webos_key(tv: dict, conf: dict) -> str | None:
+    for c in (((conf or {}).get("samsung") or {}), conf or {}):
+        keys = c.get("webos_keys") if isinstance(c, dict) else None
+        if isinstance(keys, dict):
+            k = keys.get(tv.get("mac") or tv.get("ip")) or keys.get(tv.get("ip"))
+            if k:
+                return str(k)
+    return None
+
+
+_lock = threading.Lock()
+_webos_port: dict[str, tuple[bool, int]] = {}            # ip → the socket that answered last
+
+
+def _webos(tv: dict, conf: dict, work, timeout: float = 3.0):
+    """Opens a socket to the TV, registers with the stored key, runs work(request) and closes.
+    request(uri, payload) → the answer's payload, or None. Without a stored key nothing is sent:
+    registering without one would make the TV ask on its screen."""
+    ip, key = (tv or {}).get("ip"), _webos_key(tv or {}, conf)
+    if not ip or not key:
+        return None
+    deadline = time.monotonic() + timeout
+    with _lock:
+        first = _webos_port.get(ip)
+    order = [(True, 3001), (False, 3000)]
+    if first in order:
+        order.remove(first)
+        order.insert(0, first)
+    for tls, port in order:
+        if time.monotonic() >= deadline:
+            break
+        try:
+            ws = _Ws.open(ip, port, tls, deadline)
+        except (OSError, ValueError):
+            continue
+        try:
+            ws.send(webos_register(key))
+            reg_by = deadline
+            while True:
+                m = json.loads(ws.recv(reg_by) or "null")
+                if not isinstance(m, dict):
+                    return None
+                p = m.get("payload") if isinstance(m.get("payload"), dict) else {}
+                if m.get("id") != "reg":
+                    continue
+                if m.get("type") == "registered":
+                    break
+                if m.get("type") == "error":
+                    return None
+                if p.get("pairingType"):
+                    # The TV may be about to ask: a known key is "registered" at once, so wait a
+                    # moment only, then close — closing takes the question off the screen.
+                    reg_by = min(deadline, time.monotonic() + 0.5)
+            with _lock:
+                _webos_port[ip] = (tls, port)
+            seq = [0]
+
+            def request(uri: str, payload: dict | None = None) -> dict | None:
+                seq[0] += 1
+                id_ = f"vol{seq[0]}"
+                ws.send(webos_request(id_, uri, payload))
+                while True:
+                    a = json.loads(ws.recv(deadline) or "null")
+                    if not isinstance(a, dict):
+                        return None
+                    if a.get("id") == id_:
+                        p = a.get("payload") if isinstance(a.get("payload"), dict) else {}
+                        return p if a.get("type") == "response" and p.get("returnValue") is not False else None
+            return work(request)
+        except (OSError, ValueError):
+            return None
+        finally:
+            ws.close()
+    return None
+
+
+def webos_volume(payload: dict | None) -> tuple[int, bool] | None:
+    """(volume, muted) from getVolume's answer: older sets {volume, muted}, newer
+    {volumeStatus: {volume, muteStatus}}. None when the TV does not know (sound on an external
+    speaker answers volume -1)."""
+    if not isinstance(payload, dict):
+        return None
+    vs = payload.get("volumeStatus") if isinstance(payload.get("volumeStatus"), dict) else payload
+    vol = _int(vs.get("volume", payload.get("volume")))
+    if vol is None or vol < 0:
+        return None
+    muted = next((vs[k] for k in ("muteStatus", "muted", "mute") if k in vs),
+                 next((payload[k] for k in ("muteStatus", "muted", "mute") if k in payload), False))
+    return max(0, min(100, vol)), _truth(muted)
+
+
+class _WebOsVolume(VolumeBackend):
+    kind, can_read, can_set = "webos", True, True        # webOS's own scale is 0–100
+
+    def read(self, tv, conf):
+        try:
+            return _webos(tv, conf, lambda req: webos_volume(req(URI_GET_VOLUME)))
+        except Exception:
+            return None
+
+    def set(self, tv, conf, level):
+        try:
+            v = max(0, min(100, int(level)))
+            return bool(_webos(tv, conf, lambda req: req(URI_SET_VOLUME, {"volume": v}) is not None))
+        except Exception:
+            return False
+
+    def key(self, tv, conf, code):
+        try:
+            code = int(code)
+
+            def work(req):
+                if code == VOLUME_UP:
+                    return req(URI_VOLUME_UP) is not None
+                if code == VOLUME_DOWN:
+                    return req(URI_VOLUME_DOWN) is not None
+                if code == VOLUME_MUTE:
+                    now = webos_volume(req(URI_GET_VOLUME))
+                    return now is not None and req(URI_SET_MUTE, {"mute": not now[1]}) is not None
+                return False
+            return code in (VOLUME_UP, VOLUME_DOWN, VOLUME_MUTE) and bool(_webos(tv, conf, work))
+        except Exception:
+            return False
+
+
+# ------------------------------------------- Philips JointSpace: /<api>/audio/volume
+
+_philips_base: dict[str, str] = {}                       # ip → the base that answered
+
+
+def philips_volume(text: str) -> tuple[int, int, int, bool] | None:
+    """(current, min, max, muted) from GET /<api>/audio/volume."""
+    try:
+        m = json.loads(text)
+    except ValueError:
+        return None
+    if not isinstance(m, dict):
+        return None
+    cur, lo, hi = _int(m.get("current")), _int(m.get("min", 0)), _int(m.get("max", 100))
+    if cur is None or lo is None or hi is None or hi <= lo:
+        return None
+    return cur, lo, hi, _truth(m.get("muted"))
+
+
+def _philips_get(tv: dict) -> tuple[str, tuple[int, int, int, bool]] | None:
+    """(base, volume). Tries the base that answered last, the TV's API, 6 and 1 over HTTP on
+    1925, then API 6 over HTTPS on 1926 (Android-TV Philips). Those sets want digest auth with
+    a pairing Fling does not do: their 401 means "not without pairing", so None."""
+    ip = tv.get("ip")
+    if not ip:
+        return None
+    bases = [f"http://{ip}:1925/{a}/" for a in dict.fromkeys(x for x in (tv.get("api"), 6, 1) if isinstance(x, int))]
+    bases.append(f"https://{ip}:1926/6/")
+    with _lock:
+        last = _philips_base.get(ip)
+    if last in bases:
+        bases.remove(last)
+        bases.insert(0, last)
+    deadline = time.monotonic() + 3.0
+    for base in bases:
+        left = deadline - time.monotonic()
+        if left <= 0.05:
+            break
+        try:
+            v = philips_volume(http("GET", base + "audio/volume", timeout=min(_T, left)).decode("utf-8", "replace"))
+        except Refused as e:
+            if e.code in (401, 403):
+                return None                              # Android-TV Philips: needs pairing
+            continue
+        except Exception:
+            if base.startswith("http://") and not _open(ip, 1925, 0.3):
+                bases = [b for b in bases if not b.startswith("http://")]   # nothing on 1925 at all
+            continue
+        if v:
+            with _lock:
+                _philips_base[ip] = base
+            return base, v
+    return None
+
+
+class _PhilipsVolume(VolumeBackend):
+    kind, can_read, can_set = "philips", True, True
+
+    def read(self, tv, conf):
+        try:
+            got = _philips_get(tv)
+            if not got:
+                return None
+            cur, lo, hi, muted = got[1]
+            return _to100(cur, lo, hi), muted
+        except Exception:
+            return None
+
+    def set(self, tv, conf, level):
+        try:
+            got = _philips_get(tv)
+            if not got:
+                return False
+            base, (_cur, lo, hi, muted) = got
+            raw = _from100(level, lo, hi)
+            http("POST", base + "audio/volume", json.dumps({"muted": muted, "current": raw}), "application/json", timeout=_T)
+            return True
+        except Exception:
+            return False
+
+    def key(self, tv, conf, code):
+        try:
+            k = {VOLUME_UP: "VolumeUp", VOLUME_DOWN: "VolumeDown", VOLUME_MUTE: "Mute"}.get(int(code))
+            got = _philips_get(tv) if k else None
+            if not got:
+                return False
+            http("POST", got[0] + "input/key", json.dumps({"key": k}), "application/json", timeout=_T)
+            return True
+        except Exception:
+            return False
+
+
+# ------------------------------------------- UPnP RenderingControl (generic DLNA TVs, Panasonic)
+
+_rc_cache: dict[str, tuple[float, dict | None]] = {}      # ip → (when, renderer or None)
+_RC_MISS_TTL = 60.0                                      # s before an address without one is asked again
+# Where well-known TVs keep their MediaRenderer description: Samsung, Sony Bravia, Panasonic.
+_KNOWN_DESCRIPTIONS = ((9197, "/dmr"), (52323, "/dmr.xml"), (55000, "/dmr/ddd.xml"))
+
+
+def upnp_parse_description(xml: str, url: str) -> dict | None:
+    """{"control", "scpd", "service"} of the RenderingControl in a device description."""
+    base = _tag(xml, "URLBase") or url
+    for block in re.findall(r"<service>(.*?)</service>", xml or "", re.S):
+        st = _tag(block, "serviceType")
+        if re.fullmatch(r"urn:schemas-upnp-org:service:RenderingControl:\d+", st) and _tag(block, "controlURL"):
+            scpd = _tag(block, "SCPDURL")
+            return {"control": urllib.parse.urljoin(base, _tag(block, "controlURL")),
+                    "scpd": urllib.parse.urljoin(base, scpd) if scpd else "", "service": st}
+    return None
+
+
+def upnp_volume_range(scpd: str) -> tuple[int, int] | None:
+    """(min, max) of the Volume state variable in a RenderingControl service description."""
+    for block in re.findall(r"<stateVariable\b[^>]*>(.*?)</stateVariable>", scpd or "", re.S):
+        if _tag(block, "name") == "Volume":
+            lo, hi = _int(_tag(block, "minimum") or 0), _int(_tag(block, "maximum"))
+            if hi is not None and lo is not None and hi > lo:
+                return lo, hi
+    return None
+
+
+def _renderer_at(ip: str, url: str, deadline: float) -> dict | None:
+    u = urllib.parse.urlparse(url)
+    if u.scheme != "http" or u.hostname != ip:           # only this TV's own address is asked
+        return None
+    try:
+        xml = http("GET", url, timeout=max(0.1, min(_T, deadline - time.monotonic()))).decode("utf-8", "replace")
+    except Exception:
+        return None
+    rc = upnp_parse_description(xml, url)
+    if not rc:
+        return None
+    out = {"control": rc["control"], "max": 100, "min": 0, "service": rc["service"]}
+    if rc["scpd"] and deadline - time.monotonic() > 0.1:
+        try:
+            r = upnp_volume_range(http("GET", rc["scpd"], timeout=min(_T, deadline - time.monotonic())).decode("utf-8", "replace"))
+            if r:
+                out["min"], out["max"] = r
+        except Exception:
+            pass
+    return out
+
+
+def _ssdp_locations(ip: str, deadline: float) -> list[str]:
+    """Description URLs this address gives, the MediaRenderer's first. Asked directly (many TVs
+    answer only "ssdp:all" sent to them, not a search by type) and by multicast."""
+    found: dict[str, bool] = {}                          # location → it said MediaRenderer / RenderingControl
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
+    try:
+        s.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 2)
+        s.settimeout(0.1)
+        for st, targets in ((UPNP_RENDERER, ((ip, _SSDP_PORT), ("239.255.255.250", 1900))),
+                            (UPNP_RC, ((ip, _SSDP_PORT),)), ("ssdp:all", ((ip, _SSDP_PORT),))):
+            msg = (f'M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: "ssdp:discover"\r\nMX: 1\r\n'
+                   f"ST: {st}\r\n\r\n").encode()
+            for target in targets:
+                try:
+                    s.sendto(msg, target)
+                except OSError:
+                    pass
+        quiet_by = deadline
+        while time.monotonic() < min(deadline, quiet_by):
+            try:
+                data, addr = s.recvfrom(65535)
+            except socket.timeout:
+                continue
+            except (OSError, ConnectionError):           # Windows: an ICMP "port unreachable"
+                continue
+            if addr[0] != ip:
+                continue
+            text = data.decode(errors="replace")
+            loc = re.search(r"(?im)^location:\s*(\S+)", text)
+            if not loc:
+                continue
+            renderer = bool(re.search(r"(?im)^(?:st|nt):.*(?:MediaRenderer|RenderingControl)", text))
+            found[loc[1]] = found.get(loc[1], False) or renderer
+            if renderer:
+                break
+            quiet_by = min(quiet_by, time.monotonic() + 0.3)    # the rest of its answers come together
+    except OSError:
+        pass
+    finally:
+        s.close()
+    return sorted(found, key=lambda u: not found[u])[:6]
+
+
+def upnp_renderer(ip: str, timeout: float = 2.5, location: str | None = None) -> dict | None:
+    """The TV's UPnP RenderingControl: {"control": its absolute controlURL, "max": the volume's
+    maximum when the TV states it, else 100} (plus "min" and "service"), or None. Looks at
+    `location` (a description URL already known), the usual places of known makers, then asks
+    by SSDP. Kept per address (a miss for a minute)."""
+    try:
+        with _lock:
+            hit = _rc_cache.get(ip)
+        if hit and (hit[1] is not None or time.monotonic() - hit[0] < _RC_MISS_TTL):
+            return dict(hit[1]) if hit[1] else None
+        deadline = time.monotonic() + timeout
+        found = None
+        urls = [location] if location else []
+        urls += [f"http://{ip}:{port}{path}" for port, path in _KNOWN_DESCRIPTIONS]
+        for url in urls:
+            if time.monotonic() >= deadline:
+                break
+            port = urllib.parse.urlparse(url).port or 80
+            if url == location or _open(ip, port, min(0.3, max(0.05, deadline - time.monotonic()))):
+                found = _renderer_at(ip, url, deadline)
+                if found:
+                    break
+        if not found and time.monotonic() < deadline:
+            hard = deadline + 0.5                        # the descriptions an answer names still get a moment
+            for url in _ssdp_locations(ip, min(deadline, time.monotonic() + 1.5)):
+                if time.monotonic() >= hard - 0.1:
+                    break
+                found = _renderer_at(ip, url, hard)
+                if found:
+                    break
+        with _lock:
+            _rc_cache[ip] = (time.monotonic(), found)
+        return dict(found) if found else None
+    except Exception:
+        return None
+
+
+def _forget_renderer(ip: str):
+    with _lock:
+        _rc_cache.pop(ip, None)
+
+
+def _rc_call(rc: dict, action: str, timeout: float = _T, **args) -> str:
+    service = rc.get("service") or UPNP_RC
+    head, body = soap(service, action, InstanceID=0, Channel="Master", **args)
+    return http("POST", rc["control"], body, 'text/xml; charset="utf-8"', {"SOAPACTION": head},
+                timeout=timeout).decode("utf-8", "replace")
+
+
+def _soap_value(xml: str, name: str) -> str | None:
+    m = re.search(rf"<(?:[\w.-]+:)?{re.escape(name)}(?:\s[^>]*)?>([^<]*)<", xml or "")
+    return m[1].strip() if m else None
+
+
+def upnp_read(rc: dict) -> tuple[int, bool] | None:
+    """(the TV's own volume, muted) over RenderingControl — not scaled. Raises when the TV
+    does not answer."""
+    vol = _int(_soap_value(_rc_call(rc, "GetVolume"), "CurrentVolume"))
+    if vol is None:
+        return None
+    try:
+        muted = _truth(_soap_value(_rc_call(rc, "GetMute"), "CurrentMute"))
+    except Refused:                                      # GetMute is optional in the standard
+        muted = False
+    return vol, muted
+
+
+class _UpnpVolume(VolumeBackend):
+    """Generic DLNA TV (Sony Bravia, Samsung, most others): RenderingControl GetVolume /
+    SetVolume / GetMute / SetMute; the keys are one step via read + set."""
+    kind, can_read, can_set = "upnp", True, True
+
+    def _rc(self, tv: dict) -> dict | None:
+        rc = tv.get("rc")
+        if isinstance(rc, dict) and rc.get("control"):
+            return rc
+        return upnp_renderer(tv["ip"], location=tv.get("location")) if tv.get("ip") else None
+
+    def _range(self, rc: dict) -> tuple[int, int]:
+        lo, hi = _int(rc.get("min", 0)) or 0, _int(rc.get("max", 100)) or 100
+        return (lo, hi) if hi > lo else (0, 100)
+
+    def _lost(self, tv: dict, e: Exception):
+        if not isinstance(e, Refused) and not isinstance(tv.get("rc"), dict) and tv.get("ip"):
+            _forget_renderer(tv["ip"])                   # look for it again next time
+
+    def read(self, tv, conf):
+        try:
+            rc = self._rc(tv)
+            if not rc:
+                return None
+            got = upnp_read(rc)
+            return (_to100(got[0], *self._range(rc)), got[1]) if got else None
+        except Exception as e:
+            self._lost(tv, e)
+            return None
+
+    def _set_raw(self, rc: dict, raw: int) -> bool:
+        _rc_call(rc, "SetVolume", DesiredVolume=raw)
+        try:
+            got = upnp_read(rc)                          # some sets answer OK and keep their level
+        except Exception:
+            return True
+        return got is None or abs(got[0] - raw) <= 1
+
+    def set(self, tv, conf, level):
+        try:
+            rc = self._rc(tv)
+            return bool(rc) and self._set_raw(rc, _from100(level, *self._range(rc)))
+        except Exception as e:
+            self._lost(tv, e)
+            return False
+
+    def key(self, tv, conf, code):
+        try:
+            code = int(code)
+            rc = self._rc(tv) if code in (VOLUME_UP, VOLUME_DOWN, VOLUME_MUTE) else None
+            if not rc:
+                return False
+            got = upnp_read(rc)
+            if not got:
+                return False
+            if code == VOLUME_MUTE:
+                _rc_call(rc, "SetMute", DesiredMute=0 if got[1] else 1)
+                return True
+            lo, hi = self._range(rc)
+            raw = max(lo, min(hi, got[0] + (1 if code == VOLUME_UP else -1)))
+            return raw == got[0] or self._set_raw(rc, raw)
+        except Exception as e:
+            self._lost(tv, e)
+            return False
+
+
+class _VieraVolume(_UpnpVolume):
+    """Panasonic Viera: RenderingControl at http://TV:55000/dmr/control_0 (checked against the
+    TV's description at /dmr/ddd.xml when it has one). The keys go as the TV's own remote keys
+    first (the TV shows its volume bar); sets that want a code for those get read + set."""
+    kind = "viera"
+
+    def _rc(self, tv):
+        rc = tv.get("rc")
+        if isinstance(rc, dict) and rc.get("control"):
+            return rc
+        ip = tv.get("ip")
+        if not ip:
+            return None
+        found = upnp_renderer(ip, location=f"http://{ip}:55000/dmr/ddd.xml")
+        return found or {"control": f"http://{ip}:55000/dmr/control_0", "max": 100, "min": 0, "service": UPNP_RC}
+
+    def key(self, tv, conf, code):
+        try:
+            k = VIERA_KEYS.get(int(code)) if int(code) in (VOLUME_UP, VOLUME_DOWN, VOLUME_MUTE) else None
+            if not k or not tv.get("ip"):
+                return False
+            head, body = soap(VIERA_NRC, "X_SendKey", X_KeyEvent=k)
+            http("POST", f"http://{tv['ip']}:55000/nrc/control_0", body, 'text/xml; charset="utf-8"',
+                 {"SOAPACTION": head}, timeout=_T)
+            return True
+        except Refused:
+            return super().key(tv, conf, code)
+        except Exception:
+            return False
+
+
+class _RokuVolume(VolumeBackend):
+    """Roku: ECP has no volume level, only the keys — and only a Roku TV acts on them (a box
+    answers and does nothing)."""
+    kind = "roku"
+
+    def key(self, tv, conf, code):
+        try:
+            k = {VOLUME_UP: "VolumeUp", VOLUME_DOWN: "VolumeDown", VOLUME_MUTE: "VolumeMute"}.get(int(code))
+            if not k or not tv.get("ip"):
+                return False
+            http("POST", f"http://{tv['ip']}:8060/keypress/{k}", "", timeout=_T)
+            return True
+        except Exception:
+            return False
+
+
+_BACKENDS = {b.kind: b for b in (_WebOsVolume(), _PhilipsVolume(), _VieraVolume(), _RokuVolume(), _UpnpVolume())}
+
+
+def volume_backend(kind: str) -> VolumeBackend | None:
+    """"webos" | "philips" | "viera" | "roku" | "upnp" → its volume; None for anything else."""
+    return _BACKENDS.get(kind)
 
 
 # ---------------------------------------------------------------- the remotes (Qt)
