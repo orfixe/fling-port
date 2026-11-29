@@ -298,7 +298,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         atv = new Atv(this, this);
         links = new TvLinks(this, this);
         sam = links.samsung.sam;
-        tva = new TvAudio(this, sam);
+        tva = new TvAudio(this, links);
         ir = new IrRemote(this);
         fast = new FastKeys(this, ir);
         if (ir.handles(host) && (!ir.available() || ir.set(host) == null)) { host = null; devName = null; }   // gone: pick again
@@ -639,6 +639,11 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     @Override public void onLink(TvLink link, String state, String message) {
         Diag.log(link.id(), state + (message == null || message.isEmpty() ? "" : ": " + message));
         main.post(() -> {
+            if (link != own() && tva.drives(link)) {                  // the TV behind the box: only its volume matters here
+                if ("volume".equals(state)) sync();
+                else if ("waiting".equals(state) && message != null && !message.isEmpty()) say(message);
+                return;
+            }
             if ("apps".equals(state)) { if (link == own()) buildApps(); return; }
             if ("volume".equals(state)) { if (link == own()) sync(); return; }
             if (!"info".equals(state)) samState = state;
@@ -653,7 +658,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     private boolean paired() { return atv.paired(host); }
 
-    /** The Samsung TV the chosen box is plugged into (its CEC says so), or null. */
+    /** The TV the chosen box is plugged into (its CEC says so), or null. */
     private String behind() { return ir.handles(host) ? null : tva.tv(host, prefs.getBoolean("tv_behind", true)); }
 
     private long behindNext;
@@ -746,8 +751,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 }
                 // a key at a time, only on an open link: keys held while it reopens would all
                 // land at once and overshoot
-                if (sam.ready(tv)) sam.key(tv, behindWant > tva.level ? Atv.VOL_UP : Atv.VOL_DOWN);
-                else sam.keep(tv);
+                if (tva.ready(tv)) tva.key(tv, behindWant > tva.level ? Atv.VOL_UP : Atv.VOL_DOWN);
+                else tva.keep(tv);
                 main.postDelayed(() -> stepBehind(tv), 300);
             });
         });
@@ -757,18 +762,20 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private void pollBehind() {
         final String box = host;
         long now = SystemClock.elapsedRealtime();
-        if (box == null || now < behindNext || sam.handles(box) || ir.handles(box)) return;
+        if (box == null || now < behindNext || links.of(box) != null || ir.handles(box)) return;
         behindNext = now + 3000;
         final boolean probe = adbOk() && !tva.knowsVendor(box);
-        if (!probe && behind() == null) return;
+        final boolean on = prefs.getBoolean("tv_behind", true);
+        if (!probe && behind() == null && !tva.needsFind(box, on)) return;
         bg(() -> {
             if (probe) tva.probe(adb, box);
+            if (tva.needsFind(box, on)) tva.find(box);              // another maker's TV: which one, once
             String tv = behind();
             boolean up = tv != null && tva.read(tv);
             main.post(() -> {
                 // the TV's remote stays open while this screen shows: ready for the first key
                 // (Samsung reopens it itself, and asks "Allow?" again only without a token)
-                if (up && box.equals(host) && resumed) sam.keep(tv);
+                if (up && box.equals(host) && resumed) tva.keep(tv);
                 sync();
             });
         });
@@ -781,8 +788,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         if (h == null) return;
         if (ir.handles(h)) { ir.key(h, code); return; }            // an IR TV: the phone's emitter
         if (code == Atv.VOL_UP || code == Atv.VOL_DOWN || code == Atv.MUTE) {
-            String tv = behind();                                   // a box on a Samsung: the TV's own volume
-            if (tv != null) { sam.key(tv, code); behindNext = 0; main.postDelayed(this::pollBehind, 450); return; }
+            String tv = behind();                                   // a box on a TV: the TV's own volume
+            if (tv != null) { tva.key(tv, code); behindNext = 0; main.postDelayed(this::pollBehind, 450); return; }
         }
         if (adbSame > 0) { adbSame = 0; adbNext = Math.min(adbNext, SystemClock.elapsedRealtime() + 1500); }   // it may change what's on
         if (fast.tap(h, code)) return;                              // the open debugging channel: fastest
@@ -2717,7 +2724,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             if (!user) return;
             tvVolNum.setText(String.valueOf(v));
             String tv = behind();
-            if (tv != null) walkBehind(tv, v);                       // the Samsung behind the box: key by key
+            if (tv != null) walkBehind(tv, v);                       // the TV behind the box: at once, else key by key
             else { volPending = v; main.removeCallbacks(sendVolume); main.postDelayed(sendVolume, 180); }
         };
         ctlBox.addView(tvVolRow, ui.margins(Ui.lp(-1, -2), 0, 10, 0, 0));
@@ -3641,7 +3648,9 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             int linkVol = ownK == null ? -1 : ownK.volume(host);            // the TV's own remote says it (LG)
             if (linkVol >= 0 && tvb == null) { boxVol = true; boxPct = linkVol; }
             if (tvb != null) {
-                setIfNew(tvVolLabel, deviceName(tvb));
+                String tn = deviceName(tvb);
+                if (tn.equals(tvb) && tva.name(tvb) != null) tn = plainName(tva.name(tvb));
+                setIfNew(tvVolLabel, tn);
                 setIfNew(boxVolLabel, deviceName(host));
                 boolean known = tva.known(tvb);
                 tvVolRow.setVisibility(known ? View.VISIBLE : View.GONE);
