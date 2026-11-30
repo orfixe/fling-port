@@ -44,6 +44,9 @@ struct RemoteMoreMenu: View {
                 }
             }
             DimmingMenu(helper: HelperGlue.shared)       // port: Fling Agent's black layer
+            Button(tr(PinnedRemote.isOpen ? "Unpin the remote" : "Pin the remote")) {
+                PinnedRemote.toggle(state: extras.state)  // port: the remote in its own window
+            }
             Divider()
             Button(tr("Turn on the TV")) { Task { await extras.turnOn() } }
             Button(tr("Turn off the TV")) { Task { await extras.turnOff() } }

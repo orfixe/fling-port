@@ -13,6 +13,7 @@ struct FavoriteAppsGrid: View {
     @ObservedObject var extras: RemoteExtrasController
     @ObservedObject private var helper = HelperGlue.shared       // port: the TV's own names and icons
     @ObservedObject private var adb = ADBGlue.shared
+    @ObservedObject private var layoutStore = PanelLayoutStore.shared   // port: tiles per row
 
     private enum Edit: Equatable { case rename(Int), package }
     @State private var editing: Edit?
@@ -27,7 +28,7 @@ struct FavoriteAppsGrid: View {
     var body: some View {
         let apps = extras.favorites
         VStack(spacing: 6) {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 4), spacing: 4) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: layoutStore.layout.tilesPerRow), spacing: 4) {
                 ForEach(Array(apps.enumerated()), id: \.element.id) { i, app in
                     let name = shownName(app)
                     AppChip(name: name, icon: TVIconCache.image(helper.iconURL(app.package)),

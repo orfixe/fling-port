@@ -23,6 +23,7 @@ struct RemoteView: View {
     @State private var liveTask: Task<Void, Never>?
     @FocusState private var typeFocused: Bool
     @ObservedObject private var capture = KeyCapture.shared
+    @ObservedObject private var layoutStore = PanelLayoutStore.shared    // port: Settings → Panel
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -148,17 +149,33 @@ struct RemoteView: View {
     // MARK: - paired
 
     private var controls: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let lay = layoutStore.layout
+        return VStack(alignment: .leading, spacing: 0) {
+            // port: the blocks in the order and with the blocks chosen in Settings → Panel
+            ForEach(lay.remoteOrder.filter { lay.shows($0) }, id: \.self) { block($0) }
+        }
+        .environment(\.flingKeyScale, CGFloat(lay.keyScale))
+    }
+
+    @ViewBuilder private func block(_ id: String) -> some View {
+        switch id {
+        case "tv":
             header
             SleepTimerRow(state: state)                  // port: "the TV turns off in N min"
+        case "apps":
             FavoriteAppsGrid(state: state)               // port: favourite apps per TV (was appGrid)
+        case "modes":
             RemoteModes(state: state) { dpad }           // port: Arrows · Touchpad · Numbers · Media
+        case "volume":
             if let vol = state.tvVolume {
                 TVVolumeRow(state: state, volume: vol)   // the TV reports its volume: a slider
             } else {
                 volumeKeys
             }
+        case "keyboard":
             typeRow
+        default:
+            EmptyView()
         }
     }
 
@@ -503,20 +520,22 @@ struct KeyButton: View {
 
     @State private var hovering = false
     @State private var flash = false   // pressed on the Mac keyboard (KeyRemote)
+    @Environment(\.flingKeyScale) private var keyScale      // port: Settings → Panel → Key size
 
     var body: some View {
-        Button {
+        let side = size * keyScale
+        return Button {
             Task { await state.pressTVKey(code) }
         } label: {
             Group {
                 if let symbol {
-                    Image(systemName: symbol).font(.system(size: size * 0.36, weight: .semibold))
+                    Image(systemName: symbol).font(.system(size: side * 0.36, weight: .semibold))
                 } else {
-                    Text(tr(label ?? "")).font(.system(size: size * 0.3, weight: .semibold))
+                    Text(tr(label ?? "")).font(.system(size: side * 0.3, weight: .semibold))
                 }
             }
             .foregroundStyle(accented ? Color.accentColor : Color.primary)
-            .frame(width: size, height: size)
+            .frame(width: side, height: side)
             .background(
                 Circle().fill(flash ? Color.accentColor.opacity(0.35)
                               : hovering ? Color.accentColor.opacity(0.22)

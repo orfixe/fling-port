@@ -66,6 +66,7 @@ func tr<S: StringProtocol>(_ s: S) -> String {
         NetTVRU.exact,
         TVHelperRU.exact,
         TVTweaksRU.exact,
+        LayoutRU.exact,
         RUCasting.exact,
         GuardL10n.ru,
         GuardL10n.ru,
