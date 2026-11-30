@@ -432,16 +432,28 @@ public class SettingsActivity extends Activity {
         if (updater != null) updater.resumed();          // back from "Install unknown apps": offer the update again
     }
 
+    static final String REPO_URL = "https://github.com/orfixe/flingport";
+    static final String ORIGINAL_URL = "https://github.com/tatianathevisionary/fling";
+
+    private void open(String url) {
+        try { startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))); }
+        catch (Exception ignored) {}
+    }
+
+    /** About the project: the version and updates, GitHub, help; who made it and the build, only here. */
     private void buildAbout() {
-        section(L.t("О приложении"));
+        section(L.t("О проекте"));
         LinearLayout c = card();
         if (BuildConfig.SELF_UPDATE) {                   // the GitHub build; Play updates the app itself
             c.addView(ui.row(L.t("Проверить обновления"), "refresh", Updater.installedVersion(this), false, v -> updater.check(true)));
-            c.addView(toggle(L.t("Сообщать о новых версиях"), L.t("Раз в день Flingport проверяет обновления на GitHub, даже когда закрыт, и сообщает о новой версии."),
+            c.addView(toggle(L.t("Сообщать о новых версиях"), L.t("Проверка раз в сутки, в том числе когда приложение закрыто."),
                     "upd_notify", true, () -> Updater.background(this)));
-            c.addView(toggle(L.t("Устанавливать обновления автоматически"), L.t("Новая версия скачивается и устанавливается автоматически, пока Flingport закрыт. Android может один раз попросить подтверждение."),
+            c.addView(toggle(L.t("Устанавливать обновления автоматически"), L.t("Скачивает и ставит новую версию, когда приложение закрыто. Android может один раз попросить подтверждение."),
                     "upd_auto", true));
-        }   // trailing: the version, short enough for 320 dp
+        } else {
+            c.addView(ui.row(L.t("Версия"), "refresh", Updater.installedVersion(this), false, null));
+        }
+        c.addView(ui.row("GitHub", "github", "orfixe/flingport", false, v -> open(REPO_URL)));
         c.addView(ui.row(L.t("Как пользоваться"), "help", null, false, v -> Help.show(this, ui)));
         c.addView(ui.row(L.t("Первые шаги"), "gear", null, false, v -> {   // shows on the main screen
             prefs.edit().putBoolean("setup_shown", false).apply();
@@ -458,9 +470,10 @@ public class SettingsActivity extends Activity {
         bi.setGravity(Gravity.CENTER);
         bi.setTextIsSelectable(true);
         root.addView(bi, ui.margins(Ui.lp(-1, -2), 12, 10, 12, 0));
-        TextView credit = ui.text(L.t("Оригинальный Fling создали Damion Rashford и Tatiana · порт — orfixe, с разрешения авторов"), 12, ui.fgA(0.45f), false);
+        TextView credit = ui.text(L.t("Порт Fling (Damion Rashford, Tatiana), сделан с разрешения авторов. Код порта: orfixe, лицензия MIT."), 12, ui.fgA(0.45f), false);
         credit.setGravity(Gravity.CENTER);
         credit.setLineSpacing(0, 1.2f);
-        root.addView(credit, ui.margins(Ui.lp(-1, -2), 12, 0, 12, 0));
+        credit.setOnClickListener(v -> open(ORIGINAL_URL));
+        root.addView(credit, ui.margins(Ui.lp(-1, -2), 12, 0, 12, 12));
     }
 }

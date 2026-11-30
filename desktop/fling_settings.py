@@ -134,8 +134,8 @@ PHRASES = [
     ("Авторы", "Authors"),
     ("© 2026 orfixe и участники порта Fling", "© 2026 orfixe and the Fling port contributors"),
     ("Оригинальный Fling для macOS создали {a} и {b}", "The original Fling for macOS was made by {a} and {b}"),
-    ("Порт сделан с разрешения авторов Flingport.",
-     "This port is made with the permission of Flingport's authors."),
+    ("Порт сделан с разрешения авторов Fling.",
+     "This port is made with the permission of Fling's authors."),
     ("Лицензия MIT — для кода этого порта.", "MIT License, for the code of this port."),
     ("Лицензия", "License"), ("Сторонние компоненты", "Third-party notices"), ("Благодарности", "Credits"),
     ("Ссылки", "Links"), ("Исходный код", "Source code"), ("Сообщить о проблеме", "Report a problem"),
@@ -1605,16 +1605,16 @@ class SettingsWindow(QWidget):
         # authors
         box, lay = card()
         lay.addWidget(F.label("Авторы", 12.5, weight=QFont.Weight.DemiBold))
-        lay.addWidget(F.label("© 2026 orfixe и участники порта Flingport", 12, T.fg_a(0.85)))
+        lay.addWidget(F.label("© 2026 orfixe и участники порта Fling", 12, T.fg_a(0.85)))
         a = lambda url, text: f'<a href="{url}" style="color:{_css(T.accent)};text-decoration:none">{text}</a>'
-        orig = F.label(F.tr("Оригинальный Flingport для macOS создали {a} и {b}").format(
+        orig = F.label(F.tr("Оригинальный Fling для macOS создали {a} и {b}").format(
                            a=a("https://github.com/damionrashford", "Damion Rashford"),
                            b=a("https://github.com/tatianathevisionary", "Tatiana"))
                        + " · " + a(ORIGINAL, "github.com/tatianathevisionary/fling"), 12, T.fg_a(0.85), wrap=True)
         orig.setOpenExternalLinks(True)
         orig.setTextInteractionFlags(Qt.TextInteractionFlag.TextBrowserInteraction)
         lay.addWidget(orig)
-        lay.addWidget(note("Порт сделан с разрешения авторов Flingport."))
+        lay.addWidget(note("Порт сделан с разрешения авторов Fling."))
         lay.addWidget(self._hr())
         lay.addWidget(F.label("Лицензия MIT — для кода этого порта.", 12, T.fg_a(0.85)))
         lr = QHBoxLayout(); lr.setSpacing(2); lr.setContentsMargins(-8, 0, 0, 0)

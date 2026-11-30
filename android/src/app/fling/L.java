@@ -576,6 +576,14 @@ final class L {
         e("Не отключать экран, пока открыт Flingport", "Keep the screen on while Flingport is open");
         e("Телефон не уйдёт в спящий режим, пока вы пользуетесь пультом.", "The phone won't go to sleep while you use the remote.");
         e("О приложении", "About");
+        e("О проекте", "About the project");
+        e("Версия", "Version");
+        e("Сообщить о проблеме", "Report a problem");
+        e("Проверка раз в сутки, в том числе когда приложение закрыто.", "Checks once a day, also while the app is closed.");
+        e("Скачивает и ставит новую версию, когда приложение закрыто. Android может один раз попросить подтверждение.",
+          "Downloads and installs a new version while the app is closed. Android may ask to confirm once.");
+        e("Порт Fling (Damion Rashford, Tatiana), сделан с разрешения авторов. Код порта: orfixe, лицензия MIT.",
+          "A port of Fling (Damion Rashford, Tatiana), made with the authors' permission. Port code: orfixe, MIT License.");
         e("Проверить обновления", "Check for updates");
 
         // TV chooser (DevicePicker)

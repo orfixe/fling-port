@@ -3222,7 +3222,6 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         buildNowCard();
         buildLinkCard();
         buildTvCard();
-        buildFooter();
         root.removeView(tvCard);                                     // the remote: right under the header
         root.addView(tvCard, root.indexOfChild(headerBox) + 1);
         applyLayout();
@@ -3674,29 +3673,6 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private void submitPin() {
         String code = pinEdit.getText().toString().trim().toUpperCase(Locale.ROOT);
         if (code.length() == 6 && pairState.equals("pin")) atv.finishPairing(code);
-    }
-
-    private void buildFooter() {
-        TextView hint = ui.text(L.t("Flingport для Android"), 12, ui.fgA(0.3f), false);
-        hint.setGravity(Gravity.CENTER);
-        root.addView(hint, ui.margins(Ui.lp(-1, -2), 0, 6, 0, 0));
-        // authorship: Fling is Damion Rashford's and Tatiana's app; this is a port by orfixe, made with their permission
-        TextView credit = ui.text(L.t("Оригинальный Fling создали Damion Rashford и Tatiana · порт — orfixe, с разрешения авторов"), 12, ui.fgA(0.45f), false);
-        credit.setGravity(Gravity.CENTER);
-        credit.setPadding(0, ui.dp(6), 0, ui.dp(6));
-        credit.setOnClickListener(v -> {
-            try { startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,
-                    android.net.Uri.parse("https://github.com/tatianathevisionary/fling"))); } catch (Exception ignored) {}
-        });
-        root.addView(credit, ui.margins(Ui.lp(-1, -2), 0, 2, 0, 0));
-        // version + "check for updates" (Updater: newest GitHub release)
-        TextView upd = BuildConfig.SELF_UPDATE
-                ? ui.text(L.f("Версия %s · Проверить обновления", Updater.installedVersion(this)), 12, ui.accent, false)
-                : ui.text(L.f("Версия %s", Updater.installedVersion(this)), 12, ui.fgA(0.45f), false);   // Play updates it
-        upd.setGravity(Gravity.CENTER);
-        upd.setPadding(0, ui.dp(10), 0, ui.dp(10));
-        if (BuildConfig.SELF_UPDATE) upd.setOnClickListener(v -> updater.check(true));
-        root.addView(upd, ui.margins(Ui.lp(-1, -2), 0, 4, 0, 0));
     }
 
     // ================================================================ first steps

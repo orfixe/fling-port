@@ -718,17 +718,14 @@ final class Ui {
                     c.drawRoundRect(new RectF(s * .28f, s * .1f, s * .72f, s * .9f), s * .08f, s * .08f, p);
                     fill(c, s, .44f, .38f, .44f, .62f, .62f, .5f);
                     break;
-                case "globe": {                     // language: the globe with a meridian and parallels
-                    // outline, a meridian, the equator and two straight parallels ending on the rim
-                    // (the old curved parallels crossed the meridian into pointed lenses)
+                case "globe": {                     // language: Material Icons "language" (Apache-2.0)
+                    if (langPath == null) langPath = androidx.core.graphics.PathParser.createPathFromPathData(LANGUAGE);
+                    c.save();
+                    c.scale(s / 24f, s / 24f);
+                    p.setStyle(Paint.Style.FILL);
+                    c.drawPath(langPath, p);
                     p.setStyle(Paint.Style.STROKE);
-                    float r = s * .36f, dy = s * .18f;
-                    float half = (float) Math.sqrt(r * r - dy * dy) - s * .02f;
-                    c.drawCircle(m, m, r, p);
-                    c.drawOval(new RectF(m - s * .15f, m - r, m + s * .15f, m + r), p);
-                    c.drawLine(m - r, m, m + r, m, p);
-                    c.drawLine(m - half, m - dy, m + half, m - dy, p);
-                    c.drawLine(m - half, m + dy, m + half, m + dy, p);
+                    c.restore();
                     break;
                 }
                 case "pin":                         // a push pin: outline (page scrolls) / filled (pinned)
@@ -767,6 +764,16 @@ final class Ui {
                     c.drawText("?", m, m + s * .18f, tp);
                     break;
                 }
+                case "github": {                    // the GitHub mark: Octicons "mark-github" (MIT)
+                    if (githubPath == null) githubPath = androidx.core.graphics.PathParser.createPathFromPathData(GITHUB);
+                    c.save();
+                    c.scale(s / 24f, s / 24f);
+                    p.setStyle(Paint.Style.FILL);
+                    c.drawPath(githubPath, p);
+                    p.setStyle(Paint.Style.STROKE);
+                    c.restore();
+                    break;
+                }
                 case "gear": {                      // settings: Material Icons "settings" (outlined), Apache-2.0
                     if (gearPath == null) gearPath = androidx.core.graphics.PathParser.createPathFromPathData(GEAR);
                     c.save();
@@ -784,6 +791,12 @@ final class Ui {
         /** Material Icons "settings", outlined (github.com/google/material-design-icons, Apache License 2.0). */
         private static final String GEAR = "M19.43 12.98c.04-.32.07-.64.07-.98 0-.34-.03-.66-.07-.98l2.11-1.65c.19-.15.24-.42.12-.64l-2-3.46c-.09-.16-.26-.25-.44-.25-.06 0-.12.01-.17.03l-2.49 1c-.52-.4-1.08-.73-1.69-.98l-.38-2.65C14.46 2.18 14.25 2 14 2h-4c-.25 0-.46.18-.49.42l-.38 2.65c-.61.25-1.17.59-1.69.98l-2.49-1c-.06-.02-.12-.03-.18-.03-.17 0-.34.09-.43.25l-2 3.46c-.13.22-.07.49.12.64l2.11 1.65c-.04.32-.07.65-.07.98 0 .33.03.66.07.98l-2.11 1.65c-.19.15-.24.42-.12.64l2 3.46c.09.16.26.25.44.25.06 0 .12-.01.17-.03l2.49-1c.52.4 1.08.73 1.69.98l.38 2.65c.03.24.24.42.49.42h4c.25 0 .46-.18.49-.42l.38-2.65c.61-.25 1.17-.59 1.69-.98l2.49 1c.06.02.12.03.18.03.17 0 .34-.09.43-.25l2-3.46c.12-.22.07-.49-.12-.64l-2.11-1.65zm-1.98-1.71c.04.31.05.52.05.73 0 .21-.02.43-.05.73l-.14 1.13.89.7 1.08.84-.7 1.21-1.27-.51-1.04-.42-.9.68c-.43.32-.84.56-1.25.73l-1.06.43-.16 1.13-.2 1.35h-1.4l-.19-1.35-.16-1.13-1.06-.43c-.43-.18-.83-.41-1.23-.71l-.91-.7-1.06.43-1.27.51-.7-1.21 1.08-.84.89-.7-.14-1.13c-.03-.31-.05-.54-.05-.74s.02-.43.05-.73l.14-1.13-.89-.7-1.08-.84.7-1.21 1.27.51 1.04.42.9-.68c.43-.32.84-.56 1.25-.73l1.06-.43.16-1.13.2-1.35h1.39l.19 1.35.16 1.13 1.06.43c.43.18.83.41 1.23.71l.91.7 1.06-.43 1.27-.51.7 1.21-1.07.85-.89.7.14 1.13zM12 8c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4zm0 6c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z";
         private static Path gearPath;
+        /** Octicons "mark-github", 24 px (github.com/primer/octicons, MIT License). */
+        private static final String GITHUB = "M12 1C5.923 1 1 5.923 1 12c0 4.867 3.149 8.979 7.521 10.436.55.096.756-.233.756-.522 0-.262-.013-1.128-.013-2.049-2.764.509-3.479-.674-3.699-1.292-.124-.317-.66-1.293-1.127-1.554-.385-.207-.936-.715-.014-.729.866-.014 1.485.797 1.691 1.128.99 1.663 2.571 1.196 3.204.907.096-.715.385-1.196.701-1.471-2.448-.275-5.005-1.224-5.005-5.432 0-1.196.426-2.186 1.128-2.956-.111-.275-.496-1.402.11-2.915 0 0 .921-.288 3.024 1.128a10.193 10.193 0 0 1 2.75-.371c.936 0 1.871.123 2.75.371 2.104-1.43 3.025-1.128 3.025-1.128.605 1.513.221 2.64.111 2.915.701.77 1.127 1.747 1.127 2.956 0 4.222-2.571 5.157-5.019 5.432.399.344.743 1.004.743 2.035 0 1.471-.014 2.654-.014 3.025 0 .289.206.632.756.522C19.851 20.979 23 16.854 23 12c0-6.077-4.922-11-11-11Z";
+        private static Path githubPath;
+        /** Material Icons "language" (github.com/google/material-design-icons, Apache License 2.0). */
+        private static final String LANGUAGE = "M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zm6.93 6h-2.95c-.32-1.25-.78-2.45-1.38-3.56 1.84.63 3.37 1.91 4.33 3.56zM12 4.04c.83 1.2 1.48 2.53 1.91 3.96h-3.82c.43-1.43 1.08-2.76 1.91-3.96zM4.26 14C4.1 13.36 4 12.69 4 12s.1-1.36.26-2h3.38c-.08.66-.14 1.32-.14 2 0 .68.06 1.34.14 2H4.26zm.82 2h2.95c.32 1.25.78 2.45 1.38 3.56-1.84-.63-3.37-1.9-4.33-3.56zm2.95-8H5.08c.96-1.66 2.49-2.93 4.33-3.56C8.81 5.55 8.35 6.75 8.03 8zM12 19.96c-.83-1.2-1.48-2.53-1.91-3.96h3.82c-.43 1.43-1.08 2.76-1.91 3.96zM14.34 14H9.66c-.09-.66-.16-1.32-.16-2 0-.68.07-1.35.16-2h4.68c.09.65.16 1.32.16 2 0 .68-.07 1.34-.16 2zm.25 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95c-.96 1.65-2.49 2.93-4.33 3.56zM16.36 14c.08-.66.14-1.32.14-2 0-.68-.06-1.34-.14-2h3.38c.16.64.26 1.31.26 2s-.1 1.36-.26 2h-3.38z";
+        private static Path langPath;
 
         private void poly(Canvas c, boolean close, float s, float... pts) {
             Path a = new Path();
