@@ -1821,7 +1821,7 @@ class ToolsWindow(QWidget):
         _F.fit_window(self, 600, 700, 520)
         outer = QVBoxLayout(self); outer.setContentsMargins(0, 0, 0, 0); outer.setSpacing(0)
         bar = QHBoxLayout(); bar.setContentsMargins(18, 14, 18, 8); bar.setSpacing(8)
-        self.tabs = Tabs([("tools", "Инструменты"), ("catalog", "Каталог")], self.show_tab)
+        self.tabs = Tabs([("catalog", "Каталог"), ("tools", "Инструменты")], self.show_tab)
         bar.addWidget(self.tabs, 0, Qt.AlignmentFlag.AlignVCenter)
         bar.addStretch(1)
         self.page = ToolsPage(header=False)
@@ -1836,7 +1836,7 @@ class ToolsWindow(QWidget):
             self.stack.addWidget(a)
             a.verticalScrollBar().rangeChanged.connect(lambda *_: QTimer.singleShot(0, self._align))
         outer.addWidget(self.stack, 1)
-        self.show_tab("tools")
+        self.show_tab("catalog")
 
     def _align(self):
         """The button on the right of the tab bar lines up with the cards' right edge,
@@ -1871,7 +1871,7 @@ def open_window(install: str | None = None, tab: str | None = None) -> ToolsWind
         start(install, "install")
     if tab or install:
         w.show_tab(tab or ("catalog" if TOOLS.get(install) and TOOLS[install].catalog else "tools"))
-    _F.present(w)
+    w.show(); w.raise_(); w.activateWindow()          # its own window: too big for the panel
     w.page.render_all()
     return w
 
@@ -1890,7 +1890,7 @@ def missing_adb_html() -> str:
 def link(href: str) -> bool:
     """Handle fling:tools… links; False for ordinary links (the caller opens those)."""
     if href == "fling:tools":
-        open_window()
+        open_window(tab="tools")
         return True
     if href == "fling:tools-install-adb":
         open_window(install="adb")

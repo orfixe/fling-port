@@ -5247,7 +5247,7 @@ class TvScreen(QObject):
                 if P.IS_LINUX and not P.scrcpy_asset_prefix():
                     return {"error": what + ": установите scrcpy (sudo apt install scrcpy)."}
                 self.state.bridge.call.emit(lambda: (notify_send("Скачиваю scrcpy — ход загрузки в окне «Инструменты»…"),
-                                                     fling_tools.open_window()))
+                                                     fling_tools.open_window(tab="tools")))
                 exe = scrcpy_download()
             r = {"exe": exe}
             if ip not in (s.conf.get("live_enc") or {}):
@@ -8056,7 +8056,7 @@ class Panel(QWidget):
         if self.state.adb_ok():
             self._adb_pad_toggle()
         elif not P.adb_available():                 # nothing to connect with: install adb first
-            fling_tools.open_window()
+            fling_tools.open_window(tab="tools")
         else:
             self.open_setup()
 
@@ -9974,7 +9974,7 @@ class Tray(QObject):
         m.addAction("Подключение ТВ…", self.panel.open_setup)
         if SV.is_sv(s.device):
             m.addAction("Зеркалировать экран", s.sv.mirror)
-        m.addAction("Инструменты…", lambda: fling_tools.open_window())
+        m.addAction("Инструменты…", lambda: fling_tools.open_window(tab="tools"))
         m.addAction("Настройки…", lambda: open_settings(self.panel))
         m.addAction("Как пользоваться…", lambda: open_help(self.panel))   # guide from the tray menu
         m.addAction("О программе Fling…", lambda: open_settings(self.panel, "about"))
@@ -10393,7 +10393,7 @@ def main():
         elif c == "adb":                                     # `fling adb`: the ADB console
             open_adb_console(panel, state)
         elif c == "tools":                                   # `fling tools`: adb / scrcpy
-            fling_tools.open_window()
+            fling_tools.open_window(tab="tools")
         elif c == "catalog":                                 # `fling catalog`: extra modules
             fling_tools.open_window(tab="catalog")
         elif c == "log":                                     # `fling log`: open app.log

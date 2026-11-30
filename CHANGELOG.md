@@ -15,7 +15,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 ### Changed (desktop)
 - Windows: Fling's own windows (Settings, Help, Connect TV, Tools, ADB console, Optimise TV) open next to the panel instead of closing it; the panel hides on a click into another program.
 - The paperclip (Pin the remote) moved next to ⋯ and power in "On the TV"; in the pinned remote Esc unpins, Esc again closes the panel.
-- **Fling's windows open in place of the panel** (TV chooser, Connect TV, How to use, Tools and Catalog, ADB console, Optimise TV): the panel grows to the window's size with its right and bottom edges in place, the window slides in; ← or Esc brings the remote back. Settings stays a separate window.
+- **Fling's windows open in place of the panel** (TV chooser, Connect TV, How to use, ADB console, Optimise TV): the panel grows to the window's size with its right and bottom edges in place, the window slides in; ← or Esc brings the remote back. Settings and Catalog stay separate windows; the Catalog tab comes first, then Tools.
 - The menu under the TV's name in the footer lists only the other TVs; "Find TV…" and "Add TV by IP…" are gone from it (the "Select" button next to it opens the chooser with both). With no other TV, the click opens the chooser.
 - Hiding "Now playing and casting" in Settings → Panel layout now hides the playing card too (YouTube and casts); the remote keeps working.
 
