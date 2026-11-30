@@ -522,12 +522,16 @@ public enum NetTVProto {
         let m = obj(json(text))
         let cur = num(m, "current", -1), lo = num(m, "min", 0), hi = num(m, "max", 60)
         guard cur >= 0, hi > lo else { return nil }
-        let pct = Int((Double(Swift.min(hi, Swift.max(lo, cur)) - Double(lo)) * 100 / Double(hi - lo)).rounded())
+        let clamped: Int = Swift.min(hi, Swift.max(lo, cur))
+        let share: Double = Double(clamped - lo) / Double(hi - lo)
+        let pct: Int = Int((share * 100).rounded())
         return (pct, bool(m, "muted"), lo, hi)
     }
 
     public static func philipsVolumeBody(_ pct: Int, min lo: Int, max hi: Int) -> String {
-        let v = lo + Int((Double(Swift.max(0, Swift.min(100, pct))) * Double(hi - lo) / 100).rounded())
+        let p: Int = Swift.max(0, Swift.min(100, pct))
+        let span: Double = Double(hi - lo)
+        let v: Int = lo + Int((Double(p) * span / 100).rounded())
         return "{\"muted\":false,\"current\":\(v)}"
     }
 
@@ -592,9 +596,9 @@ public enum NetTVProto {
     /// (SOAPACTION header, body). `args`: name, value pairs in order.
     public static func soap(_ service: String, _ action: String, _ args: [(String, String)] = []) -> (String, String) {
         var b = "<?xml version=\"1.0\" encoding=\"utf-8\"?>"
-            + "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\" "
-            + "s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body>"
-            + "<u:\(action) xmlns:u=\"\(service)\">"
+        b += "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\" "
+        b += "s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body>"
+        b += "<u:\(action) xmlns:u=\"\(service)\">"
         for (k, v) in args { b += "<\(k)>\(esc(v))</\(k)>" }
         b += "</u:\(action)></s:Body></s:Envelope>"
         return ("\"\(service)#\(action)\"", b)
@@ -611,10 +615,11 @@ public enum NetTVProto {
         let m = mime.isEmpty ? "video/mp4" : mime
         let cls = m.hasPrefix("audio/") ? "object.item.audioItem.musicTrack"
             : m.hasPrefix("image/") ? "object.item.imageItem.photo" : "object.item.videoItem"
-        let didl = "<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" "
-            + "xmlns:upnp=\"urn:schemas-upnp-org:metadata-1-0/upnp/\"><item id=\"0\" parentID=\"-1\" restricted=\"1\">"
-            + "<dc:title>\(esc(title.isEmpty ? "Flingport" : title))</dc:title><upnp:class>\(cls)</upnp:class>"
-            + "<res protocolInfo=\"http-get:*:\(esc(m)):*\">\(esc(url))</res></item></DIDL-Lite>"
+        let name = esc(title.isEmpty ? "Flingport" : title)
+        var didl = "<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" "
+        didl += "xmlns:upnp=\"urn:schemas-upnp-org:metadata-1-0/upnp/\"><item id=\"0\" parentID=\"-1\" restricted=\"1\">"
+        didl += "<dc:title>\(name)</dc:title><upnp:class>\(cls)</upnp:class>"
+        didl += "<res protocolInfo=\"http-get:*:\(esc(m)):*\">\(esc(url))</res></item></DIDL-Lite>"
         return soap(upnpAVT, "SetAVTransportURI", [("InstanceID", "0"), ("CurrentURI", url), ("CurrentURIMetaData", didl)])
     }
 
