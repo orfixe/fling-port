@@ -117,7 +117,7 @@ Flingport in Safari → Settings → Extensions.
 
 | What | How |
 |---|---|
-| Cast the tab | the extension's button, **Alt+Shift+C** in the browser, or **Win+Shift+C** anywhere (**Ctrl+Alt+Shift+C** if another app owns it — the panel shows which) |
+| Cast the tab | the extension's button, **Alt+Shift+C** in the browser, or **Win+Shift+C** anywhere (**Ctrl+Alt+Shift+C** if another app owns it — the panel shows which; change it in Settings → Casting) |
 | Cast a link | copy it → "Cast copied link", or right-click the link → "Cast link to TV" |
 | Pause / seek | Space, ← / → in the panel or the extension popup |
 | Install an app on the TV | Android badge in the panel → *Install APK…*, or right-click an `.apk` in Explorer → *Install on TV (Flingport)*. Needs ADB (*Connect TV…* → ADB) |
@@ -144,7 +144,7 @@ Flingport in Safari → Settings → Extensions.
 | "Cast this tab" is grey | Install the extension and open a video tab |
 | Pause ignored on YouTube | Pair the remote — YouTube on the TV ignores Cast pause |
 | Mic silent | Settings → Privacy & security → Microphone → allow desktop apps. On laptops with vendor audio effects (Realtek, Intel, AMD, Dolby) try turning noise suppression off in the vendor's app |
-| Win+Shift+C does nothing | Another app (often vendor laptop utilities or GPU overlays) owns it; Flingport falls back to Ctrl+Alt+Shift+C |
+| Win+Shift+C does nothing | Another app (often vendor laptop utilities or GPU overlays) owns it; Flingport falls back to Ctrl+Alt+Shift+C; pick another key in Settings → Casting |
 | Black panel corners (Remote Desktop, VM, old graphics driver) | Usually detected automatically; otherwise add `"solid_panel": true` to `fling.json` |
 | "ADB is not installed", LIVE doesn't start | Open **Tools…** in the tray menu and install adb / scrcpy, or pick a copy you already have |
 | A TV added over Tailscale doesn't answer | Is Tailscale on and signed in on both the PC and the TV? The footer shows *via Tailscale · no connection* until it is back; see [Remote access over Tailscale](tailscale.md) |

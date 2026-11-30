@@ -10,6 +10,10 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Added
+- Windows: the "Cast tab" shortcut (Win+Shift+C) can be changed in Settings → Casting: click it and press the new keys; Default brings Win+Shift+C back. If another app owns the chosen keys, the page says which one works.
+- README GIFs: controls.gif names the TV behind a box (HDMI‑CEC, two volume sliders); extension.gif says where to change the shortcut.
+
 ## [0.9.0] - 2026-11-30
 
 ### Added

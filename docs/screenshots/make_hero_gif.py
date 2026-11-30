@@ -69,7 +69,8 @@ CONTROLS = [("pc", "dpad", "Menus and apps", "Arrows: the keyboard drives the TV
             ("phone", 1, "Long lists", "Touchpad: swipe for arrows, tap for OK"),
             ("pc", "num", "Channels and inputs", "Numbers, CH, Input, Guide"),
             ("phone", 2, "A cursor from the sofa", "Mouse: slide to move, tap to click"),
-            ("pc", "media", "Films and series", "Media: seek, subtitles, audio track")]
+            ("pc", "media", "Films and series", "Media: seek, subtitles, audio track"),
+            ("pc", "media", "TV behind a box", "HDMI‑CEC finds it: two volume sliders")]
 
 
 def path(*p):
@@ -418,7 +419,8 @@ def controls():
 # (caption, the panel's shot, popup shown, ring round "Install")
 EXT_STEPS = [("Flingport can't see the browser's tabs yet", "pc-noext", False, True),
              ("Install: Flingport adds its extension to Chrome or Edge", "pc-noext", True, True),
-             ("Any tab to the TV in one click: panel, browser or Win+Shift+C", "pc-dpad", True, False)]
+             ("Any tab to the TV in one click: from the panel or the browser", "pc-dpad", True, False),
+             ("Win+Shift+C from any app; change it in Settings → Casting", "pc-dpad", True, False)]
 
 
 def extension():

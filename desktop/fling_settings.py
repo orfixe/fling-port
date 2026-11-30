@@ -21,6 +21,7 @@ from PyQt6.QtWidgets import (QAbstractButton, QApplication, QButtonGroup, QFrame
                              QHBoxLayout, QLabel, QLineEdit, QMenu, QPushButton, QScrollArea,
                              QStackedWidget, QToolButton, QVBoxLayout, QWidget)
 
+import fling_platform as P
 import fling_themes as TH
 import fling_tvaudio as TA
 
@@ -117,6 +118,9 @@ PHRASES = [
     ("Отправить вкладку", "Cast the tab"),
     ("Сочетание клавиш работает везде, даже когда панель закрыта.",
      "The shortcut works anywhere, even when the panel is closed."),
+    (" Нажмите на него, чтобы сменить.", " Click it to change it."),
+    ("Нажмите сочетание…", "Press the keys…"), ("Нужен Win, Ctrl или Alt", "Needs Win, Ctrl or Alt"),
+    (" занято другой программой, работает ", " is taken by another app; working: "),
     ("Уведомлять о смене видео", "Notify when the video changes"),
     ("Когда на ТВ начинается другое видео или трек, а панель закрыта.",
      "When the TV moves on to another video or track while the panel is closed."),
@@ -406,6 +410,80 @@ def button(text, on, primary=False, icon_name=None):
         b.setIconSize(QSize(14, 14))
     b.clicked.connect(on)
     return b
+
+
+class HotkeyButton(QPushButton):
+    """The "Cast tab" key: click, then press the new combination (Esc: keep the old one)."""
+    MODS = ((Qt.KeyboardModifier.MetaModifier, 8), (Qt.KeyboardModifier.ControlModifier, 2),
+            (Qt.KeyboardModifier.AltModifier, 1), (Qt.KeyboardModifier.ShiftModifier, 4))
+    picked = pyqtSignal(str)
+    cancelled = pyqtSignal()
+    listening_now = pyqtSignal()
+
+    def __init__(self, text):
+        super().__init__(text)
+        self.shown = text
+        self.listening = False
+        fm = self.fontMetrics()
+        self.setFixedWidth(max(fm.horizontalAdvance(F.tr(t)) for t in
+                                 ("Нажмите сочетание…", "Нужен Win, Ctrl или Alt", "Ctrl+Alt+Shift+F12")) + 24)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFont(F.font(12, QFont.Weight.DemiBold))
+        T = F.T
+        self.setStyleSheet(f"QPushButton{{color:{_css(T.fg)};background:{_css(T.fg_a(0.08))};"
+                           f"border:1px solid {_css(T.fg_a(0.14))};border-radius:6px;padding:3px 8px}}"
+                           f"QPushButton:hover{{border-color:{_css(T.accent)}}}")
+        self.clicked.connect(self.listen)
+
+    def set_key(self, text):
+        self.shown = text
+        self.setText(text)
+
+    def listen(self):
+        if self.listening:
+            return
+        self.listening = True
+        self.listening_now.emit()          # the old key is let go, or Windows would keep it from us
+        self.setText("Нажмите сочетание…")
+        self.grabKeyboard()
+
+    def _done(self, picked=None):
+        self.listening = False
+        self.releaseKeyboard()
+        self.setText(self.shown)
+        if picked:
+            self.picked.emit(picked)
+        else:
+            self.cancelled.emit()
+
+    def focusOutEvent(self, e):
+        if self.listening:
+            self._done()
+        super().focusOutEvent(e)
+
+    def keyPressEvent(self, e):
+        if not self.listening:
+            return super().keyPressEvent(e)
+        if e.key() == Qt.Key.Key_Escape:
+            return self._done()
+        mods = 0
+        for qm, m in self.MODS:
+            if e.modifiers() & qm:
+                mods |= m
+        vk = e.nativeVirtualKey()           # the key's place, so the Russian layout gives the same letter
+        if not (0x30 <= vk <= 0x39 or 0x41 <= vk <= 0x5A or 0x70 <= vk <= 0x87):
+            names = [n for n, m in P.HOTKEY_MODS if mods & m]
+            self.setText("+".join(names) + "+…" if names else "Нажмите сочетание…")
+            return
+        text = P.hotkey_label(mods, vk)
+        if P.hotkey_parse(text) is None:
+            self.setText("Нужен Win, Ctrl или Alt")
+            return
+        self._done(text)
+
+    def keyReleaseEvent(self, e):
+        if not self.listening:
+            super().keyReleaseEvent(e)
 
 
 def link_button(text, url_or_fn, icon_name="link"):
@@ -1503,13 +1581,36 @@ class SettingsWindow(QWidget):
         row = QHBoxLayout(); row.setSpacing(10)
         col = QVBoxLayout(); col.setSpacing(2)
         col.addWidget(F.label("Отправить вкладку", 12.5, weight=QFont.Weight.DemiBold))
-        col.addWidget(note("Сочетание клавиш работает везде, даже когда панель закрыта."))
+        col.addWidget(note("Сочетание клавиш работает везде, даже когда панель закрыта."
+                           + (" Нажмите на него, чтобы сменить." if P.IS_WIN else "")))
         row.addLayout(col, 1)
-        key = F.label(F.SHORTCUT_LABEL, 12, T.fg, QFont.Weight.DemiBold)
-        key.setStyleSheet(f"color:{_css(T.fg)};background:{_css(T.fg_a(0.08))};"
-                          f"border:1px solid {_css(T.fg_a(0.14))};border-radius:6px;padding:3px 8px")
-        row.addWidget(key, 0, Qt.AlignmentFlag.AlignVCenter)
+        if P.IS_WIN:
+            key = HotkeyButton(F.SHORTCUT_LABEL)
+            why = note("")
+            why.hide()
+
+            def picked(wanted):
+                got = F.set_cast_hotkey(self.state, wanted) or wanted
+                key.set_key(got)
+                why.setText("" if got == wanted else f"{wanted} занято другой программой, работает {got}.")
+                why.setVisible(got != wanted)
+
+            key.picked.connect(picked)
+            hk = getattr(self.state, "hotkey", None)
+            if hk is not None:
+                key.listening_now.connect(hk.stop)
+                key.cancelled.connect(lambda: hk.restart(self.state.conf.get("cast_hotkey")))
+            row.addWidget(key, 0, Qt.AlignmentFlag.AlignVCenter)
+            row.addWidget(button("По умолчанию", lambda: picked(P.GlobalHotkey.DEFAULT)), 0,
+                          Qt.AlignmentFlag.AlignVCenter)
+        else:
+            key = F.label(F.SHORTCUT_LABEL, 12, T.fg, QFont.Weight.DemiBold)
+            key.setStyleSheet(f"color:{_css(T.fg)};background:{_css(T.fg_a(0.08))};"
+                              f"border:1px solid {_css(T.fg_a(0.14))};border-radius:6px;padding:3px 8px")
+            row.addWidget(key, 0, Qt.AlignmentFlag.AlignVCenter)
         lay.addLayout(row)
+        if P.IS_WIN:
+            lay.addWidget(why)
         v.addWidget(box)
 
         box, lay = card()

@@ -113,6 +113,34 @@ def _keep_bad_conf(raw: bytes) -> None:
 
 _CONF_LOCK = threading.Lock()   # the UI thread and the YouTube (asyncio) thread both save
 
+def show_cast_hotkey(panel, got: str | None) -> None:
+    """The key that really works, everywhere Flingport names it."""
+    global SHORTCUT_LABEL
+    if not got:
+        return
+    SHORTCUT_LABEL = got
+    for row in (panel.c_cast, panel.i_cast):
+        row.set_shortcut(got)
+    panel.i_bar_cast.setToolTip(f"Отправить эту вкладку  ({got})")
+
+
+def set_cast_hotkey(state, wanted: str | None) -> str | None:
+    """Settings → Casting: save and register the new key now; returns what got registered."""
+    if wanted and wanted != P.GlobalHotkey.DEFAULT:
+        state.conf["cast_hotkey"] = wanted
+    else:
+        state.conf.pop("cast_hotkey", None)
+    save_conf(state.conf)
+    hk = getattr(state, "hotkey", None)
+    if not (P.IS_WIN and hk):
+        return None
+    got = hk.restart(wanted)
+    panel = getattr(state, "main_panel", None)
+    if panel is not None:
+        show_cast_hotkey(panel, got)
+    return got
+
+
 def save_conf(c: dict) -> None:
     """Write fling.json atomically. Never raises: antivirus or OneDrive can briefly lock
     the file on Windows, and a failed save must not take the whole app down."""
@@ -10443,13 +10471,11 @@ def main():
     ui = _UiCall()
     ui.call.connect(lambda f: f(), Qt.ConnectionType.QueuedConnection)
 
-    # Windows: system-wide Win+Shift+C (Linux registers its shortcut with KDE in install.sh)
-    hotkey = P.GlobalHotkey(lambda: ui.call.emit(lambda: handle("cast-tab")))
+    # Windows: system-wide "Cast tab" key from Settings (Linux registers its shortcut with KDE in install.sh)
+    hotkey = P.GlobalHotkey(lambda: ui.call.emit(lambda: handle("cast-tab")), state.conf.get("cast_hotkey"))
+    state.hotkey, state.main_panel = hotkey, panel
     if P.IS_WIN:
-        got = hotkey.start()
-        if got:
-            for row in (panel.c_cast, panel.i_cast):
-                row.set_shortcut(got)
+        show_cast_hotkey(panel, hotkey.start())
         app.aboutToQuit.connect(hotkey.stop)
 
     # browser extensions → this app
