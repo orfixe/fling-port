@@ -112,6 +112,9 @@ if ($Agent) {
     $bash = Join-Path $env:ProgramFiles 'Git\bin\bash.exe'
     & $bash (Join-Path $Repo 'android\tvagent\build.sh')
     if ($LASTEXITCODE -ne 0) { throw "android/tvagent/build.sh failed ($LASTEXITCODE)" }
+    # the TV keyboard (android/tvkeyboard) too: nothing that ships is signed with a local key
+    & $bash (Join-Path $Repo 'android\tvkeyboard\build.sh')
+    if ($LASTEXITCODE -ne 0) { throw "android/tvkeyboard/build.sh failed ($LASTEXITCODE)" }
   } finally {
     Remove-Item Env:FLING_ANDROID_KS_PASS -ErrorAction SilentlyContinue
   }

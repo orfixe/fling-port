@@ -5,7 +5,7 @@
 # Builds tvkeyboard/ into assets/tv-keyboard.apk: Flingport's keyboard for the TV (draws nothing),
 # installed over ADB while LIVE runs so the TV's own on-screen keyboard doesn't cover the
 # picture. Rebuild after changing it; the APK is committed so a normal build needs nothing
-# extra. Signed with the local debug key: Flingport reinstalls it when the signature differs.
+# extra. Releases sign it with the release key; Flingport reinstalls it when the signature differs.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 SDK="${ANDROID_HOME:-$HOME/Android/Sdk}"
@@ -31,7 +31,16 @@ with zipfile.ZipFile(sys.argv[1], "a", zipfile.ZIP_DEFLATED) as z:
     z.write(sys.argv[2], "classes.dex")
 PY
 "$BT/zipalign$exe" -f 4 "$tmp/base.apk" "$tmp/aligned.apk"
-"$BT/apksigner$ext" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android --key-pass pass:android \
-    --ks-key-alias androiddebugkey --out assets/tv-keyboard.apk "$tmp/aligned.apk"
+if [ -n "${FLING_ANDROID_KS:-}" ] && [ -n "${FLING_ANDROID_KS_PASS:-}" ]; then
+    # releases: the release key (windows\android-key.ps1 -Agent builds this too)
+    "$BT/apksigner$ext" sign --ks "$FLING_ANDROID_KS" --ks-key-alias fling \
+        --ks-pass env:FLING_ANDROID_KS_PASS --key-pass env:FLING_ANDROID_KS_PASS \
+        --out assets/tv-keyboard.apk "$tmp/aligned.apk"
+    echo "signed with the Flingport release key"
+else
+    echo "WARNING: no release key given - signed with the local debug key (development only)" >&2
+    "$BT/apksigner$ext" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android --key-pass pass:android \
+        --ks-key-alias androiddebugkey --out assets/tv-keyboard.apk "$tmp/aligned.apk"
+fi
 rm -f assets/tv-keyboard.apk.idsig
 echo "assets/tv-keyboard.apk: $(wc -c < assets/tv-keyboard.apk) bytes"
