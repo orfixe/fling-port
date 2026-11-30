@@ -1058,6 +1058,7 @@ def bt_ensure_running():
 # ---------------------------------------------------------------- TV media session over ADB (real now-playing)
 
 _THUMB: dict = {}
+_THUMB_MISS: dict = {}
 _ADB = P.find_adb()
 
 
@@ -1311,8 +1312,9 @@ def adb_now_playing(ip: str) -> dict | None:
 def youtube_lookup(title: str, artist: str | None) -> dict:
     """Best-effort artwork + duration for a title: first YouTube search hit."""
     key = f"{title}|{artist}"
-    if key in _THUMB:
-        return _THUMB[key]
+    hit = _THUMB.get(key)
+    if hit is not None and (hit or time.monotonic() - _THUMB_MISS.get(key, 0) < 60):
+        return hit
     import urllib.parse, urllib.request
     out = {}
     try:
@@ -1335,6 +1337,8 @@ def youtube_lookup(title: str, artist: str | None) -> dict:
     except Exception:
         pass
     _THUMB[key] = out
+    if not out:                                      # a network hiccup: ask again in a minute
+        _THUMB_MISS[key] = time.monotonic()
     return out
 
 
