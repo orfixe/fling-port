@@ -42,6 +42,46 @@ public extension AppState {
         return true
     }
 
+    /// "Add TV by IP…" (desktop `add_device_ip`): a Samsung, or an LG / Roku / Philips / Panasonic
+    /// answering at this address, is added and selected. nil when added, else the line to show.
+    func addTV(ip raw: String) async -> String? {
+        let ip = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard Self.isIPv4(ip) else { return NetTVText.notAnIP }
+        if let tv = await samsung?.add(ip: ip) {
+            devices.removeAll { $0.ip == tv.ip }
+            devices.append(tv.device)
+            await select(device: tv.device)
+            return nil
+        }
+        if await addNetTV(ip: ip) { return nil }
+        return NetTVText.nothingAt(ip)
+    }
+
+    /// Four numbers 0–255 with dots (IPv4 only, as on the PC).
+    nonisolated static func isIPv4(_ s: String) -> Bool {
+        let parts = s.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count == 4 else { return false }
+        return parts.allSatisfy { p in
+            !p.isEmpty && p.count <= 3 && p.allSatisfy { $0.isASCII && $0.isNumber } && (Int(p) ?? 999) <= 255
+        }
+    }
+
+    /// The LG / Roku / Philips / Panasonic TVs Flingport keeps (found or added by IP).
+    var forgettableNetTVs: [DeviceInfo] { devices.filter { netTV?.tv(ip: $0.ip) != nil } }
+
+    /// "Forget this TV": Flingport drops its address, key and app list. A TV still on the
+    /// network comes back with the next search.
+    func forgetNetTV(ip: String) async {
+        netTV?.forget(ip: ip)
+        devices.removeAll { $0.ip == ip }
+        if selectedDevice?.ip == ip, let next = devices.first {
+            await select(device: next)
+        } else {
+            if selectedDevice?.ip == ip { selectedDevice = nil; refreshTVPairedState() }
+            saveDeviceMemory()
+        }
+    }
+
     // MARK: - routing (called from AppState)
 
     internal func netTVScan() async -> [NetTV] {
