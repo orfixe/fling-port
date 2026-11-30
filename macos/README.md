@@ -46,7 +46,7 @@ Fling.app/Contents/MacOS/Fling --guard-selfcheck
 Fling.app/Contents/MacOS/Fling --verify-release SHA256SUMS.txt Fling Info.plist
 ```
 
-## What this build adds to upstream Flingport
+## What this build adds to upstream Fling
 
 - the **browser extension** bridge (`127.0.0.1:47613`, same protocol as Windows / Linux) —
   `Sources/FlingKit/BrowserBridge.swift`, handler in `Sources/Fling/PortServices.swift`. The
@@ -69,7 +69,7 @@ XCTest suite can't build; run the port's tests against a package of `FlingKit` w
 
 ## Layout
 
-- `UPSTREAM_REF` — the upstream Flingport commit the build uses.
+- `UPSTREAM_REF` — the upstream Fling commit the build uses.
 - `Sources/` — this port's files, laid over upstream `Sources/` (changed copies + new files).
 - `upstream-base/` — upstream's version of each changed file, for merging a newer upstream.
 - `Sources/FlingKit/Samsung/` — Smart View for Samsung TVs (remote, apps, DLNA, SSDP, Wake-on-LAN);

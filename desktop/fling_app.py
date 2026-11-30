@@ -2538,7 +2538,7 @@ class State(QObject):
             return
         if code in (24, 25, 164) and self.tva.key(code):   # a box on a TV Flingport drives: the TV's volume
             return
-        # Same path as upstream Flingport: Android TV Remote / BT — not ADB keyevents
+        # Same path as upstream Fling: Android TV Remote / BT — not ADB keyevents
         if self.tv_paired and self.ip and self.atv.retrying(self.ip) and self.adb_ok():
             self._adb_key(code)           # the remote waits to reconnect (up to 12 s): ADB meanwhile
         elif self.tv_paired and self.ip:
