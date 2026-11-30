@@ -208,6 +208,9 @@ class TvAudioTest(unittest.TestCase):
         tva._serial = lambda work, cb: cb(SV._safe(work))
         tva._cec[BOX["ip"]] = vendor                        # no `dumpsys` on a box
         tva._box_at = time.monotonic()                      # no box volume read over ADB
+        # keep it until the test ends: a test that makes two would let the first be collected,
+        # and Qt deletes its timers with it before this cleanup runs
+        self.__dict__.setdefault("_alive", []).append(tva)
         self.addCleanup(tva._box_timer.stop)
         s.tva = tva
         return tva, s
