@@ -1,14 +1,15 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
 # Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
-"""docs/screenshots/hero.gif and controls.gif from real shots of every Flingport.
+"""docs/screenshots/hero.gif, extension.gif and controls.gif from real shots of every Flingport.
 
-    python docs/screenshots/make_hero_gif.py           # shoot everything, then build both
+    python docs/screenshots/make_hero_gif.py           # shoot everything, then build them
     python docs/screenshots/make_hero_gif.py --reuse   # build from the shots of the last run
 
-hero.gif: Windows panel, browser extension, KDE Plasma panel and Android app side by side (as
-hero.png), going through the 11 desktop themes in random order. The phone and the extension
-have no such presets: they take the nearest of their own (light / dark / AMOLED and an accent).
+hero.gif: Windows panel, KDE Plasma panel and Android app side by side, going through the 11
+desktop themes in random order. The phone has no such presets: it takes the nearest of its own
+(light / dark / AMOLED and an accent).
+extension.gif: the panel before the browser extension ("Install") and after, with the popup.
 controls.gif: the PC panel and the phone, mode by mode: which control suits which task.
 
 Sources (all on demo data, nothing is contacted):
@@ -31,7 +32,7 @@ import time
 from xml.sax.saxutils import escape
 
 from PyQt6.QtCore import QRectF, Qt
-from PyQt6.QtGui import QColor, QFont, QImage, QPainter, QPainterPath
+from PyQt6.QtGui import QColor, QFont, QImage, QPainter, QPainterPath, QPen
 from PyQt6.QtSvg import QSvgRenderer
 from PyQt6.QtWidgets import QApplication
 from PIL import Image
@@ -83,15 +84,17 @@ def phone_file(look):
 
 # ------------------------------------------------------------------ shooting
 
-def shoot_pc(theme, pad, out):
+def shoot_pc(theme, pad, out, noext=False):
     with tempfile.TemporaryDirectory() as tmp:
         env = dict(os.environ, FLING_SHOT_DIR=tmp, FLING_SHOT_THEME=theme, FLING_SHOT_ACCENT="theme",
-                   FLING_SHOT_STAGE="1", FLING_SHOT_PAD=pad)
+                   FLING_SHOT_STAGE="1", FLING_SHOT_PAD=pad, FLING_SHOT_NOEXT="1" if noext else "")
         if os.path.isdir(ICONS):
             env["FLING_SHOT_ICONS"] = ICONS
         subprocess.run([sys.executable, os.path.join(HERE, "shoot.py"), "en", "panel"], env=env, check=True,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         shutil.copy(os.path.join(tmp, "panel-en.png"), out)
+        if noext:
+            shutil.copy(os.path.join(tmp, "panel-install-en.json"), out.replace(".png", ".json"))
 
 
 def wsl_path(p):
@@ -173,6 +176,7 @@ def shoot_all(ids):
     for look in sorted(set(PHONE.values())):
         print("phone", look, flush=True)
         shoot_phone(*look, 0, path("phone", phone_file(look)))
+    shoot_pc("dark", "dpad", path("ctl", "pc-noext.png"), noext=True)
     for dev, mode, *_ in CONTROLS:
         print("controls", dev, mode, flush=True)
         if dev == "pc":
@@ -284,26 +288,23 @@ def order():
 
 
 def hero(ids):
-    CW = (300, 280, 300, 290)                 # Windows, extension, KDE, Android
-    GAP, M, MARK, LABEL = 44, 50, 46, 56
+    CW = (330, 330, 320)                      # Windows, KDE, Android
+    GAP, M, MARK, LABEL = 60, 50, 46, 56
     cards = {}
     for pid in ids:
-        dark = TH.PRESETS[pid][2]
         cards[pid] = [rounded(QImage(os.path.join(SHOTS, "win", pid + ".png")), CW[0]),
-                      rounded(QImage(os.path.join(SHOTS, "ext", ("dark" if dark else "light") + ".png")), CW[1]),
-                      rounded(QImage(os.path.join(SHOTS, "kde", pid + ".png")), CW[2]),
-                      phone_card(os.path.join(SHOTS, "phone", phone_file(PHONE[pid])), CW[3])]
+                      rounded(QImage(os.path.join(SHOTS, "kde", pid + ".png")), CW[1]),
+                      phone_card(os.path.join(SHOTS, "phone", phone_file(PHONE[pid])), CW[2])]
     H0 = max(c.height() for v in cards.values() for c in v)
-    W = sum(CW) + GAP * 3 + 2 * M
+    W = sum(CW) + GAP * (len(CW) - 1) + 2 * M
     H = M + H0 + 30 + MARK + 26 + LABEL + 30
-    marks = [[mark("windows", "#0078D4", MARK)], [mark("chrome", "#4285F4", MARK), mark("firefox", "#FF7139", MARK)],
-             [mark("kde", "#1D99F3", MARK)], [mark("android", "#3DDC84", MARK)]]
-    xs = [M + sum(CW[:i]) + GAP * i for i in range(4)]
+    marks = [[mark("windows", "#0078D4", MARK)], [mark("kde", "#1D99F3", MARK)], [mark("android", "#3DDC84", MARK)]]
+    xs = [M + sum(CW[:i]) + GAP * i for i in range(len(CW))]
 
     def frame(old, new, t):
         img, p = canvas(W, H)
         line = QColor(TH.PRESETS[new][5])
-        for i in range(4):
+        for i in range(len(CW)):
             a, b = cards[old][i], cards[new][i]
             hh = max(a.height(), b.height())
             y = M + (H0 - hh) // 2
@@ -412,6 +413,88 @@ def controls():
     save_gif(frames, delays, "controls.gif")
 
 
+# ------------------------------------------------------------------ extension.gif
+
+# (caption, the panel's shot, popup shown, ring round "Install")
+EXT_STEPS = [("Flingport can't see the browser's tabs yet", "pc-noext", False, True),
+             ("Install: Flingport adds its extension to Chrome or Edge", "pc-noext", True, True),
+             ("Any tab to the TV in one click: panel, browser or Win+Shift+C", "pc-dpad", True, False)]
+
+
+def extension():
+    PW, POPW, M, GAP, CAP = 440, 330, 50, 70, 64
+    with open(os.path.join(SHOTS, "ctl", "pc-noext.json")) as f:
+        ring = json.load(f)
+    top = ring[1] - 150                                       # from the tab block down to "Quit Flingport"
+    crops = {}
+    for name in ("pc-noext", "pc-dpad"):
+        img = QImage(os.path.join(SHOTS, "ctl", name + ".png"))
+        crops[name] = rounded(img, PW, (0, top, img.width(), 452))
+    k = PW / QImage(os.path.join(SHOTS, "ctl", "pc-noext.png")).width()
+    popup = rounded(QImage(os.path.join(SHOTS, "ext", "dark.png")), POPW)
+    H0 = max(popup.height(), crops["pc-dpad"].height())
+    W = M + PW + GAP + POPW + M
+    H = M + CAP + 24 + H0 + 30 + 46 + M
+    browsers = [mark("chrome", "#4285F4", 46), mark("firefox", "#FF7139", 46)]
+    win = mark("windows", "#0078D4", 46)
+    accent = QColor("#0a84ff")
+    xp, xq, y0 = M, M + PW + GAP, M + CAP + 24
+
+    def frame(step, t, pulse):
+        cap, shot, show, ringed = EXT_STEPS[step]
+        _, pshot, was, pring = EXT_STEPS[step - 1]
+        img, p = canvas(W, H)
+        new = crops[shot]
+        py = y0 + (H0 - new.height()) // 2
+        shadow(p, xp, py, PW, new.height())
+        wipe(p, xp, py, crops[pshot], new, t if pshot != shot else 1, accent)
+        if ringed and (t >= 1 or pring):
+            c = QColor(accent)
+            c.setAlpha(int(110 + 145 * pulse))
+            p.setPen(QPen(c, 3))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawRoundedRect(QRectF(xp + 6, py + (ring[1] - top) * k - 5, PW - 12, ring[3] * k + 10), 12, 12)
+        a = (1.0 if was else ease(t)) if show else ((1 - ease(t)) if was else 0.0)
+        qy = y0 + (H0 - popup.height()) // 2
+        if a < 1:                                              # where the popup goes: an outline
+            box = QPainterPath()
+            box.addRoundedRect(QRectF(xq, qy, POPW, popup.height()), RADIUS, RADIUS)
+            p.setPen(QPen(QColor(255, 255, 255, 60), 2, Qt.PenStyle.DashLine))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawPath(box)
+            p.setFont(font(20))
+            p.setPen(QColor(255, 255, 255, 110))
+            p.drawText(QRectF(xq, qy, POPW, popup.height()), Qt.AlignmentFlag.AlignCenter, "Browser extension")
+        if a > 0:
+            p.setOpacity(a)
+            dx = round((1 - a) * 60)
+            shadow(p, xq + dx, qy, POPW, popup.height())
+            p.drawImage(xq + dx, qy, popup)
+            p.setOpacity(1)
+        p.drawImage(xp + (PW - 46) // 2, y0 + H0 + 30, win)
+        mx = xq + (POPW - 2 * 46 - 18) // 2
+        for m in browsers:
+            p.drawImage(mx, y0 + H0 + 30, m)
+            mx += 46 + 18
+        cur = step if t >= 0.5 else (step - 1) % len(EXT_STEPS)
+        p.setFont(font(26, True))
+        p.setPen(QColor("#ffffff"))
+        p.drawText(QRectF(M, M, W - 2 * M, CAP), Qt.AlignmentFlag.AlignCenter,
+                   f"{cur + 1}.  {EXT_STEPS[cur][0]}")
+        p.end()
+        return img
+
+    frames, delays = [], []
+    for n in range(len(EXT_STEPS)):
+        for s in range(1, STEPS + 1):
+            frames.append(frame(n, s / STEPS, 1.0))
+            delays.append(STEP_MS)
+        for pulse in (0.2, 1.0, 0.2, 1.0):
+            frames.append(frame(n, 1.0, pulse))
+            delays.append(450)
+    save_gif(frames, delays, "extension.gif")
+
+
 def main():
     app = QApplication(sys.argv)   # noqa: F841
     sys.path.insert(0, HERE)
@@ -419,6 +502,7 @@ def main():
     if "--reuse" not in sys.argv:
         shoot_all(ids)
     hero(ids)
+    extension()
     controls()
 
 

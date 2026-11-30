@@ -32,7 +32,11 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/hero.gif" width="100%" alt="Flingport в Windows, в браузере, в KDE Plasma и на Android, во всех темах">
+  <img src="docs/screenshots/hero.gif" width="100%" alt="Flingport в Windows, в KDE Plasma и на Android, во всех темах">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/extension.gif" width="100%" alt="Расширение для браузера: «Установить» прямо в панели Flingport, затем любая вкладка на ТВ">
 </p>
 
 <p align="center">

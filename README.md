@@ -32,7 +32,11 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/hero.gif" width="100%" alt="Flingport on Windows, in the browser, on KDE Plasma and on Android, in each theme">
+  <img src="docs/screenshots/hero.gif" width="100%" alt="Flingport on Windows, on KDE Plasma and on Android, in each theme">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/extension.gif" width="100%" alt="The browser extension: Install from the Flingport panel, then cast any tab">
 </p>
 
 <p align="center">
