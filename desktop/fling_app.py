@@ -10307,7 +10307,7 @@ def main():
         cmd = "\t".join(["send", *(os.path.abspath(a) for a in sys.argv[2:])])
     if cmd == "gateway":                           # `fling gateway on|off|status`
         cmd = "\t".join(["gateway", (sys.argv[2] if len(sys.argv) > 2 else "status").lower()])
-    if cmd in ("scene", "sleep-timer"):            # `fling scene "Movie night"`, `fling sleep-timer 30`
+    if cmd in ("scene", "sleep-timer", "dim"):            # `fling scene "Movie night"`, `fling sleep-timer 30`
         cmd = "\t".join([cmd, " ".join(sys.argv[2:])])
     if cmd in ("play", "slideshow"):               # `fling play file|folder|playlist|link…`, `fling slideshow folder [s]`
         cmd = "\t".join([cmd, *M.cli_args(sys.argv[2:])])
@@ -10413,6 +10413,9 @@ def main():
             install_extension(None, state)
         elif c.startswith("scene\t"):                        # Task Scheduler: wake the TV on a schedule
             R.controller(state).run_scene_named(c.split("\t", 1)[1])
+        elif c.startswith("dim\t"):                          # `fling dim 40`: dim the picture, 0 = off
+            arg = c.split("\t", 1)[1].strip()
+            R.controller(state).set_dim(int(arg) if arg.isdigit() else 0)
         elif c.startswith("sleep-timer\t"):                  # minutes; 0 cancels
             arg = c.split("\t", 1)[1].strip()
             R.controller(state).set_sleep(int(arg) if arg.isdigit() else None)

@@ -27,7 +27,7 @@ PKG = "app.fling.tv"
 APK = "tv-agent.apk"
 URI = "content://app.fling.tv.state/health"
 SERVICE = PKG + "/.AgentService"
-VERSION_CODE = 6                    # android/tvagent/AndroidManifest.xml versionCode
+VERSION_CODE = 7                    # android/tvagent/AndroidManifest.xml versionCode
 _ROW = re.compile(r"Row: \d+ key=(.*?), value=(.*)$")
 
 # code → (Russian text, English text); {d} is the agent's detail ("120 MB", "-81 dBm", "88 °C")
@@ -139,6 +139,7 @@ def ensure(adb, ip: str, sdk: int | None = None) -> str:
     adb(ip, ["shell", f"pm grant {PKG} android.permission.WRITE_SECURE_SETTINGS"], 12)
     adb(ip, ["shell", f"appops set {PKG} SYSTEM_ALERT_WINDOW allow"], 12)      # the exact cursor in LIVE
     adb(ip, ["shell", f"appops set {PKG} GET_USAGE_STATS allow"], 12)          # the app in front (AgentLink)
+    adb(ip, ["shell", "cmd appops write-settings"], 12)     # on disk now: Android writes them up to 30 min later
     if (sdk or 0) >= 27:                                                        # what plays (AgentLink)
         adb(ip, ["shell", f"cmd notification allow_listener {PKG}/{PKG}.MediaListener"], 12)
     if (sdk or 0) >= 33:
@@ -460,6 +461,12 @@ class AgentLink:
         """The music stream: {"level", "max", "muted", "fixed"} after the change, if any."""
         args = {k: v for k, v in (("set", set), ("delta", delta), ("mute", mute)) if v is not None}
         return self.call("volume", ui=ui, **args)["volume"]
+
+    def dim(self, level: int | None = None) -> int:
+        """Dims the picture (a black layer, 0–80 %); the level now in force. AgentError "overlay"
+        when the TV doesn't let the agent draw over other apps."""
+        args = {} if level is None else {"level": int(level)}
+        return int(self.call("dim", **args).get("dim", 0))
 
     def subscribe(self, events=EVENTS):
         self.call("sub", events=list(events))

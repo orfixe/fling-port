@@ -45,11 +45,12 @@ import java.util.regex.Pattern;
  *    {"ev":"hello","proto":1,"code":6,"version":"…","features":[…],"perm":{…}}
  *  Requests {"id":n,"op":…} get {"id":n,"ok":true,…} or {"id":n,"ok":false,"err":"…"}:
  *    ping · now · launch {pkg | uri [pkg]} · volume [set | delta | mute] · health · sub {events:[…]}
+ *    dim [level 0–80] → {dim: the level now} (dims the picture; err "overlay" without the permission)
  *  Events after sub: fg {pkg} · media {sessions} · volume {level,max,muted} · screen {on} · apps {pkg,what}. */
 final class Link {
     static final int PROTO = 1;
     private static final String SOCKET = "fling-agent";
-    private static final String[] FEATURES = {"ping", "now", "launch", "volume", "health", "sub",
+    private static final String[] FEATURES = {"ping", "now", "launch", "volume", "health", "sub", "dim",
             "ev.fg", "ev.media", "ev.volume", "ev.screen", "ev.apps"};
     private static final Pattern PKG = Pattern.compile("[A-Za-z][\\w]*(\\.[A-Za-z_][\\w]*)+");
 
@@ -107,6 +108,12 @@ final class Link {
 
     Link(Context ctx) { this.ctx = ctx.getApplicationContext(); }
 
+    /** System broadcasts only: not exported (Android 13+ wants it said). */
+    private void register(IntentFilter f) {
+        if (Build.VERSION.SDK_INT >= 33) ctx.registerReceiver(events, f, null, bg, Context.RECEIVER_NOT_EXPORTED);
+        else ctx.registerReceiver(events, f, null, bg);
+    }
+
     void start() {
         if (running) return;
         running = true;
@@ -118,13 +125,13 @@ final class Link {
         f.addAction(Intent.ACTION_SCREEN_OFF);
         f.addAction("android.media.VOLUME_CHANGED_ACTION");
         f.addAction("android.media.STREAM_MUTE_CHANGED_ACTION");
-        ctx.registerReceiver(events, f, null, bg);
+        register(f);
         IntentFilter p = new IntentFilter();
         p.addAction(Intent.ACTION_PACKAGE_ADDED);
         p.addAction(Intent.ACTION_PACKAGE_REMOVED);
         p.addAction(Intent.ACTION_PACKAGE_REPLACED);
         p.addDataScheme("package");
-        ctx.registerReceiver(events, p, null, bg);
+        register(p);
         bg.post(this::watchSessions);
         Thread t = new Thread(this::serve, "fling-agent");
         t.setDaemon(true);
@@ -264,6 +271,14 @@ final class Link {
                 for (String fx : AgentService.fixedLast) a.put(new JSONArray().put("fixed").put(fx));
                 put(r, "rows", a);
                 put(r, "checked_at", AgentService.checkedAt);
+                return r;
+            case "dim":
+                if (req.has("level")) {
+                    int now = Dim.set(ctx, req.optInt("level"));
+                    if (now < 0) return err(id, "overlay");
+                }
+                put(r, "dim", Dim.level());
+                put(r, "max", Dim.MAX);
                 return r;
             case "sub":
                 Set<String> want = new HashSet<>();

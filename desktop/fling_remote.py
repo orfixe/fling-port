@@ -113,9 +113,16 @@ EN = [
     ("Добавить приложение с ТВ", "Add an app from the TV"),
     ("Все приложения с ТВ уже на плитках", "Every app on the TV has a tile already"),
     # more menu, power, sleep timer
-    ("Ещё: сцены, таймер сна, включение", "More: scenes, sleep timer, power"),
+    ("Ещё: сцены, таймер сна, затемнение, включение", "More: scenes, sleep timer, dimming, power"),
     ("Включить ТВ", "Turn on the TV"), ("Выключить ТВ", "Turn off the TV"),
     ("Таймер сна", "Sleep timer"), ("Отменить таймер", "Cancel the timer"),
+    ("Затемнение", "Dimming"), ("Выкл.", "Off"),
+    ("Затемняет картинку чёрным слоем поверх неё. Подсветку ТВ это не меняет.",
+     "Dims the picture with a black layer over it. The TV's backlight stays as it is."),
+    ("Затемнение работает через Fling Agent на ТВ — нужен ADB.",
+     "Dimming works through Fling Agent on the TV — ADB is needed."),
+    ("ТВ не разрешил Fling Agent рисовать поверх приложений.",
+     "The TV didn't let Fling Agent draw over other apps."),
     ("Таймер сна: ТВ выключится через ", "Sleep timer: the TV turns off in "),
     ("Через минуту ТВ выключится по таймеру сна.", "The sleep timer turns the TV off in a minute."),
     ("Таймер сна: выключаю ТВ.", "Sleep timer: turning the TV off."),
@@ -441,6 +448,33 @@ class Remote(QObject):
             return False
         return True
 
+    # --- dimming (Fling Agent 7+: a black layer over the picture)
+    dim_level = 0
+
+    def set_dim(self, level: int):
+        s, ip = self.s, self.s.ip
+        if not ip or not s.adb_ok():
+            s._set(last_error="Затемнение работает через Fling Agent на ТВ — нужен ADB.")
+            return
+
+        def work():
+            lk = F.AG.link_for(F._ADB, F._adb_serial(ip))
+            if lk is None or not lk.has("dim"):
+                return "agent"
+            try:
+                return lk.dim(level)
+            except F.AG.AgentError as e:
+                return "overlay" if "overlay" in str(e) else "agent"
+
+        def done(r):
+            if isinstance(r, int):
+                self.dim_level = r
+            elif r == "overlay":
+                s._set(last_error="ТВ не разрешил Fling Agent рисовать поверх приложений.")
+            else:
+                s._set(last_error="Затемнение работает через Fling Agent на ТВ — нужен ADB.")
+        s.bg(work, done)
+
     # --- sleep timer
     @property
     def sleep_left(self) -> float | None:
@@ -704,6 +738,9 @@ SCENE_KEYS = (("home", "Домой"), ("back", "Назад"), ("ok", "OK"), ("pl
 
 # ---------------------------------------------------------------- menus (panel "⋯" and the tray)
 
+DIM_CHOICES = (0, 20, 40, 60, 80)
+
+
 def fill_more_menu(m: QMenu, state, panel, tray=False):
     rx = controller(state)
     m.setToolTipsVisible(True)
@@ -716,6 +753,13 @@ def fill_more_menu(m: QMenu, state, panel, tray=False):
     if left is not None:
         tm.addSeparator()
         tm.addAction(tr("Отменить таймер"), lambda: rx.set_sleep(None))
+    dm = m.addMenu(tr("Затемнение"))
+    dm.setToolTipsVisible(True)
+    dm.menuAction().setToolTip(tr("Затемняет картинку чёрным слоем поверх неё. Подсветку ТВ это не меняет."))
+    for pct in DIM_CHOICES:
+        a = dm.addAction(tr("Выкл.") if pct == 0 else f"{pct} %", lambda p=pct: rx.set_dim(p))
+        a.setCheckable(True)
+        a.setChecked(rx.dim_level == pct)
     if not tray:
         m.addSeparator()
         m.addAction(tr("Включить ТВ"), rx.tv_on)
@@ -766,7 +810,7 @@ def more_button(panel) -> QPushButton:
     b.setText("")
     b.setIcon(icon("more", 16, F.T.fg))
     b.setIconSize(QSize(16, 16))
-    b.setToolTip("Ещё: сцены, таймер сна, включение")
+    b.setToolTip("Ещё: сцены, таймер сна, затемнение, включение")
 
     def show():
         m = QMenu(panel)

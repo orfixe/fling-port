@@ -67,22 +67,30 @@ public final class AgentService extends Service {
             nm.createNotificationChannel(new NotificationChannel(CH_PROBLEMS, getString(R.string.ch_problems),
                     NotificationManager.IMPORTANCE_DEFAULT));
         }
-        startForeground(1, build(CH_STATUS, getString(R.string.running), true));
+        if (Build.VERSION.SDK_INT >= 34) {               // the type the manifest declares (special use)
+            startForeground(1, build(CH_STATUS, getString(R.string.running), true),
+                    android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+        } else {
+            startForeground(1, build(CH_STATUS, getString(R.string.running), true));
+        }
         IntentFilter f = new IntentFilter();
         f.addAction(Intent.ACTION_SCREEN_OFF);
         f.addAction(Intent.ACTION_SCREEN_ON);
         f.addAction("android.net.conn.CONNECTIVITY_CHANGE");
-        registerReceiver(events, f);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(events, f, Context.RECEIVER_NOT_EXPORTED);   // system broadcasts only
+        else registerReceiver(events, f);
         handler.post(tick);
         cursor = new CursorOverlay(this);
         cursor.start();
         link = new Link(this);
         link.start();
+        Dim.restore(this);                          // the picture stays as dim as it was before the reboot
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         handler.removeCallbacks(delayed);
         handler.post(delayed);                       // Flingport asked: check now
+        if (Dim.level() == 0) Dim.restore(this);     // the overlay permission may have come back only now
         return START_STICKY;
     }
 
