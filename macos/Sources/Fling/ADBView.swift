@@ -37,6 +37,7 @@ enum ADBGlue {
             Task { @MainActor in shared.tick() }
         }
         HelperGlue.install(state: state)     // port: Fling Agent, the TV's app names and icons
+        PinnedRemote.restore(state: state)   // port: the pinned remote was open at quit
     }
 
     static func shutdown() {

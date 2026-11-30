@@ -10,6 +10,8 @@ struct PanelView: View {
     @State private var missingGrants: [Browser] = []
     /// Port: Settings → General → "Casting browser tabs" hides the tab block.
     @ObservedObject private var portSettings = PortSettings.shared
+    /// Port: Settings → Panel (block order, hidden blocks; PanelLayoutUI.swift).
+    @ObservedObject private var layoutStore = PanelLayoutStore.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -17,10 +19,17 @@ struct PanelView: View {
                 if case .setupNeeded = state.panel {
                     setup
                 } else {
-                    castSection
-                    Separator()
+                    let lay = layoutStore.layout
+                    if lay.castFirst && lay.shows("cast") {
+                        castSection
+                        Separator()
+                    }
                     RemoteView(state: state)
                     Separator()
+                    if !lay.castFirst && lay.shows("cast") {
+                        castSection
+                        Separator()
+                    }
                     ADBSection(adb: ADBGlue.shared, state: state)   // port: ADB (ADBView.swift)
                     if state.isSamsungSelected { SamsungRows(state: state) }   // port: Smart View
                     if state.isNetTVSelected { NetTVRows(state: state) }       // port: LG / Roku / Philips / Panasonic

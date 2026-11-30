@@ -26,6 +26,7 @@ struct SettingsView: View {
             GeneralSettings().tabItem { Label(tr("General"), systemImage: "gearshape") }
             CastingSettings().tabItem { Label(tr("Casting"), systemImage: "play.tv") }
             QueueSettings().tabItem { Label(tr("Files & queue"), systemImage: "list.bullet") }
+            PanelLayoutSettings().tabItem { Label(tr("Panel layout"), systemImage: "rectangle.3.group") }   // port
         }
         .padding(16)
         .frame(width: 520)
