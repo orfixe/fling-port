@@ -10,7 +10,14 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+## [0.8.9] - 2026-11-30
+
+### Added
+- **Dimming** (desktop): More (⋯) → Dimming darkens the picture with a black layer, 20–80 % or off; `fling dim N` from the command line. Needs ADB and Fling Agent 0.10.0 on the TV. The TV's backlight stays as it is (a box behind HDMI can't reach it).
+- **macOS: LG webOS, Roku, Philips and Panasonic TVs** over their own network remotes, ported from the Windows/Linux version: search, keys, typing, the TV's apps (LG, Roku), casting files and links, volume, power and Wake-on-LAN. Built and unit-tested in CI; not yet tried on a real Mac with these TVs.
+
 ### Changed
+- **Fling Agent 0.10.0** (TV helper app): target SDK 35, so Google Play Protect no longer blocks it as "built for an older version of Android"; the lasting service is declared `specialUse`, receivers are not exported; the dimming layer is kept across reboots. The PC app installs the update on the TV over ADB.
 - **New name: Flingport** (was Fling): one word that a search finds, instead of a name shared with dozens of apps. App names on Windows, Linux, macOS, Android and the browser extension, windows, tray, notifications, installer, Start menu shortcut, help and README. Credits to the original Fling stay as they are.
 - What stays the same, so nothing breaks for people who have it installed: the Android package (app.fling), settings folders and fling.json, the `fling` command, file names in releases (Fling-Setup-….exe, Fling.apk), the name TVs know this remote by ("Fling (Windows)" and so on: no new "Allow?" on the TV), the repository address.
 - Windows: the old "Fling" shortcuts in Start, on the desktop and in Send to are removed by the setup and made again as "Flingport".
