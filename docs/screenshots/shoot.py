@@ -103,8 +103,13 @@ def child(lang: str, shots: list[str]):
         state.conf["ext_seen"] = True
         state.conf["tv_helper"] = "yes" if os.environ.get("FLING_SHOT_ICONS") else "no"
         tab = {"title": "Big Buck Bunny", "url": "https://vimeo.com/1084537"}
-        A.current_tab = lambda browser_tab=None: dict(tab)   # what refresh() reads
-        state.tab = dict(tab)
+        if os.environ.get("FLING_SHOT_NOEXT") == "1":   # no extension yet: the "Install" line
+            state.conf["ext_seen"] = False
+            A.current_tab = lambda browser_tab=None: None
+            state.tab = None
+        else:
+            A.current_tab = lambda browser_tab=None: dict(tab)   # what refresh() reads
+            state.tab = dict(tab)
         state.tv_on, state.tv_app = True, "com.google.android.youtube.tv"
         tva = state.tva
         tva.active = lambda: True
@@ -153,6 +158,12 @@ def child(lang: str, shots: list[str]):
 
     def save(w, name):
         w.grab().save(out(name))
+        if name == "panel" and os.environ.get("FLING_SHOT_NOEXT") == "1":   # where "Install" is, for make_hero_gif
+            r = panel.i_ext.geometry()
+            r.moveTopLeft(panel.i_ext.mapTo(panel, r.topLeft() - r.topLeft()))
+            k = w.grab().width() / w.width()
+            with open(out("panel-install").replace(".png", ".json"), "w") as f:
+                json.dump([round(v * k) for v in (r.x(), r.y(), r.width(), r.height())], f)
         print("saved", out(name), flush=True)
 
     def step():
