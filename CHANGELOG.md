@@ -10,6 +10,8 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+## [0.8.6] - 2026-11-30
+
 ### Changed (Android)
 - YouTube card: the CC, "On the phone" and "Track" keys are removed: YouTube on the TV ignored them or handled them unreliably.
 
