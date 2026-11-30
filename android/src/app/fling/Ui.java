@@ -986,22 +986,61 @@ final class Ui {
             c.drawCircle(x, y, k / 2 - dp(0.5f), p);
         }
 
+        private float downX, downY;
+        private boolean pending;                           // touched; not yet clear: a drag, a scroll or a tap
+
+        /** As the system SeekBar in a scrolling page: the touch itself takes nothing. A finger that
+         *  goes sideways first drags the slider; one that goes up or down scrolls the page (the
+         *  page takes the touch over); a tap sets the value where it lands. Inside a row that
+         *  scrolls sideways the slider takes the touch at once, as before (both would move). */
         @Override public boolean onTouchEvent(MotionEvent e) {
             float k = dp(18);
             int v = Math.round(Math.max(0, Math.min(1, (e.getX() - k / 2) / (getWidth() - k))) * 100);
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
-                    dragging = true;
-                    getParent().requestDisallowInterceptTouchEvent(true);
-                    // fallthrough
+                    downX = e.getX();
+                    downY = e.getY();
+                    pending = !inSidewaysScroll();
+                    if (!pending) {
+                        dragging = true;
+                        getParent().requestDisallowInterceptTouchEvent(true);
+                        apply(v);
+                    }
+                    return true;
                 case MotionEvent.ACTION_MOVE:
-                    if (v != value) { value = v; invalidate(); if (listener != null) listener.onValue(v, true); }
+                    if (pending) {
+                        int slop = android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop();
+                        float dx = Math.abs(e.getX() - downX), dy = Math.abs(e.getY() - downY);
+                        if (dx < slop && dy < slop) return true;
+                        pending = false;
+                        if (dy > dx) return true;                // up or down: the page takes it (CANCEL follows)
+                        dragging = true;
+                        getParent().requestDisallowInterceptTouchEvent(true);
+                    }
+                    if (dragging) apply(v);
                     return true;
                 case MotionEvent.ACTION_UP:
+                    if (pending) apply(v);                       // a tap
+                    // fallthrough
                 case MotionEvent.ACTION_CANCEL:
+                    pending = false;
                     dragging = false;
+                    getParent().requestDisallowInterceptTouchEvent(false);
                     return true;
             }
+            return false;
+        }
+
+        private void apply(int v) {
+            if (v == value) return;
+            value = v;
+            invalidate();
+            if (listener != null) listener.onValue(v, true);
+        }
+
+        private boolean inSidewaysScroll() {
+            for (android.view.ViewParent p = getParent(); p != null; p = p.getParent())
+                if (p instanceof android.widget.HorizontalScrollView) return true;
             return false;
         }
     }
