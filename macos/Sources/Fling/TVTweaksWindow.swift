@@ -329,9 +329,12 @@ struct TVTweaksView: View {
     }
 
     private func row(_ o: TVTweaks.Offer, mine: Bool) -> some View {
-        let state = model.rowState[o.pkg]
-        let tag: (String, Color)? = state.map { ($0.0, $0.1 ? Color.green : Color.red) }
-            ?? (o.disabled ? (tr(mine ? "disabled by Flingport" : "already off"), mine ? Color.green : Color.secondary) : nil)
+        var tag: (String, Color)?
+        if let st = model.rowState[o.pkg] {
+            tag = (st.0, st.1 ? Color.green : Color.red)
+        } else if o.disabled {
+            tag = mine ? (tr("disabled by Flingport"), Color.green) : (tr("already off"), Color.secondary)
+        }
         return HStack(alignment: .top, spacing: 10) {
             Toggle("", isOn: Binding(get: { model.ticked.contains(o.pkg) },
                                      set: { on in if on { model.ticked.insert(o.pkg) } else { model.ticked.remove(o.pkg) } }))

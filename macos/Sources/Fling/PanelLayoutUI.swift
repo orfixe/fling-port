@@ -92,7 +92,7 @@ private struct Note2: View {
 enum PinnedRemote {
     private static var window: NSWindow?
     private static let onKey = "pinnedRemote"
-    static let topKey = "pinnedRemoteOnTop"
+    nonisolated static let topKey = "pinnedRemoteOnTop"
 
     static var isOpen: Bool { window?.isVisible ?? false }
 
