@@ -440,15 +440,6 @@ def auto_pick(key: str, copies: list[Copy]) -> None:
         forget(key)
 
 
-def scan_all(pick: bool = True) -> dict[str, list[Copy]]:
-    out = {}
-    for key, tool in TOOLS.items():
-        out[key] = scan(key)
-        if pick and tool.exe and tool.dir:
-            auto_pick(key, out[key])
-    return out
-
-
 def first_run_scan() -> None:
     """Background, once per start: pick a copy for tools that have no (valid) choice yet."""
     def go():

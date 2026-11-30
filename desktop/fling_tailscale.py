@@ -758,11 +758,6 @@ class TailnetSection(QWidget):
             self.render()
         self.state.bg(tailnet, done)
 
-    def set_net(self, net: dict):
-        """Tests and callers that already have the status."""
-        self.net = net
-        self.render()
-
     def _known_ips(self):
         return {d["ip"] for d in self.state.devices}
 

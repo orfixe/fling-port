@@ -1324,14 +1324,6 @@ class Hub(QObject):
                 self._clear()
         self.bridge.run(work, done)
 
-    def transport(self, action):
-        d = self.device
-        if d and d.get("dlna"):
-            args = "<Speed>1</Speed>" if action == "Play" else ""
-            self.bridge.run(lambda: soap(d["dlna"], action, args), lambda _r: None)
-        else:
-            self.key({"Play": 126, "Pause": 127, "Stop": 86}[action])
-
     # ---- mirroring
     def mirror(self):
         d = self.device or {}
