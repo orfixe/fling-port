@@ -91,7 +91,6 @@ final class DevicePicker {
     private final Map<String, String> adbOnly = new HashMap<>();   // host → name, from the sweep
     private long searchUntil;
     private int generation;
-    private int fakes;                                            // addresses where a closed port answered
     private boolean syncPosted;
 
     private Radar radar;
@@ -284,6 +283,7 @@ final class DevicePicker {
     private void search() {
         final int gen = ++generation;
         searchUntil = SystemClock.elapsedRealtime() + SEARCH_MS;
+        adbOnly.clear();                                  // this search's ADB devices only (the Wi‑Fi may have changed)
         radar.start();
         host.rescan();
         sync();
@@ -345,17 +345,15 @@ final class DevicePicker {
         String[] own = wifiIpv4(a);
         if (own == null) { Diag.log("scan", "no home Wi‑Fi address: ADB sweep skipped"); return; }
         Diag.log("scan", "ADB sweep of " + own[0] + "/24");
-        fakes = 0;
+        final java.util.concurrent.atomic.AtomicInteger fakes = new java.util.concurrent.atomic.AtomicInteger();   // this sweep's
         String base = own[0].substring(0, own[0].lastIndexOf('.') + 1);
         for (int i = 1; i < 255; i++) {
             final String ip = base + i;
             if (ip.equals(own[0])) continue;
             pool.execute(() -> {
-                if (gen != generation || fakes >= FAKE_MAX || Tailnet.connectMs(ip, 5555, 600) < 0) return;
+                if (gen != generation || fakes.get() >= FAKE_MAX || Tailnet.connectMs(ip, 5555, 600) < 0) return;
                 if (Tailnet.connectMs(ip, NO_PORT, 600) >= 0) {           // a VPN/proxy accepts every port
-                    synchronized (this) {
-                        if (++fakes == FAKE_MAX) Diag.log("scan", "every address answers (a VPN or proxy): sweep stopped");
-                    }
+                    if (fakes.incrementAndGet() == FAKE_MAX) Diag.log("scan", "every address answers (a VPN or proxy): sweep stopped");
                     return;
                 }
                 String name;

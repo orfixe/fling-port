@@ -87,6 +87,8 @@ final class Diag {
                             int m = t.indexOf("\"main\"");
                             if (m >= 0) b.append('\n').append(t, m, Math.min(t.length(), m + 3000));
                         }
+                    } catch (Exception e) {
+                        b.append(" (no trace: ").append(e).append(')');
                     }
                 }
                 log("exit", b.toString());

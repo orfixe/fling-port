@@ -50,6 +50,7 @@ final class Discovery {
     private final Map<String, Device> byHost = new LinkedHashMap<>();
     private final Map<String, String> hostByService = new LinkedHashMap<>();
     private final Set<String> seen = new HashSet<>();               // services resolved in this search
+    private int search;                                             // a resolve from an older search doesn't count
     private final Runnable sweep = this::sweep;
 
     Discovery(Context ctx, Listener l) {
@@ -66,6 +67,7 @@ final class Discovery {
             lock.acquire();
         } catch (Exception ignored) {}
         seen.clear();
+        search++;
         final NsdManager.DiscoveryListener mine = new NsdManager.DiscoveryListener() {
             public void onStartDiscoveryFailed(String t, int code) {
                 Diag.log("mdns", "start failed: " + code);
@@ -91,6 +93,7 @@ final class Discovery {
 
     synchronized void stop() {
         main.removeCallbacks(sweep);
+        search++;
         if (discovery != null) {
             try { nsd.stopServiceDiscovery(discovery); } catch (Exception ignored) {}
             discovery = null;
@@ -134,6 +137,7 @@ final class Discovery {
         if (resolving || queue.isEmpty() || discovery == null) return;
         resolving = true;
         NsdServiceInfo info = queue.poll();
+        final int mine = search;
         try {
             nsd.resolveService(info, new NsdManager.ResolveListener() {
                 public void onResolveFailed(NsdServiceInfo i, int code) {
@@ -149,7 +153,7 @@ final class Discovery {
                     next();
                 }
                 public void onServiceResolved(NsdServiceInfo i) {
-                    resolved(i);
+                    resolved(i, mine);
                     synchronized (Discovery.this) { resolving = false; }
                     next();
                 }
@@ -172,7 +176,7 @@ final class Discovery {
         return a instanceof Inet4Address ? (Inet4Address) a : null;
     }
 
-    private void resolved(NsdServiceInfo i) {
+    private void resolved(NsdServiceInfo i, int from) {
         Inet4Address addr = ipv4(i);
         if (addr == null) {                                   // IPv6 only: Cast/ADB prompts and broken routes
             Diag.log("mdns", "no IPv4: " + i.getServiceName());
@@ -185,11 +189,12 @@ final class Discovery {
         String model = attr(attrs, "md");
         List<Device> snapshot;
         synchronized (this) {
+            if (from != search) return;                       // started before stop(): another search's result
             seen.add(i.getServiceName());
             Device prev = byHost.get(host);
-            String oldHost = hostByService.get(i.getServiceName());
-            if (oldHost != null && !oldHost.equals(host)) byHost.remove(oldHost);   // the TV got a new address
-            hostByService.put(i.getServiceName(), host);
+            String oldHost = hostByService.put(i.getServiceName(), host);
+            if (oldHost != null && !oldHost.equals(host) && !hostByService.containsValue(oldHost))
+                byHost.remove(oldHost);                       // the TV got a new address
             if (prev != null && prev.name.equals(name) && eq(prev.model, model) && oldHost != null) return;
             Diag.log("mdns", "found: " + name + (model == null ? "" : " (" + model + ")") + " " + host);
             byHost.put(host, new Device(name, host, model));
