@@ -8,7 +8,7 @@ This build is not affiliated with them.
 ## Why Safari deletes the zip
 
 Browser downloads get a **quarantine** flag. Ad-hoc-signed apps (same as upstream
-Flingport without Developer ID) are often blocked or removed as “malware”. Upstream
+Fling without Developer ID) are often blocked or removed as “malware”. Upstream
 avoids this by installing via `curl` / Terminal — we do the same.
 
 ## Install on a Mac (recommended)
