@@ -4244,7 +4244,7 @@ class CornerBar(QWidget):
         self.help.setCursor(Qt.CursorShape.PointingHandCursor)
         self.help.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.help.setStyleSheet(self.compact.styleSheet())
-        self.help.clicked.connect(lambda: (panel.hide(), open_help(panel)))
+        self.help.clicked.connect(lambda: open_help(panel))
         self.gear = QToolButton()                       # Settings: appearance, options, About
         import fling_settings
         self.gear.setIcon(fling_settings.icon("gear", 15, T.fg_a(0.6))); self.gear.setIconSize(QSize(15, 15))
@@ -4252,15 +4252,7 @@ class CornerBar(QWidget):
         self.gear.setCursor(Qt.CursorShape.PointingHandCursor)
         self.gear.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.gear.setStyleSheet(self.compact.styleSheet())
-        self.gear.clicked.connect(lambda: (panel.hide(), open_settings(panel)))
-        self.pin = QToolButton()
-        self.pin.setIcon(glyph("clip", 15, T.fg_a(0.6))); self.pin.setIconSize(QSize(15, 15))
-        self.pin.setToolTip("Закрепить пульт")
-        self.pin.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.pin.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.pin.setStyleSheet(self.compact.styleSheet())
-        self.pin.clicked.connect(lambda: PIN.pin(panel))
-        lay.addWidget(self.pin)
+        self.gear.clicked.connect(lambda: open_settings(panel))
         lay.addWidget(self.help)
         lay.addWidget(self.gear)
         lay.addWidget(self.compact)
@@ -6879,8 +6871,13 @@ def _install_extension_by_hand(parent, d):
 
 class Panel(QWidget):
     def __init__(self, state: State):
-        super().__init__(None, Qt.WindowType.Popup | Qt.WindowType.FramelessWindowHint |
-                         Qt.WindowType.NoDropShadowWindowHint)
+        # Windows: a tool window, so Fling's own windows (Settings, Connect TV…) open beside it;
+        # it hides on a click into another program (_watch). Elsewhere: a popup as before.
+        kind = Qt.WindowType.Tool | Qt.WindowType.WindowStaysOnTopHint if P.IS_WIN else Qt.WindowType.Popup
+        super().__init__(None, kind | Qt.WindowType.FramelessWindowHint | Qt.WindowType.NoDropShadowWindowHint)
+        self._watch = QTimer(self, interval=120)
+        self._watch.timeout.connect(self._watch_tick)
+        self._fg0 = 0
         self.translucent = P.translucent_ok(state.conf)
         if self.translucent:
             self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
@@ -7203,6 +7200,9 @@ class Panel(QWidget):
         self.r_now = label("", 12.5, weight=QFont.Weight.DemiBold)
         hv.addWidget(self.r_now)
         hdr.addLayout(hv, 1)
+        self.r_clip = KeyButton("clip", size=32, on=lambda: PIN.pin(self))
+        self.r_clip.setToolTip("Закрепить пульт")
+        hdr.addWidget(self.r_clip)
         self.r_more = R.more_button(self)     # ⋯: scenes, sleep timer, turn on / off
         hdr.addWidget(self.r_more)
         self.r_power = KeyButton("power", size=32, on=lambda: state.tv_key(KEY["power"]))
@@ -7288,7 +7288,7 @@ class Panel(QWidget):
         sb.addWidget(self.sv_mirror)
         # TV only / extend / duplicate is Windows' own Win+P: Fling doesn't repeat it
         v.addWidget(self.sv_box)
-        self.setup_row = MenuRow("Подключение ТВ…", icon="tv", on=lambda: (self.hide(), self.open_setup()))
+        self.setup_row = MenuRow("Подключение ТВ…", icon="tv", on=self.open_setup)
         v.addWidget(self.setup_row)
         # Notify / start-at-login live only in the tray menu — keeps the panel short
         v.addWidget(MenuRow("Выйти из Fling", icon="quit", shortcut="Ctrl+Q", on=QApplication.quit))
@@ -7336,7 +7336,7 @@ class Panel(QWidget):
         self.tools_btn.setToolTip("Каталог приложений и инструменты")
         self.tools_btn.setStyleSheet(f"QToolButton{{border:none;border-radius:6px;background:transparent}}"
                                      f"QToolButton:hover{{background:{Theme.css(T.fg_a(0.09))}}}")
-        self.tools_btn.clicked.connect(lambda: (self.hide(), fling_tools.open_window(tab="catalog")))
+        self.tools_btn.clicked.connect(lambda: fling_tools.open_window(tab="catalog"))
         ft.addWidget(self.tools_btn, 0, Qt.AlignmentFlag.AlignVCenter)
         ft.addWidget(self.switch)
         fw = QWidget(); fw.setLayout(ft)
@@ -7451,7 +7451,9 @@ class Panel(QWidget):
         # "all keys": the keyboard belongs to the TV while the panel is open — nothing typed
         # lands in the app behind it; a key the TV has no use for shows a hint instead
         h.swallow_all = capture and mode == "all" and tv
-        active = self.isVisible() and not editing
+        aw = QApplication.activeWindow()
+        other = aw is not None and aw is not self and not isinstance(aw, QMenu)
+        active = self.isVisible() and not editing and not other
         if active != h.active:
             print(f"remote keys: {'on' if active else 'off'} (mode={mode}, remote={s.remote_ready}, "
                   f"panel={s.panel}, editing={editing})", flush=True)
@@ -7907,9 +7909,9 @@ class Panel(QWidget):
         if act == "screen":
             self.state.screen.toggle(act)
         elif act == "tvtweaks":
-            self.hide(); tvtweaks().open_window(self.state)
+            tvtweaks().open_window(self.state)
         elif act in ("console", "apk", "reboot"):
-            self.hide(); adb_tool(self.state, act)
+            adb_tool(self.state, act, self)
         else:
             adb_tool(self.state, act)
 
@@ -7959,10 +7961,8 @@ class Panel(QWidget):
         if self.state.adb_ok():
             self._adb_pad_toggle()
         elif not P.adb_available():                 # nothing to connect with: install adb first
-            self.hide()
             fling_tools.open_window()
         else:
-            self.hide()
             self.open_setup()
 
     # --- the panel layout (fling_layout): block order, hidden blocks, tiles per row, key size
@@ -8360,6 +8360,9 @@ class Panel(QWidget):
         n = self._opens = getattr(self, "_opens", 0) + 1       # opened twice: only the last reveal counts
         QTimer.singleShot(80, lambda: n == self._opens and self._reveal(fade))
         self._blur()
+        if P.IS_WIN:
+            self._fg0 = P.foreground_hwnd()
+            self._watch.start()
         self.activateWindow()
         self.setFocus(Qt.FocusReason.ActiveWindowFocusReason)
         # Tray Popup often never becomes the "active" window — grab keys so arrows reach us
@@ -8374,7 +8377,28 @@ class Panel(QWidget):
         QApplication.instance().installEventFilter(self)
         super().showEvent(e)
 
+    def _watch_tick(self):
+        if not self.isVisible():
+            self._watch.stop()
+            return
+        try:
+            if P.outside_click() or P.foreground_foreign(self._fg0):
+                self.hide()
+        except Exception:
+            self._watch.stop()
+
+    def changeEvent(self, e):
+        if e.type() == QEvent.Type.ActivationChange and self.isVisible():
+            other = QApplication.activeWindow()
+            if other is not None and other is not self and not isinstance(other, QMenu):
+                self._ungrab_keys()              # another Fling window has the keyboard
+            else:
+                self._grab_keys()
+            self._update_keyhook()
+        super().changeEvent(e)
+
     def hideEvent(self, e):
+        self._watch.stop()
         if getattr(self, "_fade", None) is not None:
             self._fade.stop()
         QApplication.instance().removeEventFilter(self)

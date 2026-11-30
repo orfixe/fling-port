@@ -331,6 +331,9 @@ class PinnedRemote(QWidget):
             fw = QApplication.focusWidget()
             panel = getattr(self.state, "_panel_ref", None)
             if panel is not None and (fw is None or fw is self or self.isAncestorOf(fw)):
+                if e.key() == Qt.Key.Key_Escape:            # unpin; Esc again in the panel closes it
+                    self.unpin()
+                    return True
                 if panel._handle_key(e):
                     self._flash(F._REMOTE_BY_QT.get(e.key()) or F._REMOTE_BY_TEXT.get((e.text() or "").lower()))
                     return True

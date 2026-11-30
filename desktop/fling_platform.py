@@ -1449,6 +1449,61 @@ def ping_ms(ip: str, timeout_ms: int = 800) -> float | None:
         iph.IcmpCloseHandle(h)
 
 
+_TRAY_CLASSES = {"Shell_TrayWnd", "Shell_SecondaryTrayWnd", "NotifyIconOverflowWindow",
+                 "TopLevelWindowForOverflowXamlIsland", "Windows.UI.Core.CoreWindow"}
+
+
+def outside_click() -> bool:
+    """Windows: a mouse button is down over a window of another program (not the taskbar
+    or the tray, whose own click toggles the panel), or another program came to the front."""
+    import ctypes
+    from ctypes import wintypes
+    u = ctypes.windll.user32
+    pid = os.getpid()
+
+    def foreign(hwnd) -> bool:
+        if not hwnd:
+            return False
+        root = u.GetAncestor(hwnd, 2) or hwnd
+        p = wintypes.DWORD()
+        u.GetWindowThreadProcessId(root, ctypes.byref(p))
+        if p.value == pid:
+            return False
+        buf = ctypes.create_unicode_buffer(64)
+        u.GetClassNameW(root, buf, 64)
+        return buf.value not in _TRAY_CLASSES
+
+    down = any(u.GetAsyncKeyState(vk) & 0x8000 for vk in (0x01, 0x02, 0x04))
+    if down:
+        pt = wintypes.POINT()
+        u.GetCursorPos(ctypes.byref(pt))
+        if foreign(u.WindowFromPoint(pt)):
+            return True
+    return False
+
+
+def foreground_foreign(start_hwnd) -> bool:
+    """Windows: the window in front changed since the panel opened and belongs to another program."""
+    import ctypes
+    from ctypes import wintypes
+    u = ctypes.windll.user32
+    fg = u.GetForegroundWindow()
+    if not fg or fg == start_hwnd:
+        return False
+    p = wintypes.DWORD()
+    u.GetWindowThreadProcessId(fg, ctypes.byref(p))
+    if p.value == os.getpid():
+        return False
+    buf = ctypes.create_unicode_buffer(64)
+    u.GetClassNameW(fg, buf, 64)
+    return buf.value not in _TRAY_CLASSES
+
+
+def foreground_hwnd() -> int:
+    import ctypes
+    return ctypes.windll.user32.GetForegroundWindow() or 0
+
+
 def force_foreground(win_id) -> bool:
     """Windows: make a Fling window the foreground window so its text fields get the
     keyboard. A tray app isn't allowed to by default; attaching to the current
