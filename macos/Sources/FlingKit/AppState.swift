@@ -39,7 +39,7 @@ public final class AppState: ObservableObject {
     @Published public private(set) var tvCurrentApp: String?
     /// Port: the TV's own volume as it reports it; nil when it doesn't
     /// (sound through a soundbar / receiver, some makers).
-    @Published public private(set) var tvVolume: TVVolume?
+    @Published public internal(set) var tvVolume: TVVolume?
     /// Port: where the slider asked the TV volume to go while the walk runs.
     @Published public private(set) var tvVolumeTarget: Int?
     private var tvVolumeTask: Task<Void, Never>?
@@ -67,6 +67,8 @@ public final class AppState: ObservableObject {
     let atv: AndroidTVRemote?
     /// Port: Smart View for Samsung TVs (Samsung/), nil until `enableSamsung()`.
     public internal(set) var samsung: SamsungHub?
+    /// Port: LG / Roku / Philips / Panasonic over their own network remotes (NetTV/), nil until `enableNetTV()`.
+    public internal(set) var netTV: NetTVHub?
     private var atvEvents: Task<Void, Never>?
     private var voiceCapture: VoiceCapture?
     private var voiceFeed: AsyncStream<Data>.Continuation?
@@ -173,7 +175,7 @@ public final class AppState: ObservableObject {
         // name re-resolves every call and intermittently misses.
         // Port: not a tailnet TV whose Cast port is closed — catt would wait out its timeout.
         // Port: a Samsung TV has no Cast status to read (catt would only time out).
-        let knownDevice = isSamsungSelected ? nil : self.castTarget
+        let knownDevice = isSamsungSelected || isNetTVSelected ? nil : self.castTarget
         // Port: known TVs (from the last run) and saved tailnet TVs don't skip the search of
         // home TVs; a failed one is retried.
         let needsScan = !scanned && (!devices.contains { !$0.isTailnet }
@@ -213,11 +215,13 @@ public final class AppState: ObservableObject {
         guard needsScan else { return }
         lastScanTry = Date()
         async let samsungFound = samsungScan()          // port: Samsung TVs over SSDP, in parallel
+        async let netFound = netTVScan()                // port: LG / Roku / Philips / Panasonic
         let castFound = await Task.detached(priority: .userInitiated) { try? catt.scan() }.value
         let samsungList = await samsungFound
+        let netList = await netFound
         // nil = the search failed (keeps the known TVs, see below)
-        let found: [DeviceInfo]? = (castFound == nil && samsungList.isEmpty)
-            ? nil : mergeDevices(cast: castFound ?? [], samsung: samsungList)
+        let found: [DeviceInfo]? = (castFound == nil && samsungList.isEmpty && netList.isEmpty)
+            ? nil : mergeNetTVs(mergeDevices(cast: castFound ?? [], samsung: samsungList), net: netList)
         guard gen == interactionGeneration else { return }
         // Port: a failed search keeps the known TVs; a chosen TV that didn't answer stays
         // chosen; away from home (nothing found, nothing chosen) a saved TV — e.g. on the
@@ -228,11 +232,11 @@ public final class AppState: ObservableObject {
         guard !devices.isEmpty else { return }
         let before = selectedDevice?.ip
         selectedDevice = merged.selected ?? devices.first
-        if selectedDevice?.ip != before { samsungSelectionChanged() }
+        if selectedDevice?.ip != before { samsungSelectionChanged(); netTVSelectionChanged() }
         deviceMemory?.save(selected: selectedDevice, known: devices)
         refreshTVPaired()
         Task { await self.checkOnline(force: true) }
-        if knownDevice == nil, !isSamsungSelected, let ip = castTarget {
+        if knownDevice == nil, !isSamsungSelected, !isNetTVSelected, let ip = castTarget {
             let status = await Task.detached(priority: .userInitiated) {
                 try? catt.status(device: ip)
             }.value
@@ -244,7 +248,7 @@ public final class AppState: ObservableObject {
     /// Cheap poll for the menu-bar clock while the panel is closed: one catt
     /// status call, no browser reads, no probing.
     public func refreshStatus() async {
-        guard let catt, let ip = castTarget, !isSamsungSelected else { return }
+        guard let catt, let ip = castTarget, !isSamsungSelected, !isNetTVSelected else { return }
         let gen = interactionGeneration
         let status = await Task.detached(priority: .utility) {
             try? catt.status(device: ip)
@@ -301,6 +305,7 @@ public final class AppState: ObservableObject {
         suggestedDevice = nil
         deviceMemory?.save(selected: device, known: devices)
         samsungSelectionChanged()
+        netTVSelectionChanged()
         refreshTVPaired()
         await refresh()
     }
@@ -361,6 +366,7 @@ public final class AppState: ObservableObject {
 
     public func togglePlayPause() async {
         if isSamsungSelected { await samsung?.transport("Toggle"); return }
+        if isNetTVSelected { netTV?.transport("Toggle"); return }
         let playing = status.isPlaying
         await send { catt, device in
             playing ? try catt.pause(device: device) : try catt.play(device: device)
@@ -369,16 +375,19 @@ public final class AppState: ObservableObject {
 
     public func seek(by seconds: Int) async {
         if isSamsungSelected { samsungKey(seconds < 0 ? 89 : 90); return }   // rewind / fast-forward
+        if isNetTVSelected { netTV?.key(seconds < 0 ? 89 : 90); return }
         await send { catt, device in try catt.seek(by: seconds, device: device) }
     }
 
     public func stopCasting() async {
         if isSamsungSelected { await samsung?.transport("Stop"); return }
+        if isNetTVSelected { netTV?.transport("Stop"); return }
         await send { catt, device in try catt.stop(device: device) }
     }
 
     public func wakeTV() async {
         if isSamsungSelected { samsung?.powerOn(); return }    // Wake-on-LAN
+        if isNetTVSelected { netTV?.powerOn(); return }
         await send { catt, device in try catt.wake(device: device) }
     }
 
@@ -386,6 +395,7 @@ public final class AppState: ObservableObject {
 
     public func startTVPairing() async {
         if isSamsungSelected { samsung?.connect(); return }   // the TV asks "Allow?"
+        if isNetTVSelected { netTV?.connect(); return }        // an LG asks on its screen
         guard let atv else { return }
         guard let host = selectedDevice?.ip else { lastError = "No device selected"; return }
         tvPairing = .starting
@@ -418,16 +428,19 @@ public final class AppState: ObservableObject {
         // The .powerChanged event delivers the resulting state; reading isOn
         // eagerly here would race the TV's async RemoteStart push.
         if isSamsungSelected { samsungKey(ATVKeyCode.power); return }
+        if isNetTVSelected { netTV?.key(ATVKeyCode.power); return }
         await sendATV { atv, host in try await atv.togglePower(host: host) }
     }
 
     public func launchTVApp(_ app: TVApp) async {
         if isSamsungSelected { samsungLaunch(app); return }
+        if isNetTVSelected { netTV?.launch(app); return }
         await sendATV { atv, host in try await atv.launchApp(link: app.link, host: host) }
     }
 
     public func pressTVKey(_ code: Int32) async {
         if isSamsungSelected { samsungKey(code); return }
+        if isNetTVSelected { netTV?.key(code); return }
         await sendATV { atv, host in try await atv.pressKey(code, host: host) }
     }
 
@@ -436,6 +449,11 @@ public final class AppState: ObservableObject {
     /// step per answer from the TV so a slow TV doesn't overshoot; a newer
     /// target replaces the walk; stops if the TV ignores three steps.
     public func setTVVolume(_ level: Int) {
+        if isNetTVSelected, let hub = netTV {          // port: these TVs take a level
+            hub.setVolume(level)
+            tvVolume = hub.volume
+            return
+        }
         guard let v = tvVolume else { return }
         let target = min(v.max, max(0, level))
         tvVolumeTarget = target
@@ -462,6 +480,7 @@ public final class AppState: ObservableObject {
     public func sendTVText(_ text: String) async {
         guard !text.isEmpty else { return }
         if isSamsungSelected { samsungText(text); return }
+        if isNetTVSelected { netTV?.text(text); return }
         // No paired remote but ADB works: Flingport's keyboard on the TV (any alphabet)
         if !tvPaired, let adbTypeText, await adbTypeText(text) { return }
         await sendATV { atv, host in try await atv.sendText(text, host: host) }
@@ -472,6 +491,7 @@ public final class AppState: ObservableObject {
     public func toggleVoiceSearch() async {
         if tvVoiceActive { await endVoiceSearch(); return }
         if isSamsungSelected { lastError = SamsungText.noVoice; return }
+        if isNetTVSelected { lastError = SamsungText.noVoice; return }
         guard let atv else { return }
         guard let host = selectedDevice?.ip else { lastError = "No device selected"; return }
         watchATVEvents()
@@ -520,6 +540,7 @@ public final class AppState: ObservableObject {
 
     private func refreshTVPaired() {
         if let hub = samsung, isSamsungSelected { tvPaired = hub.ready; return }
+        if let hub = netTV, isNetTVSelected { tvPaired = hub.ready; return }
         guard let atv, let host = selectedDevice?.ip else { tvPaired = false; return }
         tvPaired = atv.hasPairing(host: host)
     }
@@ -563,12 +584,14 @@ public final class AppState: ObservableObject {
         if !force, let last = lastOnlineCheck, Date().timeIntervalSince(last) < 6 { return }
         let hosts = devices.map(\.ip)
         guard !hosts.isEmpty else { return }
+        let portsOf = Dictionary(hosts.map { ($0, reachabilityPorts($0)) }, uniquingKeysWith: { a, _ in a })
         checkingOnline = true
         defer { checkingOnline = false }
         lastOnlineCheck = Date()
         let results = await withTaskGroup(of: (String, Bool).self) { group -> [String: Bool] in
             for host in hosts {
-                group.addTask { (host, await TVReachability.isReachable(host: host)) }
+                let ports = portsOf[host] ?? TVReachability.ports
+                group.addTask { (host, await TVReachability.isReachable(host: host, ports: ports)) }
             }
             var online: [String: Bool] = [:]
             for await (host, ok) in group { online[host] = ok }
@@ -631,6 +654,7 @@ public final class AppState: ObservableObject {
         let target = volume
         volumeTask?.cancel()
         if isSamsungSelected { return }      // port: Samsung volume is the remote's Vol keys
+        if isNetTVSelected { netTV?.setVolume(target); return }
         volumeTask = Task { [weak self] in
             try? await Task.sleep(for: Self.volumeDebounce)
             guard !Task.isCancelled, let self else { return }
@@ -653,6 +677,7 @@ public final class AppState: ObservableObject {
         castInFlight = true
         defer { castInFlight = false }
         if isSamsungSelected { await samsungCast(url, kind: kind); return }   // DLNA / TV apps
+        if isNetTVSelected { lastError = await netTV?.cast(url, kind: kind); return }
         await send { catt, device in
             try catt.cast(url, kind: kind, device: device, seekTo: seekTo)
         }
