@@ -7298,6 +7298,7 @@ class Panel(QWidget):
         QVBoxLayout(self.adb_pad_box).setContentsMargins(10, 4, 10, 6)
         self.adb_pad_box.hide()
         v.addWidget(self.adb_pad_box)
+        self.picker = None                 # the TV chooser, opened inside the panel by «Выбрать»
         v.addWidget(Separator())
 
         # footer: status dot · TV name · ADB android · switcher
@@ -7318,7 +7319,7 @@ class Panel(QWidget):
         self.switch.setStyleSheet(f"QToolButton{{border:none;color:{Theme.css(T.accent)};background:transparent}}"
                                   "QToolButton::menu-indicator{image:none}")
         # the TV chooser window: searches at once, with an animation and a card per TV
-        self.switch.clicked.connect(lambda: D.open_picker(sys.modules[__name__], self))
+        self.switch.clicked.connect(self._picker_toggle)
         self.ts_note = label("", 10.5, T.fg_a(0.5))   # "via Tailscale · 38 ms" for a tailnet TV
         self.ts_note.hide()
         ft.addWidget(self.dot)
@@ -7857,7 +7858,7 @@ class Panel(QWidget):
         m = QMenu(self)
         fill_device_menu(m, self.state, self, others_only=True)   # the footer already names this TV
         if m.isEmpty():                            # no other TV: the chooser itself
-            D.open_picker(sys.modules[__name__], self)
+            self._picker_toggle(True)
             return
         self.state.check_online(force=True)
         m.exec(self.dev_name.mapToGlobal(self.dev_name.rect().bottomLeft()))
@@ -7930,6 +7931,28 @@ class Panel(QWidget):
         """A panel taller than the screen: scroll so the opened keys and the footer below them show."""
         sb = self.scroll.verticalScrollBar()
         sb.setValue(min(sb.maximum(), self.adb_pad_box.mapTo(self.body, QPoint(0, 0)).y()))
+
+    def _picker_toggle(self, show=None):
+        """The TV chooser inside the panel: the panel stays open while it searches."""
+        if self.picker is None:
+            D.F = sys.modules[__name__]
+            self.picker = D.DevicePicker(self.state)
+            self.picker.setWindowFlags(Qt.WindowType.Widget)
+            self.picker.setMinimumWidth(0); self.picker.setMaximumWidth(16777215)
+            self.picker.body.layout().setContentsMargins(14, 6, 14, 8)
+            self.picker.page.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+            self.adb_pad_box.parentWidget().layout().insertWidget(
+                self.adb_pad_box.parentWidget().layout().indexOf(self.adb_pad_box), self.picker)
+        on = not self.picker.isVisible() if show is None else show
+        if on:
+            self._adb_pad_toggle(False) if self.adb_pad_box.isVisible() else None
+            self.picker.show()
+            self.picker.search()
+            QTimer.singleShot(0, lambda: self.scroll.ensureWidgetVisible(self.picker, 0, 0))
+        else:
+            self.picker.close()
+        if self.isVisible():
+            QTimer.singleShot(0, self.place)
 
     def _adb_badge_click(self):
         """Footer Android: connect if off, otherwise its keys open right in the panel."""
