@@ -26,6 +26,7 @@
   <a href="#скачать"><img src="https://img.shields.io/badge/macOS-14%2B-000000?logo=apple&logoColor=white" alt="macOS 14+"></a>
   <a href="#скачать"><img src="https://img.shields.io/badge/Android-8%2B-3DDC84?logo=android&logoColor=white" alt="Android 8+"></a>
   <a href="#расширение-для-браузера"><img src="https://img.shields.io/badge/%D1%80%D0%B0%D1%81%D1%88%D0%B8%D1%80%D0%B5%D0%BD%D0%B8%D0%B5-Chrome%20%7C%20Edge%20%7C%20Firefox%20%7C%20Safari-4285F4?logo=googlechrome&logoColor=white" alt="Расширение для браузера"></a>
+  <a href="https://github.com/orfixe/flingport/actions/workflows/tests.yml"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Forfixe%2Fflingport%2Fbadges%2Ftests.json" alt="Тесты"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/orfixe/flingport?color=lightgrey" alt="Лицензия: MIT"></a>
   <img src="https://komarev.com/ghpvc/?username=orfixe-fling-port&label=%D0%BF%D1%80%D0%BE%D1%81%D0%BC%D0%BE%D1%82%D1%80%D1%8B&color=8a63d2&style=flat" alt="Просмотры">
 </p>

@@ -7,6 +7,11 @@ package app.fling;
  *      && java -ea -cp build/check app.fling.CustomKeysCheck
  *  Saved keys come back exactly; names with ; and : survive; broken or unknown entries are dropped. */
 public final class CustomKeysCheck {
+    // one line CI reads (.github/workflows/tests.yml): name, checks run, failures
+    static {
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> System.out.println("CHECKS CustomKeysCheck " + CustomKeysCheck.checks + " " + CustomKeysCheck.failures)));
+    }
+
     private static int failures, checks;
 
     public static void main(String[] a) {

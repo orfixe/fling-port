@@ -1,0 +1,105 @@
+name: Tests
+# The PC app's tests (Python, on Windows like the release build), the Android code's plain-JVM
+# checks and the macOS tests (upstream's XCTest + the port's Swift Testing). On main the counts
+# go to the README badge: branch "badges", file tests.json (a shields.io endpoint).
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pc:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    outputs:
+      count: ${{ steps.run.outputs.count }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - name: Dependencies
+        run: python -m pip install -r windows/requirements.txt catt
+      - name: Tests
+        id: run
+        shell: bash
+        working-directory: desktop
+        env:
+          QT_QPA_PLATFORM: offscreen
+          PYTHONIOENCODING: utf-8
+        run: |
+          python -m unittest discover -s tests 2>&1 | tee ../pc.txt
+          rc=${PIPESTATUS[0]}
+          echo "count=$(grep -oE '^Ran [0-9]+' ../pc.txt | grep -oE '[0-9]+')" >> "$GITHUB_OUTPUT"
+          exit $rc
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      count: ${{ steps.run.outputs.count }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Plain-JVM checks
+        id: run
+        run: |
+          bash android/test/run-checks.sh | tee android.txt
+          rc=${PIPESTATUS[0]}
+          echo "count=$(awk '/^CHECKS/ { t += $3 } END { print t + 0 }' android.txt)" >> "$GITHUB_OUTPUT"
+          exit $rc
+
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    outputs:
+      count: ${{ steps.run.outputs.count }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Build
+        run: ./macos/build.sh
+      - name: Tests
+        id: run
+        working-directory: macos/.work/fling
+        run: |
+          swift test --parallel 2>&1 | tee ../../../macos.txt
+          rc=${PIPESTATUS[0]}
+          # Swift Testing: "Test run with N tests …"; XCTest: "Executed N tests"
+          st=$(grep -oE 'Test run with [0-9]+ tests' ../../../macos.txt | tail -1 | grep -oE '[0-9]+')
+          xc=$(grep -oE 'Executed [0-9]+ tests' ../../../macos.txt | tail -1 | grep -oE '[0-9]+')
+          echo "count=$(( ${st:-0} + ${xc:-0} ))" >> "$GITHUB_OUTPUT"
+          exit $rc
+
+  badge:
+    needs: [pc, android, macos]
+    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Write tests.json to the badges branch
+        env:
+          PC: ${{ needs.pc.outputs.count }}
+          ANDROID: ${{ needs.android.outputs.count }}
+          MAC: ${{ needs.macos.outputs.count }}
+          OK: ${{ needs.pc.result == 'success' && needs.android.result == 'success' && needs.macos.result == 'success' }}
+          REPO: ${{ github.repository }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          msg="PC ${PC:-?} · Android ${ANDROID:-?} · macOS ${MAC:-?}"
+          if [ "$OK" = true ]; then color=brightgreen; else color=red; msg="$msg · failing"; fi
+          mkdir badges && cd badges
+          git init -q -b badges
+          printf '{"schemaVersion":1,"label":"tests","message":"%s","color":"%s"}\n' "$msg" "$color" > tests.json
+          git add tests.json
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com \
+              commit -q -m "tests badge: $msg"
+          git push -q --force "https://x-access-token:${TOKEN}@github.com/${REPO}.git" badges

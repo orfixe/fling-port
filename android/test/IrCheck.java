@@ -14,6 +14,11 @@ import java.util.Arrays;
  *  encoder's output is also laid over it, with the tolerance a recording needs.
  *  This proves the timings, not that a phone's emitter reaches a TV: that needs a phone with one. */
 public final class IrCheck {
+    // one line CI reads (.github/workflows/tests.yml): name, checks run, failures
+    static {
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> System.out.println("CHECKS IrCheck " + IrCheck.checks + " " + IrCheck.failures)));
+    }
+
     private static int failures, checks;
 
     public static void main(String[] a) {

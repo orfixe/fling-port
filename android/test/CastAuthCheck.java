@@ -25,7 +25,12 @@ import javax.net.ssl.X509TrustManager;
  *  With a host (a Chromecast / Google TV on the network): the real challenge passes, and the
  *  same signed reply checked against another TLS certificate (a man in the middle) fails. */
 public final class CastAuthCheck {
-    private static int failures;
+    // one line CI reads (.github/workflows/tests.yml): name, checks run, failures
+    static {
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> System.out.println("CHECKS CastAuthCheck " + CastAuthCheck.checks + " " + CastAuthCheck.failures)));
+    }
+
+    private static int failures, checks;
 
     public static void main(String[] a) throws Exception {
         java.util.List<X509Certificate> roots = CastAuth.roots();
@@ -191,6 +196,7 @@ public final class CastAuthCheck {
     }
 
     private static void check(String what, boolean ok) {
+        checks++;
         System.out.println((ok ? "ok    " : "FAIL  ") + what);
         if (!ok) failures++;
     }

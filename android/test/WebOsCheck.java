@@ -16,7 +16,12 @@ import java.util.Map;
  *  back with the same JSON reader and compared field by field. It checks the text only: what
  *  a real TV does with it is not checked here. */
 public final class WebOsCheck {
-    private static int failures;
+    // one line CI reads (.github/workflows/tests.yml): name, checks run, failures
+    static {
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> System.out.println("CHECKS WebOsCheck " + WebOsCheck.checks + " " + WebOsCheck.failures)));
+    }
+
+    private static int failures, checks;
 
     public static void main(String[] a) throws Exception {
         json();
@@ -241,12 +246,14 @@ public final class WebOsCheck {
     }
 
     private static void same(String name, String got, String want) {
+        checks++;
         if (want.equals(got)) return;
         failures++;
         System.out.println("FAIL " + name + "\n  got:  " + got + "\n  want: " + want);
     }
 
     private static void check(String name, boolean ok) {
+        checks++;
         if (ok) return;
         failures++;
         System.out.println("FAIL " + name);

@@ -11,6 +11,11 @@ import java.util.Arrays;
  *  Whatever is saved — by an older or newer Flingport, or broken — loads into a layout with every
  *  block exactly once and only known blocks hidden. */
 public final class LayoutCheck {
+    // one line CI reads (.github/workflows/tests.yml): name, checks run, failures
+    static {
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> System.out.println("CHECKS LayoutCheck " + LayoutCheck.checks + " " + LayoutCheck.failures)));
+    }
+
     private static int failures, checks;
 
     public static void main(String[] a) {

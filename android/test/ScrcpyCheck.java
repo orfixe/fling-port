@@ -12,7 +12,12 @@ import java.util.Arrays;
  *  Expected bytes are copied from scrcpy v5.0.1 app/tests/test_control_msg_serialize.c; the
  *  stream fixture is built the way server/…/device/Streamer.java writes it. */
 public final class ScrcpyCheck {
-    private static int failures;
+    // one line CI reads (.github/workflows/tests.yml): name, checks run, failures
+    static {
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> System.out.println("CHECKS ScrcpyCheck " + ScrcpyCheck.checks + " " + ScrcpyCheck.failures)));
+    }
+
+    private static int failures, checks;
 
     public static void main(String[] a) {
         // INJECT_KEYCODE: UP, ENTER, repeat 5, meta SHIFT_ON|SHIFT_LEFT_ON
@@ -76,6 +81,7 @@ public final class ScrcpyCheck {
     }
 
     private static void check(String what, boolean ok) {
+        checks++;
         if (!ok) { failures++; System.out.println("FAIL " + what); }
     }
 }

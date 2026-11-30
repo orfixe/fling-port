@@ -9,6 +9,11 @@ package app.fling;
  *  The CEC vendor table, the dumpsys line, finding a renderer's RenderingControl, and what
  *  each maker's volume request looks like. What a real TV does with it is not checked here. */
 public final class TvAudioCheck {
+    // one line CI reads (.github/workflows/tests.yml): name, checks run, failures
+    static {
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> System.out.println("CHECKS TvAudioCheck " + TvAudioCheck.checks + " " + TvAudioCheck.failures)));
+    }
+
     private static int failures, checks;
 
     public static void main(String[] a) {

@@ -14,6 +14,11 @@ import java.util.List;
  *  protocols' public descriptions. It checks the text only: what a real TV does with it is
  *  not checked here. */
 public final class NetTvCheck {
+    // one line CI reads (.github/workflows/tests.yml): name, checks run, failures
+    static {
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> System.out.println("CHECKS NetTvCheck " + NetTvCheck.checks + " " + NetTvCheck.failures)));
+    }
+
     private static int failures, checks;
 
     public static void main(String[] a) {
