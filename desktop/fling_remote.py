@@ -164,6 +164,21 @@ EN = [
     ("Добавьте хотя бы один шаг.", "Add at least one step."), ("Дайте сцене название.", "Give the scene a name."),
     ("Удалить сцену «", "Delete the scene “"), ("»?", "”?"),
     ("Домой", "Home"), ("Назад", "Back"), ("Без звука", "Mute"), ("Play Игры", "Play Games"),
+    # scenes for work: what is on the computer goes to the TV, what is on the TV comes back
+    ("Готовые сцены", "Ready-made scenes"),
+    ("Вкладка браузера на ТВ", "Browser tab to the TV"), ("Ссылка из буфера на ТВ", "Copied link to the TV"),
+    ("Снимок экрана ТВ", "TV screenshot"), ("Проверка приложения", "App check"),
+    ("Экран ТВ на компьютере", "TV screen on the computer"), ("Конец работы", "End of work"),
+    ("Отправить вкладку браузера", "Cast the browser tab"), ("Отправить скопированную ссылку", "Cast the copied link"),
+    ("Отправить ссылку…", "Cast a link…"), ("Напечатать текст…", "Type text…"),
+    ("Сделать снимок экрана ТВ", "Take a TV screenshot"), ("Открыть LIVE (экран ТВ)", "Open LIVE (the TV screen)"),
+    ("Ссылка (http:// или https://):", "Link (http:// or https://):"), ("Текст для ТВ:", "Text for the TV:"),
+    ("Сколько раз нажать:", "How many presses:"),
+    ("Отправить: ", "Cast: "), ("Напечатать: ", "Type: "), ("Снимок экрана ТВ в «Изображения»", "TV screenshot to Pictures"),
+    ("Ссылка должна начинаться с http:// или https://.", "The link must start with http:// or https://."),
+    ("Вверх", "Up"), ("Вниз", "Down"), ("Влево", "Left"), ("Вправо", "Right"),
+    ("Следующее", "Next"), ("Предыдущее", "Previous"), ("Громче", "Volume up"), ("Тише", "Volume down"),
+    ("Субтитры", "Captions"), ("Сведения", "Info"), ("Стоп", "Stop"),
 ]
 
 
@@ -587,7 +602,22 @@ class Remote(QObject):
             elif do == "app":
                 self.launch(st); nxt(2.5)
             elif do == "key" and st.get("key") in K:
-                self.key(K[st["key"]]); nxt(0.5)
+                n = max(1, min(20, int(st.get("n") or 1)))
+                for j in range(n):                             # the TV drops keys sent faster
+                    QTimer.singleShot(j * 300, lambda: alive() and self.key(K[st["key"]]))
+                nxt(0.5 + (n - 1) * 0.3)
+            elif do == "cast_tab":
+                s.cast_tab(); nxt(3.0)
+            elif do == "cast_clip":
+                s.cast_clipboard(); nxt(3.0)
+            elif do == "cast" and str(st.get("url") or "").startswith(("http://", "https://")):
+                s.cast(st["url"]); nxt(3.0)
+            elif do == "text" and st.get("text"):
+                s.tv_text(str(st["text"])[:500], whole=True); nxt(1.0)
+            elif do == "shot":
+                s.tv_screenshot(); nxt(2.5)
+            elif do == "live":
+                F.open_live(s); nxt(1.0)
             elif do == "wait":
                 nxt(max(0.0, min(600.0, float(st.get("s", 1) or 0))))
             elif do == "sleep":
@@ -628,7 +658,20 @@ class Remote(QObject):
         if do == "volume":
             return tr("Громкость ТВ: ") + f"{int(st.get('pct', 20))}%"
         if do == "key":
-            return tr("Кнопка: ") + tr(dict(SCENE_KEYS).get(st.get("key"), st.get("key") or "?"))
+            n = max(1, min(20, int(st.get("n") or 1)))
+            return tr("Кнопка: ") + tr(dict(SCENE_KEYS).get(st.get("key"), st.get("key") or "?")) + (f" ×{n}" if n > 1 else "")
+        if do == "cast_tab":
+            return tr("Отправить вкладку браузера")
+        if do == "cast_clip":
+            return tr("Отправить скопированную ссылку")
+        if do == "cast":
+            return tr("Отправить: ") + str(st.get("url") or "?")[:60]
+        if do == "text":
+            return tr("Напечатать: ") + str(st.get("text") or "")[:40]
+        if do == "shot":
+            return tr("Снимок экрана ТВ в «Изображения»")
+        if do == "live":
+            return tr("Открыть LIVE (экран ТВ)")
         if do == "wait":
             return tr(f"Подождать {int(st.get('s', 1))} с")
         if do == "sleep":
@@ -732,8 +775,30 @@ def controller(state) -> Remote:
     return rx
 
 
-SCENE_KEYS = (("home", "Домой"), ("back", "Назад"), ("ok", "OK"), ("play_pause", "Пауза / Играть"),
-              ("mute", "Без звука"), ("input", "Источник"), ("settings", "Настройки ТВ"))
+SCENE_KEYS = (("home", "Домой"), ("back", "Назад"), ("ok", "OK"),
+              ("up", "Вверх"), ("down", "Вниз"), ("left", "Влево"), ("right", "Вправо"),
+              ("play_pause", "Пауза / Играть"), ("stop", "Стоп"), ("next", "Следующее"), ("prev", "Предыдущее"),
+              ("vol_up", "Громче"), ("vol_down", "Тише"), ("mute", "Без звука"),
+              ("captions", "Субтитры"), ("info", "Сведения"), ("input", "Источник"), ("settings", "Настройки ТВ"))
+
+
+def scene_templates(state) -> list[dict]:
+    """Ready-made scenes for work at a computer: each opens in the editor, nothing is saved or
+    run until the person says so. Only what Flingport already does by hand, in one go."""
+    apps = fav_apps(state)
+    app = next((a for a in apps if a.get("pkg") == state.tv_app), apps[0] if apps else None)
+    check = [{"do": "wake"}]
+    if app:
+        check.append({"do": "app", **{k: app[k] for k in ("name", "link", "pkg") if app.get(k)}})
+    check += [{"do": "wait", "s": 5}, {"do": "shot"}]
+    return [
+        {"name": tr("Вкладка браузера на ТВ"), "steps": [{"do": "wake"}, {"do": "cast_tab"}, {"do": "volume", "pct": 15}]},
+        {"name": tr("Ссылка из буфера на ТВ"), "steps": [{"do": "wake"}, {"do": "cast_clip"}]},
+        {"name": tr("Снимок экрана ТВ"), "steps": [{"do": "shot"}]},
+        {"name": tr("Проверка приложения"), "steps": check},
+        {"name": tr("Экран ТВ на компьютере"), "steps": [{"do": "wake"}, {"do": "live"}]},
+        {"name": tr("Конец работы"), "steps": [{"do": "key", "key": "home"}, {"do": "wait", "s": 1}, {"do": "off"}]},
+    ]
 
 
 # ---------------------------------------------------------------- menus (panel "⋯" and the tray)
@@ -798,6 +863,9 @@ def fill_scenes_menu(sm: QMenu, state, panel):
         sm.addAction(tr("Сцен пока нет")).setEnabled(False)
     sm.addSeparator()
     sm.addAction(tr("Новая сцена…"), lambda: open_scene_editor(state, panel, None))
+    tm = sm.addMenu(tr("Готовые сцены"))
+    for t in scene_templates(state):
+        tm.addAction(t["name"], lambda t=t: open_scene_editor(state, panel, None, t))
     if scenes:
         em = sm.addMenu(tr("Изменить"))
         for i, sc in enumerate(scenes):
@@ -1805,27 +1873,28 @@ def hook_digit(panel, vk: int) -> bool:
 
 # ---------------------------------------------------------------- scene editor
 
-def open_scene_editor(state, panel, index):
+def open_scene_editor(state, panel, index, template=None):
     if panel is not None and panel.isVisible():
         panel.hide()
     w = getattr(state, "_scene_editor", None)
     if w is not None:
         w.close()
-    w = state._scene_editor = SceneEditor(state, index)
+    w = state._scene_editor = SceneEditor(state, index, template)
     w.show(); w.raise_(); w.activateWindow()
 
 
 class SceneEditor(QWidget):
-    def __init__(self, state, index=None):
+    def __init__(self, state, index=None, template=None):
         super().__init__(None, Qt.WindowType.Window)
         self.s, self.rx, self.index = state, controller(state), index
+        self._given = template
         T = F.T
         scenes = self.rx.scenes()
         if index is not None and 0 <= index < len(scenes):
             sc = dict(scenes[index])
         else:
             self.index = None
-            sc = self._template()
+            sc = dict(self._given) if self._given else self._template()
         self.steps = [dict(x) for x in sc.get("steps") or []]
         self.setWindowTitle(tr("Flingport — сцена"))
         self.setMinimumWidth(440)
@@ -1941,7 +2010,15 @@ class SceneEditor(QWidget):
         m.addAction(tr("Громкость ТВ…"), self._ask_volume)
         km = m.addMenu(tr("Кнопка пульта"))
         for k, title in SCENE_KEYS:
-            km.addAction(tr(title), lambda k=k: self._insert({"do": "key", "key": k}))
+            km.addAction(tr(title), lambda k=k: self._ask_key(k))
+        m.addSeparator()
+        m.addAction(tr("Отправить вкладку браузера"), lambda: self._insert({"do": "cast_tab"}))
+        m.addAction(tr("Отправить скопированную ссылку"), lambda: self._insert({"do": "cast_clip"}))
+        m.addAction(tr("Отправить ссылку…"), self._ask_url)
+        m.addAction(tr("Напечатать текст…"), self._ask_text)
+        m.addAction(tr("Сделать снимок экрана ТВ"), lambda: self._insert({"do": "shot"}))
+        m.addAction(tr("Открыть LIVE (экран ТВ)"), lambda: self._insert({"do": "live"}))
+        m.addSeparator()
         m.addAction(tr("Подождать…"), self._ask_wait)
         tm = m.addMenu(tr("Таймер сна"))
         for mins in SLEEP_CHOICES:
@@ -1952,6 +2029,29 @@ class SceneEditor(QWidget):
         n, ok = QInputDialog.getInt(self, tr("Flingport — сцена"), tr("Громкость ТВ, % от максимума:"), 20, 0, 100, 5)
         if ok:
             self._insert({"do": "volume", "pct": n})
+
+    def _ask_key(self, k):
+        if k not in ("up", "down", "left", "right", "vol_up", "vol_down", "next", "prev"):
+            return self._insert({"do": "key", "key": k})
+        n, ok = QInputDialog.getInt(self, tr("Flingport — сцена"), tr("Сколько раз нажать:"), 1, 1, 20, 1)
+        if ok:
+            self._insert({"do": "key", "key": k, **({"n": n} if n > 1 else {})})
+
+    def _ask_url(self):
+        url, ok = QInputDialog.getText(self, tr("Flingport — сцена"), tr("Ссылка (http:// или https://):"))
+        url = (url or "").strip()
+        if not ok or not url:
+            return
+        if not url.startswith(("http://", "https://")):
+            self.msg.setText("Ссылка должна начинаться с http:// или https://."); self.msg.show()
+            return
+        self.msg.hide()
+        self._insert({"do": "cast", "url": url[:2000]})
+
+    def _ask_text(self):
+        text, ok = QInputDialog.getText(self, tr("Flingport — сцена"), tr("Текст для ТВ:"))
+        if ok and text:
+            self._insert({"do": "text", "text": text[:500]})
 
     def _ask_wait(self):
         n, ok = QInputDialog.getInt(self, tr("Flingport — сцена"), tr("Подождать, секунд:"), 3, 1, 600, 1)
