@@ -36,6 +36,7 @@ enum ADBGlue {
         timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { _ in
             Task { @MainActor in shared.tick() }
         }
+        HelperGlue.install(state: state)     // port: Fling Agent, the TV's app names and icons
     }
 
     static func shutdown() {

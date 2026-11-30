@@ -43,6 +43,7 @@ struct RemoteMoreMenu: View {
                     Button(tr("Cancel the timer")) { extras.setSleep(minutes: nil) }
                 }
             }
+            DimmingMenu(helper: HelperGlue.shared)       // port: Fling Agent's black layer
             Divider()
             Button(tr("Turn on the TV")) { Task { await extras.turnOn() } }
             Button(tr("Turn off the TV")) { Task { await extras.turnOff() } }
@@ -56,7 +57,7 @@ struct RemoteMoreMenu: View {
         .frame(width: 26, height: 26)
         .background(Circle().fill(Color.primary.opacity(0.07)))
         .contentShape(Circle())
-        .help(tr("More: scenes, sleep timer, power"))
+        .help(tr("More: scenes, sleep timer, dimming, power"))
     }
 
     private var sleepTitle: String {

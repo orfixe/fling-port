@@ -11,6 +11,8 @@ import FlingKit
 struct FavoriteAppsGrid: View {
     @ObservedObject var state: AppState
     @ObservedObject var extras: RemoteExtrasController
+    @ObservedObject private var helper = HelperGlue.shared       // port: the TV's own names and icons
+    @ObservedObject private var adb = ADBGlue.shared
 
     private enum Edit: Equatable { case rename(Int), package }
     @State private var editing: Edit?
@@ -27,15 +29,24 @@ struct FavoriteAppsGrid: View {
         VStack(spacing: 6) {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 4), spacing: 4) {
                 ForEach(Array(apps.enumerated()), id: \.element.id) { i, app in
-                    AppChip(name: app.name, active: !app.package.isEmpty && app.package == state.tvCurrentApp) {
-                        Task { await extras.launch(app) }
+                    let name = shownName(app)
+                    AppChip(name: name, icon: TVIconCache.image(helper.iconURL(app.package)),
+                            active: !app.package.isEmpty && app.package == state.tvCurrentApp) {
+                        Task {
+                            // Fling Agent opens the app by its TV launcher entry; else the remote
+                            if await helper.launch(app.package, name: name) { return }
+                            await extras.launch(app)
+                        }
                     }
-                    .help(app.name + "\n" + tr("Click to open on the TV, right-click to edit"))
+                    .help(name + "\n" + tr("Click to open on the TV, right-click to edit"))
                     .contextMenu { chipMenu(i, apps) }
                 }
                 addMenu(apps)
             }
             if let editing { editRow(editing) }
+            if adb.isConnected, helper.consent == nil {
+                HelperConsentRow(helper: helper) { extras.favorites.map(\.package) }
+            }
         }
         .padding(.horizontal, 12).padding(.bottom, 8)
         .onChange(of: extras.tvID) { _, _ in editing = nil }
@@ -75,6 +86,21 @@ struct FavoriteAppsGrid: View {
                     .disabled(full)
                 Divider()
             }
+            if !helper.tvApps.isEmpty {
+                let fromTV = helper.tvApps.filter { !have.contains($0) && !FavoriteApps.launchers.contains($0) }
+                Menu(tr("Add an app from the TV")) {
+                    if fromTV.isEmpty { Text(tr("Every app on the TV has a tile already")) }
+                    ForEach(fromTV, id: \.self) { pkg in
+                        Button(helper.label(pkg) ?? TVApp.displayName(forPackage: pkg)) {
+                            var app = FavoriteApp(package: pkg)
+                            if let l = helper.label(pkg) { app.name = l }
+                            extras.addFavorite(app)
+                        }
+                        .disabled(full)
+                    }
+                }
+                Divider()
+            }
             ForEach(catalog) { app in
                 Button(app.name) { extras.addFavorite(app) }.disabled(full)
             }
@@ -93,6 +119,13 @@ struct FavoriteAppsGrid: View {
         .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 5))
         .contentShape(RoundedRectangle(cornerRadius: 5))
         .help(tr("Add an app"))
+    }
+
+    /// The TV's own name for an app added by its package and never renamed.
+    private func shownName(_ app: FavoriteApp) -> String {
+        guard !app.package.isEmpty, app.name == TVApp.displayName(forPackage: app.package),
+              let l = helper.label(app.package) else { return app.name }
+        return l
     }
 
     // MARK: - rename / package, edited in place (a dialog would close the panel)

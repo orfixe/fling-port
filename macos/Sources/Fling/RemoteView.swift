@@ -4,6 +4,7 @@
 // modified by orfixe and the Fling port contributors: keyboard button, TV volume slider,
 // remote modes, favourite apps, scenes and the sleep timer (RemoteModes / FavoriteAppsGrid / RemoteMore).
 import SwiftUI
+import AppKit
 import Combine
 import FlingKit
 
@@ -562,6 +563,7 @@ struct KeyPill: View {
 /// App launcher chip; `active` marks the app the TV reports as foreground.
 struct AppChip: View {
     let name: String
+    var icon: NSImage? = nil          // port: the app's icon read from the TV (TVHelperUI.swift)
     var active = false
     let action: () -> Void
 
@@ -569,11 +571,18 @@ struct AppChip: View {
 
     var body: some View {
         Button(action: action) {
-            Text(tr(name))
-                .font(.system(size: 10.5, weight: active ? .semibold : .regular))
-                .foregroundStyle(active ? Color.accentColor : Color.primary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
+            HStack(spacing: 3) {
+                if let icon {
+                    Image(nsImage: icon).resizable().interpolation(.high)
+                        .frame(width: 14, height: 14)
+                        .clipShape(RoundedRectangle(cornerRadius: 3))
+                }
+                Text(tr(name))
+                    .font(.system(size: 10.5, weight: active ? .semibold : .regular))
+                    .foregroundStyle(active ? Color.accentColor : Color.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 5)
                 .background(active ? Color.accentColor.opacity(0.18)
