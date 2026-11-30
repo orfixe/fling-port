@@ -64,6 +64,7 @@ func tr<S: StringProtocol>(_ s: S) -> String {
         PlainWords.russian,
         SamsungRU.exact,
         NetTVRU.exact,
+        TVHelperRU.exact,
         RUCasting.exact,
         GuardL10n.ru,
         GuardL10n.ru,
@@ -74,6 +75,7 @@ func tr<S: StringProtocol>(_ s: S) -> String {
         RemoteRU.patterns,
         SamsungRU.patterns,
         NetTVRU.patterns,
+        TVHelperRU.patterns,
     ]
     for table in exactTables { if let ru = table[text] { return ru } }
     // port: feature tables that translate with their own logic

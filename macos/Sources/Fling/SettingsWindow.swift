@@ -45,6 +45,7 @@ private struct Note: View {
 private struct GeneralSettings: View {
     @ObservedObject private var s = PortSettings.shared
     @State private var login = LoginItem.isEnabled
+    @ObservedObject private var helper = HelperGlue.shared
     @State private var lang = UserDefaults.standard.string(forKey: "lang") ?? "system"
 
     var body: some View {
@@ -64,6 +65,11 @@ private struct GeneralSettings: View {
                 Toggle(tr("Casting browser tabs"), isOn: $s.showTabs)
                 Note("The tab, “Cast this tab” and the browser extension hint in the panel.")
                 Toggle(tr("Browser extension hint"), isOn: $s.extensionHint).disabled(!s.showTabs)
+            }
+            Section {   // port: TVHelper.swift
+                Toggle(tr("TV helper"), isOn: Binding(get: { helper.consent == .yes },
+                                                      set: { helper.setConsent($0) }))
+                Note("Shows the names and icons of the TV's apps. Flingport installs Fling Agent on the TV over ADB; it also opens apps and dims the picture.")
             }
             Section {
                 Toggle(tr("Notify when the video changes"), isOn: $s.notifyTrack)
