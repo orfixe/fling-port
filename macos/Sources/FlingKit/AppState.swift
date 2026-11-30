@@ -538,6 +538,11 @@ public final class AppState: ObservableObject {
         if let atv { try? await atv.endVoice() }
     }
 
+    /// Port: keeps the TV list and the chosen TV for the next start (AppState+NetTV's forget).
+    internal func saveDeviceMemory() { deviceMemory?.save(selected: selectedDevice, known: devices) }
+
+    internal func refreshTVPairedState() { refreshTVPaired() }
+
     private func refreshTVPaired() {
         if let hub = samsung, isSamsungSelected { tvPaired = hub.ready; return }
         if let hub = netTV, isNetTVSelected { tvPaired = hub.ready; return }

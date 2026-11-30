@@ -26,10 +26,16 @@ enum NetTVRU {
         NetTVText.noLinks: "Этот ТВ не открывает ссылки.",
         NetTVText.noWake: "Этот ТВ не включается по сети.",
         NetTVText.noMAC: "Не знаю MAC-адрес ТВ — включите его один раз пультом, чтобы Flingport его запомнил.",
+        NetTVText.notAnIP: "Это не похоже на IP-адрес (пример: 192.168.1.50).",
+        "Add TV by IP…": "Добавить ТВ по IP…",
+        "Forget a TV": "Забыть ТВ",
+        "The TV's IP address (Settings → Network on the TV):": "IP-адрес телевизора (Настройки → Сеть на ТВ):",
     ]
 
     static let patterns: [(NSRegularExpression, String)] = [
         (#"^(LG|Roku|Philips|Panasonic) · not allowed on the TV$"#, "$1 · ТВ не разрешил подключение"),
         (#"^(LG|Roku|Philips|Panasonic) · the TV doesn't answer$"#, "$1 · ТВ не отвечает"),
+        (#"^No Samsung, LG, Roku, Philips or Panasonic answers at (.+)\. Google TV and Chromecast are found on the network by themselves\.$"#,
+         "По адресу $1 не отвечает ни Samsung, ни LG, Roku, Philips или Panasonic. Google TV и Chromecast находятся в сети сами."),
     ].map { (try! NSRegularExpression(pattern: $0.0), $0.1) }
 }

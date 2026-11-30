@@ -509,4 +509,9 @@ public enum NetTVText {
     public static let noLinks = "This TV doesn't open links."
     public static let noWake = "This TV can't be turned on over the network."
     public static let noMAC = "Flingport doesn't know the TV's MAC address yet — turn the TV on once with its remote so Flingport can remember it."
+    public static let notAnIP = "That doesn't look like an IP address (e.g. 192.168.1.50)."
+    /// "Add TV by IP…" found nothing it can drive at this address.
+    public static func nothingAt(_ ip: String) -> String {
+        "No Samsung, LG, Roku, Philips or Panasonic answers at " + ip + ". Google TV and Chromecast are found on the network by themselves."
+    }
 }

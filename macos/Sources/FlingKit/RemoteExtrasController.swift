@@ -69,6 +69,8 @@ public final class RemoteExtrasController: ObservableObject {
 
     @discardableResult
     public func turnOff() async -> Bool {
+        // LG / Roku / Philips / Panasonic: an "off" that never turns the TV back on
+        if state.isNetTVSelected, let hub = state.netTV { hub.powerOff(); return true }
         guard state.tvPaired else {
             state.lastError = "Can't turn the TV off: the remote isn't paired with it."
             return false
