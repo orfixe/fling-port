@@ -7973,7 +7973,7 @@ class Panel(QWidget):
         hidden = self.layout_now["hidden"]
         for b, w in self.blocks.items():
             if b == "cast":
-                continue                          # the idle card hides itself (sync); casting always shows
+                continue                          # the idle and casting cards follow the layout in sync
             # the "Helper on the TV" consent row stays reachable while the apps are hidden
             keep = b == "apps" and self.grid_box.ask.isVisibleTo(self.grid_box)
             w.setVisible(self._ctl_on and (b not in hidden or keep))
@@ -7989,7 +7989,7 @@ class Panel(QWidget):
         s = self.state
         panel = s.panel
         self.setup.setVisible(panel == "setup")
-        self.casting.setVisible(panel == "casting")
+        self.casting.setVisible(panel == "casting" and "cast" not in self.layout_now["hidden"])
         self.idle.setVisible(panel.startswith("idle") and "cast" not in self.layout_now["hidden"])
         url = s.tab["url"] if s.tab else None
 

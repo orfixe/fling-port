@@ -32,7 +32,7 @@ BLOCKS = {
     "volume": ("Громкость", "Volume"),
     "apps": ("Приложения", "Apps"),
     "keyboard": ("Клавиатура", "Keyboard"),
-    "cast": ("Вкладка и трансляция", "Tab and casting"),
+    "cast": ("Что играет и трансляция", "Now playing and casting"),
 }
 # shown or hidden, never moved (they live in the footer)
 FIXED = {
