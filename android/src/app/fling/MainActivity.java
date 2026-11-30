@@ -1089,10 +1089,10 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private long lastNoticeAt;
 
     private void notice(String m, boolean err) {
-        if (m != null && !m.isEmpty()) Diag.log("ui", (err ? "error: " : "say: ") + m);
         // the same words again and again (a TV that keeps dropping the link): once in 15 s
         long now = SystemClock.elapsedRealtime();
         if (err && m != null && m.equals(lastNotice) && now - lastNoticeAt < 15000) return;
+        if (m != null && !m.isEmpty()) Diag.log("ui", (err ? "error: " : "say: ") + m);
         if (m != null) { lastNotice = m; lastNoticeAt = now; }
         if (notice == null || destroyed || m == null || m.isEmpty()) return;
         main.removeCallbacks(hideNotice);
