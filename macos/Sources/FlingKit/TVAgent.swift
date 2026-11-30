@@ -108,8 +108,9 @@ public enum TVAgent {
             switch k {
             case "problem":
                 let parts = v.split(separator: "\t", maxSplits: 1).map(String.init)
-                h.problems.append((parts.first?.trimmingCharacters(in: .whitespaces) ?? "",
-                                   parts.count > 1 ? parts[1].trimmingCharacters(in: .whitespaces) : ""))
+                let code = parts.first?.trimmingCharacters(in: .whitespaces) ?? ""
+                let detail = parts.count > 1 ? parts[1].trimmingCharacters(in: .whitespaces) : ""
+                h.problems.append((code: code, detail: detail))
             case "fixed": h.fixed.append(v.trimmingCharacters(in: .whitespaces))
             default: h.values[k] = v.trimmingCharacters(in: .whitespaces)
             }
