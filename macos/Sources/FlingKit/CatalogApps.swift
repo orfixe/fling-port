@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 orfixe and the Fling port contributors
-// Unofficial port of Fling by Damion Rashford and Tatiana - see CREDITS.md and NOTICE
+// Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 //
 // Port: the Catalog's TV apps, as in desktop/fling_catalog.py. The signer pins were read
 // from each project's current official APK (and, for F-Droid, from its signed index). A

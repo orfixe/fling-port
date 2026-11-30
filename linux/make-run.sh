@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
-# Unofficial port of Fling by Damion Rashford and Tatiana - see CREDITS.md and NOTICE
+# Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 # Builds dist/Fling-Setup-<version>-linux.run: one file a user downloads and opens.
 # It is a short shell script followed by a .tar.gz of desktop/ + linux/; run, it unpacks to a
 # temporary folder, checks the payload's SHA-256 and runs linux/install.sh from there.
@@ -42,7 +42,7 @@ sed -e "s/@VER@/$VER/g" -e "s/@SUM@/$SUM/g" <<'HEAD'
 # agree to the optional system packages. Options are passed to install.sh:
 #   --no-system   never ask for a password     --uninstall   remove Fling
 #   --extract DIR only unpack the files to DIR (to read them first)
-# Unofficial port of Fling by Damion Rashford and Tatiana - MIT, see CREDITS.md and NOTICE.
+# Port of Fling by Damion Rashford and Tatiana, with their permission - MIT, see CREDITS.md and NOTICE.
 set -euo pipefail
 VER=@VER@
 SUM=@SUM@

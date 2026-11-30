@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
-# Unofficial port of Fling by Damion Rashford and Tatiana - see CREDITS.md and NOTICE
+# Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 """App icons the Catalog ships, as PNG (base64): only where the developer asked for their own
 icon (ezMod's developer helps the project). Other apps show the TV's own icon once installed
 (fling_tvicons) and lettered tiles before that — their trademarks stay theirs."""

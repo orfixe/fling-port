@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
-# Unofficial port of Fling by Damion Rashford and Tatiana - see CREDITS.md and NOTICE
+# Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 """Toolkit: the outside programs Fling runs (adb, scrcpy) and the Python parts it casts with.
 
   * a registry - one declarative `Tool` entry per program (what it is for, licence,

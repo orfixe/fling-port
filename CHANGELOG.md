@@ -13,6 +13,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 ## [0.8.8] - 2026-11-30
 
 ### Changed (desktop)
+- Authorship wording everywhere (app footers on PC and Android, About, extension, installer, README, CREDITS, NOTICE, file headers): "port, made with the authors' permission" instead of "unofficial port" — the authors licensed Fling under BSL-1.0 and accept changes from this port.
 - Windows: Fling's own windows (Settings, Help, Connect TV, Tools, ADB console, Optimise TV) open next to the panel instead of closing it; the panel hides on a click into another program.
 - The paperclip (Pin the remote) moved next to ⋯ and power in "On the TV"; in the pinned remote Esc unpins, Esc again closes the panel.
 - **Fling's windows open in place of the panel** (TV chooser, Connect TV, How to use, ADB console, Optimise TV): the panel grows to the window's size with its right and bottom edges in place, the window slides in; ← or Esc brings the remote back. Settings and Catalog stay separate windows; the Catalog tab comes first, then Tools.

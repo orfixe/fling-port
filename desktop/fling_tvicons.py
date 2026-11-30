@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
-# Unofficial port of Fling by Damion Rashford and Tatiana - see CREDITS.md and NOTICE
+# Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 """The real names and icons of the TV's apps, read on the TV itself — as the phone app does.
 
 ADB alone gives only package names (labels and icons are resources inside each APK). So a

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
-# Unofficial port of Fling by Damion Rashford and Tatiana - see CREDITS.md and NOTICE
+# Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 """Fast keys over ADB: one long-lived control-only scrcpy session per TV.
 
 `adb shell input keyevent N` starts a new adb process on this computer and a new Java VM

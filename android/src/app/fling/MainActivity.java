@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 orfixe and the Fling port contributors
-// Unofficial port of Fling by Damion Rashford and Tatiana - see CREDITS.md and NOTICE
+// Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 package app.fling;
 
 import android.Manifest;
@@ -3680,8 +3680,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         TextView hint = ui.text(L.t("Fling для Android"), 12, ui.fgA(0.3f), false);
         hint.setGravity(Gravity.CENTER);
         root.addView(hint, ui.margins(Ui.lp(-1, -2), 0, 6, 0, 0));
-        // authorship: Fling is Damion Rashford's and Tatiana's app; this is an unofficial port by orfixe
-        TextView credit = ui.text(L.t("Оригинальный Fling создали Damion Rashford и Tatiana · неофициальный порт — orfixe"), 12, ui.fgA(0.45f), false);
+        // authorship: Fling is Damion Rashford's and Tatiana's app; this is a port by orfixe, made with their permission
+        TextView credit = ui.text(L.t("Оригинальный Fling создали Damion Rashford и Tatiana · порт — orfixe, с разрешения авторов"), 12, ui.fgA(0.45f), false);
         credit.setGravity(Gravity.CENTER);
         credit.setPadding(0, ui.dp(6), 0, ui.dp(6));
         credit.setOnClickListener(v -> {

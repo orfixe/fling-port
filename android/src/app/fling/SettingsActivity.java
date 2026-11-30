@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 orfixe and the Fling port contributors
-// Unofficial port of Fling by Damion Rashford and Tatiana - see CREDITS.md and NOTICE
+// Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 package app.fling;
 
 import android.app.Activity;
@@ -458,7 +458,7 @@ public class SettingsActivity extends Activity {
         bi.setGravity(Gravity.CENTER);
         bi.setTextIsSelectable(true);
         root.addView(bi, ui.margins(Ui.lp(-1, -2), 12, 10, 12, 0));
-        TextView credit = ui.text(L.t("Оригинальный Fling создали Damion Rashford и Tatiana · неофициальный порт — orfixe"), 12, ui.fgA(0.45f), false);
+        TextView credit = ui.text(L.t("Оригинальный Fling создали Damion Rashford и Tatiana · порт — orfixe, с разрешения авторов"), 12, ui.fgA(0.45f), false);
         credit.setGravity(Gravity.CENTER);
         credit.setLineSpacing(0, 1.2f);
         root.addView(credit, ui.margins(Ui.lp(-1, -2), 12, 0, 12, 0));

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
-# Unofficial port of Fling by Damion Rashford and Tatiana - see CREDITS.md and NOTICE
+# Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 # Installs Fling for Linux into ~/.local. Works from a git checkout and from the unpacked
 # Fling-Setup-<version>-linux.run (same layout: linux/ next to desktop/).
 #   ./install.sh                 install / update

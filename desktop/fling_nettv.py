@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
-# Unofficial port of Fling by Damion Rashford and Tatiana - see CREDITS.md and NOTICE
+# Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 """More TVs over their own network remotes — the same four systems as the phone app:
 
   webos    LG webOS: SSAP, JSON over a WebSocket (wss://TV:3001, older sets ws://TV:3000). The

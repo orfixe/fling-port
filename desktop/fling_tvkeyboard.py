@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
-# Unofficial port of Fling by Damion Rashford and Tatiana - see CREDITS.md and NOTICE
+# Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 """Typing on the TV over ADB in any alphabet, through Fling's own keyboard on the TV.
 
 Android's `input text` knows only Latin letters, digits and signs. Fling's keyboard

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 orfixe and the Fling port contributors
-// Unofficial port of Fling by Damion Rashford and Tatiana - see CREDITS.md and NOTICE
+// Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 
 /// Port: the TV connection's words (remote errors, offline TVs, pairing), kept
 /// apart from the main table in L10n.swift. Russian as in the Windows / Linux build.

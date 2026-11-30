@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 orfixe and the Fling port contributors
-// Unofficial port of Fling by Damion Rashford and Tatiana - see CREDITS.md and NOTICE
+// Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 package app.fling;
 
 import android.content.Context;
@@ -175,7 +175,7 @@ final class L {
         e("Снимок экрана: подтвердите на ТВ «Разрешить отладку».", "Screenshot: accept “Allow debugging” on the TV.");
         e("Для снимка нужна отладка: Настройки → «Первые шаги».", "A screenshot needs debugging: Settings → First steps.");
         e("Снимок экрана не получился: ", "Screenshot failed: ");
-        e("Оригинальный Fling создали Damion Rashford и Tatiana · неофициальный порт — orfixe", "Original Fling by Damion Rashford & Tatiana · unofficial port by orfixe");
+        e("Оригинальный Fling создали Damion Rashford и Tatiana · порт — orfixe, с разрешения авторов", "Original Fling by Damion Rashford & Tatiana · port by orfixe, with the authors' permission");
         e("%s на ТВ", "%s on the TV");
         e("ТВ не сообщает, что сейчас играет — показываю только приложение.", "The TV doesn't report what's playing — showing the app only.");
         // errors: Cast / Atv

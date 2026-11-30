@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
-# Unofficial port of Fling by Damion Rashford and Tatiana - see CREDITS.md and NOTICE
+# Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 """Built-in "How to use" guide. Shown by `fling help`, the panel's "?" and the tray menu.
 
 Written by task (connect, cast, remote, LIVE, the agent, away from home), each with a line on how it

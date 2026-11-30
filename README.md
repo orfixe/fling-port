@@ -39,11 +39,11 @@
 > [Issues](https://github.com/orfixe/fling-port/issues).
 
 > [!NOTE]
-> **Authorship.** An **unofficial** port of **[Fling](https://github.com/tatianathevisionary/fling)** —
+> **Authorship.** A port, made with the authors' permission, of **[Fling](https://github.com/tatianathevisionary/fling)** —
 > the macOS menu-bar caster and TV remote created by **[Damion Rashford](https://github.com/damionrashford)**
 > (author of the original code) and published by **[Tatiana](https://github.com/tatianathevisionary)**.
-> Its idea, design, wording, app catalog and protocol work belong to them. This repository is not
-> their project and is not affiliated with or endorsed by them; it only brings their app to
+> Its idea, design, wording, app catalog and protocol work belong to them. They licensed Fling
+> under the Boost Software License 1.0 and allowed this port; it brings their app to
 > Windows, Linux, Android and the browser. Windows, Linux, Android and the browser extension are an
 > independent re-implementation (Python/Qt, Java, JavaScript), not a fork: no Swift code was copied.
 > The macOS build is the original Swift app with a few changes, under the original's Boost Software

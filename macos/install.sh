@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
-# Unofficial port of Fling by Damion Rashford and Tatiana - see CREDITS.md and NOTICE
-# Install for the unofficial macOS Fling Port build.
+# Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
+# Install for the macOS Fling Port build.
 #
 # Do NOT download Fling.app.zip in Safari/Chrome — macOS quarantines browser
 # downloads and often removes ad-hoc-signed apps as “malware”.
@@ -253,5 +253,5 @@ if [ "$VERIFIED" = true ]; then
   echo "Verified: signed release ${VERSION:-?}. Fling Port will ask once before it runs catt,"
   echo "uv or other tools that aren't signed by Apple or a known developer."
 fi
-echo "This is an unofficial port (CREDITS.md): original code Damion Rashford,"
+echo "This is a port made with the authors' permission (CREDITS.md): original code Damion Rashford,"
 echo "original repo Tatiana. Not affiliated with them."

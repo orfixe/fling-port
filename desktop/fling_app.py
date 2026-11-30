@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
-# Unofficial port of Fling by Damion Rashford and Tatiana - see CREDITS.md and NOTICE
+# Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 """Fling for Linux and Windows — tray caster + TV remote. A port of the macOS
 Fling panel (menu-bar popover) to KDE Plasma and Windows: cast the current
 browser tab to a Chromecast / Google TV via catt, and drive the TV over the
@@ -2974,10 +2974,10 @@ EN_PHRASES += [   # rows that had no English text yet
     ("Уведомления включены", "Notifications on"), ("Уведомления выключены", "Notifications off"),
     ("Запускать при входе", "Start at login"), ("Связать с ТВ", "Pair with TV"),
     ("Отправить скопированную ссылку", "Cast copied link"), ("Ищу ТВ…", "Looking for TVs…"), ("Телевизор", "TV"), ("ТВ…", "TV…"),
-    ("Оригинальный Fling создали Damion Rashford и Tatiana<br>Неофициальный порт — orfixe",
-     "Original Fling by Damion Rashford and Tatiana<br>Unofficial port by orfixe"),
-    ("Оригинальный Fling создали Damion Rashford и Tatiana · неофициальный порт — orfixe",
-     "Original Fling by Damion Rashford and Tatiana · unofficial port by orfixe"),
+    ("Оригинальный Fling создали Damion Rashford и Tatiana<br>Порт — orfixe, с разрешения авторов",
+     "Original Fling by Damion Rashford and Tatiana<br>Port by orfixe, with the authors' permission"),
+    ("Оригинальный Fling создали Damion Rashford и Tatiana · порт — orfixe, с разрешения авторов",
+     "Original Fling by Damion Rashford and Tatiana · port by orfixe, with the authors' permission"),
     ("Пульт", "Remote"),
 ]
 EN_PHRASES += [   # Connect TV window, TV menu, screenshots
@@ -7352,9 +7352,9 @@ class Panel(QWidget):
         self.suggest_btn.hide()
         v.addWidget(padded(self.suggest_btn, 10, 2, 10, 0))
         v.addWidget(fw)
-        # authorship: Fling is Damion Rashford's and Tatiana's app; this is an unofficial port by orfixe
+        # authorship: Fling is Damion Rashford's and Tatiana's app; this is a port by orfixe, made with their permission
         credit = label(f'<a href="https://github.com/tatianathevisionary/fling" style="color:{Theme.css(T.fg_a(0.45))};text-decoration:none">'
-                       'Оригинальный Fling создали Damion Rashford и Tatiana<br>Неофициальный порт — orfixe</a>', 10, T.fg_a(0.4),
+                       'Оригинальный Fling создали Damion Rashford и Tatiana<br>Порт — orfixe, с разрешения авторов</a>', 10, T.fg_a(0.4),
                        wrap=True)
         credit.setOpenExternalLinks(True)
         credit.setToolTip("github.com/tatianathevisionary/fling")
@@ -9075,7 +9075,7 @@ class SetupWindow(QWidget):
         v.addWidget(self._tools_card())
 
         c2 = label(f'<a href="https://github.com/tatianathevisionary/fling" style="color:{Theme.css(T.fg_a(0.5))}">'
-                   'Оригинальный Fling создали Damion Rashford и Tatiana · неофициальный порт — orfixe</a>', 10.5, T.fg_a(0.45))
+                   'Оригинальный Fling создали Damion Rashford и Tatiana · порт — orfixe, с разрешения авторов</a>', 10.5, T.fg_a(0.45))
         c2.setOpenExternalLinks(True)
         c2.setContentsMargins(0, 4, 0, 0)
         v.addWidget(c2, 0, Qt.AlignmentFlag.AlignHCenter)

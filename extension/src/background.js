@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 orfixe and the Fling port contributors
-// Unofficial port of Fling by Damion Rashford and Tatiana - see CREDITS.md and NOTICE
+// Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 // Fling browser extension — background.
 // Talks only to the Fling desktop app on this computer (http://127.0.0.1:47613, or the next
 // free port up to 47622 when another program has 47613 — Fling moves there by itself).

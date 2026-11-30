@@ -9,8 +9,8 @@
 | **[Damion Rashford](https://github.com/damionrashford)** | Author of the original Fling code (all commits in the original repository) |
 | **[Tatiana](https://github.com/tatianathevisionary)** | Owner and publisher of the original repository |
 
-Fling is **their** project. This repository is an unofficial port and is not affiliated with or
-endorsed by them.
+Fling is **their** project. This repository is a port made with their permission: the authors licensed Fling under the Boost
+Software License 1.0 and accept changes from this port; they don't maintain the port's code.
 
 This project is a re-implementation of Fling for Windows, Linux (KDE Plasma), Android
 and the browser. It follows
@@ -72,6 +72,6 @@ The complete list with what each build bundles: [THIRD-PARTY-NOTICES.md](THIRD-P
 
 ## Contributors
 
-- [orfixe](https://github.com/orfixe) — maintains this unofficial port, tests it on a real Google TV.
+- [orfixe](https://github.com/orfixe) — maintains this port, tests it on a real Google TV.
   Not the author of Fling.
 - Claude (Anthropic) — implementation, with help from a local LLM (gpt-oss-20b) for icons and translations.

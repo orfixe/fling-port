@@ -21,7 +21,7 @@
 #>
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
-# Unofficial port of Fling by Damion Rashford and Tatiana - see CREDITS.md and NOTICE
+# Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 param([switch]$Sign, [switch]$Official)
 # Windows PowerShell 5.1 started from PowerShell 7 inherits its PSModulePath and then loads PS 7's
 # Microsoft.PowerShell.Archive (Expand-Archive fails: no ExtractToDirectory overload): keep 5.1's own.
@@ -63,7 +63,7 @@ $VerInfo = Join-Path $Work 'version.txt'
 VSVersionInfo(
   ffi=FixedFileInfo(filevers=($($n[0]),$($n[1]),$($n[2]),0), prodvers=($($n[0]),$($n[1]),$($n[2]),0)),
   kids=[StringFileInfo([StringTable('040904B0', [
-    StringStruct('CompanyName', 'Fling for Windows (unofficial port by orfixe)'),
+    StringStruct('CompanyName', 'Fling for Windows (port by orfixe)'),
     StringStruct('FileDescription', 'Fling'),
     StringStruct('FileVersion', '$Ver'),
     StringStruct('ProductName', 'Fling'),

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 orfixe and the Fling port contributors
-// Unofficial port of Fling by Damion Rashford and Tatiana - see CREDITS.md and NOTICE
+// Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 //
 // Port: browser bridge protocol, playlists / subtitles / timestamps, the queue's stepping
 // rules and the "now on TV" detector. swift-testing, not XCTest: it also runs with the

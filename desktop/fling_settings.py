@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
-# Unofficial port of Fling by Damion Rashford and Tatiana - see CREDITS.md and NOTICE
+# Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 """The Settings window of the desktop app: Appearance (themes and accent colours with a
 live preview of the panel), General, Remote, Casting and About.
 
@@ -134,8 +134,8 @@ PHRASES = [
     ("Авторы", "Authors"),
     ("© 2026 orfixe и участники порта Fling", "© 2026 orfixe and the Fling port contributors"),
     ("Оригинальный Fling для macOS создали {a} и {b}", "The original Fling for macOS was made by {a} and {b}"),
-    ("Это неофициальный порт: авторы Fling его не проверяли и не одобряли.",
-     "This is an unofficial port, not reviewed or endorsed by the authors of Fling."),
+    ("Порт сделан с разрешения авторов Fling.",
+     "This port is made with the permission of Fling's authors."),
     ("Лицензия MIT — для кода этого порта.", "MIT License, for the code of this port."),
     ("Лицензия", "License"), ("Сторонние компоненты", "Third-party notices"), ("Благодарности", "Credits"),
     ("Ссылки", "Links"), ("Исходный код", "Source code"), ("Сообщить о проблеме", "Report a problem"),
@@ -1614,7 +1614,7 @@ class SettingsWindow(QWidget):
         orig.setOpenExternalLinks(True)
         orig.setTextInteractionFlags(Qt.TextInteractionFlag.TextBrowserInteraction)
         lay.addWidget(orig)
-        lay.addWidget(note("Это неофициальный порт: авторы Fling его не проверяли и не одобряли."))
+        lay.addWidget(note("Порт сделан с разрешения авторов Fling."))
         lay.addWidget(self._hr())
         lay.addWidget(F.label("Лицензия MIT — для кода этого порта.", 12, T.fg_a(0.85)))
         lr = QHBoxLayout(); lr.setSpacing(2); lr.setContentsMargins(-8, 0, 0, 0)

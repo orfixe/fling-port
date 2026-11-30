@@ -39,11 +39,11 @@
 > [Issues](https://github.com/orfixe/fling-port/issues).
 
 > [!NOTE]
-> **Авторство.** Это **неофициальный** порт **[Fling](https://github.com/tatianathevisionary/fling)** —
+> **Авторство.** Это порт, сделанный с разрешения авторов, **[Fling](https://github.com/tatianathevisionary/fling)** —
 > приложения для macOS, созданного **[Damion Rashford](https://github.com/damionrashford)** (автор кода)
 > и опубликованного **[Tatiana](https://github.com/tatianathevisionary)**. Идея, дизайн, тексты,
-> каталог приложений и работа с протоколами принадлежат им. Этот репозиторий не их проект и не
-> связан с ними; он только переносит их приложение на Windows, Linux, Android и в браузер.
+> каталог приложений и работа с протоколами принадлежат им. Авторы выпустили Fling под лицензией
+> Boost Software License 1.0 и разрешили этот порт; он переносит их приложение на Windows, Linux, Android и в браузер.
 > Код для Windows, Linux, Android и браузера написан заново (Python/Qt, Java, JavaScript),
 > Swift-код не копировался. Сборка для macOS — это оригинальное приложение на Swift с небольшими
 > изменениями, по лицензии оригинала (Boost Software License 1.0). Подробнее — [CREDITS.md](CREDITS.md).

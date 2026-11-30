@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for looking. This is an unofficial port, and a TV someone is watching is not a test device — pairing, ADB and Bluetooth all put a prompt on the screen.
+Thanks for looking. This is a port of someone else's app, and a TV someone is watching is not a test device — pairing, ADB and Bluetooth all put a prompt on the screen.
 
 ## Getting it running
 

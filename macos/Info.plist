@@ -4,7 +4,7 @@
 <dict>
     <key>CFBundleName</key><string>Fling Port</string>
     <key>CFBundleDisplayName</key><string>Fling Port</string>
-    <!-- Private unofficial port — do not reuse the upstream bundle id -->
+    <!-- Port build — do not reuse the upstream bundle id -->
     <key>CFBundleIdentifier</key><string>app.orfixe.flingport</string>
     <key>CFBundleExecutable</key><string>Fling</string>
     <key>CFBundlePackageType</key><string>APPL</string>
@@ -15,7 +15,7 @@
     <key>CFBundleDevelopmentRegion</key><string>en</string>
     <key>CFBundleLocalizations</key><array><string>en</string><string>ru</string></array>
     <key>NSAppleEventsUsageDescription</key>
-    <string>Fling Port reads the address of your frontmost browser tab so it can send it to your TV. Unofficial port of Fling (Damion Rashford / Tatiana) by orfixe.</string>
+    <string>Fling Port reads the address of your frontmost browser tab so it can send it to your TV. Port of Fling (Damion Rashford / Tatiana) by orfixe, with their permission.</string>
     <!-- Port: "Open With → Fling Port" on an .apk installs it on the TV over ADB -->
     <key>CFBundleDocumentTypes</key>
     <array>
