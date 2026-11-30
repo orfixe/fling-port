@@ -32,7 +32,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/hero.png" width="100%" alt="Flingport в Windows, в браузере, в KDE Plasma и на Android">
+  <img src="docs/screenshots/hero.gif" width="100%" alt="Панель Flingport во всех встроенных темах">
 </p>
 
 > [!WARNING]

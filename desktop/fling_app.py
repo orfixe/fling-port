@@ -4037,7 +4037,6 @@ def _draw_glyph(name, size=14, color=None, weight=1.7):
         p.drawPath(pa)
         path((s*.42, s*.24), (s*.28, s*.38), (s*.42, s*.52))
     elif name in ("spk", "spk_minus", "spk_plus", "spk_slash", "spk_wave"):
-        p.setBrush(color or T.fg) if name == "spk_wave" else None
         path((s*.14, s*.4), (s*.3, s*.4), (s*.5, s*.22), (s*.5, s*.78), (s*.3, s*.6), (s*.14, s*.6), close=True)
         p.setBrush(Qt.BrushStyle.NoBrush)
         if name == "spk_minus":
@@ -4962,7 +4961,7 @@ class VolumeRow(QWidget):
         self.cap.setFixedWidth(96)
         self.cap.hide()
         lay.addWidget(self.cap)
-        self.ic = QPushButton(); self.ic.setFixedSize(18, 18)
+        self.ic = QPushButton(); self.ic.setFixedSize(18, 18); self.ic.setIconSize(QSize(18, 18))
         self.ic.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.ic.setStyleSheet("QPushButton{border:none;background:transparent}")
         self.ic.clicked.connect(self._mute)
@@ -4971,11 +4970,9 @@ class VolumeRow(QWidget):
         self.slider.valueChanged.connect(self._moved)
         self.num = label("50%", 11, T.fg_a(0.75), QFont.Weight.DemiBold)
         self.num.setFont(font(11, QFont.Weight.DemiBold, mono=True))
-        self.num.setFixedWidth(40)
+        self.num.setFixedWidth(48)
         self.num.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         lay.addWidget(self.ic); lay.addWidget(self.slider, 1); lay.addWidget(self.num)
-        if kind == "box":
-            self.num.setFixedWidth(48)                   # "15/15"
         self._updating = False
 
     def _pct(self, v) -> int:
@@ -5040,7 +5037,7 @@ class VolumeRow(QWidget):
             self.slider.setValue(v)
         self._updating = False
         self.num.setText(self._pct_text(v))
-        self.ic.setIcon(glyph("spk_slash" if muted else "spk_wave", 13, T.fg_a(0.55)))
+        self.ic.setIcon(glyph("spk_slash" if muted else "spk_wave", 18, T.fg_a(0.6), 1.3))
         self.ic.setCursor(Qt.CursorShape.PointingHandCursor if tv else Qt.CursorShape.ArrowCursor)
         self.ic.setToolTip("Звук ТВ: щёлкните, чтобы выключить / включить" if tv else "")
         if self.kind == "box":

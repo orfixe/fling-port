@@ -32,3 +32,4 @@ android/app/build/
 
 # Claude Code local state (agent worktrees)
 .claude/
+docs/screenshots/.hero-gif/

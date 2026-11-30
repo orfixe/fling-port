@@ -32,13 +32,19 @@ DEMO_TVS = [
     {"name": "Samsung Q80 (55)", "ip": "192.0.2.30", "model": "QE55Q80", "kind": "samsung"},
     {"name": "Спальня", "ip": "100.64.0.21", "model": "Chromecast with Google TV", "via": "tailscale"},
 ]
+# FLING_SHOT_ICONS=<folder with tv-icons/*.png>: app tiles with the TV's icons (the folder Flingport
+# keeps them in, %LOCALAPPDATA%/Fling/tv-icons); only these apps are copied into the shot.
+ICON_APPS = {"com.google.android.youtube.tv": "YouTube", "com.netflix.ninja": "Netflix",
+             "com.amazon.amazonvideo.livingroom": "Prime Video", "com.google.android.youtube.tvmusic": "YouTube Music",
+             "org.videolan.vlc": "VLC", "com.valvesoftware.steamlink": "Steam Link",
+             "com.nvidia.geforcenow": "GeForce NOW", "com.google.android.videos": "Google TV"}
 DEMO_TVS_EN = [dict(d, name={"Гостиная": "Living room", "Спальня": "Bedroom"}.get(d["name"], d["name"]))
                for d in DEMO_TVS]
 
 
 def conf_for(lang: str) -> dict:
     tvs = DEMO_TVS if lang == "ru" else DEMO_TVS_EN
-    return {"lang": lang, "theme": os.environ.get("FLING_SHOT_THEME", "dark"), "accent": "blue", "welcome_done": "9.9.9",
+    return {"lang": lang, "theme": os.environ.get("FLING_SHOT_THEME", "dark"), "accent": os.environ.get("FLING_SHOT_ACCENT", "blue"), "welcome_done": "9.9.9",
             "devices": tvs, "device": tvs[0], "remote_mode": "gateway",
             "gateway": {"on": True, "tvs": ["192.0.2.20", "192.0.2.30"],
                         "extra": [{"listen": 15555, "tv": "192.0.2.21", "port": 5555}]},
@@ -95,7 +101,7 @@ def child(lang: str, shots: list[str]):
         state.atv.paired = lambda host: True
         state.adb_ok = lambda: True
         state.conf["ext_seen"] = True
-        state.conf["tv_helper"] = "no"             # no "TV helper: Install / Without it" row
+        state.conf["tv_helper"] = "yes" if os.environ.get("FLING_SHOT_ICONS") else "no"
         tab = {"title": "Big Buck Bunny", "url": "https://vimeo.com/1084537"}
         A.current_tab = lambda browser_tab=None: dict(tab)   # what refresh() reads
         state.tab = dict(tab)
@@ -233,6 +239,22 @@ def main():
                          os.path.join(tmp, ".config", "fling.json")):        # Linux (~/.config)
                 with open(path, "w", encoding="utf-8") as f:
                     json.dump(conf_for(lang), f, ensure_ascii=False)
+            icons = os.environ.get("FLING_SHOT_ICONS")
+            if icons:
+                import shutil
+                conf = conf_for(lang)
+                tv = conf["device"]["name"]
+                have = [p for p in ICON_APPS if os.path.isfile(os.path.join(icons, p + ".png"))]
+                conf["tv_prefs"] = {tv: {"apps": [{"name": ICON_APPS[p], "pkg": p} for p in have]}}
+                for path in (os.path.join(roam, "Fling", "fling.json"), os.path.join(tmp, ".config", "fling.json")):
+                    with open(path, "w", encoding="utf-8") as f:
+                        json.dump(conf, f, ensure_ascii=False)
+                for data in (os.path.join(local, "Fling", "tv-icons"), os.path.join(tmp, ".local", "share", "fling", "tv-icons")):
+                    os.makedirs(data, exist_ok=True)
+                    for p in have:
+                        shutil.copy(os.path.join(icons, p + ".png"), data)
+                    with open(os.path.join(data, "names.json"), "w", encoding="utf-8") as f:
+                        json.dump({p: ICON_APPS[p] for p in have}, f)
             env = dict(os.environ, FLING_PANEL_NO_CAP="1", APPDATA=roam, LOCALAPPDATA=local, HOME=tmp, XDG_CONFIG_HOME=tmp)
             subprocess.run([sys.executable, os.path.abspath(__file__), "--child", lang, *shots],
                            env=env, cwd=DESKTOP, timeout=180)
