@@ -175,7 +175,6 @@ final class L {
         e("Снимок экрана: подтвердите на ТВ «Разрешить отладку».", "Screenshot: accept “Allow debugging” on the TV.");
         e("Для снимка нужна отладка: Настройки → «Первые шаги».", "A screenshot needs debugging: Settings → First steps.");
         e("Снимок экрана не получился: ", "Screenshot failed: ");
-        e("Оригинальный Fling создали Damion Rashford и Tatiana · порт — orfixe, с разрешения авторов", "Original Fling by Damion Rashford & Tatiana · port by orfixe, with the authors' permission");
         e("%s на ТВ", "%s on the TV");
         e("ТВ не сообщает, что сейчас играет — показываю только приложение.", "The TV doesn't report what's playing — showing the app only.");
         // errors: Cast / Atv
@@ -582,8 +581,8 @@ final class L {
         e("Проверка раз в сутки, в том числе когда приложение закрыто.", "Checks once a day, also while the app is closed.");
         e("Скачивает и ставит новую версию, когда приложение закрыто. Android может один раз попросить подтверждение.",
           "Downloads and installs a new version while the app is closed. Android may ask to confirm once.");
-        e("Flingport — порт Fling (Damion Rashford, Tatiana), сделан с разрешения авторов. Разработка: orfixe. Лицензия MIT.",
-          "Flingport is a port of Fling (Damion Rashford, Tatiana), made with the authors' permission. Developed by orfixe. MIT License.");
+        e("Flingport — порт Fling (Damion Rashford, Tatiana). Разработка: orfixe. Лицензия MIT.",
+          "Flingport is a port of Fling (Damion Rashford, Tatiana). Developed by orfixe. MIT License.");
         e("Проверить обновления", "Check for updates");
 
         // TV chooser (DevicePicker)

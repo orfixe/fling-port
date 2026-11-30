@@ -164,9 +164,6 @@ final class Guard {
             catch (Exception ignored) {}
         });
         box.addView(get, ui.margins(Ui.lp(-2, -2), 0, 20, 0, 0));
-        TextView credit = ui.text(L.t("Оригинальный Fling создали Damion Rashford и Tatiana · порт — orfixe, с разрешения авторов"), 12, ui.fgA(0.45f), false);
-        credit.setGravity(Gravity.CENTER);
-        box.addView(credit, ui.margins(Ui.lp(-2, -2), 0, 24, 0, 0));
         a.setContentView(box);
     }
 }

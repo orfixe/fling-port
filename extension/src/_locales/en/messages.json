@@ -147,7 +147,7 @@
     "message": "✓ Connected to Flingport $1 on $2 · TV: $3"
   },
   "credit": {
-    "message": "Original Fling by Damion Rashford and Tatiana · port by orfixe, with the authors' permission"
+    "message": "Flingport is a port of Fling (Damion Rashford, Tatiana)."
   },
   "optNotify": {
     "message": "Notify when the video changes"

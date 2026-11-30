@@ -2983,10 +2983,6 @@ EN_PHRASES += [   # rows that had no English text yet
     ("Уведомления включены", "Notifications on"), ("Уведомления выключены", "Notifications off"),
     ("Запускать при входе", "Start at login"), ("Связать с ТВ", "Pair with TV"),
     ("Отправить скопированную ссылку", "Cast copied link"), ("Ищу ТВ…", "Looking for TVs…"), ("Телевизор", "TV"), ("ТВ…", "TV…"),
-    ("Оригинальный Fling создали Damion Rashford и Tatiana<br>Порт — orfixe, с разрешения авторов",
-     "Original Fling by Damion Rashford and Tatiana<br>Port by orfixe, with the authors' permission"),
-    ("Оригинальный Fling создали Damion Rashford и Tatiana · порт — orfixe, с разрешения авторов",
-     "Original Fling by Damion Rashford and Tatiana · port by orfixe, with the authors' permission"),
     ("Пульт", "Remote"),
 ]
 EN_PHRASES += [   # Connect TV window, TV menu, screenshots
@@ -7361,15 +7357,9 @@ class Panel(QWidget):
         self.suggest_btn.hide()
         v.addWidget(padded(self.suggest_btn, 10, 2, 10, 0))
         v.addWidget(fw)
-        # authorship: Fling is Damion Rashford's and Tatiana's app; this is a port by orfixe, made with their permission
-        credit = label(f'<a href="https://github.com/tatianathevisionary/fling" style="color:{Theme.css(T.fg_a(0.45))};text-decoration:none">'
-                       'Оригинальный Fling создали Damion Rashford и Tatiana<br>Порт — orfixe, с разрешения авторов</a>', 10, T.fg_a(0.4),
-                       wrap=True)
-        credit.setOpenExternalLinks(True)
-        credit.setToolTip("github.com/tatianathevisionary/fling")
         # theme and language right on the panel: a moon with Auto | Light | Dark, a globe with RU | EN
         import fling_settings
-        qs = QHBoxLayout(); qs.setContentsMargins(14, 2, 14, 6); qs.setSpacing(6)
+        qs = QHBoxLayout(); qs.setContentsMargins(14, 2, 14, 10); qs.setSpacing(6)
         moon = QLabel(); moon.setPixmap(fling_settings.icon("moon", 15, T.fg_a(0.6)).pixmap(15, 15))
         moon.setToolTip("Тема")
         qs.addWidget(moon)
@@ -7387,9 +7377,6 @@ class Panel(QWidget):
         qs.addWidget(self.lang_seg)
         self.b_quick = QWidget(); self.b_quick.setLayout(qs)     # may be hidden (layout), never moved
         v.addWidget(self.b_quick)
-        cr = QHBoxLayout(); cr.setContentsMargins(14, 0, 10, 6); cr.setSpacing(6)
-        cr.addWidget(credit, 1)
-        v.addLayout(cr)
 
         # App shortcuts that aren't TV-remote keys (remote keys go through eventFilter)
         for seq, fn in (("Shift+Left", lambda: self._casting_only(lambda: state.seek(-SEEK))),
@@ -9083,11 +9070,6 @@ class SetupWindow(QWidget):
         self.adb_card.slot.addWidget(self._manual_box())
         v.addWidget(self._tools_card())
 
-        c2 = label(f'<a href="https://github.com/tatianathevisionary/fling" style="color:{Theme.css(T.fg_a(0.5))}">'
-                   'Оригинальный Fling создали Damion Rashford и Tatiana · порт — orfixe, с разрешения авторов</a>', 10.5, T.fg_a(0.45))
-        c2.setOpenExternalLinks(True)
-        c2.setContentsMargins(0, 4, 0, 0)
-        v.addWidget(c2, 0, Qt.AlignmentFlag.AlignHCenter)
         v.addStretch(1)
         area.setWidget(body)
         outer.addWidget(area)

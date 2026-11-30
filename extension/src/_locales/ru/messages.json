@@ -147,7 +147,7 @@
     "message": "✓ Подключено к Flingport $1 ($2) · ТВ: $3"
   },
   "credit": {
-    "message": "Оригинальный Fling создали Damion Rashford и Tatiana · порт — orfixe, с разрешения авторов"
+    "message": "Flingport — порт Fling (Damion Rashford, Tatiana)."
   },
   "optNotify": {
     "message": "Уведомлять о смене видео"
