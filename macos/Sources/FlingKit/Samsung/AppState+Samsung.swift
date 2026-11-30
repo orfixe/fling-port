@@ -6,7 +6,7 @@ import Foundation
 /// Port: what kind of TV a list entry is (the Windows build's 0.5.4 "sorted by
 /// kind"): Android TV / Google TV, then Chromecast, then Samsung.
 public enum DeviceKind: Int, Comparable, Sendable {
-    case androidTV, chromecast, samsung
+    case androidTV, chromecast, samsung, lg, roku, philips, panasonic
 
     public static func < (a: DeviceKind, b: DeviceKind) -> Bool { a.rawValue < b.rawValue }
 
@@ -16,6 +16,20 @@ public enum DeviceKind: Int, Comparable, Sendable {
         case .androidTV: return "Google TV / Android TV"
         case .chromecast: return "Chromecast"
         case .samsung: return "Samsung"
+        case .lg: return "LG"
+        case .roku: return "Roku"
+        case .philips: return "Philips"
+        case .panasonic: return "Panasonic"
+        }
+    }
+
+    /// Port: the kind of a TV driven over its own network remote (NetTV/).
+    static func of(_ kind: NetTVKind) -> DeviceKind {
+        switch kind {
+        case .webos: return .lg
+        case .roku: return .roku
+        case .philips: return .philips
+        case .viera: return .panasonic
         }
     }
 
@@ -52,6 +66,7 @@ public extension AppState {
 
     func kind(of device: DeviceInfo) -> DeviceKind {
         if samsung?.tv(ip: device.ip) != nil { return .samsung }
+        if let tv = netTV?.tv(ip: device.ip) { return DeviceKind.of(tv.kind) }
         if atv?.hasPairing(host: device.ip) == true { return .androidTV }
         return DeviceKind.castKind(model: device.model)
     }

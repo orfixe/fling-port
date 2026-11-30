@@ -59,6 +59,8 @@ final class StatusItemController: NSObject {
         }
         // Port: Samsung TVs (Smart View) join the TV list and the remote (FlingKit/Samsung/)
         state.enableSamsung()
+        // Port: LG webOS, Roku, Philips and Panasonic TVs over their own network remotes (FlingKit/NetTV/)
+        state.enableNetTV()
 
         // Not awaited: `refresh()` is subprocess I/O, and blocking init on it
         // stops the run loop from ever drawing the status item.
