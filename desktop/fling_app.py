@@ -72,7 +72,7 @@ SOCKET = "fling-panel"
 SEEK = 30
 GLOBAL_SHORTCUT = P.GLOBAL_SHORTCUT
 SHORTCUT_LABEL = P.SHORTCUT_LABEL
-VERSION = "0.8.6"
+VERSION = "0.8.7"
 P.UA = P.user_agent(VERSION)              # every request Fling makes introduces itself this way
 
 # ---------------------------------------------------------------- config
@@ -7249,7 +7249,7 @@ class Panel(QWidget):
         self.kb_btn.setToolTip("Клавиатура — печать на ТВ")
         self.mic = Pill("mic", " Микрофон", state.tv_voice_toggle)
         tr.addWidget(self.kb_btn, 1)
-        tr.addWidget(self.mic, 1)
+        self.mic.hide()                     # TV voice search takes voice only from its own remote
         ty.addLayout(tr)
         self.type_edit = field("Печать на ТВ")
         self.type_edit.setToolTip("Текст попадёт в активное поле ввода на телевизоре")
@@ -8105,7 +8105,6 @@ class Panel(QWidget):
         self.modes.sync(bt_only)
         self.r_more.setVisible(not bt_only)
         self.r_sleep.sync()
-        self.mic.setVisible(s.tv_paired)           # voice search needs the network remote
         # the TV's own volume as a slider when it reports one; otherwise the − / mute / + keys
         tv_vol = tv_volume_known(s) is not None
         self.r_vol.setVisible(tv_vol)

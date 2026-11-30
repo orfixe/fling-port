@@ -31,7 +31,7 @@ BLOCKS = {
     "modes": ("Стрелки и режимы", "Arrows and modes"),
     "volume": ("Громкость", "Volume"),
     "apps": ("Приложения", "Apps"),
-    "keyboard": ("Клавиатура и микрофон", "Keyboard and mic"),
+    "keyboard": ("Клавиатура", "Keyboard"),
     "cast": ("Вкладка и трансляция", "Tab and casting"),
 }
 # shown or hidden, never moved (they live in the footer)

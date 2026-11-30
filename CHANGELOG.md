@@ -10,6 +10,11 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+## [0.8.7] - 2026-11-30
+
+### Removed (desktop)
+- The Mic key in the panel: TV voice search opened and closed at once (Android TV boxes take voice only from their own remote).
+
 ## [0.8.6] - 2026-11-30
 
 ### Changed (Android)
