@@ -160,7 +160,7 @@ final class Guard {
         get.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12));
         get.setBackground(ui.rippleRound(ui.accA(ui.dark ? 0.22f : 0.14f), 14));
         get.setOnClickListener(v -> {
-            try { a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/orfixe/fling-port/releases/latest"))); }
+            try { a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/orfixe/flingport/releases/latest"))); }
             catch (Exception ignored) {}
         });
         box.addView(get, ui.margins(Ui.lp(-2, -2), 0, 20, 0, 0));

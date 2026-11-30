@@ -20,7 +20,7 @@
 #
 # Environment:
 #   FLING_PORT_TAG=v0.5.9         a given release instead of the latest
-#   FLING_PORT_APP=…              install somewhere else than ~/Applications/Fling Port.app
+#   FLING_PORT_APP=…              install somewhere else than ~/Applications/Flingport.app
 #   FLING_PORT_FROM_DIR=…         take the release files from a folder instead of downloading
 #   FLING_PORT_UNVERIFIED=1       skip the signature check (your own / unofficial build).
 #                                 Flingport then runs its guard in report-only mode.
@@ -28,9 +28,17 @@
 #   FLING_PORT_NO_LAUNCH=1        don't start Flingport at the end
 set -euo pipefail
 
-REPO="${FLING_PORT_REPO:-orfixe/fling-port}"
+REPO="${FLING_PORT_REPO:-orfixe/flingport}"     # was orfixe/flingport (GitHub redirects it)
 TAG="${FLING_PORT_TAG:-latest}"
-APP="${FLING_PORT_APP:-$HOME/Applications/Fling Port.app}"
+APP="${FLING_PORT_APP:-$HOME/Applications/Flingport.app}"
+# until 0.8.9 the app was "Fling Port.app": it is renamed in place (settings stay where they are)
+OLD_APP="$HOME/Applications/Fling Port.app"
+if [ -z "${FLING_PORT_APP:-}" ] && [ ! -e "$APP" ] && [ -d "$OLD_APP" ]; then
+  echo "==> Renaming $OLD_APP to $APP"
+  pkill -f "$OLD_APP/Contents/MacOS/Fling" 2>/dev/null || true
+  sleep 1
+  mv "$OLD_APP" "$APP"
+fi
 # The release public key (minisign, Ed25519) — the same as SECURITY.md and security/fling-release.pub.
 RELEASE_KEY="RWRm6sdJduEyJc2SZt5ee5tDKKaWvAoJcDttUeHJh1wve7upw8c0p5AJ"
 RECORD="$HOME/Library/Application Support/Fling Port/install.plist"
@@ -52,11 +60,12 @@ refuse() {
 # ---------------------------------------------------------------- download
 if [ -n "${FLING_PORT_FROM_DIR:-}" ]; then
   echo "==> Taking release files from $FLING_PORT_FROM_DIR"
-  for f in Fling Info.plist Fling.app.zip SHA256SUMS.txt SHA256SUMS.txt.minisig; do
+  for f in Fling Info.plist Flingport.app.zip Fling.app.zip SHA256SUMS.txt SHA256SUMS.txt.minisig; do
     [ -f "$FLING_PORT_FROM_DIR/$f" ] && cp "$FLING_PORT_FROM_DIR/$f" "$TMP/$f"
   done
-  [ -f "$TMP/Fling" ] && [ -f "$TMP/Info.plist" ] || [ -f "$TMP/Fling.app.zip" ] \
-    || { echo "$FLING_PORT_FROM_DIR has neither Fling + Info.plist nor Fling.app.zip"; exit 1; }
+  [ -f "$TMP/Flingport.app.zip" ] && rm -f "$TMP/Fling.app.zip"
+  [ -f "$TMP/Fling" ] && [ -f "$TMP/Info.plist" ] || [ -f "$TMP/Flingport.app.zip" ] || [ -f "$TMP/Fling.app.zip" ] \
+    || { echo "$FLING_PORT_FROM_DIR has neither Fling + Info.plist nor Flingport.app.zip"; exit 1; }
 else
   echo "==> Downloading release assets ($REPO @ $TAG)"
   if [ "$TAG" = latest ]; then BASE="https://github.com/$REPO/releases/latest/download"
@@ -65,8 +74,9 @@ else
   if curl -fsSL "$BASE/Fling" -o "$TMP/Fling" && curl -fsSL "$BASE/Info.plist" -o "$TMP/Info.plist"; then
     curl -fsSL "$BASE/SHA256SUMS.txt" -o "$TMP/SHA256SUMS.txt" || true
     curl -fsSL "$BASE/SHA256SUMS.txt.minisig" -o "$TMP/SHA256SUMS.txt.minisig" || true
-  elif rm -f "$TMP/Fling" "$TMP/Info.plist" && curl -fsSL "$BASE/Fling.app.zip" -o "$TMP/Fling.app.zip"; then
-    # newer releases ship the app only as Fling.app.zip (unpacked below)
+  elif rm -f "$TMP/Fling" "$TMP/Info.plist" && { curl -fsSL "$BASE/Flingport.app.zip" -o "$TMP/Flingport.app.zip" \
+         || { rm -f "$TMP/Flingport.app.zip"; curl -fsSL "$BASE/Fling.app.zip" -o "$TMP/Fling.app.zip"; }; }; then
+    # newer releases ship the app only as a zip: Flingport.app.zip (until 0.8.9 Fling.app.zip)
     curl -fsSL "$BASE/SHA256SUMS.txt" -o "$TMP/SHA256SUMS.txt" || true
     curl -fsSL "$BASE/SHA256SUMS.txt.minisig" -o "$TMP/SHA256SUMS.txt.minisig" || true
   elif ! command -v gh >/dev/null; then
@@ -76,6 +86,10 @@ else
   elif gh release download "$TAG" -R "$REPO" -p 'Fling' -p 'Info.plist' \
          -p 'SHA256SUMS.txt' -p 'SHA256SUMS.txt.minisig' -D "$TMP" --clobber 2>/dev/null \
        && [ -f "$TMP/Fling" ]; then
+    :
+  elif gh release download "$TAG" -R "$REPO" -p 'Flingport.app.zip' \
+         -p 'SHA256SUMS.txt' -p 'SHA256SUMS.txt.minisig' -D "$TMP" --clobber 2>/dev/null \
+       && [ -f "$TMP/Flingport.app.zip" ]; then
     :
   elif gh release download "$TAG" -R "$REPO" -p 'Fling.app.zip' \
          -p 'SHA256SUMS.txt' -p 'SHA256SUMS.txt.minisig' -D "$TMP" --clobber; then
@@ -133,7 +147,7 @@ else
     exit 1
   fi
   # each downloaded file must be on the signed list with the same SHA-256
-  for f in Fling Info.plist Fling.app.zip; do
+  for f in Fling Info.plist Flingport.app.zip Fling.app.zip; do
     [ -f "$TMP/$f" ] || continue
     want="$(awk -v n="$f" '{ name = $2; sub(/^\*/, "", name) } name == n { print tolower($1); exit }' "$TMP/SHA256SUMS.txt")"
     got="$(shasum -a 256 "$TMP/$f" | awk '{print $1}')"
@@ -156,7 +170,8 @@ fi
 
 if [ ! -f "$TMP/Fling" ]; then
   echo "==> Unpacking zip (still assembled + re-signed locally)"
-  ditto -x -k "$TMP/Fling.app.zip" "$TMP/unpacked"
+  ZIP="$TMP/Flingport.app.zip"; [ -f "$ZIP" ] || ZIP="$TMP/Fling.app.zip"
+  ditto -x -k "$ZIP" "$TMP/unpacked"
   BIN="$(find "$TMP/unpacked" -type f -path '*/Contents/MacOS/Fling' | head -1)"
   PLIST="$(find "$TMP/unpacked" -type f -path '*/Contents/Info.plist' | head -1)"
   cp "$BIN" "$TMP/Fling"

@@ -33,8 +33,8 @@ public enum Tailnet {
     public static let castPort: UInt16 = 8009
     public static let downloadURL = URL(string: "https://tailscale.com/download/mac")!
     public static func docsURL(russian: Bool) -> URL {
-        URL(string: russian ? "https://github.com/orfixe/fling-port/blob/main/docs/tailscale.ru.md"
-                            : "https://github.com/orfixe/fling-port/blob/main/docs/tailscale.md")!
+        URL(string: russian ? "https://github.com/orfixe/flingport/blob/main/docs/tailscale.ru.md"
+                            : "https://github.com/orfixe/flingport/blob/main/docs/tailscale.md")!
     }
 
     static func ipv4Octets(_ s: String) -> [Int]? {

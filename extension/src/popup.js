@@ -25,7 +25,7 @@ for (const el of document.querySelectorAll("[data-i18n-title]")) el.title = t(el
 for (const el of document.querySelectorAll("[data-i18n-placeholder]")) el.placeholder = t(el.dataset.i18nPlaceholder);
 const guide = document.getElementById("guide");
 if (guide && (api.i18n.getUILanguage() || "").toLowerCase().startsWith("ru")) {
-  guide.href = "https://github.com/orfixe/fling-port/blob/main/docs/install-windows.ru.md";
+  guide.href = "https://github.com/orfixe/flingport/blob/main/docs/install-windows.ru.md";
 }
 
 // ------------------------------------------------------------ helpers

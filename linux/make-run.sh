@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
 # Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
-# Builds dist/Fling-Setup-<version>-linux.run: one file a user downloads and opens.
+# Builds dist/Flingport-Setup-<version>-linux.run: one file a user downloads and opens.
 # It is a short shell script followed by a .tar.gz of desktop/ + linux/; run, it unpacks to a
 # temporary folder, checks the payload's SHA-256 and runs linux/install.sh from there.
 # The archive is reproducible (LF line endings, sorted names, fixed times and owners): the same
@@ -11,7 +11,7 @@
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 VER="$(sed -n 's/^VERSION = "\(.*\)"/\1/p' "$REPO/desktop/fling_app.py")"
-OUT="${1:-$REPO/dist}/Fling-Setup-$VER-linux.run"
+OUT="${1:-$REPO/dist}/Flingport-Setup-$VER-linux.run"
 STAGE="$(mktemp -d)"; trap 'rm -rf "$STAGE"' EXIT
 
 P="$STAGE/fling-$VER"
@@ -37,7 +37,7 @@ mkdir -p "$(dirname "$OUT")"
 {
 sed -e "s/@VER@/$VER/g" -e "s/@SUM@/$SUM/g" <<'HEAD'
 #!/usr/bin/env bash
-# Flingport @VER@ for Linux — installer. Open it (double-click, or: bash Fling-Setup-@VER@-linux.run).
+# Flingport @VER@ for Linux — installer. Open it (double-click, or: bash Flingport-Setup-@VER@-linux.run).
 # Installs into ~/.local for this user; nothing goes outside your home folder unless you
 # agree to the optional system packages. Options are passed to install.sh:
 #   --no-system   never ask for a password     --uninstall   remove Flingport
@@ -72,7 +72,7 @@ fi
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 tail -n +"$line" "$SELF" > "$TMP/payload.tgz"
 if [[ "$(sha256sum "$TMP/payload.tgz" | cut -d' ' -f1)" != "$SUM" ]]; then
-    echo "This file is damaged (checksum mismatch). Download Fling-Setup-$VER-linux.run again." >&2
+    echo "This file is damaged (checksum mismatch). Download Flingport-Setup-$VER-linux.run again." >&2
     pause; exit 1
 fi
 tar -xzf "$TMP/payload.tgz" -C "$TMP"

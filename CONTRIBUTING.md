@@ -7,8 +7,8 @@ Thanks for looking. This is a port of someone else's app, and a TV someone is wa
 Linux:
 
 ```sh
-git clone https://github.com/orfixe/fling-port.git
-cd fling-port/linux
+git clone https://github.com/orfixe/flingport.git
+cd flingport/linux
 ./install.sh
 ```
 

@@ -26,7 +26,7 @@ import fling_tvaudio as TA
 
 F = None          # the fling_app module, set by open_settings()
 
-REPO = "https://github.com/orfixe/fling-port"
+REPO = "https://github.com/orfixe/flingport"
 ORIGINAL = "https://github.com/tatianathevisionary/fling"
 LINKS = {
     "repo": REPO,
@@ -37,7 +37,7 @@ LINKS = {
     "notices": REPO + "/blob/main/THIRD-PARTY-NOTICES.md",
     "credits": REPO + "/blob/main/CREDITS.md",
 }
-LATEST_API = "https://api.github.com/repos/orfixe/fling-port/releases/latest"
+LATEST_API = "https://api.github.com/repos/orfixe/flingport/releases/latest"
 
 PAGES = (   # key, sidebar title, icon, tile colour
     ("appearance", "Оформление", "palette", "#af52de"),

@@ -7,7 +7,8 @@ Checks GitHub on its own: 1.5 minutes after the start, then whenever 20 hours ha
 (looked at every 3 hours). A newer version that the user didn't skip:
 
   Windows, installed build, "Install updates automatically" on (the default):
-      Fling-Setup-<v>.exe, SHA256SUMS.txt and its .minisig are downloaded to
+      Flingport-Setup-<v>.exe (releases before 0.9.0: Fling-Setup-<v>.exe), SHA256SUMS.txt and
+      its .minisig are downloaded to
       %LOCALAPPDATA%\\Fling\\updates; the signature is checked with fling-guard (the release
       key built into it) and the setup's SHA-256 with the signed list. Only then, once Flingport
       is idle — the panel closed, no LIVE picture or screen mirroring — the setup runs
@@ -33,7 +34,7 @@ from PyQt6.QtCore import QObject, QTimer, pyqtSignal
 
 import fling_platform as P
 
-REPO = "orfixe/fling-port"
+REPO = "orfixe/flingport"            # was orfixe/flingport: GitHub redirects the old address
 API = f"https://api.github.com/repos/{REPO}/releases/latest"
 WEB = f"https://github.com/{REPO}"
 DIR = os.path.join(P.DATA, "updates")
@@ -77,7 +78,7 @@ def latest() -> dict:
     tag = loc.rsplit("/", 1)[-1]
     v = tag.lstrip("vV")
     base = f"{WEB}/releases/download/{tag}/"
-    names = [f"Fling-Setup-{v}.exe", "SHA256SUMS.txt", "SHA256SUMS.txt.minisig"]
+    names = [*setup_names(v), "SHA256SUMS.txt", "SHA256SUMS.txt.minisig"]   # the first that exists is used
     return {"version": v, "tag": tag, "page": f"{WEB}/releases/tag/{tag}", "assets": {n: base + n for n in names}}
 
 
@@ -120,17 +121,25 @@ def _guard() -> str | None:
     return exe if os.path.isfile(exe) else None
 
 
+def setup_names(v: str) -> tuple[str, str]:
+    """The setup's name in a release, the new one first. Releases until 0.9.x carry both."""
+    return f"Flingport-Setup-{v}.exe", f"Fling-Setup-{v}.exe"
+
+
 def fetch_verified(rel: dict) -> str:
     """Downloads the setup and the signed checksum list; returns the setup's path only when the
     list is signed by the Flingport release key for this version and the setup matches it."""
     v = rel["version"]
     if not re.fullmatch(r"\d+(\.\d+){0,3}", v or ""):   # it becomes a file name in DIR
         raise OSError(f"odd release version {v!r}")
-    setup_name = f"Fling-Setup-{v}.exe"
+    setup_name = f"Fling-Setup-{v}.exe"           # the local name (fling-guard lets only this one run)
     urls = rel["assets"]
-    for n in (setup_name, "SHA256SUMS.txt", "SHA256SUMS.txt.minisig"):
+    for n in ("SHA256SUMS.txt", "SHA256SUMS.txt.minisig"):
         if n not in urls:
             raise OSError(f"the release has no {n}")
+    remote = [n for n in setup_names(v) if n in urls]
+    if not remote:
+        raise OSError(f"the release has no {setup_names(v)[0]}")
     os.makedirs(DIR, exist_ok=True)
     for f in os.listdir(DIR):                    # an older download: not needed any more
         # exactly this version's setup: "Fling-Setup-0.7.1" is also the start of "Fling-Setup-0.7.10.exe"
@@ -145,8 +154,18 @@ def fetch_verified(rel: dict) -> str:
             os.remove(p)
     _download(urls["SHA256SUMS.txt"], sums)
     _download(urls["SHA256SUMS.txt.minisig"], sig)
-    want = _signed_sha(v, sums, sig, setup_name)
-    _download(urls[setup_name], setup)
+    last = None
+    for name in remote:                           # the new name, then the old one
+        try:
+            want = _signed_sha(v, sums, sig, name)
+            _download(urls[name], setup)
+            break
+        except OSError as e:
+            last = e
+            if os.path.exists(setup):
+                os.remove(setup)
+    else:
+        raise last
     if _sha256(setup) != want:
         os.remove(setup)
         raise OSError(f"{setup_name}: the checksum doesn't match the signed list (download damaged or replaced)")
@@ -188,8 +207,16 @@ def recheck(v: str, setup: str) -> None:
     setup_name = f"Fling-Setup-{v}.exe"
     if os.path.normcase(os.path.abspath(setup)) != os.path.normcase(os.path.join(DIR, setup_name)):
         raise OSError("the setup is not where Flingport downloaded it")
-    want = _signed_sha(v, os.path.join(DIR, "SHA256SUMS.txt"), os.path.join(DIR, "SHA256SUMS.txt.minisig"), setup_name)
-    if _sha256(setup) != want:
+    sums, sig = os.path.join(DIR, "SHA256SUMS.txt"), os.path.join(DIR, "SHA256SUMS.txt.minisig")
+    wants = set()
+    for name in setup_names(v):                   # the same bytes under either name
+        try:
+            wants.add(_signed_sha(v, sums, sig, name))
+        except OSError:
+            pass
+    if not wants:
+        raise OSError(f"{setup_name} isn't in the signed list")
+    if _sha256(setup) not in wants:
         raise OSError(f"{setup_name} changed after the download — not installing it")
 
 

@@ -13,7 +13,7 @@ within a few days. Please include the version, the OS and the steps to reproduce
 
 ## Is my copy the real Flingport?
 
-Only files from the **Releases page of `orfixe/fling-port`** are official. Every release
+Only files from the **Releases page of `orfixe/flingport`** are official. Every release
 carries `SHA256SUMS.txt` and its signature `SHA256SUMS.txt.minisig`, made with the
 Flingport release key. The secret half of that key exists only on the maintainer's machine —
 not in this repository, not in CI, not in any cloud.

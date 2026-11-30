@@ -28,7 +28,7 @@ python extension/build.py              # dist/chrome, dist/firefox, dist/safari 
 ./extension/safari/build-safari.sh     # on a Mac with Xcode: Safari app wrapper
 ```
 
-Load `extension/dist/chrome` unpacked in Chrome/Edge, or `dist/fling-firefox-*.zip` in
+Load `extension/dist/chrome` unpacked in Chrome/Edge, or `dist/flingport-firefox-*.zip` in
 `about:debugging`. With the desktop app running the popup shows the TV; `curl
 http://127.0.0.1:47613/v1/status` shows what the extension sees.
 
@@ -45,7 +45,7 @@ Quick checks before committing:
 ```sh
 python3 -m py_compile desktop/*.py linux/*.py
 bash -n linux/install.sh linux/make-run.sh linux/fling linux/fling-tui
-linux/make-run.sh                      # dist/Fling-Setup-<version>-linux.run
+linux/make-run.sh                      # dist/Flingport-Setup-<version>-linux.run
 ```
 
 The Bluetooth service runs on its own: `python3 linux/bt_remote.py serve`, then
@@ -58,7 +58,7 @@ current build-tools (`ANDROID_HOME`, default `~/Android/Sdk`).
 
 ```sh
 cd android && ./build.sh       # Gradle (assembleGithubRelease) → zipalign → apksigner
-adb install -r Fling.apk
+adb install -r Flingport.apk
 ```
 
 On Windows the same script runs in Git Bash with a portable JDK 17 and the SDK in
@@ -97,6 +97,6 @@ Every new user-visible string needs English and Russian:
    [SECURITY.md → For the maintainer](../SECURITY.md#for-the-maintainer-releasing).
 3. Make sure no personal data is in the code, screenshots or the APK
    (IP addresses, device names, home paths).
-4. Attach the setup, the Windows zip, the extension zips, `Fling.apk`, `SHA256SUMS.txt` and
+4. Attach the setup, the Windows zip, the extension zips, `Flingport.apk`, `SHA256SUMS.txt` and
    `SHA256SUMS.txt.minisig` to the GitHub release.
    Write the notes as you would tell a friend what changed. Do not paste the changelog verbatim if it still mentions drafts, models or review tools.

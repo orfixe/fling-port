@@ -35,8 +35,8 @@ Flingport — это значок рядом с часами, который о�
 
 ### Способ А — готовая сборка (проще всего)
 
-1. Откройте страницу [Releases](https://github.com/orfixe/fling-port/releases)
-   и скачайте **`Fling-Setup-….exe`** из последней версии.
+1. Откройте страницу [Releases](https://github.com/orfixe/flingport/releases)
+   и скачайте **`Flingport-Setup-….exe`** из последней версии.
    *По желанию:* **проверьте подлинность файла**. К каждому релизу приложен `SHA256SUMS.txt`,
    подписанный ключом релизов Flingport; две команды для проверки — в
    [SECURITY.md](../SECURITY.md#is-my-copy-the-real-fling) (на английском). Настоящий Flingport —
@@ -59,7 +59,7 @@ Python ставить не нужно — всё уже внутри, в том 
 ### Способ Б — из исходников (для тех, кто хочет обновляться из git)
 
 1. Скачайте репозиторий: зелёная кнопка **Code → Download ZIP** и распакуйте,
-   или `git clone https://github.com/orfixe/fling-port.git`.
+   или `git clone https://github.com/orfixe/flingport.git`.
 2. Откройте папку `windows` и дважды щёлкните **`install.cmd`**.
 3. Скрипт сам поставит всё нужное (≈ 300 МБ, 2–5 минут):
    менеджер Python [uv](https://docs.astral.sh/uv/), отдельный Python 3.12, Qt,
@@ -110,7 +110,7 @@ Spotify…)? Откройте **«Подключение ТВ…» → «Най�
 Файлы расширения:
 - после установщика — `%LOCALAPPDATA%\Programs\Fling\extension`;
 - при установке из исходников — `%LOCALAPPDATA%\Fling\extension`;
-- или отдельные архивы `fling-chrome-…zip` / `fling-firefox-…zip` на странице Releases.
+- или отдельные архивы `flingport-chrome-…zip` / `flingport-firefox-…zip` на странице Releases.
 
 ### Chrome, Edge, Яндекс Браузер, Brave, Opera, Vivaldi
 
@@ -132,7 +132,7 @@ Spotify…)? Откройте **«Подключение ТВ…» → «Най�
 (до перезапуска браузера):
 
 1. Откройте `about:debugging#/runtime/this-firefox`.
-2. **«Загрузить временное дополнение…»** → выберите `fling-firefox-…zip`
+2. **«Загрузить временное дополнение…»** → выберите `flingport-firefox-…zip`
    (или, после установки из исходников, файл `manifest.json` в папке `extension\firefox`).
 
 Постоянно — в Firefox Developer Edition / Nightly: в `about:config` поставьте
@@ -222,7 +222,7 @@ macOS-Fling своя связка с Safari, расширение ему не н
 
 ## Обновление и удаление
 
-- **Готовая сборка:** запустите новый `Fling-Setup-….exe` поверх старого — он сам закроет Flingport,
+- **Готовая сборка:** запустите новый `Flingport-Setup-….exe` поверх старого — он сам закроет Flingport,
   обновит его и сохранит пульт и настройки. Удалить: «Параметры → Приложения → Flingport → Удалить»;
   чтобы забыть и пульт с настройками, удалите ещё папки `%APPDATA%\Fling` и `%LOCALAPPDATA%\Fling`.
 - **Из исходников:** обновить — `git pull` и снова `windows\install.cmd`; удалить — `windows\uninstall.cmd`.

@@ -40,8 +40,8 @@ import fling_platform as P
 F = None          # fling_app, set by fling_app right after the import
 
 DOWNLOAD = "https://tailscale.com/download"
-DOCS = {"ru": "https://github.com/orfixe/fling-port/blob/main/docs/tailscale.ru.md",
-        "en": "https://github.com/orfixe/fling-port/blob/main/docs/tailscale.md"}
+DOCS = {"ru": "https://github.com/orfixe/flingport/blob/main/docs/tailscale.ru.md",
+        "en": "https://github.com/orfixe/flingport/blob/main/docs/tailscale.md"}
 TV_PORTS = (8009, 6466, 5555)          # Cast, Android TV Remote, ADB: any one is a TV worth adding
 
 PHRASES = [

@@ -561,11 +561,11 @@ fn tampered(main: HANDLE, job: Option<HANDLE>, lines: &[String]) -> i32 {
     let more = if lines.len() > 8 { format!("\n… +{}", lines.len() - 8) } else { String::new() };
     let text = if ru() {
         format!("Файлы Flingport изменены после установки, поэтому Flingport закрыт:\n\n{}{}\n\n\
-                 Установите Flingport заново со страницы релизов на GitHub (orfixe/fling-port) \
+                 Установите Flingport заново со страницы релизов на GitHub (orfixe/flingport) \
                  и проверьте компьютер антивирусом.", shown.join("\n"), more)
     } else {
         format!("Flingport's files were changed after the install, so Flingport was closed:\n\n{}{}\n\n\
-                 Install Flingport again from the GitHub releases page (orfixe/fling-port) and scan \
+                 Install Flingport again from the GitHub releases page (orfixe/flingport) and scan \
                  the computer for malware.", shown.join("\n"), more)
     };
     if quiet() {

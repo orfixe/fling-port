@@ -249,7 +249,7 @@ final class L {
         e("Версия %s", "Version %s");
         e("У вас последняя версия (%s).", "You have the latest version (%s).");
         e("Не удалось проверить обновления: ", "Couldn't check for updates: ");
-        e("В версии %s нет файла Fling.apk.", "Version %s has no Fling.apk file.");
+        e("В версии %s нет файла Flingport.apk.", "Version %s has no Flingport.apk file.");
         e("Позже", "Later");
         e("Токен не подошёл", "The token didn't work");
         e("Нужен токен GitHub", "A GitHub token is needed");

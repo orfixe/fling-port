@@ -88,7 +88,7 @@ final class Diag {
 
     private static String build(Context ctx) {
         StringBuilder b = new StringBuilder();
-        b.append("Flingport report — attach this file to an issue: https://github.com/orfixe/fling-port/issues\n");
+        b.append("Flingport report — attach this file to an issue: https://github.com/orfixe/flingport/issues\n");
         section(b, "app");
         b.append("Flingport ").append(BuildConfig.VERSION_NAME).append(" (").append(BuildConfig.VERSION_CODE).append(") ")
                 .append(BuildConfig.FLAVOR).append(" · ").append(BuildConfig.GIT_COMMIT).append(" · ")

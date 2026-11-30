@@ -20,13 +20,13 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/orfixe/fling-port/releases/latest"><img src="https://img.shields.io/github/v/release/orfixe/fling-port?sort=semver&label=%D1%80%D0%B5%D0%BB%D0%B8%D0%B7" alt="Последний релиз"></a>
+  <a href="https://github.com/orfixe/flingport/releases/latest"><img src="https://img.shields.io/github/v/release/orfixe/flingport?sort=semver&label=%D1%80%D0%B5%D0%BB%D0%B8%D0%B7" alt="Последний релиз"></a>
   <a href="#скачать"><img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows&logoColor=white" alt="Windows 10 | 11"></a>
   <a href="#скачать"><img src="https://img.shields.io/badge/Linux-KDE%20Plasma-1D99F3?logo=kde&logoColor=white" alt="Linux KDE Plasma"></a>
   <a href="#скачать"><img src="https://img.shields.io/badge/macOS-14%2B-000000?logo=apple&logoColor=white" alt="macOS 14+"></a>
   <a href="#скачать"><img src="https://img.shields.io/badge/Android-8%2B-3DDC84?logo=android&logoColor=white" alt="Android 8+"></a>
   <a href="#расширение-для-браузера"><img src="https://img.shields.io/badge/%D1%80%D0%B0%D1%81%D1%88%D0%B8%D1%80%D0%B5%D0%BD%D0%B8%D0%B5-Chrome%20%7C%20Edge%20%7C%20Firefox%20%7C%20Safari-4285F4?logo=googlechrome&logoColor=white" alt="Расширение для браузера"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/orfixe/fling-port?color=lightgrey" alt="Лицензия: MIT"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/orfixe/flingport?color=lightgrey" alt="Лицензия: MIT"></a>
   <img src="https://komarev.com/ghpvc/?username=orfixe-fling-port&label=%D0%BF%D1%80%D0%BE%D1%81%D0%BC%D0%BE%D1%82%D1%80%D1%8B&color=8a63d2&style=flat" alt="Просмотры">
 </p>
 
@@ -37,7 +37,7 @@
 > [!WARNING]
 > **В разработке.** От версии к версии многое меняется, а некоторые части ещё сырые
 > (LIVE, ADB-консоль, сценарии, очереди, окно «Инструменты»). Пишите о том, что не работает, в
-> [Issues](https://github.com/orfixe/fling-port/issues).
+> [Issues](https://github.com/orfixe/flingport/issues).
 
 > [!NOTE]
 > **Авторство.** Это порт, сделанный с разрешения авторов, **[Fling](https://github.com/tatianathevisionary/fling)** —
@@ -62,16 +62,16 @@
 
 ## Скачать
 
-Все файлы — на странице **[последнего релиза](https://github.com/orfixe/fling-port/releases/latest)**.
+Все файлы — на странице **[последнего релиза](https://github.com/orfixe/flingport/releases/latest)**.
 К каждому релизу приложен подписанный `SHA256SUMS.txt` — [как проверить подлинность файла](SECURITY.md#is-my-copy-the-real-fling) (на английском).
 
 | Платформа | Файл | Как |
 |---|---|---|
-| <img src="docs/screenshots/os/windows.svg" width="14" alt=""> **Windows 10 / 11** | `Fling-Setup-<версия>.exe` | Запустите — ставится для вашего пользователя, без прав администратора. [Гайд](docs/install-windows.ru.md) |
-| <img src="docs/screenshots/os/linux.svg" width="14" alt=""> **Linux** (KDE Plasma) | `Fling-Setup-<версия>-linux.run` | Разрешите запуск и откройте, или `bash Fling-Setup-*-linux.run`. [Подробнее](#linux) |
-| <img src="docs/screenshots/os/apple.svg" width="14" alt=""> **macOS 14+** | `Fling.app.zip` | Установка из Терминала — [macos/README.md](macos/README.md#install-on-a-mac-recommended) (на английском) |
-| <img src="docs/screenshots/os/android.svg" width="14" alt=""> **Android 8+** | [`Fling.apk`](https://github.com/orfixe/fling-port/releases/latest/download/Fling.apk) | Откройте на телефоне и разрешите установку из этого источника |
-| 🧩 **Расширение для браузера** | `fling-chrome-<версия>.zip`, `fling-firefox-<версия>.zip` | Сначала поставьте приложение, затем [расширение](#расширение-для-браузера) |
+| <img src="docs/screenshots/os/windows.svg" width="14" alt=""> **Windows 10 / 11** | `Flingport-Setup-<версия>.exe` | Запустите — ставится для вашего пользователя, без прав администратора. [Гайд](docs/install-windows.ru.md) |
+| <img src="docs/screenshots/os/linux.svg" width="14" alt=""> **Linux** (KDE Plasma) | `Flingport-Setup-<версия>-linux.run` | Разрешите запуск и откройте, или `bash Flingport-Setup-*-linux.run`. [Подробнее](#linux) |
+| <img src="docs/screenshots/os/apple.svg" width="14" alt=""> **macOS 14+** | `Flingport.app.zip` | Установка из Терминала — [macos/README.md](macos/README.md#install-on-a-mac-recommended) (на английском) |
+| <img src="docs/screenshots/os/android.svg" width="14" alt=""> **Android 8+** | [`Flingport.apk`](https://github.com/orfixe/flingport/releases/latest/download/Flingport.apk) | Откройте на телефоне и разрешите установку из этого источника |
+| 🧩 **Расширение для браузера** | `flingport-chrome-<версия>.zip`, `flingport-firefox-<версия>.zip` | Сначала поставьте приложение, затем [расширение](#расширение-для-браузера) |
 
 Компьютер / телефон и телевизор должны быть в одной сети (или в одной сети Tailscale — см.
 [Tailscale](docs/tailscale.ru.md)).
@@ -239,7 +239,7 @@
 
 ### Windows
 
-Скачайте **`Fling-Setup-<версия>.exe`** и запустите. Ставится только для вашего пользователя (без прав
+Скачайте **`Flingport-Setup-<версия>.exe`** и запустите. Ставится только для вашего пользователя (без прав
 администратора): ярлык в «Пуске», команда `fling`, по желанию автозапуск; удаление — «Параметры →
 Приложения». Python, Qt, catt, yt-dlp и scrcpy уже внутри. SmartScreen может предупредить о
 неподписанной программе: *Подробнее → Выполнить в любом случае*. После установки за файлами Flingport
@@ -251,9 +251,9 @@
 
 ### Linux
 
-1. Скачайте **`Fling-Setup-<версия>-linux.run`** (при желании [проверьте](SECURITY.md#is-my-copy-the-real-fling)).
+1. Скачайте **`Flingport-Setup-<версия>-linux.run`** (при желании [проверьте](SECURITY.md#is-my-copy-the-real-fling)).
 2. В Dolphin / «Файлах» разрешите запуск (*Свойства → Права → Исполняемый*) и щёлкните дважды,
-   или в терминале: `bash Fling-Setup-*-linux.run`.
+   или в терминале: `bash Flingport-Setup-*-linux.run`.
 3. Запустите **Flingport** из меню приложений. Значок появится в системном трее.
 
 Установщик ставит Flingport только для вашего пользователя и **не требует root**: всё идёт в `~/.local`
@@ -266,8 +266,8 @@ Arch, Fedora и openSUSE он сначала предложит недостаю
 и Bluetooth-пульта).
 
 Обновление — запустить более новый `.run` (запущенный Flingport перезапустится). Удаление:
-`bash Fling-Setup-*-linux.run --uninstall`; `--extract ПАПКА` только распакует файлы.
-Из исходников: `git clone https://github.com/orfixe/fling-port.git && fling-port/linux/install.sh`;
+`bash Flingport-Setup-*-linux.run --uninstall`; `--extract ПАПКА` только распакует файлы.
+Из исходников: `git clone https://github.com/orfixe/flingport.git && flingport/linux/install.sh`;
 собрать `.run` из своей копии: `linux/make-run.sh` (→ `dist/`).
 
 ### macOS
@@ -278,14 +278,14 @@ Arch, Fedora и openSUSE он сначала предложит недостаю
 
 ### Android
 
-Поставьте [`Fling.apk`](https://github.com/orfixe/fling-port/releases/latest/download/Fling.apk) на телефон
+Поставьте [`Flingport.apk`](https://github.com/orfixe/flingport/releases/latest/download/Flingport.apk) на телефон
 (разрешите установку из этого источника). Java с AndroidX и Material, без Google Play Services;
 собирается Gradle (wrapper лежит в репозитории):
 
 ```sh
 cd android
 ./build.sh        # нужны ANDROID_HOME (платформа android-37, build-tools) и JDK 17
-adb install -r Fling.apk
+adb install -r Flingport.apk
 ```
 
 ### Расширение для браузера
@@ -303,8 +303,8 @@ adb install -r Fling.apk
 
 | Браузер | Установка |
 |---|---|
-| Chrome, Edge, Яндекс, Brave, Opera, Vivaldi | страница расширений → «Режим разработчика» → **«Загрузить распакованное»** → папка `extension\chrome` установленного приложения или распакованный `fling-chrome-….zip` из Releases |
-| Firefox | `about:debugging` → **«Загрузить временное дополнение»** → `fling-firefox-….zip` (постоянная установка — в Developer Edition, пока расширения нет на AMO) |
+| Chrome, Edge, Яндекс, Brave, Opera, Vivaldi | страница расширений → «Режим разработчика» → **«Загрузить распакованное»** → папка `extension\chrome` установленного приложения или распакованный `flingport-chrome-….zip` из Releases |
+| Firefox | `about:debugging` → **«Загрузить временное дополнение»** → `flingport-firefox-….zip` (постоянная установка — в Developer Edition, пока расширения нет на AMO) |
 | Safari (Mac) | `extension/safari/build-safari.sh` на Mac с Xcode; нужен Flingport (сборка для macOS или `desktop/fling_app.py`) на этом же Mac (пока не проверялось) |
 
 Подробно — в [гайде, часть 2](docs/install-windows.ru.md#часть-2-расширение-для-браузера).

@@ -27,7 +27,7 @@ OS_NAME = "Windows" if IS_WIN else "macOS" if IS_MAC else "Linux"
 # How Flingport introduces itself to servers (GitHub, F-Droid, the tools' sites, YouTube): one format on
 # every platform, the project's public page and nothing about the person. fling_app sets the version
 # right after it is defined: P.UA = P.user_agent(VERSION).
-PROJECT_URL = "https://github.com/orfixe/fling-port"
+PROJECT_URL = "https://github.com/orfixe/flingport"
 
 
 def os_label() -> str:
@@ -41,7 +41,7 @@ def os_label() -> str:
 
 
 def user_agent(version: str = "", component: str = "desktop") -> str:
-    """FlingPort/0.8.1 (Windows 11; desktop; +https://github.com/orfixe/fling-port)"""
+    """FlingPort/0.8.1 (Windows 11; desktop; +https://github.com/orfixe/flingport)"""
     return f"FlingPort{'/' + version if version else ''} ({os_label()}; {component}; +{PROJECT_URL})"
 
 

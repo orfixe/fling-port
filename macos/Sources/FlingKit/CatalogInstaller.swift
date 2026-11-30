@@ -266,9 +266,9 @@ public actor CatalogPeekCache {
 // MARK: - HTTPS
 
 /// How Flingport introduces itself to servers — the same format on every platform, the project's public
-/// page and nothing about the person: `FlingPort/0.8.1 (macOS 15.2; app; +https://github.com/orfixe/fling-port)`.
+/// page and nothing about the person: `FlingPort/0.8.1 (macOS 15.2; app; +https://github.com/orfixe/flingport)`.
 public enum FlingUserAgent {
-    public static let projectURL = "https://github.com/orfixe/fling-port"
+    public static let projectURL = "https://github.com/orfixe/flingport"
     public static let value: String = {
         let ver = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
         let os = ProcessInfo.processInfo.operatingSystemVersion

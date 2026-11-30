@@ -14,7 +14,7 @@ avoids this by installing via `curl` / Terminal — we do the same.
 ## Install on a Mac (recommended)
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/orfixe/fling-port/main/macos/install.sh \
+curl -fsSL https://raw.githubusercontent.com/orfixe/flingport/main/macos/install.sh \
   -o /tmp/install-fling-port.sh
 bash /tmp/install-fling-port.sh
 ```
@@ -25,7 +25,7 @@ Or from a clone:
 ./macos/install.sh
 ```
 
-Installs to `~/Applications/Fling Port.app`, re-signs locally, strips quarantine.
+Installs to `~/Applications/Flingport.app` (until 0.8.9 `Fling Port.app`: renamed in place), re-signs locally, strips quarantine.
 Nothing is installed unless the files match the release's signed `SHA256SUMS.txt`
 (checked with `minisign` or an already installed, verified Flingport).
 `FLING_PORT_UNVERIFIED=1` installs your own build without the check (the guard then only

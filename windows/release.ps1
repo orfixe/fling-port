@@ -79,7 +79,7 @@ try {
   # else (or with -MacFrom <tag>) the previous release's zip, as before.
   $macDone = $false
   if (-not $MacFrom) {
-    $runs = gh run list --repo orfixe/fling-port --workflow macos-fling.yml --status success --limit 20 `
+    $runs = gh run list --repo orfixe/flingport --workflow macos-fling.yml --status success --limit 20 `
       --json databaseId,headSha | ConvertFrom-Json
     foreach ($r in $runs) {
       git -C $Repo merge-base --is-ancestor $r.headSha HEAD 2>$null
@@ -88,7 +88,7 @@ try {
       if ($LASTEXITCODE -ne 0) { break }                            # macos/ changed since: too old
       $tmp = Join-Path $env:TEMP "fling-mac-$($r.databaseId)"
       Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
-      gh run download $r.databaseId --repo orfixe/fling-port -n Fling-macOS-private -D $tmp
+      gh run download $r.databaseId --repo orfixe/flingport -n Fling-macOS-private -D $tmp
       $zip = Join-Path $tmp 'Fling.app.zip'
       if ($LASTEXITCODE -eq 0 -and (Test-Path $zip)) {
         Copy-Item $zip $Rel -Force
@@ -101,12 +101,12 @@ try {
   }
   if (-not $macDone) {
     if (-not $MacFrom) {
-      $MacFrom = (gh release view --repo orfixe/fling-port --json tagName -q .tagName)
+      $MacFrom = (gh release view --repo orfixe/flingport --json tagName -q .tagName)
       Write-Host "    macOS: no CI build matches this release's macos/ - the Mac app of $MacFrom" -ForegroundColor Yellow
     }
     # GitHub's file storage drops connections in bursts on some networks: try a few times
     for ($try = 1; ; $try++) {
-      gh release download $MacFrom --repo orfixe/fling-port --dir $Rel `
+      gh release download $MacFrom --repo orfixe/flingport --dir $Rel `
         --pattern Fling.app.zip --clobber
       if ($LASTEXITCODE -eq 0) { break }
       if ($try -ge 5) { throw "could not fetch the macOS files of $MacFrom" }
@@ -123,6 +123,14 @@ try {
   Push-Location $Repo
   try { & $GitBash -o igncr linux/make-run.sh dist/release | Out-Host } finally { Pop-Location }
   if ($LASTEXITCODE -ne 0) { throw "linux/make-run.sh failed ($LASTEXITCODE)" }
+  # The new names (Flingport-...). Until 0.9.x the setup, the APK and the Mac zip are also there
+  # under the old names: the updaters of versions up to 0.8.9 look for exactly those.
+  Copy-Item (Join-Path $Rel "Fling-Setup-$Ver.exe") (Join-Path $Rel "Flingport-Setup-$Ver.exe")
+  Copy-Item (Join-Path $Rel 'Fling.apk') (Join-Path $Rel 'Flingport.apk')
+  Copy-Item (Join-Path $Rel 'Fling.app.zip') (Join-Path $Rel 'Flingport.app.zip')
+  foreach ($b in 'chrome', 'firefox') {
+    Move-Item (Join-Path $Rel "fling-$b-$Ver.zip") (Join-Path $Rel "flingport-$b-$Ver.zip")
+  }
 
   Write-Host '==> SHA256SUMS.txt' -ForegroundColor Cyan
   $Sums = Join-Path $Rel 'SHA256SUMS.txt'

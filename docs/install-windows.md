@@ -29,7 +29,7 @@ Two parts:
 
 ### Option A — ready-made build (easiest)
 
-1. Download **`Fling-Setup-….exe`** from [Releases](https://github.com/orfixe/fling-port/releases).
+1. Download **`Flingport-Setup-….exe`** from [Releases](https://github.com/orfixe/flingport/releases).
    *Optional:* **verify your download** — every release has `SHA256SUMS.txt` signed with the
    Flingport release key; [SECURITY.md](../SECURITY.md#is-my-copy-the-real-fling) shows the two
    commands. Only files that pass this check are the real Flingport.
@@ -48,7 +48,7 @@ No Python needed — everything is bundled, scrcpy for LIVE included. Next to Fl
 
 ### Option B — from source
 
-1. **Code → Download ZIP** (or `git clone https://github.com/orfixe/fling-port.git`).
+1. **Code → Download ZIP** (or `git clone https://github.com/orfixe/flingport.git`).
 2. Double-click **`windows\install.cmd`**. It installs [uv](https://docs.astral.sh/uv/), a
    private Python 3.12, Qt, [catt](https://github.com/skorokithakis/catt) and Google's ADB
    (≈300 MB, 2–5 min) and starts Flingport.
@@ -80,7 +80,7 @@ right-click menu on links and videos, and **Alt+Shift+C**. If the page's video i
 playing, the TV resumes at the same spot.
 
 Files: `%LOCALAPPDATA%\Programs\Fling\extension` after the setup, `%LOCALAPPDATA%\Fling\extension` after a
-source install, or `fling-chrome-…zip` / `fling-firefox-…zip` on the Releases page.
+source install, or `flingport-chrome-…zip` / `flingport-firefox-…zip` on the Releases page.
 
 ### Chrome, Edge, Brave, Opera, Vivaldi, Yandex
 
@@ -94,7 +94,7 @@ Keep the folder where it is — the browser loads the extension from it.
 ### Firefox
 
 Until the extension is on addons.mozilla.org, regular Firefox loads it temporarily (until restart):
-`about:debugging#/runtime/this-firefox` → **Load Temporary Add-on…** → `fling-firefox-…zip`.
+`about:debugging#/runtime/this-firefox` → **Load Temporary Add-on…** → `flingport-firefox-…zip`.
 Permanently: Firefox Developer Edition / Nightly with `xpinstall.signatures.required = false`,
 then `about:addons` → ⚙ → **Install Add-on From File…**.
 
@@ -155,7 +155,7 @@ Log: `%LOCALAPPDATA%\Fling\logs\app.log` — attach the last lines when you repo
 
 ## Updating and removing
 
-- **Setup:** run the new `Fling-Setup-….exe` over the old one; it closes Flingport, updates it and
+- **Setup:** run the new `Flingport-Setup-….exe` over the old one; it closes Flingport, updates it and
   keeps pairing and settings. To remove: *Settings → Apps → Flingport → Uninstall*; to also forget
   pairing and settings, delete `%APPDATA%\Fling` and `%LOCALAPPDATA%\Fling`.
 - **From source:** update with `git pull` and `windows\install.cmd`; remove with `windows\uninstall.cmd`.

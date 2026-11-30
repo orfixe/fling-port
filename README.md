@@ -20,13 +20,13 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/orfixe/fling-port/releases/latest"><img src="https://img.shields.io/github/v/release/orfixe/fling-port?sort=semver&label=release" alt="Latest release"></a>
+  <a href="https://github.com/orfixe/flingport/releases/latest"><img src="https://img.shields.io/github/v/release/orfixe/flingport?sort=semver&label=release" alt="Latest release"></a>
   <a href="#download"><img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows&logoColor=white" alt="Windows 10 | 11"></a>
   <a href="#download"><img src="https://img.shields.io/badge/Linux-KDE%20Plasma-1D99F3?logo=kde&logoColor=white" alt="Linux KDE Plasma"></a>
   <a href="#download"><img src="https://img.shields.io/badge/macOS-14%2B-000000?logo=apple&logoColor=white" alt="macOS 14+"></a>
   <a href="#download"><img src="https://img.shields.io/badge/Android-8%2B-3DDC84?logo=android&logoColor=white" alt="Android 8+"></a>
   <a href="#browser-extension"><img src="https://img.shields.io/badge/extension-Chrome%20%7C%20Edge%20%7C%20Firefox%20%7C%20Safari-4285F4?logo=googlechrome&logoColor=white" alt="Browser extension"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/orfixe/fling-port?color=lightgrey" alt="License: MIT"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/orfixe/flingport?color=lightgrey" alt="License: MIT"></a>
   <img src="https://komarev.com/ghpvc/?username=orfixe-fling-port&label=views&color=8a63d2&style=flat" alt="Views">
 </p>
 
@@ -37,7 +37,7 @@
 > [!WARNING]
 > **In development.** Things change between releases and some parts are still rough
 > (LIVE, the ADB console, scenes, queues, the Tools window). Please report what breaks in
-> [Issues](https://github.com/orfixe/fling-port/issues).
+> [Issues](https://github.com/orfixe/flingport/issues).
 
 > [!NOTE]
 > **Authorship.** A port, made with the authors' permission, of **[Fling](https://github.com/tatianathevisionary/fling)** —
@@ -63,16 +63,16 @@
 
 ## Download
 
-All files are on the **[latest release](https://github.com/orfixe/fling-port/releases/latest)** page.
+All files are on the **[latest release](https://github.com/orfixe/flingport/releases/latest)** page.
 Each release has a signed `SHA256SUMS.txt` — [how to verify your download](SECURITY.md#is-my-copy-the-real-fling).
 
 | Platform | File | How |
 |---|---|---|
-| <img src="docs/screenshots/os/windows.svg" width="14" alt=""> **Windows 10 / 11** | `Fling-Setup-<version>.exe` | Run it — installs for your user, no admin rights. [Guide](docs/install-windows.md) |
-| <img src="docs/screenshots/os/linux.svg" width="14" alt=""> **Linux** (KDE Plasma) | `Fling-Setup-<version>-linux.run` | Make it executable and open it, or `bash Fling-Setup-*-linux.run`. [Details](#linux) |
-| <img src="docs/screenshots/os/apple.svg" width="14" alt=""> **macOS 14+** | `Fling.app.zip` | Install from Terminal — [macos/README.md](macos/README.md#install-on-a-mac-recommended) |
-| <img src="docs/screenshots/os/android.svg" width="14" alt=""> **Android 8+** | [`Fling.apk`](https://github.com/orfixe/fling-port/releases/latest/download/Fling.apk) | Open it on the phone and allow installing from that source |
-| 🧩 **Browser extension** | `fling-chrome-<version>.zip`, `fling-firefox-<version>.zip` | Install the app first, then [the extension](#browser-extension) |
+| <img src="docs/screenshots/os/windows.svg" width="14" alt=""> **Windows 10 / 11** | `Flingport-Setup-<version>.exe` | Run it — installs for your user, no admin rights. [Guide](docs/install-windows.md) |
+| <img src="docs/screenshots/os/linux.svg" width="14" alt=""> **Linux** (KDE Plasma) | `Flingport-Setup-<version>-linux.run` | Make it executable and open it, or `bash Flingport-Setup-*-linux.run`. [Details](#linux) |
+| <img src="docs/screenshots/os/apple.svg" width="14" alt=""> **macOS 14+** | `Flingport.app.zip` | Install from Terminal — [macos/README.md](macos/README.md#install-on-a-mac-recommended) |
+| <img src="docs/screenshots/os/android.svg" width="14" alt=""> **Android 8+** | [`Flingport.apk`](https://github.com/orfixe/flingport/releases/latest/download/Flingport.apk) | Open it on the phone and allow installing from that source |
+| 🧩 **Browser extension** | `flingport-chrome-<version>.zip`, `flingport-firefox-<version>.zip` | Install the app first, then [the extension](#browser-extension) |
 
 The computer / phone and the TV must be on the same network (or on one tailnet — see
 [Tailscale](docs/tailscale.md)).
@@ -239,7 +239,7 @@ Samsung hotel TV; the Samsung network remote and DLNA were tested against a prot
 
 ### Windows
 
-Download **`Fling-Setup-<version>.exe`** and run it. It installs for your user only (no admin rights)
+Download **`Flingport-Setup-<version>.exe`** and run it. It installs for your user only (no admin rights)
 with a Start menu entry, the `fling` command and, if you like, autostart; uninstall from
 *Settings → Apps*. Python, Qt, catt, yt-dlp and scrcpy are bundled. SmartScreen may warn about an
 unsigned app: *More info → Run anyway*. The installed app is watched by `fling-guard`, which checks
@@ -251,9 +251,9 @@ removes everything. Step by step: **[docs/install-windows.md](docs/install-windo
 
 ### Linux
 
-1. Download **`Fling-Setup-<version>-linux.run`** ([verify it](SECURITY.md#is-my-copy-the-real-fling) if you like).
+1. Download **`Flingport-Setup-<version>-linux.run`** ([verify it](SECURITY.md#is-my-copy-the-real-fling) if you like).
 2. In Dolphin / Files allow it to run (*Properties → Permissions → Is executable*) and double-click it,
-   or in a terminal: `bash Fling-Setup-*-linux.run`.
+   or in a terminal: `bash Flingport-Setup-*-linux.run`.
 3. Start **Flingport** from the app menu. The icon lives in the system tray.
 
 The installer works for your user only and needs **no root**: everything goes to `~/.local`
@@ -266,8 +266,8 @@ password; say no, or pass `--no-system`, to skip them — only KDE notifications
 remote need D-Bus / PyGObject from the system).
 
 Run a newer `.run` to update (a running Flingport restarts). Remove everything with
-`bash Fling-Setup-*-linux.run --uninstall`; `--extract DIR` only unpacks the files.
-From source: `git clone https://github.com/orfixe/fling-port.git && fling-port/linux/install.sh`;
+`bash Flingport-Setup-*-linux.run --uninstall`; `--extract DIR` only unpacks the files.
+From source: `git clone https://github.com/orfixe/flingport.git && flingport/linux/install.sh`;
 a `.run` from your checkout: `linux/make-run.sh` (→ `dist/`).
 
 ### macOS
@@ -278,14 +278,14 @@ See [macos/README.md](macos/README.md#install-on-a-mac-recommended).
 
 ### Android
 
-Install [`Fling.apk`](https://github.com/orfixe/fling-port/releases/latest/download/Fling.apk) on the
+Install [`Flingport.apk`](https://github.com/orfixe/flingport/releases/latest/download/Flingport.apk) on the
 phone (allow installing from that source). Java with AndroidX and Material, no Google Play Services;
 the build is Gradle (the wrapper is in the repository):
 
 ```sh
 cd android
 ./build.sh        # needs ANDROID_HOME (platform android-37, build-tools) and JDK 17
-adb install -r Fling.apk
+adb install -r Flingport.apk
 ```
 
 ### Browser extension
@@ -302,8 +302,8 @@ browser extensions and local tools and refuses web pages.
 
 | Browser | Install |
 |---|---|
-| Chrome, Edge, Brave, Opera, Vivaldi, Yandex | `chrome://extensions` → Developer mode → **Load unpacked** → the `extension\chrome` folder of the installed app, or `fling-chrome-….zip` from Releases, unzipped |
-| Firefox | `about:debugging` → **Load Temporary Add-on** → `fling-firefox-….zip` (a permanent install needs Developer Edition until it's on AMO) |
+| Chrome, Edge, Brave, Opera, Vivaldi, Yandex | `chrome://extensions` → Developer mode → **Load unpacked** → the `extension\chrome` folder of the installed app, or `flingport-chrome-….zip` from Releases, unzipped |
+| Firefox | `about:debugging` → **Load Temporary Add-on** → `flingport-firefox-….zip` (a permanent install needs Developer Edition until it's on AMO) |
 | Safari (Mac) | `extension/safari/build-safari.sh` on a Mac with Xcode; needs Flingport (the macOS build or `desktop/fling_app.py`) running on that Mac (not tested yet) |
 
 Details: [Windows guide → Part 2](docs/install-windows.md#part-2-the-browser-extension).

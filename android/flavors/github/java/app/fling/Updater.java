@@ -42,7 +42,8 @@ import java.net.URL;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** Updates Flingport itself from the newest GitHub release of the port (asset "Fling.apk").
+/** Updates Flingport itself from the newest GitHub release of the port (asset "Flingport.apk";
+ *  releases up to 0.9.x also carry it as "Fling.apk", the name versions up to 0.8.9 look for).
  *
  *  - Checking: once a day in the background (UpdateJob, also when Flingport is closed) and when the
  *    app opens; a newer version comes as a notification ("Update" downloads it).
@@ -55,7 +56,7 @@ import java.util.concurrent.Executors;
  *
  *  A public repository needs no token; a 404 asks for one (a private fork). */
 final class Updater {
-    static final String REPO = "orfixe/fling-port";
+    static final String REPO = "orfixe/flingport";               // was orfixe/flingport: GitHub redirects it
     private static final String API = "https://api.github.com/repos/" + REPO;
     private static final String WEB = "https://github.com/" + REPO;    // the fallback: no API, another host
     static final long DAY = 24L * 60 * 60 * 1000;
@@ -156,7 +157,7 @@ final class Updater {
     }
 
     private void offer(Release r, String have) {
-        if (!r.hasApk()) { toast(L.f("В версии %s нет файла Fling.apk.", r.version)); return; }
+        if (!r.hasApk()) { toast(L.f("В версии %s нет файла Flingport.apk.", r.version)); return; }
         View notes = null;
         if (r.notes != null && !r.notes.isEmpty()) {                 // "what's new": the release notes, scrollable
             TextView t = ui.text(r.notes, 14, ui.fgA(0.8f), false);
@@ -536,13 +537,15 @@ final class Updater {
     // ---- release info
 
     static final class Release {
-        String version, tag, url, notes; long apkId; long apkSize;
+        String version, tag, url, notes; long apkId; long apkSize; boolean apkFresh;   // the asset was Flingport.apk
 
         boolean hasApk() { return apkId != 0 || (tag != null && !tag.isEmpty()); }
 
         /** The github.com link to the APK (the browser and the fallback download use it). */
         String apkUrl() {
-            return url != null && !url.isEmpty() ? url : WEB + "/releases/download/" + tag + "/Fling.apk";
+            if (url != null && !url.isEmpty()) return url;
+            // no API answer: the name by the version (Flingport.apk from 0.9.0 on)
+            return WEB + "/releases/download/" + tag + (newer(version, "0.8.9") ? "/Flingport.apk" : "/Fling.apk");
         }
 
         String json() {
@@ -609,8 +612,11 @@ final class Updater {
             JSONArray as = o.optJSONArray("assets");
             for (int k = 0; as != null && k < as.length(); k++) {
                 JSONObject x = as.getJSONObject(k);
-                if ("Fling.apk".equals(x.optString("name"))) {
+                String n = x.optString("name");
+                boolean fresh = "Flingport.apk".equals(n);
+                if (fresh || ("Fling.apk".equals(n) && !r.apkFresh)) {   // the new name wins
                     r.apkId = x.optLong("id"); r.apkSize = x.optLong("size"); r.url = x.optString("browser_download_url");
+                    if (fresh) r.apkFresh = true;
                 }
             }
             return r;

@@ -152,7 +152,7 @@ def make(F=None, state=None) -> str:
     except Exception as e:
         conf = {"<error>": repr(e)}
     sys.stdout.flush() if sys.stdout else None
-    report = "Flingport report — attach this file to an issue: https://github.com/orfixe/fling-port/issues\n"
+    report = "Flingport report — attach this file to an issue: https://github.com/orfixe/flingport/issues\n"
     report += _section("system", _system(F))
     report += _section("now", _state(state))
     report += _section("settings (fling.json, secrets removed)",

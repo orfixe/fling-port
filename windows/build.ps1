@@ -138,7 +138,7 @@ if (-not (Test-Path (Join-Path $ScrDir 'scrcpy.exe'))) {
   # Anonymous GitHub API calls are limited to 60/hour per IP, and a few builds in a row hit it.
   # Use a token when there is one (GITHUB_TOKEN / GH_TOKEN, or the logged-in gh CLI: 5000/hour);
   # if the API still refuses, read the latest tag from the releases page, which has no API limit.
-  $Ua = 'FlingPort-build (+https://github.com/orfixe/fling-port)'   # how the build introduces itself
+  $Ua = 'FlingPort-build (+https://github.com/orfixe/flingport)'   # how the build introduces itself
   $ghHeaders = @{ 'User-Agent' = $Ua }
   $token = if ($env:GITHUB_TOKEN) { $env:GITHUB_TOKEN } elseif ($env:GH_TOKEN) { $env:GH_TOKEN }
            elseif (Get-Command gh -ErrorAction SilentlyContinue) { (& gh auth token 2>$null | Out-String).Trim() }
