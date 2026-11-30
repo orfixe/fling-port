@@ -253,8 +253,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private View linkArtFrame;
     private TextView nowTitle, nowSub, nowEl, nowRem, nowHint;
     private Ui.Slider nowProg;                    // the progress bar: drag it to seek
-    private View ccKey;
-    private TextView xPhone, xLink, xSpeed, xAudio, xRestart;     // the extra row under the keys
+    private TextView xLink, xSpeed, xRestart;     // the extra row under the keys
     /** The TV's own volume over ADB ("volume is 8 in range [0..15]"), -1 while unknown. */
     private volatile int tvVol = -1, tvVolMax = -1;
     /** A narrow screen in dp: a small phone or a big display size in the system settings. */
@@ -2199,27 +2198,6 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         if (v != null && v.duration > 0) seekTo(v.duration * nowProg.value / 100.0);
     };
 
-    /** Continue on the phone: YouTube opens the same video at the same second; the TV pauses. */
-    private void openOnPhone() {
-        Cast.Status v = view();
-        if (v == null) return;
-        String id = v.contentId != null && v.contentId.matches("[\\w-]{11}") ? v.contentId : null;
-        CharSequence title = nowTitle.getText();
-        Intent i;
-        if (id != null) {
-            i = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.youtube.com/watch?v=" + id + "&t=" + (int) v.elapsedNow() + "s"));
-        } else if (title != null && title.length() > 0) {               // not identified: search it by name
-            i = new Intent(Intent.ACTION_SEARCH).putExtra("query", title.toString());
-        } else return;
-        i.setPackage("com.google.android.youtube");
-        if (v.playing()) togglePlay();
-        try { startActivity(i); }
-        catch (Exception e) {
-            if (id == null) { showError(L.t("YouTube на телефоне не установлен.")); return; }
-            try { startActivity(i.setPackage(null)); } catch (Exception ignored) {}
-        }
-    }
-
     private void copyLink() {
         Cast.Status v = view();
         if (v == null || v.contentId == null) return;
@@ -3320,15 +3298,13 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         ctl.addView(nextKey, ui.margins(Ui.lp(ui.dp(42), ui.dp(42)), 12, 0, 0, 0));
         nowCard.addView(ctl);
 
-        // more: continue on the phone, the link, speed, audio track, from the start
+        // more: the link, speed, from the start
         LinearLayout extra = ui.row();
         extra.setGravity(Gravity.CENTER);
-        xPhone = ui.chip(L.t("На телефоне"), v -> openOnPhone());
         xLink = ui.chip(L.t("Ссылка"), v -> copyLink());
         xSpeed = ui.chip("1×", v -> askSpeed());
-        xAudio = ui.chip(L.t("Дорожка"), v -> tvKey(Atv.AUDIO));
         xRestart = ui.chip(L.t("С начала"), v -> { cast.seekTo(0); st = cast.status(); sync(); });
-        for (TextView t : new TextView[]{xPhone, xLink, xSpeed, xAudio, xRestart}) {
+        for (TextView t : new TextView[]{xLink, xSpeed, xRestart}) {
             t.setPadding(ui.dp(10), ui.dp(7), ui.dp(10), ui.dp(7));
             extra.addView(t, ui.margins(Ui.lp(-2, -2), 3, 0, 3, 0));
         }
@@ -3343,9 +3319,6 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
         LinearLayout vol = ui.row();
         vol.setPadding(ui.dp(4), 0, ui.dp(4), 0);
-        ccKey = ui.key(null, "CC", 36, false, v -> tvKey(Atv.CAPTIONS));   // subtitles on / off in the TV app
-        ccKey.setContentDescription(L.t("Субтитры"));
-        vol.addView(ccKey, ui.margins(Ui.lp(ui.dp(36), ui.dp(36)), 0, 0, 10, 0));
         volSpk = ui.icon("spk_wave", ui.fgA(0.5f), 18);
         vol.addView(volSpk);
         castVol = ui.new Slider();
@@ -4471,17 +4444,14 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             boolean tvKeys = !queue && (tvMedia() || st.stuck()) && (paired() || adbOk());
             prevKey.setVisibility(queue || tvKeys ? View.VISIBLE : View.GONE);
             nextKey.setVisibility(queue || tvKeys ? View.VISIBLE : View.GONE);
-            ccKey.setVisibility(tvKeys ? View.VISIBLE : View.GONE);
             boolean ytId = st.contentId != null && st.contentId.matches("[\\w-]{11}");
             boolean ytApp = ytId || (tvApp != null && tvApp.contains("youtube")) || "YouTube".equals(st.appName);
             boolean ours = !tvMedia() && !st.stuck();                          // Fling's own cast session
-            xPhone.setVisibility(ytApp ? View.VISIBLE : View.GONE);
             xLink.setVisibility(ytId ? View.VISIBLE : View.GONE);
             boolean ytLinked = ytOnTv(st) && ytExact();
             xSpeed.setVisibility((ours && !ytApp) || ytLinked ? View.VISIBLE : View.GONE);   // a media receiver, or YouTube over Lounge
             nowProg.setEnabled(st.duration > 0 && (!ytOnTv(st) || ytLinked));   // YouTube without its code: ±30 s keys only
             xSpeed.setText(speedLabel(st.rate));
-            xAudio.setVisibility(tvKeys ? View.VISIBLE : View.GONE);
             xRestart.setVisibility(ours && st.duration > 0 ? View.VISIBLE : View.GONE);
 
             // five keys need 300 dp: on narrower phones a queue shows previous / play / next only
@@ -4547,7 +4517,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         volSpk.setVisibility(remoteVol ? View.GONE : View.VISIBLE);
         castVol.setVisibility(remoteVol ? View.GONE : View.VISIBLE);
         castVolNum.setVisibility(remoteVol ? View.GONE : View.VISIBLE);
-        volRow.setVisibility(remoteVol && ccKey.getVisibility() != View.VISIBLE ? View.GONE : View.VISIBLE);
+        volRow.setVisibility(remoteVol ? View.GONE : View.VISIBLE);
         samBox.setVisibility(own() != null ? View.VISIBLE : View.GONE);
         for (View v : samOnly) v.setVisibility(isSamsung() ? View.VISIBLE : View.GONE);
         pinFail.setText(pairMsg);

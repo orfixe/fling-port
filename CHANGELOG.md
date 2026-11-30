@@ -10,6 +10,9 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Changed (Android)
+- YouTube card: the CC, "On the phone" and "Track" keys are removed: YouTube on the TV ignored them or handled them unreliably.
+
 ### Fixed (Android)
 - **Each phone pairs under its own name** ("Fling (<the phone's name>)"): the TV keeps one pairing per
   name, so two phones paired as "Fling (Android)" unpaired each other.
