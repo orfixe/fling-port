@@ -3577,6 +3577,31 @@ class Theme:
                       round(a.blue() + (b.blue() - a.blue()) * t))
 
 
+def slide_out(win, panel, gap=8, ms=220):
+    """Show `win` beside the panel, bottom edges level, sliding out from behind its left edge
+    (or right edge when there is no room on the left)."""
+    from PyQt6.QtCore import QPropertyAnimation, QEasingCurve, QRect
+    av = (panel.screen() or QGuiApplication.primaryScreen()).availableGeometry()
+    pg = panel.frameGeometry()
+    ww, wh = win.width(), min(win.height(), av.height() - 2 * gap)
+    left = pg.left() - gap - ww >= av.left()
+    x1 = pg.left() - gap - ww if left else min(pg.right() + gap, av.right() - ww)
+    y = max(av.top() + gap, min(pg.bottom() - wh + 1, av.bottom() - wh))
+    x0 = pg.left() if left else pg.right() - ww
+    end = QRect(x1, y, ww, wh)
+    win.setGeometry(QRect(x0, y, ww, wh))
+    win.setWindowOpacity(0.0)
+    win.show()
+    a = QPropertyAnimation(win, b"geometry", win)
+    a.setDuration(ms); a.setEasingCurve(QEasingCurve.Type.OutCubic)
+    a.setStartValue(QRect(x0, y, ww, wh)); a.setEndValue(end)
+    f = QPropertyAnimation(win, b"windowOpacity", win)
+    f.setDuration(ms // 2); f.setStartValue(0.0); f.setEndValue(1.0)
+    win._slide = (a, f)
+    win._anchor_bottom = end.bottom()
+    a.start(); f.start()
+
+
 def tonal_css(radius=5, pad="", sel="QPushButton", accent=False) -> str:
     """A tonal key as a style sheet: the accent's soft tone, the accent itself while pressed."""
     key = (radius, pad, sel, accent)
@@ -7298,7 +7323,6 @@ class Panel(QWidget):
         QVBoxLayout(self.adb_pad_box).setContentsMargins(10, 4, 10, 6)
         self.adb_pad_box.hide()
         v.addWidget(self.adb_pad_box)
-        self.picker = None                 # the TV chooser, opened inside the panel by «Выбрать»
         v.addWidget(Separator())
 
         # footer: status dot · TV name · ADB android · switcher
@@ -7935,26 +7959,21 @@ class Panel(QWidget):
         sb.setValue(min(sb.maximum(), self.adb_pad_box.mapTo(self.body, QPoint(0, 0)).y()))
 
     def _picker_toggle(self, show=None):
-        """The TV chooser inside the panel: the panel stays open while it searches."""
-        if self.picker is None:
+        """The TV chooser slides out of the panel's left edge; the panel stays open."""
+        w = getattr(self, "_devices", None)
+        on = not (w is not None and w.isVisible()) if show is None else show
+        if not on:
+            if w is not None:
+                w.close()
+            return
+        if w is None:
             D.F = sys.modules[__name__]
-            self.picker = D.DevicePicker(self.state)
-            self.picker.setWindowFlags(Qt.WindowType.Widget)
-            self.picker.setMinimumWidth(0); self.picker.setMaximumWidth(16777215)
-            self.picker.body.layout().setContentsMargins(14, 6, 14, 8)
-            self.picker.page.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-            self.adb_pad_box.parentWidget().layout().insertWidget(
-                self.adb_pad_box.parentWidget().layout().indexOf(self.adb_pad_box), self.picker)
-        on = not self.picker.isVisible() if show is None else show
-        if on:
-            self._adb_pad_toggle(False) if self.adb_pad_box.isVisible() else None
-            self.picker.show()
-            self.picker.search()
-            QTimer.singleShot(0, lambda: self.scroll.ensureWidgetVisible(self.picker, 0, 0))
-        else:
-            self.picker.close()
-        if self.isVisible():
-            QTimer.singleShot(0, self.place)
+            w = self._devices = D.DevicePicker(self.state)
+            w.setWindowFlags(Qt.WindowType.Tool | Qt.WindowType.WindowStaysOnTopHint)
+        w.adjustSize()
+        slide_out(w, self)
+        w.raise_(); w.activateWindow()
+        w.search()
 
     def _adb_badge_click(self):
         """Footer Android: connect if off, otherwise its keys open right in the panel."""
