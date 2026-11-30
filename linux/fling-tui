@@ -29,7 +29,7 @@ c() {   # catt with retry via rescanning if IP changed
 }
 
 clipboard() { qdbus6 org.kde.klipper /klipper org.kde.klipper.klipper.getClipboardContents 2>/dev/null; }
-notify()    { command -v notify-send >/dev/null && notify-send -a Fling -i video-display "Fling" "$1"; }
+notify()    { command -v notify-send >/dev/null && notify-send -a Flingport -i video-display "Flingport" "$1"; }
 
 cast_target() {
     local t="$1"

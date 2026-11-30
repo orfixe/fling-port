@@ -38,7 +38,7 @@ if [[ " $* " == *" --uninstall "* ]]; then
     rm -rf "$DATA" "$BIN/fling" "$BIN/fling-tui" "$APPS/fling.desktop" "$APPS/fling-tui.desktop" \
            "$APPS/fling-cast-tab.desktop" "$HOME/.config/autostart/fling.desktop" "$ICONS/fling.png"
     command -v uv >/dev/null && uv tool uninstall catt 2>/dev/null || true
-    echo "Fling removed (settings kept in ~/.config/fling.json)."
+    echo "Flingport removed (settings kept in ~/.config/fling.json)."
     exit 0
 fi
 

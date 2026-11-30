@@ -694,7 +694,7 @@ PHRASES += [
     ("Брандмауэр пускает устройства Tailscale", "The firewall lets Tailscale devices in"),
     ("Телефон или ноутбук", "Phone or laptop"),
     ("Установите там Tailscale с тем же аккаунтом и добавьте ТВ в Flingport по адресу {ip}.",
-     "Install Tailscale there with the same account and add the TV in Fling by the address {ip}."),
+     "Install Tailscale there with the same account and add the TV in Flingport by the address {ip}."),
     ("Tailscale на телевизоре", "Tailscale on the TV"),
     ("Установите Tailscale на ТВ из Google Play и войдите в тот же аккаунт.",
      "Install Tailscale on the TV from Google Play and sign in with the same account."),
