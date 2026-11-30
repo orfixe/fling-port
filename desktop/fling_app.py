@@ -4752,6 +4752,65 @@ class KeyButton(QPushButton):
         p.end()
 
 
+class PowerKey(KeyButton):
+    """The power key: red on a faint red disc, apart from its neighbours."""
+    RED = QColor(0xE5, 0x48, 0x4D)
+
+    def __init__(self, size=32, on=None):
+        super().__init__("power", size=size, on=on)
+
+    def colors(self):
+        if self.isDown():
+            return self.RED, QColor("white")
+        bg = QColor(self.RED)
+        bg.setAlphaF(0.26 if self.underMouse() else 0.16)
+        return bg, self.RED
+
+    def enterEvent(self, e):
+        self.update(); super().enterEvent(e)
+
+    def leaveEvent(self, e):
+        self.update(); super().leaveEvent(e)
+
+
+class WideKey(KeyButton):
+    """Back / Home under the ring: a capsule with the key's icon and name, as on the phone.
+    A named target twice as wide as the round key, and it reads without a tooltip."""
+    def __init__(self, glyph_name, text, width=96, height=30, on=None):
+        self.base_w = width
+        super().__init__(glyph_name, size=height, on=on)
+        self.setText(text)
+        self.set_scale(1.0)
+
+    def set_scale(self, k: float):
+        h = round(self.base * k)
+        self.setFixedSize(round(self.base_w * k), h)
+        self.setFont(font(max(9.0, h * .37), QFont.Weight.DemiBold))
+        self.setIconSize(QSize(int(h * .5), int(h * .5)))
+
+    def paintEvent(self, e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        if not self.isEnabled():
+            p.setOpacity(0.45)
+        bg, fg = self.colors()
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(bg)
+        r = self.height() / 2
+        p.drawRoundedRect(QRectF(self.rect()), r, r)
+        p.setFont(self.font())
+        sz = self.iconSize()
+        tw = p.fontMetrics().horizontalAdvance(self.text())
+        gap = round(self.height() * .2)
+        x = (self.width() - sz.width() - gap - tw) / 2
+        pm = tinted(self.icon(), sz.width(), sz.height(), fg, self.devicePixelRatioF())
+        p.drawPixmap(QPointF(x, (self.height() - sz.height()) / 2), pm)
+        p.setPen(fg)
+        p.drawText(QRectF(x + sz.width() + gap, 0, tw + 2, self.height()),
+                   Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, self.text())
+        p.end()
+
+
 class DPadRing(QWidget):
     """Round pad like a physical remote: ↑ ↓ ← → sit on one ring around OK, all at the
     same distance from it."""
@@ -4824,23 +4883,25 @@ class DPadRing(QWidget):
 
 
 def build_dpad(key):
-    """D-pad block: the ring, with Back below-left and Home below-right like on a TV remote.
-    `key(name)` returns the callback for a TV key. Returns (widget, {name: button})."""
+    """D-pad block: the ring, and under it Back and Home as wide named keys (the same
+    arrangement as the phone remote). `key(name)` returns the callback for a TV key.
+    Returns (widget, {name: button})."""
     up = KeyButton("up", size=34, on=key("up"), repeat=True); up.setToolTip("Вверх  (↑ / W)")
     down = KeyButton("down", size=34, on=key("down"), repeat=True); down.setToolTip("Вниз  (↓ / S)")
     left = KeyButton("left", size=34, on=key("left"), repeat=True); left.setToolTip("Влево  (← / A)")
     right = KeyButton("right", size=34, on=key("right"), repeat=True); right.setToolTip("Вправо  (→ / D)")
     ok = KeyButton(text="OK", size=44, accented=True, on=key("ok")); ok.setToolTip("OK  (Enter / Space)")
-    back = KeyButton("back", size=32, on=key("back")); back.setToolTip("Назад  (Backspace / Delete)")
-    home = KeyButton("home", size=32, on=key("home")); home.setToolTip("Домой  (Home / H)")
+    back = WideKey("back", "Назад", on=key("back")); back.setToolTip("Назад  (Backspace / Delete)")
+    home = WideKey("home", "Домой", on=key("home")); home.setToolTip("Домой  (Home / H)")
     w = QWidget()
-    row = QHBoxLayout(w); row.setContentsMargins(12, 8, 12, 4); row.setSpacing(6)
-    bottom = Qt.AlignmentFlag.AlignBottom
+    col = QVBoxLayout(w); col.setContentsMargins(12, 8, 12, 4); col.setSpacing(8)
+    col.addWidget(DPadRing(up, down, left, right, ok), 0, Qt.AlignmentFlag.AlignHCenter)
+    row = QHBoxLayout(); row.setContentsMargins(0, 0, 0, 0); row.setSpacing(8)
     row.addStretch(1)
-    row.addWidget(back, 0, bottom)
-    row.addWidget(DPadRing(up, down, left, right, ok))
-    row.addWidget(home, 0, bottom)
+    row.addWidget(back)
+    row.addWidget(home)
     row.addStretch(1)
+    col.addLayout(row)
     return w, {"up": up, "down": down, "left": left, "right": right,
                "ok": ok, "back": back, "home": home}
 
@@ -7207,8 +7268,9 @@ class Panel(QWidget):
         hdr.addWidget(self.r_clip)
         self.r_more = R.more_button(self)     # ⋯: scenes, sleep timer, turn on / off
         hdr.addWidget(self.r_more)
-        self.r_power = KeyButton("power", size=32, on=lambda: state.tv_key(KEY["power"]))
+        self.r_power = PowerKey(size=32, on=lambda: state.tv_key(KEY["power"]))
         self.r_power.setToolTip("Вкл/выкл ТВ")
+        hdr.addSpacing(6)
         hdr.addWidget(self.r_power)
         rl.addLayout(hdr)
         self.r_sleep = R.SleepRow(state)      # "Sleep timer: the TV turns off in N min"

@@ -62,6 +62,8 @@ def child(lang: str, shots: list[str]):
     from PyQt6.QtWidgets import QApplication
     import fling_app as A
     import fling_gateway as GW
+    import fling_platform as P
+    P.RemoteKeyHook.start = lambda self, *a, **k: None   # a picture never takes the real keyboard
 
     app = QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)
