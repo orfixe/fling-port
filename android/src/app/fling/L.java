@@ -582,8 +582,8 @@ final class L {
         e("Проверка раз в сутки, в том числе когда приложение закрыто.", "Checks once a day, also while the app is closed.");
         e("Скачивает и ставит новую версию, когда приложение закрыто. Android может один раз попросить подтверждение.",
           "Downloads and installs a new version while the app is closed. Android may ask to confirm once.");
-        e("Порт Fling (Damion Rashford, Tatiana), сделан с разрешения авторов. Код порта: orfixe, лицензия MIT.",
-          "A port of Fling (Damion Rashford, Tatiana), made with the authors' permission. Port code: orfixe, MIT License.");
+        e("Flingport — порт Fling (Damion Rashford, Tatiana), сделан с разрешения авторов. Разработка: orfixe. Лицензия MIT.",
+          "Flingport is a port of Fling (Damion Rashford, Tatiana), made with the authors' permission. Developed by orfixe. MIT License.");
         e("Проверить обновления", "Check for updates");
 
         // TV chooser (DevicePicker)

@@ -470,7 +470,7 @@ public class SettingsActivity extends Activity {
         bi.setGravity(Gravity.CENTER);
         bi.setTextIsSelectable(true);
         root.addView(bi, ui.margins(Ui.lp(-1, -2), 12, 10, 12, 0));
-        TextView credit = ui.text(L.t("Порт Fling (Damion Rashford, Tatiana), сделан с разрешения авторов. Код порта: orfixe, лицензия MIT."), 12, ui.fgA(0.45f), false);
+        TextView credit = ui.text(L.t("Flingport — порт Fling (Damion Rashford, Tatiana), сделан с разрешения авторов. Разработка: orfixe. Лицензия MIT."), 12, ui.fgA(0.45f), false);
         credit.setGravity(Gravity.CENTER);
         credit.setLineSpacing(0, 1.2f);
         credit.setOnClickListener(v -> open(ORIGINAL_URL));
