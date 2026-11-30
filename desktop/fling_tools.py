@@ -577,6 +577,7 @@ def _work(j: Job, copy: Copy | None, worker: Callable[[Job], str] | None = None)
         print(f"toolkit {j.key} {j.action}:", repr(e), flush=True)
         j.state, j.message = "error", f"{type(e).__name__}: {e}"
     finally:
+        j.tick += 1                              # the cards redraw only when the tick moves
         j.finished.set()
         print(f"toolkit {j.key} {j.action}: {j.state} {j.message} {j.version}", flush=True)
         if j.state == "ok":

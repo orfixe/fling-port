@@ -10,6 +10,11 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+## [0.8.8] - 2026-11-30
+
+### Fixed (desktop)
+- Catalog and Tools: after an install finished or was cancelled the card stayed on its last step ("Checking that the app is on the TV…") until the window was reopened.
+
 ## [0.8.7] - 2026-11-30
 
 ### Removed (desktop)
