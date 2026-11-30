@@ -1454,8 +1454,8 @@ _TRAY_CLASSES = {"Shell_TrayWnd", "Shell_SecondaryTrayWnd", "NotifyIconOverflowW
 
 
 def outside_click() -> bool:
-    """Windows: a mouse button is down over a window of another program (not the taskbar
-    or the tray, whose own click toggles the panel), or another program came to the front."""
+    """Windows: a mouse button is down over a window of another program (not the taskbar or
+    the tray: a click there toggles the panel itself)."""
     import ctypes
     from ctypes import wintypes
     u = ctypes.windll.user32

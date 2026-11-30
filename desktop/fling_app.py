@@ -6870,8 +6870,7 @@ def _install_extension_by_hand(parent, d):
 
 class Panel(QWidget):
     def __init__(self, state: State):
-        # Windows: a tool window, so Fling's own windows (Settings, Connect TV…) open beside it;
-        # it hides on a click into another program (_watch). Elsewhere: a popup as before.
+        # Windows: a tool window that hides on a click into another program (_watch); elsewhere a popup.
         kind = Qt.WindowType.Tool | Qt.WindowType.WindowStaysOnTopHint if P.IS_WIN else Qt.WindowType.Popup
         super().__init__(None, kind | Qt.WindowType.FramelessWindowHint | Qt.WindowType.NoDropShadowWindowHint)
         self._view = None                  # a Fling window shown in place of the panel (present)
@@ -9754,7 +9753,7 @@ class HelpWindow(QWidget):
 def present(w):
     """Show a Fling window: in place of the panel while the panel is open, else on its own."""
     panel = PANEL[0] if PANEL else None
-    if panel is not None and panel.isVisible() and not getattr(w, "_own_window", False):
+    if panel is not None and panel.isVisible():
         panel.open_view(w)
         return
     if panel is not None and panel._view is w:

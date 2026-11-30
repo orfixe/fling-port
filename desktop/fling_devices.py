@@ -490,12 +490,7 @@ class DevicePicker(QWidget):
     def adjustSize(self):
         """QWidget.adjustSize caps a window at 2/3 of the screen; fit the content instead
         (also called by the tailnet group after it changes)."""
-        sz = self.sizeHint()
-        bottom = getattr(self, "_anchor_bottom", None)
-        if bottom is not None and self.isVisible():   # slid out of the panel: keep the bottom edge
-            self.setGeometry(self.x(), bottom - sz.height() + 1, sz.width(), sz.height())
-        else:
-            self.resize(sz)
+        self.resize(self.sizeHint())
 
     def closeEvent(self, e):
         self.radar.stop()
