@@ -5086,6 +5086,8 @@ def fill_device_menu(menu: QMenu, s: "State", parent=None, others_only: bool = F
             a.setChecked(bool(s.device) and d["ip"] == s.device["ip"])
             a.setToolTip(tr({True: "В сети", False: "Не в сети"}.get(on, "Проверяю связь…")))
             a.triggered.connect(lambda _=False, d=d: s.select_device(d))
+    if others_only:                                # «Выбрать» next to it opens the search and Add by IP
+        return
     if not s.devices:
         a = menu.addAction("ТВ не найдены"); a.setEnabled(False)
     if groups or not s.devices:
@@ -7854,6 +7856,9 @@ class Panel(QWidget):
     def _tv_menu(self):
         m = QMenu(self)
         fill_device_menu(m, self.state, self, others_only=True)   # the footer already names this TV
+        if m.isEmpty():                            # no other TV: the chooser itself
+            D.open_picker(sys.modules[__name__], self)
+            return
         self.state.check_online(force=True)
         m.exec(self.dev_name.mapToGlobal(self.dev_name.rect().bottomLeft()))
 
