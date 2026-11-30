@@ -4,7 +4,7 @@ name: Tests
 # go to the README badge: branch "badges", file tests.json (a shields.io endpoint).
 on:
   push:
-    branches: [main]
+    branches: [main, "ci/**"]   # ci/**: try a change to the tests before it goes to main
   pull_request:
   workflow_dispatch:
 
