@@ -146,6 +146,7 @@ struct ADBSection: View {
                 MenuRow(title: "Install APK on the TV…", icon: "shippingbox", enabled: !adb.busy) {
                     ADBGlue.chooseAPK()
                 }
+                MenuRow(title: "Optimise TV…", icon: "bolt") { TVTweaksWindow.show(state: state) }   // port: TVTweaksWindow.swift
                 MenuRow(title: "Disconnect ADB", icon: "xmark.circle") { Task { await adb.disconnect() } }
             } else if adb.link != .missing {
                 MenuRow(title: manual ? "Hide the by-hand fields" : "By hand: IP and port…") {
