@@ -66,6 +66,7 @@ PHRASES = [
     ("Системный — цвет акцента системы, меняется вместе с ним",
      "System — your system's accent colour, following its changes"),
     ("Из темы — свой цвет у каждой темы", "From the theme — each theme has its own colour"),
+    ("Из темы", "From the theme"),
     ("Синий", "Blue"), ("Фиолетовый", "Purple"), ("Розовый", "Pink"), ("Красный", "Red"),
     ("Оранжевый", "Orange"), ("Жёлтый", "Yellow"), ("Зелёный", "Green"), ("Бирюзовый", "Teal"),
     ("Графитовый", "Graphite"), ("Свой цвет", "Custom colour"),
