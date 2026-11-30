@@ -1871,7 +1871,7 @@ def open_window(install: str | None = None, tab: str | None = None) -> ToolsWind
         start(install, "install")
     if tab or install:
         w.show_tab(tab or ("catalog" if TOOLS.get(install) and TOOLS[install].catalog else "tools"))
-    w.show(); w.raise_(); w.activateWindow()
+    _F.present(w)
     w.page.render_all()
     return w
 

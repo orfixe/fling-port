@@ -1566,5 +1566,5 @@ def open_window(state):
     if not _WINDOW:
         _WINDOW.append(window_class()(state))
     w = _WINDOW[0]
-    w.show(); w.raise_(); w.activateWindow()
+    _F.present(w)
     return w

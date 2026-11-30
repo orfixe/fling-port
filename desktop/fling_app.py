@@ -3577,31 +3577,6 @@ class Theme:
                       round(a.blue() + (b.blue() - a.blue()) * t))
 
 
-def slide_out(win, panel, gap=8, ms=220):
-    """Show `win` beside the panel, bottom edges level, sliding out from behind its left edge
-    (or right edge when there is no room on the left)."""
-    from PyQt6.QtCore import QPropertyAnimation, QEasingCurve, QRect
-    av = (panel.screen() or QGuiApplication.primaryScreen()).availableGeometry()
-    pg = panel.frameGeometry()
-    ww, wh = win.width(), min(win.height(), av.height() - 2 * gap)
-    left = pg.left() - gap - ww >= av.left()
-    x1 = pg.left() - gap - ww if left else min(pg.right() + gap, av.right() - ww)
-    y = max(av.top() + gap, min(pg.bottom() - wh + 1, av.bottom() - wh))
-    x0 = pg.left() if left else pg.right() - ww
-    end = QRect(x1, y, ww, wh)
-    win.setGeometry(QRect(x0, y, ww, wh))
-    win.setWindowOpacity(0.0)
-    win.show()
-    a = QPropertyAnimation(win, b"geometry", win)
-    a.setDuration(ms); a.setEasingCurve(QEasingCurve.Type.OutCubic)
-    a.setStartValue(QRect(x0, y, ww, wh)); a.setEndValue(end)
-    f = QPropertyAnimation(win, b"windowOpacity", win)
-    f.setDuration(ms // 2); f.setStartValue(0.0); f.setEndValue(1.0)
-    win._slide = (a, f)
-    win._anchor_bottom = end.bottom()
-    a.start(); f.start()
-
-
 def tonal_css(radius=5, pad="", sel="QPushButton", accent=False) -> str:
     """A tonal key as a style sheet: the accent's soft tone, the accent itself while pressed."""
     key = (radius, pad, sel, accent)
@@ -6697,8 +6672,7 @@ class AdbConsole(QWidget):
 def open_adb_console(holder, state: "State"):
     if not getattr(holder, "_adb_console", None):
         holder._adb_console = AdbConsole(state)
-    w = holder._adb_console
-    w.show(); w.raise_(); w.activateWindow()
+    present(holder._adb_console)
 
 
 def adb_tool(state: "State", action: str, parent=None):
@@ -6900,6 +6874,8 @@ class Panel(QWidget):
         # it hides on a click into another program (_watch). Elsewhere: a popup as before.
         kind = Qt.WindowType.Tool | Qt.WindowType.WindowStaysOnTopHint if P.IS_WIN else Qt.WindowType.Popup
         super().__init__(None, kind | Qt.WindowType.FramelessWindowHint | Qt.WindowType.NoDropShadowWindowHint)
+        self._view = None                  # a Fling window shown in place of the panel (present)
+        self._view_box = None
         self._watch = QTimer(self, interval=120)
         self._watch.timeout.connect(self._watch_tick)
         self._fg0 = 0
@@ -7477,7 +7453,7 @@ class Panel(QWidget):
         h.swallow_all = capture and mode == "all" and tv
         aw = QApplication.activeWindow()
         other = aw is not None and aw is not self and not isinstance(aw, QMenu)
-        active = self.isVisible() and not editing and not other
+        active = self.isVisible() and not editing and not other and self._view is None
         if active != h.active:
             print(f"remote keys: {'on' if active else 'off'} (mode={mode}, remote={s.remote_ready}, "
                   f"panel={s.panel}, editing={editing})", flush=True)
@@ -7646,7 +7622,7 @@ class Panel(QWidget):
         return True
 
     def _grab_keys(self):
-        if self.isVisible() and not self._editing() and self._kb_capture():
+        if self.isVisible() and self._view is None and not self._editing() and self._kb_capture():
             try:
                 self.grabKeyboard()
             except Exception:
@@ -7661,6 +7637,9 @@ class Panel(QWidget):
     def eventFilter(self, obj, e):
         """Universal keyboard remote while the panel is open (except text fields)."""
         et = e.type()
+        if obj is self._view and et in (QEvent.Type.Hide, QEvent.Type.Close) and obj.isHidden():
+            QTimer.singleShot(0, self.close_view)
+            return False
         if obj is getattr(self, "body", None) and et == QEvent.Type.LayoutRequest:
             if self.isVisible() and not getattr(self, "_fit_queued", False):
                 self._fit_queued = True                   # grew / shrank: same edge to the taskbar
@@ -7694,6 +7673,11 @@ class Panel(QWidget):
 
     def _handle_key(self, e) -> bool:
         """Map a key press to TV remote / cast actions. Max layout compatibility."""
+        if self._view is not None:
+            if e.key() == Qt.Key.Key_Escape:
+                self.close_view()
+                return True
+            return False
         if self._editing():
             return False
         k = e.key()
@@ -7798,6 +7782,9 @@ class Panel(QWidget):
             self.state.tv_text(t)  # Damion: ATV sendText / BT text — not ADB
 
     def _escape(self):
+        if self._view is not None:
+            self.close_view()
+            return
         if getattr(self, "type_edit", None) and self.type_edit.isVisible():
             self._hide_type()
             return
@@ -7878,7 +7865,7 @@ class Panel(QWidget):
         if not hasattr(self, "_setup"):
             self._setup = SetupWindow(self.state)
             self.state._setup_ref = self._setup
-        self._setup.show(); self._setup.raise_(); self._setup.activateWindow()
+        present(self._setup)
 
     def _tv_menu(self):
         m = QMenu(self)
@@ -7958,22 +7945,112 @@ class Panel(QWidget):
         sb = self.scroll.verticalScrollBar()
         sb.setValue(min(sb.maximum(), self.adb_pad_box.mapTo(self.body, QPoint(0, 0)).y()))
 
-    def _picker_toggle(self, show=None):
-        """The TV chooser slides out of the panel's left edge; the panel stays open."""
-        w = getattr(self, "_devices", None)
-        on = not (w is not None and w.isVisible()) if show is None else show
-        if not on:
-            if w is not None:
-                w.close()
+    def open_view(self, w):
+        """Show Fling window `w` in place of the panel: the panel grows to the window's size
+        (right and bottom edges stay), the window slides in; ← or Esc goes back."""
+        from PyQt6.QtCore import QPropertyAnimation, QEasingCurve, QParallelAnimationGroup, QRect, QPoint
+        if self._view is w:
             return
+        size = getattr(w, "_view_size", None)
+        if w.isWindow():
+            hint = w.sizeHint()
+            size = QSize(max(w.width(), hint.width(), 360), max(w.height(), min(hint.height(), 700)))
+            w._view_size = size
+            w.setWindowFlags(Qt.WindowType.Widget)
+        if self._view_box is None:
+            box = self._view_box = QWidget(self)
+            box.setObjectName("viewbox")
+            box.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
+            box.setStyleSheet(f"QWidget#viewbox{{background:{Theme.css(T.bg)};border-radius:10px}}")
+            bl = QVBoxLayout(box); bl.setContentsMargins(0, 0, 0, 0); bl.setSpacing(0)
+            hd = QHBoxLayout(); hd.setContentsMargins(10, 8, 10, 0); hd.setSpacing(8)
+            back = KeyButton("left", size=30, on=self.close_view)
+            back.setToolTip("Назад  (Esc)")
+            hd.addWidget(back)
+            hd.addStretch(1)
+            bl.addLayout(hd)
+            self._view_slot = QVBoxLayout(); self._view_slot.setContentsMargins(0, 0, 0, 0)
+            bl.addLayout(self._view_slot, 1)
+        if self._view is not None:
+            old = self._view
+            old.removeEventFilter(self)
+            self._view_slot.removeWidget(old)
+            old.hide()
+        self._view = w
+        w.setParent(self._view_box)
+        self._view_slot.addWidget(w)
+        w.installEventFilter(self)
+        self._ungrab_keys()
+        self._update_keyhook()
+        av = (self.screen() or QGuiApplication.primaryScreen()).availableGeometry()
+        g0 = self.geometry()
+        W = min(size.width(), av.width() - 16)
+        H = min(max(size.height(), g0.height()), av.height() - 16)
+        x = max(av.left() + 8, g0.right() - W + 1)
+        y = max(av.top() + 8, min(g0.bottom() - H + 1, av.bottom() - H - 8))
+        end = QRect(x, y, W, H)
+        self.setMinimumSize(0, 0); self.setMaximumSize(16777215, 16777215)
+        box = self._view_box
+        w.show(); box.show(); box.raise_()
+        grp = QParallelAnimationGroup(self)
+        ga = QPropertyAnimation(self, b"geometry"); ga.setDuration(220)
+        ga.setEasingCurve(QEasingCurve.Type.OutCubic); ga.setStartValue(g0); ga.setEndValue(end)
+        ba = QPropertyAnimation(box, b"pos"); ba.setDuration(220)
+        ba.setEasingCurve(QEasingCurve.Type.OutCubic)
+        ba.setStartValue(QPoint(g0.width(), 1)); ba.setEndValue(QPoint(1, 1))
+        grp.addAnimation(ga); grp.addAnimation(ba)
+        self._view_anim = grp
+        grp.start()
+        self.activateWindow()
+        w.setFocus()
+
+    def close_view(self, animate=True):
+        from PyQt6.QtCore import QPropertyAnimation, QEasingCurve, QPoint
+        w = self._view
         if w is None:
+            return
+        self._view = None
+        w.removeEventFilter(self)
+        box = self._view_box
+
+        def done():
+            box.hide()
+            self._view_slot.removeWidget(w)
+            w.hide()
+            w.setParent(None)
+            w.setWindowFlags(Qt.WindowType.Window)
+            self._update_keyhook()
+            if self.isVisible():
+                self.place()
+                self._grab_keys()
+        if not animate or not self.isVisible():
+            done()
+            return
+        a = QPropertyAnimation(box, b"pos", self); a.setDuration(180)
+        a.setEasingCurve(QEasingCurve.Type.InCubic)
+        a.setStartValue(box.pos()); a.setEndValue(QPoint(self.width(), 1))
+        a.finished.connect(done)
+        self._view_anim = a
+        a.start()
+
+    def resizeEvent(self, e):
+        if self._view_box is not None and self._view_box.isVisible():
+            self._view_box.resize(self.width() - 2, self.height() - 2)
+        super().resizeEvent(e)
+
+    def _picker_toggle(self, show=None):
+        """The TV chooser, in place of the panel."""
+        if self._view is not None and self._view is getattr(self, "_devices", None):
+            if show is not True:
+                self.close_view()
+            return
+        if show is False:
+            return
+        if getattr(self, "_devices", None) is None:
             D.F = sys.modules[__name__]
-            w = self._devices = D.DevicePicker(self.state)
-            w.setWindowFlags(Qt.WindowType.Tool | Qt.WindowType.WindowStaysOnTopHint)
-        w.adjustSize()
-        slide_out(w, self)
-        w.raise_(); w.activateWindow()
-        w.search()
+            self._devices = D.DevicePicker(self.state)
+        present(self._devices)
+        self._devices.search()
 
     def _adb_badge_click(self):
         """Footer Android: connect if off, otherwise its keys open right in the panel."""
@@ -8309,7 +8386,7 @@ class Panel(QWidget):
 
     def _refit(self):
         self._fit_queued = False
-        if self.isVisible():
+        if self.isVisible() and self._view is None:
             self.place()
 
     def _fit(self, av):
@@ -8418,6 +8495,8 @@ class Panel(QWidget):
 
     def hideEvent(self, e):
         self._watch.stop()
+        if self._view is not None:
+            self.close_view(animate=False)
         if getattr(self, "_fade", None) is not None:
             self._fade.stop()
         QApplication.instance().removeEventFilter(self)
@@ -9672,6 +9751,20 @@ class HelpWindow(QWidget):
         outer.addWidget(area)
 
 
+def present(w):
+    """Show a Fling window: in place of the panel while the panel is open, else on its own."""
+    panel = PANEL[0] if PANEL else None
+    if panel is not None and panel.isVisible() and not getattr(w, "_own_window", False):
+        panel.open_view(w)
+        return
+    if panel is not None and panel._view is w:
+        panel.close_view(animate=False)
+    w.show(); w.raise_(); w.activateWindow()
+
+
+PANEL: list = []
+
+
 def open_help(holder):
     """Open (or raise) the single help window; `holder` keeps a reference so it isn't garbage-collected."""
     # Close Connect TV if open — avoid stacking two extra windows on the panel
@@ -9680,7 +9773,7 @@ def open_help(holder):
         setup.hide()
     if not getattr(holder, "_help", None):
         holder._help = HelpWindow()
-    holder._help.show(); holder._help.raise_(); holder._help.activateWindow()
+    present(holder._help)
 
 
 class Tray(QObject):
@@ -10252,6 +10345,7 @@ def main():
     fling_catalog.bind_state(state)                # the Catalog installs on / reads from this TV
     panel = Panel(state)
     state._panel_ref = panel
+    PANEL.append(panel)
     state.panel_visible = panel.isVisible
     tray = Tray(state, panel)
     PIN.restore(state)
