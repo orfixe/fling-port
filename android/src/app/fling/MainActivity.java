@@ -667,7 +667,13 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 java.util.regex.Matcher tm = TOP_APP.matcher(out.substring(ti, vi));
                 if (tm.find()) top = tm.group(1);
                 java.util.regex.Matcher vm = VOL.matcher(out.substring(vi));
-                if (vm.find()) { tvVol = Integer.parseInt(vm.group(1)); tvVolMax = Integer.parseInt(vm.group(2)); }
+                if (vm.find()) {
+                    tvVol = Integer.parseInt(vm.group(1)); tvVolMax = Integer.parseInt(vm.group(2));
+                    if (tvVol < tvVolMax && volFixed(h)) {           // the level moves after all: a slider again
+                        prefs.edit().remove("vol_fixed_" + h).apply();
+                        Diag.log("vol", h + ": level moves (" + tvVol + " of " + tvVolMax + "), slider back");
+                    }
+                }
                 sig = r.state + "|" + r.title + "|" + r.appId + "|" + top + "|" + tvVol;
                 TvKeyboard.restoreIfLeft(this, adb, h, 5555);   // Flingport's TV keyboard left on the TV: undo (rarely anything to do)
             } catch (Exception e) {
@@ -2243,6 +2249,10 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     private static final java.util.regex.Pattern VOL_GET = java.util.regex.Pattern.compile("volume is (\\d+) in range \\[0\\.\\.(\\d+)\\]");
     private volatile int volWant = -1;                            // the slider's latest value, 0..100
+
+    /** HDMI-CEC "fixed volume": the box's own level stays at its top and its volume keys go to the
+     *  TV over CEC. The keys work; a level to show on a slider doesn't exist. */
+    private boolean volFixed(String h) { return h != null && prefs.getBoolean("vol_fixed_" + h, false); }
     private boolean volBusy;                                      // main thread only
     private final java.util.Set<String> volSetRefused = java.util.Collections.synchronizedSet(new java.util.HashSet<>());   // hosts whose shell may not --set (Android 14+)
 
@@ -2292,6 +2302,10 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             final boolean dead = stuck >= 3;
             main.post(() -> {
                 volBusy = false;
+                if (dead && top > 0 && now == top && !volFixed(h)) {   // keys go out, the box's level stays at the top
+                    prefs.edit().putBoolean("vol_fixed_" + h, true).apply();
+                    Diag.log("vol", h + ": fixed volume (HDMI-CEC), slider hidden; volume keys go to the TV");
+                }
                 Diag.log("vol", "want " + asked + "%: " + now + " of " + top + (dead ? " (keys change nothing)" : ""));
                 if (!dead && volWant != asked) setTvVolume(volWant);    // the slider moved while the last steps went
                 else sync();
@@ -4564,7 +4578,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             micKey.setBackground(ui.rippleOval(voice ? Ui.alpha(ui.red, 0.15f) : ui.tonal));
             listening.setVisibility(voice ? View.VISIBLE : View.GONE);
             String tvb = behind();                                     // the volume goes to the TV behind the box
-            boolean boxVol = tvVolMax > 0 && tvVol >= 0 && !isSamsung();   // the last known level: the line doesn't come and go
+            boolean boxVol = tvVolMax > 0 && tvVol >= 0 && !isSamsung() && !volFixed(host);   // the last known level: the line doesn't come and go
             int boxPct = boxVol ? Math.round(tvVol * 100f / tvVolMax) : -1;
             int linkVol = ownK == null ? -1 : ownK.volume(host);            // the TV's own remote says it (LG)
             if (linkVol >= 0 && tvb == null) { boxVol = true; boxPct = linkVol; }
