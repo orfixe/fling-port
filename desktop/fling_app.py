@@ -114,14 +114,12 @@ def _keep_bad_conf(raw: bytes) -> None:
 _CONF_LOCK = threading.Lock()   # the UI thread and the YouTube (asyncio) thread both save
 
 def show_cast_hotkey(panel, got: str | None) -> None:
-    """The key that really works, everywhere Flingport names it."""
+    """The key that really works, everywhere Flingport names it; none: no key shown."""
     global SHORTCUT_LABEL
-    if not got:
-        return
-    SHORTCUT_LABEL = got
+    SHORTCUT_LABEL = got or ""
     for row in (panel.c_cast, panel.i_cast):
-        row.set_shortcut(got)
-    panel.i_bar_cast.setToolTip(f"Отправить эту вкладку  ({got})")
+        row.set_shortcut(SHORTCUT_LABEL)
+    panel.i_bar_cast.setToolTip(f"Отправить эту вкладку  ({got})" if got else "Отправить эту вкладку")
 
 
 def set_cast_hotkey(state, wanted: str | None) -> str | None:

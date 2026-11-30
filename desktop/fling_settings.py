@@ -121,6 +121,8 @@ PHRASES = [
     (" Нажмите на него, чтобы сменить.", " Click it to change it."),
     ("Нажмите сочетание…", "Press the keys…"), ("Нужен Win, Ctrl или Alt", "Needs Win, Ctrl or Alt"),
     (" занято другой программой, работает ", " is taken by another app; working: "),
+    ("Не назначено", "Not set"),
+    ("Все сочетания заняты другими программами.", "Every shortcut is taken by other apps."),
     ("Уведомлять о смене видео", "Notify when the video changes"),
     ("Когда на ТВ начинается другое видео или трек, а панель закрыта.",
      "When the TV moves on to another video or track while the panel is closed."),
@@ -1585,21 +1587,34 @@ class SettingsWindow(QWidget):
                            + (" Нажмите на него, чтобы сменить." if P.IS_WIN else "")))
         row.addLayout(col, 1)
         if P.IS_WIN:
-            key = HotkeyButton(F.SHORTCUT_LABEL)
+            key = HotkeyButton(F.SHORTCUT_LABEL or "Не назначено")
             why = note("")
             why.hide()
 
+            def show(wanted, got):
+                key.set_key(got or "Не назначено")
+                if not got:
+                    why.setText("Все сочетания заняты другими программами.")
+                elif got != wanted:
+                    why.setText(f"{wanted} занято другой программой, работает {got}.")
+                why.setVisible(not got or got != wanted)
+
             def picked(wanted):
-                got = F.set_cast_hotkey(self.state, wanted) or wanted
-                key.set_key(got)
-                why.setText("" if got == wanted else f"{wanted} занято другой программой, работает {got}.")
-                why.setVisible(got != wanted)
+                show(wanted, F.set_cast_hotkey(self.state, wanted))
 
             key.picked.connect(picked)
             hk = getattr(self.state, "hotkey", None)
             if hk is not None:
+                def cancelled():                 # the old key again, and whatever Windows gave now
+                    wanted = self.state.conf.get("cast_hotkey") or P.GlobalHotkey.DEFAULT
+                    got = hk.restart(wanted)
+                    panel = getattr(self.state, "main_panel", None)
+                    if panel is not None:
+                        F.show_cast_hotkey(panel, got)
+                    show(wanted, got)
+
                 key.listening_now.connect(hk.stop)
-                key.cancelled.connect(lambda: hk.restart(self.state.conf.get("cast_hotkey")))
+                key.cancelled.connect(cancelled)
             row.addWidget(key, 0, Qt.AlignmentFlag.AlignVCenter)
             row.addWidget(button("По умолчанию", lambda: picked(P.GlobalHotkey.DEFAULT)), 0,
                           Qt.AlignmentFlag.AlignVCenter)

@@ -21,6 +21,10 @@ class Parse(unittest.TestCase):
         for t in ("", None, "Shift+C", "C", "Win+Shift+Ж", "Hyper+C", "Ctrl+F25", "Ctrl+Space"):
             self.assertIsNone(P.hotkey_parse(t), t)
 
+    def test_bad_setting_means_default(self):
+        for bad in (None, "", 5, True, ["Win+Shift+C"]):
+            self.assertEqual(P.GlobalHotkey(lambda: None, bad).wanted, P.GlobalHotkey.DEFAULT)
+
     def test_label_round_trip(self):
         for t in ("Win+Shift+C", "Ctrl+Alt+Shift+C", "Win+Ctrl+9", "Alt+F12", "F1"):
             self.assertEqual(P.hotkey_label(*P.hotkey_parse(t)), t)
@@ -45,7 +49,10 @@ class Register(unittest.TestCase):
         second = P.GlobalHotkey(lambda: None, "Ctrl+Alt+Shift+F10")
         try:
             self.assertEqual(first.start(), "Ctrl+Alt+Shift+F10")
-            self.assertNotEqual(second.start(), "Ctrl+Alt+Shift+F10")
+            got = second.start()
+            if got is None:
+                self.skipTest("Win+Shift+C and Ctrl+Alt+Shift+C are taken here (Flingport running?)")
+            self.assertIn(got, (P.GlobalHotkey.DEFAULT, P.GlobalHotkey.SPARE))
         finally:
             second.stop()
             first.stop()

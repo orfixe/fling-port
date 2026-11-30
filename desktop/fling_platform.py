@@ -1070,7 +1070,7 @@ class GlobalHotkey:
 
     def __init__(self, callback, wanted: str | None = None):
         self.callback = callback
-        self.wanted = wanted or self.DEFAULT
+        self.wanted = self._valid(wanted)
         self.label = None                     # what actually got registered
         self._tid = None
         self._thread = None
@@ -1086,9 +1086,16 @@ class GlobalHotkey:
         self._ready.wait(2)
         return self.label
 
+    def _valid(self, wanted) -> str:
+        return wanted if isinstance(wanted, str) and wanted else self.DEFAULT   # fling.json edited by hand
+
     def restart(self, wanted: str | None) -> str | None:
+        old = self._thread
         self.stop()
-        self.wanted = wanted or self.DEFAULT
+        self.wanted = self._valid(wanted)
+        if old is not None and old.is_alive():
+            print("hotkey: the old key is still held, not starting a second one", flush=True)
+            return None
         return self.start()
 
     def _loop(self):
