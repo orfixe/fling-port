@@ -514,6 +514,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                     ms = Tailnet.connectMs(h, 6466, 3000);
                     if (ms < 0) ms = Tailnet.connectMs(h, 8009, 3000);
                     if (ms < 0) ms = Tailnet.connectMs(h, 8001, 3000);   // a Samsung (Smart View)
+                    if (ms < 0) ms = Tailnet.connectMs(h, 5555, 3000);   // only ADB (the remote service is off or down)
                 }
                 final long m = ms;
                 main.post(() -> {
@@ -917,7 +918,19 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     @Override public void onError(String message) {
         if (demo) return;                                           // the demo TV has no network
-        main.post(() -> showError(precise(human(message))));
+        main.post(() -> {
+            String m = human(message);
+            if (adbOk() && Boolean.TRUE.equals(reachable) && linkDown(m)) {   // ADB still drives the TV
+                Diag.log("tv", "remote link: " + m + " (ADB works)");
+                return;
+            }
+            showError(precise(m));
+        });
+    }
+
+    private static boolean linkDown(String m) {
+        return L.t("Не удалось связаться с ТВ. Он включён и в той же сети Wi‑Fi или Tailscale?").equals(m)
+                || L.t("ТВ не отвечает.").equals(m);
     }
 
     /** A socket's own words ("connection closed", "Connection reset", "timeout") say nothing to a
@@ -2228,28 +2241,61 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         ui.ask(this, L.t("Скорость"), null, null, labels, acts);
     }
 
-    /** The TV's own volume (0..100 on the slider) over ADB: absolute, works for any app. */
+    private static final java.util.regex.Pattern VOL_GET = java.util.regex.Pattern.compile("volume is (\\d+) in range \\[0\\.\\.(\\d+)\\]");
+    private volatile int volWant = -1;                            // the slider's latest value, 0..100
+    private boolean volBusy;                                      // main thread only
+    private final java.util.Set<String> volSetRefused = java.util.Collections.synchronizedSet(new java.util.HashSet<>());   // hosts whose shell may not --set (Android 14+)
+
+    /** The TV's own volume (0..100 on the slider) over ADB: absolute, works for any app.
+     *  One worker at a time walks to the latest value: it reads the TV's level before every
+     *  step, so the direction always comes from the TV, never from an older reading, and
+     *  overlapping walks can't add up. */
     private void setTvVolume(int pct) {
         final String h = host;
         if (h == null) return;
+        volWant = pct;
+        if (volBusy) return;
+        volBusy = true;
         bg(() -> {
+            int cur = -1, max = -1, stuck = 0;
             try {
-                java.util.regex.Pattern vp = java.util.regex.Pattern.compile("volume is (\\d+) in range \\[0\\.\\.(\\d+)\\]");
-                java.util.regex.Matcher m = vp.matcher(sh(h, "cmd media_session volume --stream 3 --get"));
-                if (!m.find()) return;
-                int cur = Integer.parseInt(m.group(1)), max = tvVolMax = Integer.parseInt(m.group(2));
-                int level = Math.round(pct * max / 100f);
-                if (level == cur) return;
-                m = vp.matcher(sh(h, "cmd media_session volume --stream 3 --set " + level
-                        + "; cmd media_session volume --stream 3 --get"));
-                if (m.find() && Integer.parseInt(m.group(1)) == cur) {
-                    // Android 14 refuses --set from the shell (AUDIO_MEDIA_VOLUME): the volume keys, one per step
+                for (int round = 0; round < 60 && stuck < 3 && h.equals(host); round++) {
+                    java.util.regex.Matcher m = VOL_GET.matcher(sh(h, "cmd media_session volume --stream 3 --get"));
+                    if (!m.find()) { Diag.log("vol", "no level from " + h); break; }
+                    int was = cur;
+                    cur = Integer.parseInt(m.group(1));
+                    max = Integer.parseInt(m.group(2));
+                    tvVol = cur; tvVolMax = max;
+                    int want = volWant, level = Math.round(want * max / 100f);
+                    if (level == cur) {
+                        if (want == volWant) break;
+                        continue;
+                    }
+                    stuck = was == cur ? stuck + 1 : 0;              // keys that change nothing: stop, don't keep pressing
+                    if (!volSetRefused.contains(h)) {
+                        m = VOL_GET.matcher(sh(h, "cmd media_session volume --stream 3 --set " + level
+                                + "; cmd media_session volume --stream 3 --get"));
+                        if (m.find() && Integer.parseInt(m.group(1)) != cur) { stuck = 0; continue; }
+                        volSetRefused.add(h);                         // Android 14 refuses --set from the shell (AUDIO_MEDIA_VOLUME)
+                        Diag.log("vol", h + ": --set refused, volume keys");
+                    }
+                    int n = Math.min(Math.abs(level - cur), 3);        // a few keys, then look again: the TV drops keys sent too fast
                     StringBuilder k = new StringBuilder("input keyevent");
-                    for (int i = 0; i < Math.abs(level - cur); i++) k.append(level > cur ? " 24" : " 25");
+                    for (int i = 0; i < n; i++) k.append(level > cur ? " 24" : " 25");
                     sh(h, k.toString());
+                    Thread.sleep(120);
                 }
-                tvVol = level;
-            } catch (Exception ignored) {}
+            } catch (Exception e) {
+                Diag.log("vol", "set: " + e);
+            }
+            final int now = cur, top = max, asked = volWant;
+            final boolean dead = stuck >= 3;
+            main.post(() -> {
+                volBusy = false;
+                Diag.log("vol", "want " + asked + "%: " + now + " of " + top + (dead ? " (keys change nothing)" : ""));
+                if (!dead && volWant != asked) setTvVolume(volWant);    // the slider moved while the last steps went
+                else sync();
+            });
         });
     }
 
