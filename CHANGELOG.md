@@ -10,6 +10,18 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+## [0.8.10] - 2026-11-30
+
+### Changed
+- **README**: an animated cover (the Windows panel, the browser extension, KDE Plasma and Android going through the 11 themes) and below it the remote's modes on the PC and on the phone, each with the task it is for. Shots are made from the real apps on demo data: `docs/screenshots/make_hero_gif.py`.
+- **Desktop**: the speaker by the volume sliders is a thin line icon like the others (it was a filled grey blot); the TV's and the box's sliders end at the same point.
+- **Android**: sliders don't take the touch until the finger moves sideways, so the page scrolls over them. Version, updates and authorship are in Settings → About the project only.
+- **TV keyboard** (versionCode 4) is signed with the release key.
+- The name Flingport in three places the rename missed: a Tailscale hint in English, Linux notifications, the Linux uninstaller. English tooltip for the accent "From the theme".
+
+### Removed
+- Desktop: three functions nothing called (Samsung transport, Tailscale `set_net`, tools `scan_all`).
+
 ## [0.8.9] - 2026-11-30
 
 ### Added
