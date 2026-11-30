@@ -66,6 +66,8 @@ python3 "$EXT_OUT/build.py" chrome firefox >/dev/null
   # The TV helper (TVHelper.swift): Fling Agent and the app-icon reader, put on the TV only
   # after the person allows it
   cp "$ROOT/android/assets/tv-agent.apk" "$ROOT/android/assets/tv-icons.dex" "$APP/Contents/Resources/"
+  # Optimise TV's lists (TVTweaksWindow.swift), the same file as the PC and Android apps
+  cp "$ROOT/android/assets/tv-cleanup.json" "$APP/Contents/Resources/"
   # Hardened runtime (macOS guard): no code injection through DYLD_* variables, no
   # unsigned libraries, no debugger attach. The entitlements re-allow the microphone
   # (voice search) and Apple Events (browser tab) under it.
