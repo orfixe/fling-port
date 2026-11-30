@@ -2630,8 +2630,13 @@ class State(QObject):
             self._atv_err = None
             self._set(last_error=None)
 
-    def tv_text(self, s):
+    def tv_text(self, s, whole=False):
+        """whole: `s` is the field's full text (the panel's type field) — with ADB it goes through
+        Fling's keyboard on the TV, past Gboard and in any alphabet."""
         if not s:
+            return
+        if whole and self.ip and not SV.is_sv(self.device) and self.adb_ok():
+            self._kb_text(s)
             return
         if SV.is_sv(self.device):
             self.sv.text(s)
@@ -2651,11 +2656,7 @@ class State(QObject):
         (fling_tvkeyboard: switched on for a moment, then the TV's keyboard is back)."""
         ip = self.ip
         if any(ord(ch) > 126 for ch in s):
-            import fling_tvkeyboard as KB
-
-            def kb():
-                KB.type_text(lambda args, t: adb_cmd(ip, args, timeout=int(t)), s)
-            self.bg(kb, lambda r, e: e and self._set(last_error=tr("Текст не ушёл на ТВ: ") + str(e)))
+            self._kb_text(s)
             return
         # `adb shell` joins its arguments into one line for the TV's sh: quote it; a space is %s
         arg = "'" + s.replace(" ", "%s").replace("'", "'\\''") + "'"
@@ -2665,6 +2666,14 @@ class State(QObject):
             if r.returncode != 0:
                 raise OSError((r.stderr or r.stdout or "").strip()[:200] or "adb input text")
         self.bg(work, lambda r, e: e and self._set(last_error=tr("Текст не ушёл на ТВ: ") + str(e)))
+
+    def _kb_text(self, s):
+        import fling_tvkeyboard as KB
+        ip = self.ip
+
+        def kb():
+            KB.type_text(lambda args, t: adb_cmd(ip, args, timeout=int(t)), s)
+        self.bg(kb, lambda r, e: e and self._set(last_error=tr("Текст не ушёл на ТВ: ") + str(e)))
 
     def tv_voice_toggle(self):
         if self.tv_voice:
@@ -7778,7 +7787,7 @@ class Panel(QWidget):
         t = self.type_edit.text()
         self.type_edit.clear()
         if t:
-            self.state.tv_text(t)  # Damion: ATV sendText / BT text — not ADB
+            self.state.tv_text(t, whole=True)
 
     def _escape(self):
         if self._view is not None:
