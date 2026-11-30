@@ -32,7 +32,11 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/hero.gif" width="100%" alt="Панель Flingport во всех встроенных темах">
+  <img src="docs/screenshots/hero.gif" width="100%" alt="Flingport в Windows, в браузере, в KDE Plasma и на Android, во всех темах">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/controls.gif" width="100%" alt="Панель на ПК и телефон: стрелки, мышь, цифры, медиа, тачпад — под каждую задачу">
 </p>
 
 > [!WARNING]

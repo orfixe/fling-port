@@ -32,7 +32,11 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/hero.gif" width="100%" alt="The Flingport panel in each built-in theme">
+  <img src="docs/screenshots/hero.gif" width="100%" alt="Flingport on Windows, in the browser, on KDE Plasma and on Android, in each theme">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/controls.gif" width="100%" alt="The PC panel and the phone: arrows, mouse, numbers, media, touchpad, one per task">
 </p>
 
 > [!WARNING]

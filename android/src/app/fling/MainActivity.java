@@ -4513,7 +4513,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             dpadBox.setVisibility(pm == 0 ? View.VISIBLE : View.GONE);
             padBox.setVisibility(pm == 1 ? View.VISIBLE : View.GONE);
             mouseBox.setVisibility(pm == 2 ? View.VISIBLE : View.GONE);
-            mouseBox.show(pm == 2 && resumed && !lay.hides("pad"), host, adbOk());
+            mouseBox.show(pm == 2 && resumed && !lay.hides("pad") && !demo, host, adbOk());
             micIcon.setImageDrawable(new Ui.Glyph(voice ? "mic_fill" : "mic", voice ? ui.red : ui.onTonal, 1.3f));
             micKey.setBackground(ui.rippleOval(voice ? Ui.alpha(ui.red, 0.15f) : ui.tonal));
             listening.setVisibility(voice ? View.VISIBLE : View.GONE);
