@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
 # Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
-"""Typing on the TV over ADB in any alphabet, through Fling's own keyboard on the TV.
+"""Typing on the TV over ADB in any alphabet, through Flingport's own keyboard on the TV.
 
-Android's `input text` knows only Latin letters, digits and signs. Fling's keyboard
+Android's `input text` knows only Latin letters, digits and signs. Flingport's keyboard
 (android/tvkeyboard, the same small APK the phone app uses) is an input method that draws
-nothing and takes text from Fling over ADB: the PC switches the TV to it, sends the text and
+nothing and takes text from Flingport over ADB: the PC switches the TV to it, sends the text and
 hands the TV back to the keyboard it had — all within a second.
 
 Protocol (android/tvkeyboard/FlingKeyboard.java): the abstract socket "fling-kb" on the TV,
@@ -51,7 +51,7 @@ def type_text(adb, text: str, enter: bool = False) -> None:
     if PKG not in sh(f"pm path {PKG}"):
         apk = apk_path()
         if not apk:
-            raise OSError("tv-keyboard.apk is missing from this Fling")
+            raise OSError("tv-keyboard.apk is missing from this Flingport")
         r = adb(["install", "-r", apk], 90)
         if "Success" not in (r.stdout or "") + (r.stderr or ""):
             raise OSError(((r.stderr or r.stdout or "").strip() or "install failed")[:200])

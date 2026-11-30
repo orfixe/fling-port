@@ -34,7 +34,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /** "TV cleanup": the maker's ad, promo and telemetry apps found on this TV, by risk; nothing is
- *  ticked for the person; "Disable selected" asks first, "Restore all" undoes what Fling did. */
+ *  ticked for the person; "Disable selected" asks first, "Restore all" undoes what Flingport did. */
 public class CleanupActivity extends Activity {
     private final Handler h = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newSingleThreadExecutor(r -> {
@@ -244,10 +244,10 @@ public class CleanupActivity extends Activity {
         StringBuilder vend = new StringBuilder();
         for (String v : d.vendors) vend.append(vend.length() > 0 ? ", " : "").append(TvCleanup.vendorTitle(v));
         top.addView(ui.text(L.t("Профили: ") + vend, 13, ui.fgA(0.6f), false));
-        TextView warn = ui.text(L.t("Fling не проверялся на этом ТВ, возможны сбои. Любое изменение отменяет кнопка «Вернуть всё»."), 13, ui.orange, false);
+        TextView warn = ui.text(L.t("Flingport не проверялся на этом ТВ, возможны сбои. Любое изменение отменяет кнопка «Вернуть всё»."), 13, ui.orange, false);
         warn.setPadding(0, ui.dp(8), 0, 0);
         top.addView(warn);
-        TextView liability = ui.text(L.t("Все изменения вы вносите на свой риск. Fling и его авторы не несут ответственности за последствия любых ваших действий с телевизором, включая сбои в работе и потерю функций."), 13, ui.red, false);
+        TextView liability = ui.text(L.t("Все изменения вы вносите на свой риск. Flingport и его авторы не несут ответственности за последствия любых ваших действий с телевизором, включая сбои в работе и потерю функций."), 13, ui.red, false);
         liability.setPadding(0, ui.dp(6), 0, 0);
         top.addView(liability);
         body.addView(top, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 10));
@@ -305,7 +305,7 @@ public class CleanupActivity extends Activity {
         int wi = 0;
         for (String k : TvCleanup.ANIM_KEYS) now.append(now.length() > 0 ? ", " : "").append(words[wi++]).append(' ').append("null".equals(d.anim.get(k)) ? "1" : d.anim.get(k));
         at.addView(ui.text(L.t("Окна, переходы и анимации интерфейса в два раза короче. Сейчас: ") + now
-                + L.t(". Прежние значения Fling запомнит и вернёт кнопкой «Вернуть всё».") + (saved.isEmpty() ? "" : " " + L.t("изменено Fling")), 13, ui.fgA(0.6f), false));
+                + L.t(". Прежние значения Flingport запомнит и вернёт кнопкой «Вернуть всё».") + (saved.isEmpty() ? "" : " " + L.t("изменено Flingport")), 13, ui.fgA(0.6f), false));
 
         ar.addView(at, Ui.lpW(1));
         ar.setOnClickListener(v -> { if (animBox.isEnabled()) animBox.toggle(); });
@@ -318,7 +318,7 @@ public class CleanupActivity extends Activity {
         note.setPadding(ui.dp(6), 0, ui.dp(6), ui.dp(8));
         body.addView(note);
 
-        say(d.offers.isEmpty() ? L.t("На этом ТВ нет приложений из списков Fling — чистить нечего.")
+        say(d.offers.isEmpty() ? L.t("На этом ТВ нет приложений из списков Flingport — чистить нечего.")
                 : L.f("Найдено на ТВ: %d, из них включено: %d. Ничего не отмечено — выберите сами.", d.offers.size(), on), ui.fgA(0.6f));
         syncButtons();
     }
@@ -341,7 +341,7 @@ public class CleanupActivity extends Activity {
         desc.setPadding(0, ui.dp(2), 0, 0);
         t.addView(desc);
         if (o.disabled) {
-            TextView st = ui.text(mine ? L.t("отключено Fling") : L.t("уже отключено"), 12, mine ? ui.accent : ui.fgA(0.55f), true);
+            TextView st = ui.text(mine ? L.t("отключено Flingport") : L.t("уже отключено"), 12, mine ? ui.accent : ui.fgA(0.55f), true);
             st.setPadding(0, ui.dp(2), 0, 0);
             t.addView(st);
         }
@@ -372,8 +372,8 @@ public class CleanupActivity extends Activity {
         if (total == 0) return;
         if (total > 12) lines.append("\n").append(L.f("…и ещё %d", total - 12));
         ui.ask(this, L.f("Отключить на «%s»: %d?", d.title(), total),
-                L.t("Fling не проверялся на этом ТВ, возможны сбои. Любое изменение отменяет кнопка «Вернуть всё».") + "\n" + lines,
-                ui.text(L.t("Все изменения вы вносите на свой риск. Fling и его авторы не несут ответственности за последствия любых ваших действий с телевизором, включая сбои в работе и потерю функций."), 13, ui.red, false),
+                L.t("Flingport не проверялся на этом ТВ, возможны сбои. Любое изменение отменяет кнопка «Вернуть всё».") + "\n" + lines,
+                ui.text(L.t("Все изменения вы вносите на свой риск. Flingport и его авторы не несут ответственности за последствия любых ваших действий с телевизором, включая сбои в работе и потерю функций."), 13, ui.red, false),
                 new String[]{L.t("Да, отключить"), L.t("Отмена")}, new Runnable[]{() -> {
                     busy = true;
                     syncButtons();
@@ -415,7 +415,7 @@ public class CleanupActivity extends Activity {
         final Map<String, String> anim = TvCleanup.anim(this, d.key);
         int n = pkgs.size() + (anim.isEmpty() ? 0 : 1);
         if (n == 0) return;
-        ui.ask(this, L.f("Включить обратно всё, что Fling изменил на «%s» (%d)?", d.title(), n), null, null,
+        ui.ask(this, L.f("Включить обратно всё, что Flingport изменил на «%s» (%d)?", d.title(), n), null, null,
                 new String[]{L.t("Вернуть всё"), L.t("Отмена")}, new Runnable[]{() -> {
                     busy = true;
                     syncButtons();

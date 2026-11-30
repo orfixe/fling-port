@@ -316,7 +316,7 @@ final class NetTvProto {
         String cls = m.startsWith("audio/") ? "object.item.audioItem.musicTrack" : m.startsWith("image/") ? "object.item.imageItem.photo" : "object.item.videoItem";
         String didl = "<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" "
                 + "xmlns:upnp=\"urn:schemas-upnp-org:metadata-1-0/upnp/\"><item id=\"0\" parentID=\"-1\" restricted=\"1\">"
-                + "<dc:title>" + esc(title == null || title.isEmpty() ? "Fling" : title) + "</dc:title><upnp:class>" + cls + "</upnp:class>"
+                + "<dc:title>" + esc(title == null || title.isEmpty() ? "Flingport" : title) + "</dc:title><upnp:class>" + cls + "</upnp:class>"
                 + "<res protocolInfo=\"http-get:*:" + esc(m) + ":*\">" + esc(url) + "</res></item></DIDL-Lite>";
         return soap(UPNP_AVT, "SetAVTransportURI", "InstanceID", "0", "CurrentURI", url, "CurrentURIMetaData", didl);
     }

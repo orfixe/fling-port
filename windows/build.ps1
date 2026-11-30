@@ -63,10 +63,10 @@ $VerInfo = Join-Path $Work 'version.txt'
 VSVersionInfo(
   ffi=FixedFileInfo(filevers=($($n[0]),$($n[1]),$($n[2]),0), prodvers=($($n[0]),$($n[1]),$($n[2]),0)),
   kids=[StringFileInfo([StringTable('040904B0', [
-    StringStruct('CompanyName', 'Fling for Windows (port by orfixe)'),
-    StringStruct('FileDescription', 'Fling'),
+    StringStruct('CompanyName', 'Flingport for Windows (port by orfixe)'),
+    StringStruct('FileDescription', 'Flingport'),
     StringStruct('FileVersion', '$Ver'),
-    StringStruct('ProductName', 'Fling'),
+    StringStruct('ProductName', 'Flingport'),
     StringStruct('ProductVersion', '$Ver'),
     StringStruct('OriginalFilename', 'Fling.exe')])]),
     VarFileInfo([VarStruct('Translation', [1033, 1200])])]
@@ -131,7 +131,7 @@ if (-not (Test-Path $Adb)) {
 }
 
 # scrcpy (TV screen + mouse) ships inside, so the first "TV screen" needs no download.
-# Its own adb.exe is left out: Fling points scrcpy at the bundled platform-tools adb.
+# Its own adb.exe is left out: Flingport points scrcpy at the bundled platform-tools adb.
 Write-Host '==> scrcpy' -ForegroundColor Cyan
 $ScrDir = Join-Path $Out 'scrcpy'
 if (-not (Test-Path (Join-Path $ScrDir 'scrcpy.exe'))) {

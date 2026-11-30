@@ -14,8 +14,8 @@ enum Live {
     static let screen: TVScreen = {
         let s = TVScreen()
         s.title = { mode in
-            mode == .screen ? tr("Fling — TV screen")
-                            : tr("Fling — TV cursor: click here, ⌥ or ⌘ gives the mouse back")
+            mode == .screen ? tr("Flingport — TV screen")
+                            : tr("Flingport — TV cursor: click here, ⌥ or ⌘ gives the mouse back")
         }
         s.onError = { error in Live.report(error) }
         s.onUntypable = { text in
@@ -25,7 +25,7 @@ enum Live {
         }
         s.onStarted = { pid, _ in
             // the keyboard goes to the TV as soon as the picture opens: bring scrcpy's window
-            // forward (Fling is a menu-bar app, so the new window would open behind)
+            // forward (Flingport is a menu-bar app, so the new window would open behind)
             Task { @MainActor in
                 for wait in [0.8, 1.2, 2.0] {
                     try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
@@ -33,7 +33,7 @@ enum Live {
                 }
             }
         }
-        // stop it cleanly on quit — only the scrcpy Fling started itself
+        // stop it cleanly on quit — only the scrcpy Flingport started itself
         NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification,
                                                object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { s.stopForQuit() }
@@ -201,9 +201,9 @@ enum LiveL10n {
         "Mouse on the TV, no picture": "Мышь на ТВ без картинки",
         "Close the TV screen": "Закрыть экран ТВ",
         "Close the mouse on the TV": "Закрыть мышь на ТВ",
-        "Fling — TV screen": "Fling — экран ТВ",
-        "Fling — TV cursor: click here, ⌥ or ⌘ gives the mouse back":
-            "Fling — курсор: щёлкните здесь, ⌥ или ⌘ — вернуть мышь",
+        "Flingport — TV screen": "Flingport — экран ТВ",
+        "Flingport — TV cursor: click here, ⌥ or ⌘ gives the mouse back":
+            "Flingport — курсор: щёлкните здесь, ⌥ или ⌘ — вернуть мышь",
         "Quality": "Качество",
         "Auto": "Авто",
         "Sharp": "Чётко",

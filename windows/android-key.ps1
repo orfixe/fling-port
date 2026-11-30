@@ -1,15 +1,15 @@
 <#
 .SYNOPSIS
-  The Android release key of Fling: create it once, keep it safe, build with it.
+  The Android release key of Flingport: create it once, keep it safe, build with it.
 
   The key lives outside the repository, in %LOCALAPPDATA%\Fling-release\android:
     fling-release.jks   PKCS12 keystore, alias "fling", RSA 4096, valid ~30 years
     password.xml        its random password, encrypted with Windows DPAPI (this user, this PC)
     lineage.bin         key rotation proof: the old debug key -> the release key, so phones
-                        that have Fling installed accept updates signed with the new key
+                        that have Flingport installed accept updates signed with the new key
     debug.keystore      a copy of the old key: Android 8 phones keep checking v1/v2 with it
 
-  Losing the keystore or its password means Fling can never be updated on phones again.
+  Losing the keystore or its password means Flingport can never be updated on phones again.
   Run -Backup to a USB stick / safe place and -CopyPassword into a password manager.
 
 .EXAMPLE
@@ -62,7 +62,7 @@ if ($Create) {
       -storepass:env FLING_ANDROID_KS_PASS -keypass:env FLING_ANDROID_KS_PASS
     if ($LASTEXITCODE -ne 0) { throw 'keytool failed' }
     ConvertTo-SecureString $env:FLING_ANDROID_KS_PASS -AsPlainText -Force | Export-Clixml $Pw
-    # Rotation proof: phones with the debug-signed Fling (Android 9+) trust the new key
+    # Rotation proof: phones with the debug-signed Flingport (Android 9+) trust the new key
     & $Apksigner rotate --out $Lin `
       --old-signer --ks $Old --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android `
       --new-signer --ks $Ks --ks-key-alias fling --ks-pass env:FLING_ANDROID_KS_PASS
@@ -93,7 +93,7 @@ if ($Backup) {
   New-Item -ItemType Directory -Force -Path $Backup | Out-Null
   Copy-Item $Ks, $Lin, $Old -Destination $Backup -Force
   @"
-Fling Android signing keys - keep this folder and the password safe.
+Flingport Android signing keys - keep this folder and the password safe.
 fling-release.jks  release key (alias fling); password: in your password manager (android-key.ps1 -CopyPassword)
 lineage.bin        rotation proof debug key -> release key
 debug.keystore     the old key (alias androiddebugkey, password android); Android 8 phones still check it
@@ -104,7 +104,7 @@ Restore: copy these files to %LOCALAPPDATA%\Fling-release\android and recreate p
 }
 
 if ($Agent) {
-  # Fling Agent (app.fling.tv, android/tvagent) with the same release key: the TV can tell it is Fling's
+  # Fling Agent (app.fling.tv, android/tvagent) with the same release key: the TV can tell it is Flingport's
   if (-not (Test-Path $Ks)) { throw "no release key yet: run with -Create" }
   $env:FLING_ANDROID_KS = $Ks
   $env:FLING_ANDROID_KS_PASS = Get-Password

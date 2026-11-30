@@ -49,7 +49,7 @@ import java.util.ArrayDeque;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** LIVE: the TV screen on the phone (scrcpy over Fling's ADB, see Scrcpy) and a remote on top.
+/** LIVE: the TV screen on the phone (scrcpy over Flingport's ADB, see Scrcpy) and a remote on top.
  *
  *  Touch rule on the video — one gesture, one TV key, always the same, overlay shown or not:
  *    tap = OK, swipe = arrow in that direction (held after the swipe = auto-repeat),
@@ -365,7 +365,7 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
 
     private void started(Scrcpy.Session s, boolean ts) {
         session = s;
-        tvKb = new TvKeyboard(this, s, host, port);                            // Fling's keyboard on the TV, once the phone types
+        tvKb = new TvKeyboard(this, s, host, port);                            // Flingport's keyboard on the TV, once the phone types
         tvKb.fallback = t -> h.post(() -> { sent = ""; fieldChangedDirect(t); });
         tailscale = ts;
         retries = 0;
@@ -720,7 +720,7 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
 
     // ------------------------------------------------------------ mouse
 
-    /** Long press on the mouse key: speed (0.5–2.5×) and Fling's own acceleration, saved. */
+    /** Long press on the mouse key: speed (0.5–2.5×) and Flingport's own acceleration, saved. */
     private void mouseSettings() {
         final android.content.SharedPreferences p = getSharedPreferences("fling", MODE_PRIVATE);
         LinearLayout col = new LinearLayout(this);
@@ -773,7 +773,7 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private void plugMouse(Scrcpy.Session s) {
-        control(s, ScrcpyProto.uhidCreate(MouseGestures.UHID_ID, 0, 0, "Fling Mouse", ScrcpyProto.HID_MOUSE));
+        control(s, ScrcpyProto.uhidCreate(MouseGestures.UHID_ID, 0, 0, "Flingport Mouse", ScrcpyProto.HID_MOUSE));
         control(s, ScrcpyProto.uhidInput(MouseGestures.UHID_ID, MouseGestures.released()));
     }
 
@@ -831,7 +831,7 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
 
     private volatile TvKeyboard tvKb;
 
-    /** Enter: the field's own action through Fling's keyboard, else the Enter key. */
+    /** Enter: the field's own action through Flingport's keyboard, else the Enter key. */
     private void enterKey() {
         TvKeyboard k = tvKb;
         if (k != null && k.ready()) k.enter(); else press(KeyEvent.KEYCODE_ENTER);
@@ -881,14 +881,14 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
     private void fieldChanged(String now) {
         TvKeyboard k = tvKb;
         if (k != null && k.usable()) {
-            k.set(now);                                            // Fling's keyboard: the whole field, any language
+            k.set(now);                                            // Flingport's keyboard: the whole field, any language
             sent = now;
             return;
         }
         fieldChangedDirect(now);
     }
 
-    /** Without Fling's keyboard on the TV: the paired remote, else scrcpy's keys. */
+    /** Without Flingport's keyboard on the TV: the paired remote, else scrcpy's keys. */
     private void fieldChangedDirect(String now) {
         Atv remote = pairedRemote();
         // Latin, digits, signs: as keys over LIVE's own channel (the remote's "set the field" ends up

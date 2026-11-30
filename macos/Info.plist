@@ -2,8 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleName</key><string>Fling Port</string>
-    <key>CFBundleDisplayName</key><string>Fling Port</string>
+    <key>CFBundleName</key><string>Flingport</string>
+    <key>CFBundleDisplayName</key><string>Flingport</string>
     <!-- Port build — do not reuse the upstream bundle id -->
     <key>CFBundleIdentifier</key><string>app.orfixe.flingport</string>
     <key>CFBundleExecutable</key><string>Fling</string>
@@ -16,7 +16,7 @@
     <key>CFBundleLocalizations</key><array><string>en</string><string>ru</string></array>
     <key>NSAppleEventsUsageDescription</key>
     <string>Fling Port reads the address of your frontmost browser tab so it can send it to your TV. Port of Fling (Damion Rashford / Tatiana) by orfixe, with their permission.</string>
-    <!-- Port: "Open With → Fling Port" on an .apk installs it on the TV over ADB -->
+    <!-- Port: "Open With → Flingport" on an .apk installs it on the TV over ADB -->
     <key>CFBundleDocumentTypes</key>
     <array>
         <dict>
@@ -40,6 +40,6 @@
         </dict>
     </array>
     <key>NSMicrophoneUsageDescription</key>
-    <string>Fling Port streams your voice to the TV for voice search.</string>
+    <string>Flingport streams your voice to the TV for voice search.</string>
 </dict>
 </plist>

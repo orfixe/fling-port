@@ -2,7 +2,7 @@
 
 [Русская версия](smart-view.ru.md)
 
-Fling for Windows and Linux works with Samsung TVs (Tizen, 2016 and later) and with any
+Flingport for Windows and Linux works with Samsung TVs (Tizen, 2016 and later) and with any
 Miracast display, right in the main panel. There is no separate window: these TVs show up
 in the normal TV chooser next to Chromecast and Google TV.
 
@@ -22,21 +22,21 @@ in the normal TV chooser next to Chromecast and Google TV.
 
 ## How it works
 
-- **Mirroring is Miracast (Wi‑Fi Display)**, the same thing Samsung's Smart View uses. Fling
+- **Mirroring is Miracast (Wi‑Fi Display)**, the same thing Samsung's Smart View uses. Flingport
   doesn't stream video itself: on Windows it opens the system *Cast* panel (Win+K) and picks
   the TV in it for you; on Linux it asks
   [GNOME Network Displays](https://gitlab.gnome.org/GNOME/gnome-network-displays) over D-Bus.
 - **Wi‑Fi Direct needs no shared network.** Guest and hotel Wi‑Fi usually isolate devices
   from each other, so a normal search finds nothing — but Windows still sees Miracast displays
-  in range over Wi‑Fi Direct, and Fling lists them as *Miracast · Wi‑Fi Direct*. Only mirroring
+  in range over Wi‑Fi Direct, and Flingport lists them as *Miracast · Wi‑Fi Direct*. Only mirroring
   works for them; the remote, apps and files need the TV on the same network as the computer.
 - **The Samsung remote** is the TV's own network remote (a WebSocket on port 8002, 8001 on
   older sets). The first time, the TV asks whether to allow *Fling (Windows)* — press **Allow**
-  with the TV's remote. Fling keeps the token the TV hands out and won't ask again.
-- **Files** go over DLNA: Fling serves the one file you picked from a small local web server
+  with the TV's remote. Flingport keeps the token the TV hands out and won't ask again.
+- **Files** go over DLNA: Flingport serves the one file you picked from a small local web server
   that answers only the address of the TV it was sent to; picking another file replaces it.
 - **Resolution.** Windows often gives a Miracast TV a 4:3 mode such as 1152×864, so the picture
-  looks huge and stretched. After *Mirror screen*, Fling waits for the TV's display to appear
+  looks huge and stretched. After *Mirror screen*, Flingport waits for the TV's display to appear
   and switches it to the largest 16:9 mode the TV offers (usually 1920×1080 over Miracast;
   2K/4K when the TV and Windows offer it). Displays that were there before are never touched.
 
@@ -56,7 +56,7 @@ in the normal TV chooser next to Chromecast and Google TV.
 | The TV isn't in the list | Turn it on and press **Select** → *Search again*. On a hotel network only Wi‑Fi Direct works: make sure Wi‑Fi is on on the computer. |
 | "Press Allow on the TV screen" stays | Look at the TV: it shows a prompt for *Fling*. If you pressed *Deny*: *Settings → General → External Device Manager → Device Connection Manager* → allow Fling. |
 | The picture on the TV is stretched | Press Win+P → *Second screen only* or *Extend*. In *Duplicate*, Windows sends the laptop's aspect ratio (often 16:10) and the TV stretches it. |
-| Windows' Cast panel opens but nothing is chosen | Pick the TV in it by hand; Fling then fixes the resolution anyway. |
+| Windows' Cast panel opens but nothing is chosen | Pick the TV in it by hand; Flingport then fixes the resolution anyway. |
 
 ## On a Mac
 
@@ -74,13 +74,13 @@ Google TV / Android TV, Chromecast, Samsung — each labelled with its kind.
 | **Screen mirroring** | AirPlay, macOS's own (see below) |
 
 - **Finding the TV:** SSDP on the local network, then the TV's own `http://TV:8001/api/v2/`.
-  A Samsung TV Fling has seen stays in the list when it's off. The list is filled on the first
+  A Samsung TV Flingport has seen stays in the list when it's off. The list is filled on the first
   search, like Chromecasts (the Cast engine, catt, must be installed for the panel to open).
 - **The remote:** the same WebSocket as on Windows (8002, 8001 on older sets). The first time,
   press **Set Up TV Power…** in the panel (or just select the TV): the TV asks whether to
   allow *Fling (Mac)*; press **Allow**. The token is kept in the app's settings (UserDefaults),
   not the keychain, so a new build doesn't ask again.
-- **Mirroring:** macOS has no Miracast, so Fling doesn't pretend to. Samsung TVs from 2018 on
+- **Mirroring:** macOS has no Miracast, so Flingport doesn't pretend to. Samsung TVs from 2018 on
   take **AirPlay**, and that is macOS's own screen mirroring: *Mirror screen (AirPlay)…* in the
   panel opens System Settings ▸ Displays (press **+** and pick the TV under AirPlay), or use
   Control Center ▸ *Screen Mirroring*. macOS has no public way for an app to start it.

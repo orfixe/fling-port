@@ -35,7 +35,7 @@ The Android APK carries `scrcpy-server` from the same release, unmodified (Apach
 
 When a tool is missing, the Tools window (`desktop/fling_tools.py`) can download it for
 the current user into Fling's data folder (`%LOCALAPPDATA%\Fling`, `~/.local/share/fling`).
-Fling does not change these programs and does not redistribute them itself: each archive
+Flingport does not change these programs and does not redistribute them itself: each archive
 comes straight from its publisher over HTTPS and is checked before anything in it runs.
 
 | Software | From | Checked against | License |
@@ -44,7 +44,7 @@ comes straight from its publisher over HTTPS and is checked before anything in i
 | [scrcpy](https://github.com/Genymobile/scrcpy) (with SDL, FFmpeg, libusb and its own adb inside) | the GitHub release | the release's `SHA256SUMS.txt` (and GitHub's asset digest) | Apache-2.0 (scrcpy); see above for the parts inside |
 
 Copies found already installed (PATH, Android SDK, WinGet, Scoop, Chocolatey, Homebrew,
-system packages) are only run, or copied into Fling's folder when the user asks; their own
+system packages) are only run, or copied into Flingport's folder when the user asks; their own
 licenses apply.
 
 ## Bundled in the Android app (Fling.apk, Play bundle)
@@ -69,7 +69,7 @@ it is not part of the app.
 The Android app keeps the file in its private storage and uploads it, unmodified, to the TV
 (`/data/local/tmp/`), where it runs the screen capture for LIVE. A file that doesn't match
 the pinned hash is deleted and never run. The scrcpy client in the app (`Scrcpy.java`,
-`ScrcpyProto.java`) is Fling's own code speaking the scrcpy protocol; the APK contains no
+`ScrcpyProto.java`) is Flingport's own code speaking the scrcpy protocol; the APK contains no
 scrcpy code. Downloaded rather than bundled: the server (~720 KB) is several times the
 size of the whole APK, and the repository stays free of binaries — the pinned hash makes
 the check exactly as strict as bundling would.

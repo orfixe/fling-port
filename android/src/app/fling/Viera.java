@@ -14,7 +14,7 @@ import java.util.function.Consumer;
 
 /** Panasonic Viera TVs, over their network remote: UPnP SOAP on port 55000 (NetTvProto has the
  *  requests). Keys, the volume as a level, a file or a stream by its URL in the TV's player.
- *  Sets that ask for a code on the screen first (2018 and later) refuse these requests: Fling
+ *  Sets that ask for a code on the screen first (2018 and later) refuse these requests: Flingport
  *  says so and does nothing else there. The TV can't be turned on over the network. */
 final class Viera extends NetTv {
     Viera(Context ctx, Listener l, Consumer<String> claim) { super(ctx, l, claim); }

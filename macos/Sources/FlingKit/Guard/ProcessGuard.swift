@@ -15,12 +15,12 @@ public enum GuardEvent: Sendable {
     /// a program was not started; `reason` is one of `ExecutablePolicy.Reason`
     /// or "you did not allow it"
     case refused(executable: String, reason: String)
-    /// a running program started by Fling was stopped
+    /// a running program started by Flingport was stopped
     case stopped(pid: Int32, executable: String, reason: StopReason)
 
     public enum StopReason: Sendable, Equatable {
         case cpu              // > 30 % of the machine for 90 s
-        case unchecked(String) // a program started by one of Fling's programs that the rules refuse
+        case unchecked(String) // a program started by one of Flingport's programs that the rules refuse
     }
 }
 
@@ -29,11 +29,11 @@ public struct GuardRefusal: Error, LocalizedError, Equatable {
     public let executable: String
     public let reason: String
     public var errorDescription: String? {
-        "Fling Port did not start \((executable as NSString).lastPathComponent): \(reason)"
+        "Flingport did not start \((executable as NSString).lastPathComponent): \(reason)"
     }
 }
 
-/// Port (macOS guard): the single gate every program Fling starts goes through
+/// Port (macOS guard): the single gate every program Flingport starts goes through
 /// (`SystemProcessRunner` calls `authorize` before each launch; see ``GuardedProcess``).
 public final class ProcessGuard: @unchecked Sendable {
     public static let shared = ProcessGuard(policy: ExecutablePolicy(trust: .shared))

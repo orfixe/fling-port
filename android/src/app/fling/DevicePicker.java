@@ -42,7 +42,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /** The TV chooser, as on the PC: opening it starts a search at once, a radar runs while
- *  Fling looks, and every TV is a card (name, model, address, what answers: Cast, remote,
+ *  Flingport looks, and every TV is a card (name, model, address, what answers: Cast, remote,
  *  ADB, the TV's own remote; online dot, delay over Tailscale). Three sources in one place:
  *    • at home — mDNS (Chromecast / Google TV) and SSDP (Samsung, LG webOS), as before;
  *    • ADB — devices on this Wi‑Fi with network debugging on port 5555 that aren't a Cast

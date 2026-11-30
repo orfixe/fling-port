@@ -20,16 +20,16 @@ import android.view.WindowManager;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 
-/** Fling's cursor on the TV, exactly where the computer's mouse points in LIVE.
+/** Flingport's cursor on the TV, exactly where the computer's mouse points in LIVE.
  *
  *  The TV's own mouse cursor (a relative HID mouse) drifts from the picture: Android accelerates
- *  fast moves up to 3x and the LIVE window is smaller than the TV. Here Fling sends absolute
+ *  fast moves up to 3x and the LIVE window is smaller than the TV. Here Flingport sends absolute
  *  positions instead and the clicks go to the same spot (scrcpy's absolute mouse), so the cursor
  *  never drifts.
  *
- *  Protocol on the abstract socket "fling-cursor" (Fling: adb forward tcp:N localabstract:fling-cursor),
+ *  Protocol on the abstract socket "fling-cursor" (Flingport: adb forward tcp:N localabstract:fling-cursor),
  *  one line each:  M <x> <y>   x, y in 0..65535 of the screen   ·   H  hide   ·   P  ping → "ok"
- *  Needs "draw over other apps" (appops SYSTEM_ALERT_WINDOW, set by Fling over ADB). */
+ *  Needs "draw over other apps" (appops SYSTEM_ALERT_WINDOW, set by Flingport over ADB). */
 final class CursorOverlay {
     private static final String SOCKET = "fling-cursor";
     private final Context ctx;

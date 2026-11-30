@@ -19,8 +19,8 @@ enum TailscaleRU {
         "Couldn't read the Tailscale status.": "Не удалось прочитать состояние Tailscale.",
         "You aren't signed in to Tailscale.": "Вход в Tailscale не выполнен.",
         "Tailscale is off.": "Tailscale выключен.",
-        "Turn it on and sign in from the Tailscale icon in the menu bar, then press Refresh. Fling doesn't switch Tailscale on by itself.":
-            "Включите его и войдите через значок Tailscale в строке меню, затем нажмите «Обновить». Сам Fling Tailscale не включает.",
+        "Turn it on and sign in from the Tailscale icon in the menu bar, then press Refresh. Flingport doesn't switch Tailscale on by itself.":
+            "Включите его и войдите через значок Tailscale в строке меню, затем нажмите «Обновить». Сам Flingport Tailscale не включает.",
         "Tailscale is on": "Tailscale включён",
         "TVs on your tailnet": "Телевизоры в сети Tailscale",
         "There are no TVs on your tailnet. Install Tailscale on the TV (Google Play) and sign in to the same account as on this Mac.":
@@ -52,16 +52,16 @@ enum TailscaleRU {
             "Поиск ТВ в сети (mDNS остаётся дома) — добавляйте ТВ по адресу Tailscale",
         "Security": "Безопасность",
         "ADB over Tailscale is full access to the TV": "ADB через Tailscale — полный доступ к ТВ",
-        "In your Tailscale access rules (ACLs), let only your own devices reach the TV's ports 5555, 6466 and 6467. Fling opens nothing to the internet and forwards no ports.":
-            "Разрешите в правилах доступа (ACL) Tailscale подключаться к портам ТВ 5555, 6466 и 6467 только своим устройствам. Fling ничего не открывает в интернет и не пробрасывает порты.",
+        "In your Tailscale access rules (ACLs), let only your own devices reach the TV's ports 5555, 6466 and 6467. Flingport opens nothing to the internet and forwards no ports.":
+            "Разрешите в правилах доступа (ACL) Tailscale подключаться к портам ТВ 5555, 6466 и 6467 только своим устройствам. Flingport ничего не открывает в интернет и не пробрасывает порты.",
         "Tag the TV as tag:tv in the Tailscale admin console (Machines → the TV → Edit ACL tags) and paste the rule below. If your rules allow everything to everyone (src \"*\" → dst \"*:*\"), remove that rule, or every device on the tailnet can reach the TV.":
             "Пометьте ТВ тегом tag:tv в консоли Tailscale (Machines → ТВ → Edit ACL tags) и вставьте правило ниже. Если в ваших правилах есть «всё всем» (src \"*\" → dst \"*:*\"), уберите его, иначе ТВ видят все устройства сети.",
         "Copy an example ACL": "Скопировать пример ACL",
         "Copied": "Скопировано",
         "Download Tailscale": "Скачать Tailscale",
         "How it works": "Как это работает",
-        "Fling only reads the Tailscale status and never changes its settings.":
-            "Fling только читает состояние Tailscale и никогда не меняет его настройки.",
+        "Flingport only reads the Tailscale status and never changes its settings.":
+            "Flingport только читает состояние Tailscale и никогда не меняет его настройки.",
         "via Tailscale": "через Tailscale",
         "via Tailscale · no connection": "через Tailscale · нет связи",
         "The TV isn't answering over Tailscale. The remote connects again by itself once the connection is back.":

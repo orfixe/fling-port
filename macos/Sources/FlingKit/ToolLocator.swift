@@ -3,7 +3,7 @@
 // Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 //
 // Port: the Tools window's detection half (desktop/fling_tools.py) for macOS — the
-// outside programs Fling uses (catt, adb, scrcpy): every copy already on the Mac with
+// outside programs Flingport uses (catt, adb, scrcpy): every copy already on the Mac with
 // its version, the newest one the publisher offers, and how to install / update it
 // (Homebrew when it is there, uv for catt as macos/install.sh does).
 import Foundation
@@ -93,7 +93,7 @@ public enum ToolLocator {
                  minVersion: "30.0.0", brewName: "android-platform-tools", brewCask: true,
                  manual: "Download “SDK Platform-Tools for Mac” from Google, unzip it and put the platform-tools folder in your home folder, or install Homebrew (https://brew.sh) and press Install here."),
         ToolSpec(key: "scrcpy", title: "scrcpy",
-                 purpose: "The TV screen in a Fling window and the computer's mouse on the TV (LIVE).",
+                 purpose: "The TV screen in a Flingport window and the computer's mouse on the TV (LIVE).",
                  license: "Apache-2.0", licenseURL: "https://github.com/Genymobile/scrcpy/blob/master/LICENSE",
                  homepage: "https://github.com/Genymobile/scrcpy",
                  exe: "scrcpy", versionArgs: ["--version"], versionPattern: #"scrcpy\s+v?(\d+(?:\.\d+)+)"#,
@@ -195,7 +195,7 @@ public enum ToolLocator {
         }.map(\.element)
     }
 
-    /// The copy Fling uses: the best compatible one. Other modules (ADB, LIVE) can call this.
+    /// The copy Flingport uses: the best compatible one. Other modules (ADB, LIVE) can call this.
     public static func find(_ key: String) -> String? {
         guard let spec = spec(key) else { return nil }
         return scan(spec).first { $0.compatible }?.path

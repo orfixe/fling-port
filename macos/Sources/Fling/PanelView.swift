@@ -65,8 +65,8 @@ struct PanelView: View {
 
     private var setup: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(tr("Fling needs catt")).font(.system(size: 13, weight: .semibold))
-            Text(tr("The Cast engine isn't installed. Install it once and Fling will find it."))
+            Text(tr("Flingport needs catt")).font(.system(size: 13, weight: .semibold))
+            Text(tr("The Cast engine isn't installed. Install it once and Flingport will find it."))
                 .font(.system(size: 11.5)).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Button(tr("Copy install command")) {
@@ -155,7 +155,7 @@ struct PanelView: View {
             }
             MenuRow(title: Lang.switchTitle) { Lang.toggle() }
             MenuRow(title: "Settings…", shortcut: "⌘,") { PortServices.shared.openSettings() }   // port
-            MenuRow(title: "Quit Fling", shortcut: "⌘Q") { NSApp.terminate(nil) }
+            MenuRow(title: "Quit Flingport", shortcut: "⌘Q") { NSApp.terminate(nil) }
             Separator()
         }
     }

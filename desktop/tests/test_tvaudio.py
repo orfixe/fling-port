@@ -287,7 +287,7 @@ class TvAudioTest(unittest.TestCase):
         self.assertTrue(tva.keys_only())
         self.assertFalse(tva.key(24))                        # the box gets the key, forwards it
         self.assertIsNone(tva.box_volume())                  # its keys move the TV now
-        tva2, _s = self.make([SAMSUNG], 0x00E091, conf=s.conf)   # Fling restarted: still once
+        tva2, _s = self.make([SAMSUNG], 0x00E091, conf=s.conf)   # Flingport restarted: still once
         tva2._lone_since[BOX["ip"]] = time.monotonic() - 60
         tva2._tick()
         self.assertEqual(self.F.cmds, [])

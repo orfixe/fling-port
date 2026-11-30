@@ -2,7 +2,7 @@
 # Copyright (c) 2026 orfixe and the Fling port contributors
 """HDMI-CEC on an Android TV box: the settings that make the box and the TV behave as one.
 
-Taken from a box where it works well (Mi TV Stick, Android 14, behind a Samsung TV). Fling puts
+Taken from a box where it works well (Mi TV Stick, Android 14, behind a Samsung TV). Flingport puts
 these back over ADB each time ADB comes up, so a reset or an update can't undo them:
 
   hdmi_cec_enabled           1          CEC on

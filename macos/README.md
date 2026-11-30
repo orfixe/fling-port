@@ -1,6 +1,6 @@
 # Private macOS build (keyboard icon)
 
-Port build of Fling for macOS with the keyboard-icon `RemoteView` change, and the
+Port build of Flingport for macOS with the keyboard-icon `RemoteView` change, and the
 Mac keyboard as the TV remote while the panel is open (`KeyRemote.swift`).
 Fling is by Damion Rashford and Tatiana, see [CREDITS.md](../CREDITS.md).
 This build is not affiliated with them.
@@ -8,7 +8,7 @@ This build is not affiliated with them.
 ## Why Safari deletes the zip
 
 Browser downloads get a **quarantine** flag. Ad-hoc-signed apps (same as upstream
-Fling without Developer ID) are often blocked or removed as “malware”. Upstream
+Flingport without Developer ID) are often blocked or removed as “malware”. Upstream
 avoids this by installing via `curl` / Terminal — we do the same.
 
 ## Install on a Mac (recommended)
@@ -27,13 +27,13 @@ Or from a clone:
 
 Installs to `~/Applications/Fling Port.app`, re-signs locally, strips quarantine.
 Nothing is installed unless the files match the release's signed `SHA256SUMS.txt`
-(checked with `minisign` or an already installed, verified Fling Port).
+(checked with `minisign` or an already installed, verified Flingport).
 `FLING_PORT_UNVERIFIED=1` installs your own build without the check (the guard then only
 reports); `FLING_PORT_FROM_DIR=<folder>` takes the release files from a folder.
 
 ## Guard
 
-`Sources/FlingKit/Guard/` — self check at start, a check of every program Fling Port starts,
+`Sources/FlingKit/Guard/` — self check at start, a check of every program Flingport starts,
 CPU watchdog, `~/Library/Logs/Fling Port/guard.log`. See
 [SECURITY.md → macOS](../SECURITY.md#what-protects-you-after-the-install-macos).
 Code that starts programs uses `GuardedProcess.run` / `GuardedProcess.launch` (or
@@ -46,7 +46,7 @@ Fling.app/Contents/MacOS/Fling --guard-selfcheck
 Fling.app/Contents/MacOS/Fling --verify-release SHA256SUMS.txt Fling Info.plist
 ```
 
-## What this build adds to upstream Fling
+## What this build adds to upstream Flingport
 
 - the **browser extension** bridge (`127.0.0.1:47613`, same protocol as Windows / Linux) —
   `Sources/FlingKit/BrowserBridge.swift`, handler in `Sources/Fling/PortServices.swift`. The
@@ -69,7 +69,7 @@ XCTest suite can't build; run the port's tests against a package of `FlingKit` w
 
 ## Layout
 
-- `UPSTREAM_REF` — the upstream Fling commit the build uses.
+- `UPSTREAM_REF` — the upstream Flingport commit the build uses.
 - `Sources/` — this port's files, laid over upstream `Sources/` (changed copies + new files).
 - `upstream-base/` — upstream's version of each changed file, for merging a newer upstream.
 - `Sources/FlingKit/Samsung/` — Smart View for Samsung TVs (remote, apps, DLNA, SSDP, Wake-on-LAN);

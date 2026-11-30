@@ -38,19 +38,19 @@ enum RUCasting {
         "Next in queue": "Следующий в очереди",
         "Previous in queue": "Предыдущий в очереди",
         "The queue is waiting — press ▶ to carry on.": "Очередь ждёт — нажмите ▶, чтобы продолжить.",
-        "Firefox, Edge, Brave…: add the Fling browser extension to cast their tabs, from where the video is.":
-            "Firefox, Edge, Brave…: установите расширение Fling, чтобы отправлять их вкладки — с того же места видео.",
+        "Firefox, Edge, Brave…: add the Flingport browser extension to cast their tabs, from where the video is.":
+            "Firefox, Edge, Brave…: установите расширение Flingport, чтобы отправлять их вкладки — с того же места видео.",
         "How": "Как",
         "Hide": "Скрыть",
         "Settings…": "Настройки…",
         // Settings
-        "Fling Settings": "Настройки Fling",
+        "Flingport Settings": "Настройки Flingport",
         "General": "Общие",
         "Casting": "Трансляция",
         "Files & queue": "Файлы и очередь",
         "Language": "Язык",
         "As the system": "Как в системе",
-        "Fling restarts in the chosen language.": "Fling перезапустится на выбранном языке.",
+        "Flingport restarts in the chosen language.": "Flingport перезапустится на выбранном языке.",
         "Casting browser tabs": "Отправка вкладок браузера",
         "The tab, “Cast this tab” and the browser extension hint in the panel.":
             "Вкладка, кнопка «Отправить эту вкладку» и подсказка про расширение в панели.",
@@ -59,11 +59,11 @@ enum RUCasting {
         "When the TV starts another video or track and the panel is closed.":
             "Когда на ТВ начинается другое видео или трек, а панель закрыта.",
         "Cast the current tab": "Отправить вкладку",
-        "Works everywhere, even with the panel closed. Chrome and Safari are read directly; other browsers through the Fling extension. ⌘⇧C works too once Fling has Accessibility access.":
-            "Работает везде, даже когда панель закрыта. Chrome и Safari Fling читает сам, другие браузеры — через расширение Fling. ⌘⇧C тоже работает, если дать Fling доступ к Универсальному доступу.",
+        "Works everywhere, even with the panel closed. Chrome and Safari are read directly; other browsers through the Flingport extension. ⌘⇧C works too once Flingport has Accessibility access.":
+            "Работает везде, даже когда панель закрыта. Chrome и Safari Flingport читает сам, другие браузеры — через расширение Flingport. ⌘⇧C тоже работает, если дать Flingport доступ к Универсальному доступу.",
         "Link with the browser extension": "Связь с расширением браузера",
-        "The extension tells Fling which tab is open, casts it from where the page's video is, and adds a Fling button to the browser. Takes effect after Fling restarts.":
-            "Расширение сообщает Fling, какая вкладка открыта, отправляет её с того же места видео и добавляет кнопку Fling в браузер. Изменение вступит в силу после перезапуска Fling.",
+        "The extension tells Flingport which tab is open, casts it from where the page's video is, and adds a Flingport button to the browser. Takes effect after Flingport restarts.":
+            "Расширение сообщает Flingport, какая вкладка открыта, отправляет её с того же места видео и добавляет кнопку Flingport в браузер. Изменение вступит в силу после перезапуска Flingport.",
         "The bridge couldn't start: %@": "Связь с расширением не запустилась: %@",
         "Listening on 127.0.0.1:%d — this Mac only.": "Слушаю 127.0.0.1:%d — только этот Mac.",
         "Install the extension": "Установка расширения",
@@ -76,7 +76,7 @@ enum RUCasting {
         "Show extension folder": "Показать папку расширения",
         "Open Chrome extensions": "Расширения Chrome",
         "Open Edge extensions": "Расширения Edge",
-        "✓ An extension has connected to Fling.": "✓ Расширение уже подключалось к Fling.",
+        "✓ An extension has connected to Flingport.": "✓ Расширение уже подключалось к Flingport.",
         "Repeat": "Повтор",
         "Off": "Выкл",
         "The whole queue": "Вся очередь",

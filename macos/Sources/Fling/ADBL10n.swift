@@ -61,18 +61,18 @@ enum ADBRU {
         "Disconnect ADB": "Отключить ADB",
         "Hide the by-hand fields": "Скрыть ручные поля",
         "By hand: IP and port…": "Вручную: IP и порт…",
-        "Usually not needed: Fling finds the ports itself. On the TV: Wireless debugging → IP address & Port.":
-            "Обычно не нужно: Fling находит порты сам. С ТВ: Беспроводная отладка → «IP-адрес и порт».",
+        "Usually not needed: Flingport finds the ports itself. On the TV: Wireless debugging → IP address & Port.":
+            "Обычно не нужно: Flingport находит порты сам. С ТВ: Беспроводная отладка → «IP-адрес и порт».",
         "ADB shows what really plays on the TV, takes screenshots and installs apps.":
             "Через ADB видно, что на самом деле играет на ТВ, можно снять экран и установить приложение.",
-        "Fling uses adb from Android platform-tools. Install it in Terminal, then press Try again:":
-            "Fling работает с adb из Android platform-tools. Установите его в Терминале и нажмите «Повторить»:",
-        "Look at the TV screen: press “Allow” and tick “Always allow from this computer”. Fling connects by itself as soon as you do.":
-            "Посмотрите на экран ТВ: нажмите «Разрешить» и отметьте «Всегда разрешать с этого компьютера». Fling подключится сам, как только вы нажмёте.",
+        "Flingport uses adb from Android platform-tools. Install it in Terminal, then press Try again:":
+            "Flingport работает с adb из Android platform-tools. Установите его в Терминале и нажмите «Повторить»:",
+        "Look at the TV screen: press “Allow” and tick “Always allow from this computer”. Flingport connects by itself as soon as you do.":
+            "Посмотрите на экран ТВ: нажмите «Разрешить» и отметьте «Всегда разрешать с этого компьютера». Flingport подключится сам, как только вы нажмёте.",
         "The TV shows pairing — type the 6 digits from the TV screen and press Pair.":
             "На экране ТВ открыто сопряжение — впишите 6 цифр с экрана и нажмите «Связать».",
-        "Turn on debugging on the TV — Fling notices by itself:\n1. Settings → About → press “Build” 7 times.\n2. Settings → Developer options → “Network debugging” (or “USB debugging”).\nAndroid 11+: “Wireless debugging” → “Pair device with pairing code” — the code shows on the TV, type it here.":
-            "Включите на ТВ отладку — Fling заметит это сам:\n1. Настройки → Об устройстве → 7 раз нажмите «Сборка».\n2. Настройки → Для разработчиков → «Отладка по сети» (или «Отладка по USB»).\nНа Android 11+: «Беспроводная отладка» → «Подключить по коду» — код появится на ТВ, впишите его здесь.",
+        "Turn on debugging on the TV — Flingport notices by itself:\n1. Settings → About → press “Build” 7 times.\n2. Settings → Developer options → “Network debugging” (or “USB debugging”).\nAndroid 11+: “Wireless debugging” → “Pair device with pairing code” — the code shows on the TV, type it here.":
+            "Включите на ТВ отладку — Flingport заметит это сам:\n1. Настройки → Об устройстве → 7 раз нажмите «Сборка».\n2. Настройки → Для разработчиков → «Отладка по сети» (или «Отладка по USB»).\nНа Android 11+: «Беспроводная отладка» → «Подключить по коду» — код появится на ТВ, впишите его здесь.",
         "Playing": "Воспроизводится",
         "Playing on the TV": "Играет на ТВ",
         "Paused on the TV": "Пауза на ТВ",

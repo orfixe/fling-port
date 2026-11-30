@@ -49,7 +49,7 @@ final class ScrcpyProto {
     // ------------------------------------------------------------ server start
 
     /** The shell command that starts the server (tunnel_forward: the TV listens, we connect
-     *  through ADB streams, no adb forward needed). cleanup=false: Fling changes no TV setting
+     *  through ADB streams, no adb forward needed). cleanup=false: Flingport changes no TV setting
      *  that needs restoring, and the jar stays for the next start (its hash is checked).
      *  codec: "h264" | "h265" | "av1". */
     /** Control only (the gamepad): no video, no audio — the TV captures and encodes nothing;

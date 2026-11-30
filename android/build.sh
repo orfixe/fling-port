@@ -3,11 +3,11 @@
 # Copyright (c) 2026 orfixe and the Fling port contributors
 # Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 #
-# Builds Fling for Android with Gradle (AndroidX + Material, R8):
+# Builds Flingport for Android with Gradle (AndroidX + Material, R8):
 #   android/Fling.apk       the GitHub APK (flavor github): self-update, signed here with
 #                           apksigner key rotation — the old key for Android 8 (v1/v2), the
 #                           release key + lineage for Android 9+ (v3.1) — so phones that have
-#                           Fling installed keep updating it
+#                           Flingport installed keep updating it
 #   android/Fling-play.aab  the Google Play bundle (flavor play): no self-update, signed by
 #                           Gradle with the release key as the upload key
 # The release key comes only from the environment, set by windows/android-key.ps1 -Build:

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
 # Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
-"""Local bridge between the Fling browser extensions (Chrome, Edge, Firefox,
+"""Local bridge between the Flingport browser extensions (Chrome, Edge, Firefox,
 Safari) and the desktop app.
 
 A tiny HTTP server on 127.0.0.1 only.  It accepts requests from browser
@@ -34,7 +34,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 DEFAULT_PORT = 47613
-SPARE_PORTS = 10                  # 47613…47622: the extension looks for Fling on the same range
+SPARE_PORTS = 10                  # 47613…47622: the extension looks for Flingport on the same range
 EXTENSION_SCHEMES = ("chrome-extension://", "moz-extension://", "safari-web-extension://",
                      "extension://")          # Edge uses chrome-extension:// too; "extension://" is future-proofing
 MAX_BODY = 64 * 1024
@@ -165,7 +165,7 @@ class _Handler(BaseHTTPRequestHandler):
             result = self.server.call(path, body)
             self._send(200, result, origin)
         except TimeoutError:
-            self._send(503, {"ok": False, "error": "Fling is busy"}, origin)
+            self._send(503, {"ok": False, "error": "Flingport is busy"}, origin)
         except Exception as e:
             self._send(500, {"ok": False, "error": str(e) or type(e).__name__}, origin)
 
@@ -186,7 +186,7 @@ class _Server(ThreadingHTTPServer):
     def __init__(self, *a, **k):
         super().__init__(*a, **k)
         # one thread per connection, but never more than MAX_CLIENTS: a local program
-        # opening thousands of idle connections can't pile up threads in Fling
+        # opening thousands of idle connections can't pile up threads in Flingport
         self._slots = threading.BoundedSemaphore(MAX_CLIENTS)
 
     def process_request(self, request, client_address):
@@ -214,7 +214,7 @@ class _Server(ThreadingHTTPServer):
 
 def _listening(port: int) -> bool:
     """Something on this computer already accepts connections on the port. Windows would still let
-    Fling bind 127.0.0.1:<port> next to a program listening on 0.0.0.0:<port>, and connections
+    Flingport bind 127.0.0.1:<port> next to a program listening on 0.0.0.0:<port>, and connections
     would then go to either one — so a port someone answers on is left alone."""
     import socket as _s
     try:

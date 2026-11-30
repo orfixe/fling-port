@@ -121,12 +121,12 @@ def wait_for(probe, timeout: float = WAKE_WAIT, every: float = 3.0, stop=None) -
 PHRASES = [
     ("Включаю ТВ по сети…", "Turning the TV on over the network…"),
     ("ТВ включён", "The TV is on"),
-    ("ТВ не проснулся по сети. Включите его пультом один раз — Fling настроит его, чтобы он "
+    ("ТВ не проснулся по сети. Включите его пультом один раз — Flingport настроит его, чтобы он "
      "оставался на связи во сне.",
-     "The TV didn't wake over the network. Turn it on with its remote once and Fling sets it up "
+     "The TV didn't wake over the network. Turn it on with its remote once and Flingport sets it up "
      "to stay reachable while it sleeps."),
-    ("Не знаю MAC-адрес приставки — включите её пультом один раз, Fling его запомнит.",
-     "I don't know the box's MAC address. Turn it on with its remote once and Fling remembers it."),
+    ("Не знаю MAC-адрес приставки — включите её пультом один раз, Flingport его запомнит.",
+     "I don't know the box's MAC address. Turn it on with its remote once and Flingport remembers it."),
     ("Не терять связь со спящим ТВ", "Stay connected while the TV sleeps"),
     ("Приставка не отключает сеть во сне (Android: Low Power Standby, сон Wi‑Fi, глубокий сон Xiaomi), "
      "поэтому её можно включить с компьютера или телефона. Во сне она потребляет чуть больше.",

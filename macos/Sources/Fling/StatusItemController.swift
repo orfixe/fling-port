@@ -27,7 +27,7 @@ final class StatusItemController: NSObject {
         popover.contentViewController = host
 
         if let button = statusItem.button {
-            button.image = NSImage(systemSymbolName: "tv", accessibilityDescription: "Fling")
+            button.image = NSImage(systemSymbolName: "tv", accessibilityDescription: "Flingport")
             button.imagePosition = .imageLeading
             button.target = self
             button.action = #selector(handleClick(_:))

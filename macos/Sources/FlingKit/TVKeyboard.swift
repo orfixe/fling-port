@@ -7,7 +7,7 @@ import Darwin
 #endif
 
 /// Port (Windows / Linux `fling_tvkeyboard.py`, Android `TvKeyboard.java`): typing on the TV
-/// over ADB in any alphabet, through Fling's own keyboard on the TV (android/tvkeyboard — an
+/// over ADB in any alphabet, through Flingport's own keyboard on the TV (android/tvkeyboard — an
 /// input method that draws nothing). The Mac switches the TV to it for a moment, sends the
 /// text and gives the TV its own keyboard back.
 ///
@@ -45,7 +45,7 @@ public enum TVKeyboard {
             return r.stdout + r.stderr
         }
         if !sh("pm path \(package)").contains(package) {
-            guard let apk else { throw Failure.failed("tv-keyboard.apk is missing from this Fling") }
+            guard let apk else { throw Failure.failed("tv-keyboard.apk is missing from this Flingport") }
             if let why = adb.install(ip: ip, apks: [apk]) { throw Failure.failed(why) }
         }
         var prev = sh("settings get secure default_input_method")

@@ -12,7 +12,7 @@ import java.util.Map;
  *    cd android && javac -d build/check src/app/fling/WebOsProto.java test/WebOsCheck.java \
  *      && java -ea -cp build/check app.fling.WebOsCheck
  *  The sample messages have the shape webOS TVs send over SSAP (registration, volume in both
- *  of its forms, launch points, network info) and over SSDP / UPnP; what Fling sends is read
+ *  of its forms, launch points, network info) and over SSDP / UPnP; what Flingport sends is read
  *  back with the same JSON reader and compared field by field. It checks the text only: what
  *  a real TV does with it is not checked here. */
 public final class WebOsCheck {

@@ -11,7 +11,7 @@ import java.util.List;
  *  prefs "fling" / "custom_keys" as one line:
  *    v1;k:85:Пауза:pause;a:com.netflix.ninja:Netflix:;t:hello%3Bworld:Привет:;v:20:Тихо:
  *  Fields are %-escaped (%, ;, :), unknown kinds and broken entries are dropped on load, so an
- *  older or newer Fling reads it safely. At most MAX keys.
+ *  older or newer Flingport reads it safely. At most MAX keys.
  *
  *  kinds:  k  an Android key code (Atv.* — sent like the remote's own keys)
  *          a  an app package (opened like an app tile)

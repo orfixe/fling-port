@@ -18,7 +18,7 @@ public enum TVConnectionText {
     /// Grey progress note (ends with "…"): the connect waits to retry.
     public static let reconnecting = "Reconnecting to the TV…"
     public static let noTV = "No TV found yet — check that the TV is on and on the same Wi-Fi as this Mac."
-    public static let certificate = "Fling couldn't prepare this Mac's remote key. Try “Pair with TV” again."
+    public static let certificate = "Flingport couldn't prepare this Mac's remote key. Try “Pair with TV” again."
     public static let wrongPIN = "That code doesn't match — read it off the TV again."
     public static let pinRejected = "The TV rejected the pairing code. Start over."
     public static let voiceDeclined = "This TV session declined voice — use typed search instead."

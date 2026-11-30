@@ -28,7 +28,7 @@ final class GlobalHotkey {
         let id = EventHotKeyID(signature: OSType(0x464C_4E47), id: 1)      // "FLNG"
         let status = RegisterEventHotKey(UInt32(kVK_ANSI_C), UInt32(controlKey | optionKey | cmdKey), id,
                                          GetApplicationEventTarget(), 0, &ref)
-        if status != noErr { NSLog("Fling: hotkey ⌃⌥⌘C is taken (%d)", status) }
+        if status != noErr { NSLog("Flingport: hotkey ⌃⌥⌘C is taken (%d)", status) }
     }
 
     deinit {

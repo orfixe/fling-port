@@ -1,6 +1,6 @@
 [package]
 name = "fling-sign"
-description = "Release signing for Fling (minisign format). Runs only on the maintainer's machine; never in CI."
+description = "Release signing for Flingport (minisign format). Runs only on the maintainer's machine; never in CI."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

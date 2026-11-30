@@ -12,7 +12,7 @@ enum SettingsWindow {
     @MainActor static func make() -> NSWindow {
         let host = NSHostingController(rootView: SettingsView())
         let w = NSWindow(contentViewController: host)
-        w.title = tr("Fling Settings")
+        w.title = tr("Flingport Settings")
         w.styleMask = [.titled, .closable, .miniaturizable]
         w.isReleasedWhenClosed = false
         w.center()
@@ -56,7 +56,7 @@ private struct GeneralSettings: View {
                     Text("Русский").tag("ru")
                 }
                 .onChange(of: lang) { _, v in Lang.set(v == "system" ? nil : v) }
-                Note("Fling restarts in the chosen language.")
+                Note("Flingport restarts in the chosen language.")
             }
             Section {
                 Toggle(tr("Open at Login"), isOn: $login)
@@ -90,11 +90,11 @@ private struct CastingSettings: View {
                             .background(RoundedRectangle(cornerRadius: 5).fill(Color.primary.opacity(0.08)))
                     }
                 }
-                Note("Works everywhere, even with the panel closed. Chrome and Safari are read directly; other browsers through the Fling extension. ⌘⇧C works too once Fling has Accessibility access.")
+                Note("Works everywhere, even with the panel closed. Chrome and Safari are read directly; other browsers through the Flingport extension. ⌘⇧C works too once Flingport has Accessibility access.")
             }
             Section {
                 Toggle(tr("Link with the browser extension"), isOn: $s.bridge)
-                Note("The extension tells Fling which tab is open, casts it from where the page's video is, and adds a Fling button to the browser. Takes effect after Fling restarts.")
+                Note("The extension tells Flingport which tab is open, casts it from where the page's video is, and adds a Flingport button to the browser. Takes effect after Flingport restarts.")
                 if let err = port.bridgeError {
                     Text(String(format: tr("The bridge couldn't start: %@"), err))
                         .font(.system(size: 11)).foregroundStyle(.orange)
@@ -112,7 +112,7 @@ private struct CastingSettings: View {
                     Button(tr("Open Chrome extensions")) { ExtensionFiles.openPage("Google Chrome", "chrome://extensions") }
                     Button(tr("Open Edge extensions")) { ExtensionFiles.openPage("Microsoft Edge", "edge://extensions") }
                 }
-                if s.extensionSeen { Note("✓ An extension has connected to Fling.") }
+                if s.extensionSeen { Note("✓ An extension has connected to Flingport.") }
             }
         }
         .formStyle(.grouped)

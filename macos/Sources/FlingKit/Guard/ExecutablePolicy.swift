@@ -3,7 +3,7 @@
 // Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 import Foundation
 
-/// Port (macOS guard): decides whether Fling may start a program.
+/// Port (macOS guard): decides whether Flingport may start a program.
 ///
 /// The path is resolved to the real file first (symlinks followed), so a link in
 /// `~/.local/bin` or `/opt/homebrew/bin` is judged by what it points to. Then:
@@ -32,7 +32,7 @@ public final class ExecutablePolicy: @unchecked Sendable {
     }
 
     public struct TrustRequest: Equatable, Sendable {
-        /// the path as Fling was asked to run it
+        /// the path as Flingport was asked to run it
         public let executable: String
         public let items: [Pending]
         public var isChange: Bool { items.contains { $0.isChange } }
@@ -56,7 +56,7 @@ public final class ExecutablePolicy: @unchecked Sendable {
         public static let notExecutable = "it is not an executable file"
         public static let unknownFormat = "it is neither a program nor a script"
         public static let inTemp = "an unsigned program in a temporary folder"
-        public static let badShebang = "the script names no interpreter Fling can check"
+        public static let badShebang = "the script names no interpreter Flingport can check"
         public static let nestedScript = "the script's interpreter is itself a script"
     }
 

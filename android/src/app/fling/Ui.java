@@ -42,7 +42,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-/** Theme, drawn icons and the small custom widgets of the Fling look. */
+/** Theme, drawn icons and the small custom widgets of the Flingport look. */
 final class Ui {
     final Context ctx;
     final boolean dark, black;
@@ -518,7 +518,7 @@ final class Ui {
 
     // ------------------------------------------------------------ questions
 
-    /** A question in Fling's own look: a rounded card in the page colours, the main answer as a
+    /** A question in Flingport's own look: a rounded card in the page colours, the main answer as a
      *  tonal accent button (like OK and LIVE), the others below it. The system AlertDialog under
      *  this app's platform theme is Android 5's — square, ALL-CAPS buttons, system colours.
      *  labels[0] is the main answer; a null action just closes. `extra` (a field) goes under the text. */

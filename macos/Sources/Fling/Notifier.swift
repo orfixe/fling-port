@@ -17,11 +17,11 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     private var asked = false
 
     func post(_ body: String) {
-        guard let center else { NSLog("Fling: %@", body); return }
+        guard let center else { NSLog("Flingport: %@", body); return }
         center.delegate = self
         let send = {
             let c = UNMutableNotificationContent()
-            c.title = "Fling"
+            c.title = "Flingport"
             c.body = body
             center.add(UNNotificationRequest(identifier: UUID().uuidString, content: c, trigger: nil))
         }
@@ -30,7 +30,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         center.requestAuthorization(options: [.alert, .sound]) { ok, _ in if ok { send() } }
     }
 
-    /// Fling is a menu-bar app, always "active": show banners anyway.
+    /// Flingport is a menu-bar app, always "active": show banners anyway.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                             withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) {
         done([.banner, .list])

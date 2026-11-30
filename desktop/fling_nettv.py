@@ -4,7 +4,7 @@
 """More TVs over their own network remotes — the same four systems as the phone app:
 
   webos    LG webOS: SSAP, JSON over a WebSocket (wss://TV:3001, older sets ws://TV:3000). The
-           first time the TV asks on its screen, then hands out a key Fling keeps. Remote keys go
+           first time the TV asks on its screen, then hands out a key Flingport keeps. Remote keys go
            over a second socket the TV names.
   roku     Roku TVs (TCL, Hisense, Sharp, Philips… "Roku TV") and boxes: ECP, HTTP on port 8060.
   philips  Philips without Android TV: JointSpace, JSON over HTTP on port 1925.
@@ -328,7 +328,7 @@ def av_set_uri(url: str, title: str, mime: str) -> tuple[str, str]:
            "object.item.imageItem.photo" if mime.startswith("image/") else "object.item.videoItem")
     didl = ('<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" xmlns:dc="http://purl.org/dc/elements/1.1/" '
             'xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/"><item id="0" parentID="-1" restricted="1">'
-            f'<dc:title>{_esc(title or "Fling")}</dc:title><upnp:class>{cls}</upnp:class>'
+            f'<dc:title>{_esc(title or "Flingport")}</dc:title><upnp:class>{cls}</upnp:class>'
             f'<res protocolInfo="http-get:*:{_esc(mime)}:*">{_esc(url)}</res></item></DIDL-Lite>')
     return soap(UPNP_AVT, "SetAVTransportURI", InstanceID=0, CurrentURI=url, CurrentURIMetaData=didl)
 
@@ -429,7 +429,7 @@ def identify(ip: str, hints: str = "", location: str = "") -> dict | None:
     what its SSDP answers said (lower case); `location`: its UPnP description, when one came."""
     atv = None
 
-    def android_tv() -> bool:                           # Fling's normal remote drives such a TV
+    def android_tv() -> bool:                           # Flingport's normal remote drives such a TV
         nonlocal atv
         if atv is None:
             atv = _open(ip, 6466)
@@ -608,7 +608,7 @@ def _truth(v) -> bool:
 
 class VolumeBackend:
     """One TV system's volume. All methods block (call them on a worker thread), return within
-    a few seconds and never raise. `tv`: {"ip", …} as Fling keeps it; `conf`: Fling's settings
+    a few seconds and never raise. `tv`: {"ip", …} as Flingport keeps it; `conf`: Flingport's settings
     (state.conf["samsung"], the section make_remotes gets; state.conf itself works too)."""
     kind = ""
     can_read = False                                     # the level is known
@@ -867,7 +867,7 @@ def philips_volume(text: str) -> tuple[int, int, int, bool] | None:
 def _philips_get(tv: dict) -> tuple[str, tuple[int, int, int, bool]] | None:
     """(base, volume). Tries the base that answered last, the TV's API, 6 and 1 over HTTP on
     1925, then API 6 over HTTPS on 1926 (Android-TV Philips). Those sets want digest auth with
-    a pairing Fling does not do: their 401 means "not without pairing", so None."""
+    a pairing Flingport does not do: their 401 means "not without pairing", so None."""
     ip = tv.get("ip")
     if not ip:
         return None

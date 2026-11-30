@@ -171,7 +171,7 @@ public class SettingsActivity extends Activity {
         TextView a = ui.text(L.t("Пример видео"), 16, ui.fg, true);
         a.setSingleLine(true);
         t.addView(a);
-        TextView b = ui.text(L.t("Так будет выглядеть Fling"), 13, ui.fgA(0.5f), false);
+        TextView b = ui.text(L.t("Так будет выглядеть Flingport"), 13, ui.fgA(0.5f), false);
         b.setPadding(0, ui.dp(4), 0, ui.dp(8));
         t.addView(b);
         Ui.Progress pr = ui.new Progress();
@@ -262,7 +262,7 @@ public class SettingsActivity extends Activity {
         LinearLayout c = card();
         c.addView(toggle(L.t("Уведомление с кнопками"), L.t("Пауза, перемотка и громкость на экране блокировки."), "notify", true));
         c.addView(ui.separator());
-        if (TvAudio.seenBox(this)) {                                    // only where a box sits on a TV Fling can drive
+        if (TvAudio.seenBox(this)) {                                    // only where a box sits on a TV Flingport can drive
             c.addView(toggle(L.t("Громкость — на ТВ за приставкой"), L.t("Громкость меняет сам телевизор."), "tv_behind", true));
             c.addView(ui.separator());
         }
@@ -301,9 +301,9 @@ public class SettingsActivity extends Activity {
         c.addView(ui.separator());
         c.addView(toggle(L.t("Вибрация"), L.t("Отклик кнопок пульта и геймпада."), "haptics", true));
         c.addView(ui.separator());
-        c.addView(toggle(L.t("Кнопки громкости управляют ТВ"), L.t("Пока Fling открыт."), "volKeys", true));
+        c.addView(toggle(L.t("Кнопки громкости управляют ТВ"), L.t("Пока Flingport открыт."), "volKeys", true));
         c.addView(ui.separator());
-        c.addView(toggle(L.t("Не отключать экран, пока открыт Fling"), L.t("Телефон не уйдёт в спящий режим, пока вы пользуетесь пультом."), "keepOn", false));
+        c.addView(toggle(L.t("Не отключать экран, пока открыт Flingport"), L.t("Телефон не уйдёт в спящий режим, пока вы пользуетесь пультом."), "keepOn", false));
     }
 
     private View toggle(String title, String hint, String key, boolean def) { return toggle(title, hint, key, def, null); }
@@ -334,7 +334,7 @@ public class SettingsActivity extends Activity {
 
     // ------------------------------------------------------------ YouTube on the TV
 
-    /** Seeking YouTube on the TV: with keys (nothing to set up), or exactly — Fling linked to the
+    /** Seeking YouTube on the TV: with keys (nothing to set up), or exactly — Flingport linked to the
      *  TV's YouTube with its code (the Lounge API: seek to a second, speed, next / previous). */
     private void buildYoutube() {
         section("YouTube");
@@ -379,13 +379,13 @@ public class SettingsActivity extends Activity {
 
     // ------------------------------------------------------------ keys and permissions
 
-    /** Pairing keys, each reset on its own: the rest of Fling (TVs, tiles, settings) stays. */
+    /** Pairing keys, each reset on its own: the rest of Flingport (TVs, tiles, settings) stays. */
     private void buildKeys() {
         section(L.t("Ключи и разрешения"));
         LinearLayout c = card();
         c.addView(ui.row(L.t("Сбросить связь пульта"), "tv_plus", null, false, v -> confirmReset(
                 L.t("Сбросить связь пульта?"),
-                L.t("Fling сделает новый ключ пульта и забудет связанные ТВ. Чтобы снова управлять телевизором, нажмите «Связать с ТВ» и введите код с его экрана."),
+                L.t("Flingport сделает новый ключ пульта и забудет связанные ТВ. Чтобы снова управлять телевизором, нажмите «Связать с ТВ» и введите код с его экрана."),
                 L.t("Сбросить"), () -> { Tls.resetIdentity(this); Atv.forgetAll(this); })));
         c.addView(ui.separator());
         c.addView(ui.row(L.t("Новый ключ ADB"), "refresh", null, false, v -> confirmReset(
@@ -437,9 +437,9 @@ public class SettingsActivity extends Activity {
         LinearLayout c = card();
         if (BuildConfig.SELF_UPDATE) {                   // the GitHub build; Play updates the app itself
             c.addView(ui.row(L.t("Проверить обновления"), "refresh", Updater.installedVersion(this), false, v -> updater.check(true)));
-            c.addView(toggle(L.t("Сообщать о новых версиях"), L.t("Раз в день Fling проверяет обновления на GitHub, даже когда закрыт, и сообщает о новой версии."),
+            c.addView(toggle(L.t("Сообщать о новых версиях"), L.t("Раз в день Flingport проверяет обновления на GitHub, даже когда закрыт, и сообщает о новой версии."),
                     "upd_notify", true, () -> Updater.background(this)));
-            c.addView(toggle(L.t("Устанавливать обновления автоматически"), L.t("Новая версия скачивается и устанавливается автоматически, пока Fling закрыт. Android может один раз попросить подтверждение."),
+            c.addView(toggle(L.t("Устанавливать обновления автоматически"), L.t("Новая версия скачивается и устанавливается автоматически, пока Flingport закрыт. Android может один раз попросить подтверждение."),
                     "upd_auto", true));
         }   // trailing: the version, short enough for 320 dp
         c.addView(ui.row(L.t("Как пользоваться"), "help", null, false, v -> Help.show(this, ui)));

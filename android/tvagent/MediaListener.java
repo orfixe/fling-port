@@ -5,5 +5,5 @@ package app.fling.tv;
 import android.service.notification.NotificationListenerService;
 
 /** Only a key for MediaSessionManager.getActiveSessions (what plays now, Link); reads no notifications.
- *  Fling turns it on over ADB: cmd notification allow_listener app.fling.tv/app.fling.tv.MediaListener */
+ *  Flingport turns it on over ADB: cmd notification allow_listener app.fling.tv/app.fling.tv.MediaListener */
 public final class MediaListener extends NotificationListenerService {}

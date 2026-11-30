@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
 # Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
-"""Everything in Fling's desktop app that depends on the operating system.
+"""Everything in Flingport's desktop app that depends on the operating system.
 
 fling_app.py is shared by Linux (KDE) and Windows; it never calls an OS tool
 directly but goes through the functions here.  Keep this module free of Qt
@@ -24,7 +24,7 @@ FROZEN = bool(getattr(sys, "frozen", False))      # PyInstaller build (windows/b
 HOME = os.path.expanduser("~")
 OS_NAME = "Windows" if IS_WIN else "macOS" if IS_MAC else "Linux"
 
-# How Fling introduces itself to servers (GitHub, F-Droid, the tools' sites, YouTube): one format on
+# How Flingport introduces itself to servers (GitHub, F-Droid, the tools' sites, YouTube): one format on
 # every platform, the project's public page and nothing about the person. fling_app sets the version
 # right after it is defined: P.UA = P.user_agent(VERSION).
 PROJECT_URL = "https://github.com/orfixe/fling-port"
@@ -105,7 +105,7 @@ UPDATING = False      # set by fling_update right before the setup runs: start n
 
 def run(cmd, **kw) -> subprocess.CompletedProcess:
     """subprocess.run that never flashes a console window."""
-    if UPDATING:          # Fling is about to close for the setup: no new catt / adb that would be cut off
+    if UPDATING:          # Flingport is about to close for the setup: no new catt / adb that would be cut off
         text = kw.get("text") or kw.get("encoding") or kw.get("errors") or kw.get("universal_newlines")
         return subprocess.CompletedProcess(cmd, 1, "" if text else b"", "" if text else b"")
     return subprocess.run(cmd, **NOWIN, **kw)
@@ -220,7 +220,7 @@ SCRCPY_RELEASES = "https://api.github.com/repos/Genymobile/scrcpy/releases/lates
 
 
 def find_scrcpy() -> str | None:
-    """scrcpy (TV screen + mouse): Fling's own download first, then the copy the setup
+    """scrcpy (TV screen + mouse): Flingport's own download first, then the copy the setup
     ships next to Fling.exe, then PATH. A copy chosen in the Tools window wins."""
     return _found("scrcpy", _find_scrcpy)
 
@@ -252,7 +252,7 @@ def scrcpy_asset_prefix() -> str | None:
 
 
 def adb_available() -> bool:
-    """True when an adb binary exists on disk (PATH, Fling data, or Android SDK)."""
+    """True when an adb binary exists on disk (PATH, Flingport data, or Android SDK)."""
     path = find_adb()
     return bool(path and os.path.exists(path))
 
@@ -344,7 +344,7 @@ def setup_logging() -> None:
         return
     console = None if (sys.stdout is None or (IS_WIN and FROZEN)) else sys.stdout
     sys.stdout = sys.stderr = _LogStream(f, console)
-    print(f"---- Fling start: pid {os.getpid()}, {OS_NAME}, python {sys.version.split()[0]}, "
+    print(f"---- Flingport start: pid {os.getpid()}, {OS_NAME}, python {sys.version.split()[0]}, "
           f"{'installed' if FROZEN else 'source'}", flush=True)
     try:
         import faulthandler
@@ -415,7 +415,7 @@ def process_running(*names: str) -> bool:
     """Is any process with one of these executable names running?"""
     if IS_WIN:
         # The process list straight from Windows: about 2 ms. tasklist.exe took 0.3 s of CPU, and
-        # with Firefox installed Fling asked every 2 s while the panel was open.
+        # with Firefox installed Flingport asked every 2 s while the panel was open.
         try:
             import ctypes
             from ctypes import wintypes as W
@@ -498,7 +498,7 @@ def notify(msg: str) -> None:
         _notifier(msg)
         return
     if IS_LINUX:
-        popen(["notify-send", "-a", "Fling", "-i", "video-display", "Fling", msg], stderr=subprocess.DEVNULL)
+        popen(["notify-send", "-a", "Flingport", "-i", "video-display", "Flingport", msg], stderr=subprocess.DEVNULL)
 
 
 def on_battery() -> bool:
@@ -526,10 +526,10 @@ def on_battery() -> bool:
     return False
 
 
-# ---------------------------------------------------------------- launching Fling itself
+# ---------------------------------------------------------------- launching Flingport itself
 
 def self_command(*args: str) -> list[str]:
-    """Command line that starts Fling with these arguments (for autostart / restart)."""
+    """Command line that starts Flingport with these arguments (for autostart / restart)."""
     if FROZEN:
         return [sys.executable, *args]
     script = os.path.abspath(sys.argv[0])
@@ -547,7 +547,7 @@ def self_command(*args: str) -> list[str]:
 
 
 def restart_app() -> None:
-    """Start a fresh Fling that waits for this one to exit (theme / language switch)."""
+    """Start a fresh Flingport that waits for this one to exit (theme / language switch)."""
     pid = str(os.getpid())
     if IS_LINUX:
         popen(["bash", "-c", f"for i in $(seq 75); do kill -0 {pid} 2>/dev/null || break; sleep 0.2; done; "
@@ -593,9 +593,9 @@ def hard_exit(code: int) -> None:
 # ---------------------------------------------------------------- guard (Windows)
 #
 # fling-guard.exe (guard/, Rust) sits next to Fling.exe. It checks the install against
-# its signed file list (fling.manifest + .minisig) and puts Fling into a Job Object, so
-# every program Fling starts is checked: listed with the same hash, in an admin-only
-# folder, or Authenticode-signed — anything else is stopped. Fling checks the guard
+# its signed file list (fling.manifest + .minisig) and puts Flingport into a Job Object, so
+# every program Flingport starts is checked: listed with the same hash, in an admin-only
+# folder, or Authenticode-signed — anything else is stopped. Flingport checks the guard
 # first (same list, same key), so a swapped guard is not started.
 
 GUARD_EXE = "fling-guard.exe"
@@ -779,7 +779,7 @@ def start_guard() -> str:
 
 
 def guard_alive() -> bool | None:
-    """Is the guard this Fling started still running? None when no guard was started."""
+    """Is the guard this Flingport started still running? None when no guard was started."""
     if _GUARD_PROC is None:
         return None
     return _GUARD_PROC.poll() is None
@@ -788,8 +788,8 @@ def guard_alive() -> bool | None:
 # ---------------------------------------------------------------- LIVE windows left behind (Windows)
 
 def reap_orphan_live() -> int:
-    """Close LIVE windows whose Fling is gone. Each LIVE scrcpy window is titled
-    "fling-live-<pid of its Fling>-…"; when that Fling was killed (a forced restart, a crash)
+    """Close LIVE windows whose Flingport is gone. Each LIVE scrcpy window is titled
+    "fling-live-<pid of its Flingport>-…"; when that Flingport was killed (a forced restart, a crash)
     the window stayed and kept the TV's screen streaming. Only scrcpy.exe windows with that
     title and a dead owner are closed — never another program's. Returns how many."""
     if not IS_WIN:
@@ -805,7 +805,7 @@ def reap_orphan_live() -> int:
     k32.WaitForSingleObject.argtypes = [W.HANDLE, W.DWORD]
     k32.TerminateProcess.argtypes = [W.HANDLE, ctypes.c_uint]
     k32.QueryFullProcessImageNameW.argtypes = [W.HANDLE, W.DWORD, W.LPWSTR, ctypes.POINTER(W.DWORD)]
-    found: list[tuple[int, int]] = []                  # (window's process, its Fling's pid)
+    found: list[tuple[int, int]] = []                  # (window's process, its Flingport's pid)
     PROC = ctypes.WINFUNCTYPE(W.BOOL, W.HWND, W.LPARAM)
 
     def each(hwnd, _):
@@ -844,7 +844,7 @@ def reap_orphan_live() -> int:
                     os.path.basename(buf.value).lower() == "scrcpy.exe":
                 k32.TerminateProcess(h, 0)
                 closed += 1
-                print(f"live: closed a LIVE window left by Fling {owner}", flush=True)
+                print(f"live: closed a LIVE window left by Flingport {owner}", flush=True)
         finally:
             k32.CloseHandle(h)
     return closed
@@ -853,9 +853,9 @@ def reap_orphan_live() -> int:
 # ---------------------------------------------------------------- helpers before an update (Windows)
 
 def kill_helpers(keep: tuple[int, ...] = ()) -> int:
-    """Before the setup replaces the install: stop the helpers Fling started
+    """Before the setup replaces the install: stop the helpers Flingport started
     (`Fling.exe --catt …` scans, adb, scrcpy…) and its adb server, so none of them writes to
-    a pipe that is gone or holds a file open. Only Fling's own programs (see `ours`), never an
+    a pipe that is gone or holds a file open. Only Flingport's own programs (see `ours`), never an
     app the shell opened for us; fling-guard and the pids in `keep` (the setup itself) are left
     alone. Returns how many were stopped.
     Plain kernel32 calls: no taskkill.exe for the guard to check."""
@@ -912,9 +912,9 @@ def kill_helpers(keep: tuple[int, ...] = ()) -> int:
             k32.CloseHandle(h)
 
     # Only Fling's own programs: the install folder (Fling.exe --catt, adb, scrcpy, the guard
-    # aside), Fling's data folder (scrcpy downloaded later) and tools the user let Fling use
+    # aside), Flingport's data folder (scrcpy downloaded later) and tools the user let Flingport use
     # (guard-trusted.txt). Never what the shell opened for us — a browser for a link, Notepad
-    # for the log — even though Windows lists Fling as their parent.
+    # for the log — even though Windows lists Flingport as their parent.
     roots = [os.path.normcase(DATA) + os.sep]
     if FROZEN:
         roots.append(os.path.normcase(os.path.dirname(sys.executable)) + os.sep)
@@ -959,7 +959,7 @@ def kill_helpers(keep: tuple[int, ...] = ()) -> int:
             if ours(path):
                 targets.add(pid)
     # The adb server outlives the client that started it, so it isn't below us: find it by
-    # path — only Fling's own copies (install / data folder). An adb of the user's Android SDK
+    # path — only Flingport's own copies (install / data folder). An adb of the user's Android SDK
     # (trusted in guard-trusted.txt) may serve Android Studio: never stop that one.
     for pid in procs:
         if names.get(pid) == "adb.exe" and pid != me and pid not in targets and pid not in keep                 and inside(look(pid)[0]):
@@ -1010,7 +1010,7 @@ def toggle_login() -> None:
     else:
         os.makedirs(os.path.dirname(AUTOSTART), exist_ok=True)
         with open(AUTOSTART, "w") as f:
-            f.write("[Desktop Entry]\nType=Application\nName=Fling\n"
+            f.write("[Desktop Entry]\nType=Application\nName=Flingport\n"
                     f"Exec={HOME}/.local/bin/fling\nIcon=video-display\n"
                     "X-KDE-autostart-after=panel\n")
 
@@ -1018,7 +1018,7 @@ def toggle_login() -> None:
 # ---------------------------------------------------------------- system-wide shortcut
 
 # Linux: install.sh registers Meta+Shift+C with KDE (kglobalaccel → `fling cast-tab`).
-# Windows: Fling registers Win+Shift+C itself (RegisterHotKey); if another app owns it,
+# Windows: Flingport registers Win+Shift+C itself (RegisterHotKey); if another app owns it,
 # Ctrl+Alt+Shift+C is used instead.
 if IS_WIN:
     GLOBAL_SHORTCUT, SHORTCUT_LABEL = "Meta+Shift+C", "Win+Shift+C"
@@ -1078,7 +1078,7 @@ class GlobalHotkey:
 
 
 class RemoteKeyHook:
-    """Windows: the laptop keyboard drives the TV while the Fling panel is open.
+    """Windows: the laptop keyboard drives the TV while the Flingport panel is open.
 
     The panel is a tray popup, and Windows never makes a tray popup the active
     window, so Qt gets no key events at all — the arrows keep going to the browser.
@@ -1214,7 +1214,7 @@ class MouseEdgeRelease:
     key — and puts the cursor just outside that edge, so the mouse simply carries on.
 
     The movement comes from Raw Input (WM_INPUT, RIDEV_INPUTSINK) on a message-only window
-    of its own thread: Windows posts it and never waits for Fling, so the system cursor
+    of its own thread: Windows posts it and never waits for Flingport, so the system cursor
     can't lag the way a low-level mouse hook in Python makes it lag.
 
     `rect` = (left, top, right, bottom) of the picture in physical pixels; Qt sets it."""
@@ -1505,7 +1505,7 @@ def foreground_hwnd() -> int:
 
 
 def force_foreground(win_id) -> bool:
-    """Windows: make a Fling window the foreground window so its text fields get the
+    """Windows: make a Flingport window the foreground window so its text fields get the
     keyboard. A tray app isn't allowed to by default; attaching to the current
     foreground thread's input for a moment is the usual way around it."""
     if not IS_WIN:

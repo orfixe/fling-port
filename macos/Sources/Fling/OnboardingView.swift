@@ -7,10 +7,10 @@ struct OnboardingView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
-            Text(tr("Fling needs permission"))
+            Text(tr("Flingport needs permission"))
                 .font(.system(size: 13, weight: .semibold))
 
-            Text(tr("macOS asks separately for each app. Fling needs \(list) so it can read the address of your frontmost tab."))
+            Text(tr("macOS asks separately for each app. Flingport needs \(list) so it can read the address of your frontmost tab."))
                 .font(.system(size: 11.5))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

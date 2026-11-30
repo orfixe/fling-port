@@ -24,7 +24,7 @@
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
 
-    <!-- remote access: Fling only checks whether the official Tailscale app is installed (Tailnet) -->
+    <!-- remote access: Flingport only checks whether the official Tailscale app is installed (Tailnet) -->
     <queries>
         <package android:name="com.tailscale.ipn" />
         <!-- Samsung's Smart View screen: "Mirror screen" opens it when the phone has it -->

@@ -8,7 +8,7 @@ fling.json:
     "layout": {"preset": "classic" | "compact" | "big" | null,
                "order":  ["tv", "modes", "volume", "apps", "keyboard", "cast"],
                "hidden": ["quick", ...],
-               "tiles":  0 (as Fling picks) | 2..5,
+               "tiles":  0 (as Flingport picks) | 2..5,
                "keys":   "s" | "m" | "l"}
 
 Only the blocks below can move or hide. The panel's header (LIVE, Help, Settings), the
@@ -43,7 +43,7 @@ HIDABLE = frozenset(BLOCKS) | frozenset(FIXED)
 # never in a layout: documented here, checked by the tests
 LOCKED = ("header", "connect", "warnings", "menu", "chooser", "version", "credit")
 
-TILES = (0, 2, 3, 4, 5)          # 0: Fling picks (3 with icons, 4 without)
+TILES = (0, 2, 3, 4, 5)          # 0: Flingport picks (3 with icons, 4 without)
 KEYS = {"s": 0.85, "m": 1.0, "l": 1.25}
 
 PRESETS = {

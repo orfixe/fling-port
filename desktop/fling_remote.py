@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
-"""Remote-control modes for the Fling panel (the "On the TV" section).
+"""Remote-control modes for the Flingport panel (the "On the TV" section).
 
   * favourite apps: pin / reorder / rename / remove, add the app that is open on the TV,
     a catalog app or any installed app (list over ADB) — remembered per TV;
@@ -94,7 +94,7 @@ EN = [
     ("Указать пакет…", "Enter a package…"), ("Вернуть стандартный набор", "Restore the default set"),
     ("Мест больше нет — уберите какое-нибудь приложение", "No more room — remove an app first"),
     ("Имя пакета приложения (например, org.videolan.vlc):", "App package name (for example, org.videolan.vlc):"),
-    ("Название на кнопке:", "Button label:"), ("Fling — приложение", "Fling — app"),
+    ("Название на кнопке:", "Button label:"), ("Flingport — приложение", "Flingport — app"),
     ("Это не похоже на имя пакета Android.", "That doesn't look like an Android package name."),
     ("Не удалось открыть приложение: ", "Couldn't open the app: "),
     ("Открыть приложение можно, когда пульт связан с ТВ или подключён ADB.",
@@ -142,7 +142,7 @@ EN = [
     ("» запущена.", "” started."),
     ("ТВ не сообщает громкость — шаг пропущен.", "the TV doesn't report its volume — step skipped."),
     ("ТВ «", "TV “"), ("» не найден — сцена выполнена на текущем ТВ.", "” not found — the scene ran on the current TV."),
-    ("Fling — сцена", "Fling — scene"), ("Сцена", "Scene"),
+    ("Flingport — сцена", "Flingport — scene"), ("Сцена", "Scene"),
     ("Сцена выполняет шаги по порядку: например, включает ТВ, открывает приложение и ставит громкость. "
      "Запустить её можно из меню «⋯» на панели, из меню значка в трее или командой ",
      "A scene runs its steps in order: for example, it turns on the TV, opens an app and sets the volume. "
@@ -393,7 +393,7 @@ class Remote(QObject):
             return False
         sent = KA.wake(s.conf, ip, s.tva.tv(), NT.wake)
         if not sent:
-            s._set(last_error="Не знаю MAC-адрес приставки — включите её пультом один раз, Fling его запомнит.")
+            s._set(last_error="Не знаю MAC-адрес приставки — включите её пультом один раз, Flingport его запомнит.")
             return False
         F.P.notify(tr("Включаю ТВ по сети…"))
 
@@ -409,7 +409,7 @@ class Remote(QObject):
                 s.bg(lambda: F.adb_cmd(ip, ["shell", "input", "keyevent", "KEYCODE_WAKEUP"], timeout=8))
                 s.changed.emit()
             else:
-                s._set(last_error="ТВ не проснулся по сети. Включите его пультом один раз — Fling настроит "
+                s._set(last_error="ТВ не проснулся по сети. Включите его пультом один раз — Flingport настроит "
                                   "его, чтобы он оставался на связи во сне.")
         s.bg(work, done)
         return True
@@ -818,15 +818,15 @@ class SleepRow(QWidget):
 # The tiles above the remote, as on the phone: each TV has its own; with nothing chosen yet they
 # are the apps that TV really has (the well-known ones first); a long press on a tile starts
 # arranging — drag a tile onto another to move it there, ✕ takes it off, "+" adds one from the
-# TV's own list. Names and icons come from Fling's helper on the TV (fling_tvicons), once the
+# TV's own list. Names and icons come from Flingport's helper on the TV (fling_tvicons), once the
 # person agreed to it.
 
-AUTO_APPS = 8                      # tiles Fling makes by itself
+AUTO_APPS = 8                      # tiles Flingport makes by itself
 _ICONS: dict = {}                  # (package, pixels, icons version) → QIcon
 
 
 def saved_apps(s) -> list[dict] | None:
-    """The tiles the person (or Fling, once) chose for this TV; None: nothing chosen yet."""
+    """The tiles the person (or Flingport, once) chose for this TV; None: nothing chosen yet."""
     got = ((s.conf.get("tv_prefs") or {}).get(tv_id(s)) or {}).get("apps")
     return [dict(a) for a in got] if isinstance(got, list) else None
 
@@ -1039,7 +1039,7 @@ class AppGrid(QWidget):
             b.clicked.connect(on)
             return b
 
-        # while arranging: what to do, back to Fling's own choice, done
+        # while arranging: what to do, back to Flingport's own choice, done
         self.bar = QWidget()
         bl = QHBoxLayout(self.bar)
         bl.setContentsMargins(0, 0, 0, 0)
@@ -1133,7 +1133,7 @@ class AppGrid(QWidget):
             self._want_icons(apps)
 
     def set_layout(self, per_row: int, tile_h: int = 24):
-        """Tiles per row (0: Fling picks) and the tile height, from the panel layout."""
+        """Tiles per row (0: Flingport picks) and the tile height, from the panel layout."""
         if (per_row, tile_h) != (self.per_row, self.tile_h):
             self.per_row, self.tile_h = per_row, tile_h
             self._key = None                  # build the tiles again
@@ -1155,7 +1155,7 @@ class AppGrid(QWidget):
     # --- what the TV has
     def _read_tv(self):
         """Once per TV and run, over ADB: the TV's launcher apps (with names and icons when the
-        helper may run) and every installed package. Nothing chosen yet → Fling's own tiles;
+        helper may run) and every installed package. Nothing chosen yet → Flingport's own tiles;
         tiles of apps the TV no longer has go. A short or failed answer changes nothing."""
         s, ip = self.s, self.s.ip
         if not ip or ip in self._listed:
@@ -1255,7 +1255,7 @@ class AppGrid(QWidget):
 
     def _reset(self):
         set_fav_apps(self.s, None)
-        self._listed.discard(self.s.ip)                      # Fling's own choice, from what the TV has now
+        self._listed.discard(self.s.ip)                      # Flingport's own choice, from what the TV has now
 
     def _chip_menu(self, i, at):
         m = QMenu(self.panel)
@@ -1275,7 +1275,7 @@ class AppGrid(QWidget):
     def _ask(self, prompt, text=""):
         """Text input over the popup panel: hide it, ask, bring it back."""
         self.panel.hide()
-        val, ok = QInputDialog.getText(None, tr("Fling — приложение"), tr(prompt), text=text)
+        val, ok = QInputDialog.getText(None, tr("Flingport — приложение"), tr(prompt), text=text)
         QTimer.singleShot(0, self.panel.show_panel)
         return val.strip() if ok else None
 
@@ -1445,7 +1445,7 @@ class MousePad(QWidget):
         self._fk = self.s._fastkeys_for(self.s.ip)
         if self._fk is None:
             return
-        self._fk.plug(FK.MOUSE_ID, FK.uhid_create(FK.MOUSE_ID, "Fling Mouse", FK.HID_MOUSE))
+        self._fk.plug(FK.MOUSE_ID, FK.uhid_create(FK.MOUSE_ID, "Flingport Mouse", FK.HID_MOUSE))
         self.captured = True
         self._res, self._wheel, self._buttons = [0.0, 0.0], 0.0, 0
         self._center = self.mapToGlobal(self.rect().center())
@@ -1783,7 +1783,7 @@ class SceneEditor(QWidget):
             self.index = None
             sc = self._template()
         self.steps = [dict(x) for x in sc.get("steps") or []]
-        self.setWindowTitle(tr("Fling — сцена"))
+        self.setWindowTitle(tr("Flingport — сцена"))
         self.setMinimumWidth(440)
         pal = self.palette(); pal.setColor(self.backgroundRole(), T.bg); self.setPalette(pal)
         self.setAutoFillBackground(True)
@@ -1905,12 +1905,12 @@ class SceneEditor(QWidget):
         m.addAction(tr("Выключить ТВ"), lambda: self._insert({"do": "off"}))
 
     def _ask_volume(self):
-        n, ok = QInputDialog.getInt(self, tr("Fling — сцена"), tr("Громкость ТВ, % от максимума:"), 20, 0, 100, 5)
+        n, ok = QInputDialog.getInt(self, tr("Flingport — сцена"), tr("Громкость ТВ, % от максимума:"), 20, 0, 100, 5)
         if ok:
             self._insert({"do": "volume", "pct": n})
 
     def _ask_wait(self):
-        n, ok = QInputDialog.getInt(self, tr("Fling — сцена"), tr("Подождать, секунд:"), 3, 1, 600, 1)
+        n, ok = QInputDialog.getInt(self, tr("Flingport — сцена"), tr("Подождать, секунд:"), 3, 1, 600, 1)
         if ok:
             self._insert({"do": "wait", "s": n})
 
@@ -1964,7 +1964,7 @@ class SceneEditor(QWidget):
     def _delete(self):
         from PyQt6.QtWidgets import QMessageBox
         name = self.name.text().strip() or "?"
-        if QMessageBox.question(self, tr("Fling — сцена"), tr("Удалить сцену «") + name + tr("»?")) \
+        if QMessageBox.question(self, tr("Flingport — сцена"), tr("Удалить сцену «") + name + tr("»?")) \
                 != QMessageBox.StandardButton.Yes:
             return
         scenes = self.rx.scenes()

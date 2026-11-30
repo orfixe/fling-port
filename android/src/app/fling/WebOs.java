@@ -86,7 +86,7 @@ final class WebOs implements TvLink {
     @Override public int[] ports() { return new int[]{TLS_PORT, PORT}; }
     @Override public boolean asks() { return true; }
 
-    // ------------------------------------------------------------ the TVs Fling knows
+    // ------------------------------------------------------------ the TVs Flingport knows
 
     /** LG TVs seen before: [{name, host, model, uuid, mac, mac2}]. */
     @Override public List<Discovery.Device> known() {
@@ -154,7 +154,7 @@ final class WebOs implements TvLink {
         }
     }
 
-    /** Fling knows an LG TV (Settings shows "forget" for them only then). */
+    /** Flingport knows an LG TV (Settings shows "forget" for them only then). */
     static boolean anyKnown(Context ctx) {
         return ctx.getSharedPreferences("webos", Context.MODE_PRIVATE).getString("tvs", "[]").length() > 2;
     }
@@ -624,7 +624,7 @@ final class WebOs implements TvLink {
     // ------------------------------------------------------------ turning the TV on
 
     @Override public void wake(String h) {
-        if (!wakeQuietly(h)) l.onLink(this, "info", L.t("Не знаю MAC-адрес ТВ — включите его один раз пультом, чтобы Fling его запомнил."));
+        if (!wakeQuietly(h)) l.onLink(this, "info", L.t("Не знаю MAC-адрес ТВ — включите его один раз пультом, чтобы Flingport его запомнил."));
     }
 
     /** Wake-on-LAN to the TV's network cards (works when the TV's own setting for it is on). */

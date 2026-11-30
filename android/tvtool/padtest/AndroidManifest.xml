@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- SPDX-License-Identifier: MIT — a test tool for the TV, not shipped with Fling -->
+<!-- SPDX-License-Identifier: MIT — a test tool for the TV, not shipped with Flingport -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="app.fling.padtest" android:versionCode="1" android:versionName="1">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />

@@ -17,7 +17,7 @@ import java.nio.file.Files;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 
-/** A LIVE session with scrcpy-server on the TV, over Fling's own ADB client (no adb binary,
+/** A LIVE session with scrcpy-server on the TV, over Flingport's own ADB client (no adb binary,
  *  no port forwarding): the server is uploaded if the TV lacks this exact file, started with
  *  tunnel_forward=true, and its video and control sockets are opened as ADB
  *  `localabstract:scrcpy_<scid>` streams. Wire format: ScrcpyProto (scrcpy v5.0.1).

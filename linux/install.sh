@@ -2,14 +2,14 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
 # Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
-# Installs Fling for Linux into ~/.local. Works from a git checkout and from the unpacked
+# Installs Flingport for Linux into ~/.local. Works from a git checkout and from the unpacked
 # Fling-Setup-<version>-linux.run (same layout: linux/ next to desktop/).
 #   ./install.sh                 install / update
 #   ./install.sh --no-system     never ask for a password (skip the optional system packages)
 #   ./install.sh --uninstall
 #
 # No root is needed. PyQt6 and lz4 come from the system if it has them, otherwise from PyPI
-# into Fling's own venv; adb and scrcpy from the system, otherwise Fling downloads the official
+# into Flingport's own venv; adb and scrcpy from the system, otherwise Flingport downloads the official
 # builds and checks their checksums. Only D-Bus / PyGObject (KDE notifications, the Bluetooth
 # remote) are system-only: they are offered with sudo / pkexec and skipped if declined.
 set -euo pipefail
@@ -42,10 +42,10 @@ if [[ " $* " == *" --uninstall "* ]]; then
     exit 0
 fi
 
-[[ $EUID -eq 0 ]] && { echo "Run this as your normal user, not as root: Fling installs into ~/.local." >&2; exit 1; }
+[[ $EUID -eq 0 ]] && { echo "Run this as your normal user, not as root: Flingport installs into ~/.local." >&2; exit 1; }
 [[ -f "$SRC/desktop/fling_app.py" ]] || { echo "desktop/fling_app.py not found next to linux/" >&2; exit 1; }
 VERSION="$(sed -n 's/^VERSION = "\(.*\)"/\1/p' "$SRC/desktop/fling_app.py")"
-say "Fling $VERSION"
+say "Flingport $VERSION"
 
 # ---------------------------------------------------------------- what the system already has
 PY=""
@@ -78,7 +78,7 @@ say "System packages"
 if [[ ${#pkgs[@]} -eq 0 ]]; then
     note "everything needed is already installed"
 elif [[ $SYSTEM -eq 0 || -z $pm ]]; then
-    [[ -z $pm ]] && note "unknown package manager: Fling will use its own copies where it can"
+    [[ -z $pm ]] && note "unknown package manager: Flingport will use its own copies where it can"
     note "skipped: ${pkgs[*]}"
 else
     note "missing: ${pkgs[*]}"
@@ -124,7 +124,7 @@ VPY="$DATA/venv/bin/python"
 req=(-r "$HERE/requirements.txt")
 "$VPY" -c 'import PyQt6.QtWidgets' 2>/dev/null || { note "PyQt6 from PyPI"; req+=("PyQt6>=6.6"); }
 "$VPY" -c 'import lz4.block'       2>/dev/null || { note "lz4 from PyPI";   req+=("lz4>=4"); }
-req+=(catt)    # catt in Fling's own venv too: found next to its Python even if the uv tool goes away
+req+=(catt)    # catt in Flingport's own venv too: found next to its Python even if the uv tool goes away
 "$UV" pip install -q --python "$VPY" "${req[@]}"
 
 # ---------------------------------------------------------------- files
@@ -132,11 +132,11 @@ say "Files"
 running=0
 pgrep -u "$USER" -f "$DATA/fling_app.py" >/dev/null 2>&1 && running=1
 install -m 644 "$SRC"/desktop/*.py "$HERE/bt_remote.py" "$DATA/"
-# Fling's keyboard for the TV (typing in any alphabet over ADB): in the .run, or in a checkout
+# Flingport's keyboard for the TV (typing in any alphabet over ADB): in the .run, or in a checkout
 for kb in "$SRC/desktop/tv-keyboard.apk" "$SRC/android/assets/tv-keyboard.apk"; do
     [[ -f $kb ]] && { install -m 644 "$kb" "$DATA/"; break; }
 done
-# Fling's helper for the TV (names and icons of its apps, for the tiles): the same two places
+# Flingport's helper for the TV (names and icons of its apps, for the tiles): the same two places
 for dex in "$SRC/desktop/tv-icons.dex" "$SRC/android/assets/tv-icons.dex"; do
     [[ -f $dex ]] && { install -m 644 "$dex" "$DATA/"; break; }
 done
@@ -153,7 +153,7 @@ done
 cat > "$APPS/fling.desktop" <<EOF
 [Desktop Entry]
 Type=Application
-Name=Fling
+Name=Flingport
 Comment=Cast to Chromecast / Google TV and control the TV
 Comment[ru]=Трансляция на Chromecast / Google TV и пульт телевизора
 Exec=$BIN/fling
@@ -164,7 +164,7 @@ EOF
 cat > "$APPS/fling-tui.desktop" <<EOF
 [Desktop Entry]
 Type=Application
-Name=Fling (terminal)
+Name=Flingport (terminal)
 Exec=$BIN/fling-tui
 Terminal=true
 Icon=utilities-terminal
@@ -173,7 +173,7 @@ EOF
 cat > "$APPS/fling-cast-tab.desktop" <<EOF
 [Desktop Entry]
 Type=Application
-Name=Fling: cast current tab
+Name=Flingport: cast current tab
 Exec=$BIN/fling cast-tab
 Icon=$icon
 NoDisplay=true
@@ -186,15 +186,15 @@ if command -v kwriteconfig6 >/dev/null; then
     kbuildsycoca6 >/dev/null 2>&1 || true
 fi
 
-# ---------------------------------------------------------------- adb / scrcpy Fling's own copies
+# ---------------------------------------------------------------- adb / scrcpy Flingport's own copies
 say "adb + scrcpy"
-(cd "$DATA" && QT_QPA_PLATFORM=offscreen "$VPY" -I - <<'PY') || warn "Fling → Tools can install them later"
+(cd "$DATA" && QT_QPA_PLATFORM=offscreen "$VPY" -I - <<'PY') || warn "Flingport → Tools can install them later"
 import sys
 sys.path.insert(0, ".")
 import fling_tools as T
 bad = 0
 for key in ("adb", "scrcpy"):
-    have = T.best(key, T.scan(key))        # a usable copy: the system's or Fling's own
+    have = T.best(key, T.scan(key))        # a usable copy: the system's or Flingport's own
     if have:
         print(f"    {key}: {have.path} {have.version or ''}")
         continue
@@ -210,13 +210,13 @@ PY
 
 # ---------------------------------------------------------------- start
 if [[ $running -eq 1 ]]; then
-    say "Restarting Fling"
+    say "Restarting Flingport"
     "$BIN/fling" quit 2>/dev/null || true
     for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -u "$USER" -f "$DATA/fling_app.py" >/dev/null || break; sleep 0.5; done
     "$BIN/fling" tray || true
 fi
 
 echo
-echo "Fling $VERSION is installed. Start it from the app menu or with:  fling"
-echo "Then open  Fling → Connect TV…  and press  Find and connect everything."
+echo "Flingport $VERSION is installed. Start it from the app menu or with:  fling"
+echo "Then open  Flingport → Connect TV…  and press  Find and connect everything."
 case ":$PATH:" in *":$BIN:"*) ;; *) echo "(Add ~/.local/bin to PATH to run  fling  from a terminal.)" ;; esac

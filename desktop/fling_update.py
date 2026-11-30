@@ -9,9 +9,9 @@ Checks GitHub on its own: 1.5 minutes after the start, then whenever 20 hours ha
   Windows, installed build, "Install updates automatically" on (the default):
       Fling-Setup-<v>.exe, SHA256SUMS.txt and its .minisig are downloaded to
       %LOCALAPPDATA%\\Fling\\updates; the signature is checked with fling-guard (the release
-      key built into it) and the setup's SHA-256 with the signed list. Only then, once Fling
+      key built into it) and the setup's SHA-256 with the signed list. Only then, once Flingport
       is idle — the panel closed, no LIVE picture or screen mirroring — the setup runs
-      silently (/VERYSILENT /relaunch=1: per-user, no UAC), closes Fling and starts it again.
+      silently (/VERYSILENT /relaunch=1: per-user, no UAC), closes Flingport and starts it again.
   Otherwise (Linux, running from source, automatic install off):
       a notification; Settings → About shows Install / Download and Skip this version.
 
@@ -122,7 +122,7 @@ def _guard() -> str | None:
 
 def fetch_verified(rel: dict) -> str:
     """Downloads the setup and the signed checksum list; returns the setup's path only when the
-    list is signed by the Fling release key for this version and the setup matches it."""
+    list is signed by the Flingport release key for this version and the setup matches it."""
     v = rel["version"]
     if not re.fullmatch(r"\d+(\.\d+){0,3}", v or ""):   # it becomes a file name in DIR
         raise OSError(f"odd release version {v!r}")
@@ -187,7 +187,7 @@ def recheck(v: str, setup: str) -> None:
     and checksum check again, so a file swapped in the downloads folder meanwhile never runs."""
     setup_name = f"Fling-Setup-{v}.exe"
     if os.path.normcase(os.path.abspath(setup)) != os.path.normcase(os.path.join(DIR, setup_name)):
-        raise OSError("the setup is not where Fling downloaded it")
+        raise OSError("the setup is not where Flingport downloaded it")
     want = _signed_sha(v, os.path.join(DIR, "SHA256SUMS.txt"), os.path.join(DIR, "SHA256SUMS.txt.minisig"), setup_name)
     if _sha256(setup) != want:
         raise OSError(f"{setup_name} changed after the download — not installing it")
@@ -204,7 +204,7 @@ class Updater(QObject):
         super().__init__()
         self.F, self.state, self.notify, self.quit_app = F, state, notify, quit_app
         self.rel = None                 # the newest release seen, if newer
-        self.ready = None               # a verified setup waiting for Fling to be idle
+        self.ready = None               # a verified setup waiting for Flingport to be idle
         self._busy = False
         self._tick = QTimer(self)
         self._tick.timeout.connect(self._maybe)
@@ -264,7 +264,7 @@ class Updater(QObject):
         if self.can_install() and self.conf.get("upd_auto", True) and not manual:
             self.download(rel)
         elif not manual:
-            self.notify(F.tr("Новая версия Fling %s: Настройки → О программе.") % rel["version"])
+            self.notify(F.tr("Новая версия Flingport %s: Настройки → О программе.") % rel["version"])
 
     def skip(self):
         if self.rel:
@@ -296,7 +296,7 @@ class Updater(QObject):
         if err:
             print("update: download failed:", err, flush=True)
             self.status.emit("error:" + err)
-            self.notify(F.tr("Обновление Fling не скачалось: ") + err)
+            self.notify(F.tr("Обновление Flingport не скачалось: ") + err)
             return
         self.ready = (rel["version"], path)
         self.status.emit("ready")
@@ -344,11 +344,11 @@ class Updater(QObject):
             self.status.emit("error:" + str(e))
             return
         print(f"update: installing {v}", flush=True)
-        self.notify(F.tr("Обновление до %s, Fling перезапустится.") % v)
+        self.notify(F.tr("Обновление до %s, Flingport перезапустится.") % v)
         # Before the setup: no new background work, the TV remote session closed politely
-        # (a session the TV still holds open makes the new Fling's first connect fail),
+        # (a session the TV still holds open makes the new Flingport's first connect fail),
         # and every helper Fling started stopped — `Fling.exe --catt scan` children used
-        # to crash with "OSError: [Errno 22]" writing to the pipe of the closed Fling.
+        # to crash with "OSError: [Errno 22]" writing to the pipe of the closed Flingport.
         P.UPDATING = True
         pause = getattr(self.state, "pause_polling", None)
         if pause:
@@ -359,7 +359,7 @@ class Updater(QObject):
             print("update: remote close:", e, flush=True)
         print(f"update: stopped {P.kill_helpers()} helper(s)", flush=True)
         try:
-            # per-user setup: no UAC; it closes this Fling and, with /relaunch=1, starts the new one
+            # per-user setup: no UAC; it closes this Flingport and, with /relaunch=1, starts the new one
             setup = subprocess.Popen([path, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/relaunch=1"],
                                      close_fds=True, creationflags=0x00000008 | 0x00000200)   # detached
         except OSError as e:

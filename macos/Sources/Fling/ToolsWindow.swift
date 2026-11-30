@@ -40,7 +40,7 @@ final class ToolsWindowController: NSObject, NSWindowDelegate {
             let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 620, height: 700),
                              styleMask: [.titled, .closable, .miniaturizable, .resizable],
                              backing: .buffered, defer: false)
-            w.title = tr("Fling — tools")
+            w.title = tr("Flingport — tools")
             w.isReleasedWhenClosed = false
             w.contentMinSize = NSSize(width: 480, height: 420)
             w.contentViewController = NSHostingController(rootView:
@@ -193,7 +193,7 @@ struct ToolsPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(tr("Programs Fling uses for casting, ADB and the TV screen. If they're already on this Mac, Fling finds them; if not, it can install them with Homebrew (catt with uv)."))
+            Text(tr("Programs Flingport uses for casting, ADB and the TV screen. If they're already on this Mac, Flingport finds them; if not, it can install them with Homebrew (catt with uv)."))
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             HStack {
                 Text(model.brew != nil ? trf("Homebrew: {path}", ["path": model.brew!]) : tr("Homebrew isn't installed."))
@@ -437,7 +437,7 @@ struct CatalogPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(tr("Extra modules, from official sources only. Before installing, Fling checks every file against the publisher's checksum or signed catalogue, and for TV apps also the developer's signing key."))
+            Text(tr("Extra modules, from official sources only. Before installing, Flingport checks every file against the publisher's checksum or signed catalogue, and for TV apps also the developer's signing key."))
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             HStack(alignment: .firstTextBaseline) {
                 Text(tr("TV apps")).font(.title3.bold())
@@ -452,7 +452,7 @@ struct CatalogPage: View {
     @ViewBuilder var tvLine: some View {
         let tv = model.tv
         if tv.ip.isEmpty {
-            Text(tr("No TV chosen — TV apps can be installed once Fling finds a TV.")).font(.callout)
+            Text(tr("No TV chosen — TV apps can be installed once Flingport finds a TV.")).font(.callout)
         } else if model.probing {
             HStack(spacing: 6) { ProgressView().controlSize(.small); Text(trf("{name}: checking ADB…", ["name": tv.name])) }
         } else if !tv.adb {

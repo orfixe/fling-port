@@ -124,7 +124,7 @@ public final class CastAuthCheck {
         return c.getTime();
     }
 
-    /** openscreen cast_cert_validator_unittest.cc, the cases that apply to Fling's two roots. */
+    /** openscreen cast_cert_validator_unittest.cc, the cases that apply to Flingport's two roots. */
     private static void vectors(java.io.File dir) throws Exception {
         for (String ok : new String[]{"chromecast_gen1", "chromecast_gen1_reissue", "chromecast_gen2",
                 "chromecast_audio", "fugu", "vizio"})

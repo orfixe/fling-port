@@ -50,7 +50,7 @@ case "${1:-}" in
         if out=$(cast_target "$u"); then notify "On TV: ${u:0:100}"; else notify "${out:-Clipboard empty}"; exit 1; fi
         exit ;;
     cast)   shift; cast_target "$*"; exit ;;
-    window) exec konsole --hide-menubar -p tabtitle=Fling -e "$0" ;;
+    window) exec konsole --hide-menubar -p tabtitle=Flingport -e "$0" ;;
     -h|--help) sed -n 2,6p "$0"; exit ;;
     "") ;;
     *) c "$@"; exit ;;   # everything else — directly to catt: fling pause, fling volume 30 ...
@@ -63,7 +63,7 @@ draw() {
     local st
     st=$(timeout 10 "$CATT" -d "$(device)" status 2>&1 | sed 's/^/   /')
     clear
-    echo "${B}  📺 Fling — remote for \"$DEVICE_NAME\"${R}  ${D}($(device))${R}"
+    echo "${B}  📺 Flingport — remote for \"$DEVICE_NAME\"${R}  ${D}($(device))${R}"
     echo "  ─────────────────────────────────────────────"
     echo "${G}${st:-   (no response)}${R}"
     echo "  ─────────────────────────────────────────────"

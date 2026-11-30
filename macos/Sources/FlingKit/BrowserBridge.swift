@@ -4,7 +4,7 @@
 import Foundation
 import Network
 
-/// Port (desktop/fling_bridge.py): the local bridge between the Fling browser extension
+/// Port (desktop/fling_bridge.py): the local bridge between the Flingport browser extension
 /// (Chrome, Edge, Brave, Opera, Vivaldi, Firefox, Safari) and the app — the same protocol as
 /// on Windows / Linux, so the one extension works with every build.
 ///
@@ -232,7 +232,7 @@ public final class BrowserBridge: @unchecked Sendable {
                 }
             }
             queue.asyncAfter(deadline: .now() + 4) {
-                box.reply(BridgeHTTP.response(code: 503, body: BridgeHTTP.json(["ok": false, "error": "Fling is busy"]),
+                box.reply(BridgeHTTP.response(code: 503, body: BridgeHTTP.json(["ok": false, "error": "Flingport is busy"]),
                                               origin: origin))
             }
         }

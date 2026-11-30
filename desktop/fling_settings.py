@@ -46,11 +46,11 @@ PAGES = (   # key, sidebar title, icon, tile colour
     ("remote", "Пульт", "remote", "#0a84ff"),
     ("cast", "Трансляция", "cast", "#30b158"),
     ("tailscale", "Удалённый доступ", "globe", "#5e5ce6"),   # fling_tailscale.settings_page
-    ("about", "О программе", "info", None),          # None: the Fling logo
+    ("about", "О программе", "info", None),          # None: the Flingport logo
 )
 
 PHRASES = [
-    ("Fling — настройки", "Fling — Settings"),
+    ("Flingport — настройки", "Flingport — Settings"),
     ("Оформление", "Appearance"), ("Основные", "General"), ("Пульт", "Remote"),
     ("Трансляция", "Casting"), ("О программе", "About"),
     # Appearance
@@ -76,18 +76,18 @@ PHRASES = [
     ("Наведите на тему, чтобы посмотреть, как будет выглядеть панель.",
      "Hover over a theme to see how the panel will look."),
     ("Применить", "Apply"), ("Отменить", "Cancel"),
-    ("Чтобы применить тему, Fling перезапустится.",
-     "Fling restarts to apply the theme; it takes a couple of seconds."),
+    ("Чтобы применить тему, Flingport перезапустится.",
+     "Flingport restarts to apply the theme; it takes a couple of seconds."),
     # the preview's sample content
     ("Лоу-фай для работы и учёбы", "Lo-fi beats to work and study to"),
     ("YouTube · Гостиная", "YouTube · Living room"),   # the TV name alone is not a phrase: real TV names stay as they are
     # General
     ("Язык", "Language"),
-    ("Fling перезапустится на выбранном языке.", "Fling restarts in the chosen language."),
+    ("Flingport перезапустится на выбранном языке.", "Flingport restarts in the chosen language."),
     ("Запускать при входе в систему", "Start at login"),
-    ("Fling работает в области уведомлений, открывается по клику или Win+Shift+C.",
-     "Fling runs in the notification area and opens with a click or Win+Shift+C."),
-    ("Fling работает в трее, открывается по клику.", "Fling runs in the tray and opens with a click."),
+    ("Flingport работает в области уведомлений, открывается по клику или Win+Shift+C.",
+     "Flingport runs in the notification area and opens with a click or Win+Shift+C."),
+    ("Flingport работает в трее, открывается по клику.", "Flingport runs in the tray and opens with a click."),
     ("Компактная панель", "Compact panel"),
     ("Отправка вкладок браузера", "Casting browser tabs"),
     ("Кнопка «Отправить эту вкладку» и подсказка про расширение для Chrome и Edge.",
@@ -95,7 +95,7 @@ PHRASES = [
     ("Сборка ", "Build "), ("из исходников", "from source"), ("есть несохранённые изменения", "uncommitted changes"),
     ("Показать вводный тур", "Show the welcome tour"),
     ("Только то, что играет, громкость и выбор ТВ.", "Only what's playing, the volume and the TV switcher."),
-    ("Как пользоваться", "How to use"), ("Журнал Fling", "Fling log"), ("Папка настроек", "Settings folder"),
+    ("Как пользоваться", "How to use"), ("Журнал Flingport", "Flingport log"), ("Папка настроек", "Settings folder"),
     # Remote
     ("ТВ не выбран", "No TV selected"),
     ("пульт по сети связан", "network remote paired"), ("пульт по сети не связан", "network remote not paired"),
@@ -120,10 +120,10 @@ PHRASES = [
     ("Когда на ТВ начинается другое видео или трек, а панель закрыта.",
      "When the TV moves on to another video or track while the panel is closed."),
     ("Связь с расширением браузера", "Browser extension connection"),
-    ("Расширение сообщает Fling, какая вкладка открыта, и добавляет кнопку Fling на панель браузера. "
-     "Изменение вступит в силу после перезапуска Fling.",
-     "The extension tells Fling which tab is open and adds a Fling button to the browser toolbar. "
-     "The change takes effect after Fling restarts."),
+    ("Расширение сообщает Flingport, какая вкладка открыта, и добавляет кнопку Flingport на панель браузера. "
+     "Изменение вступит в силу после перезапуска Flingport.",
+     "The extension tells Flingport which tab is open and adds a Flingport button to the browser toolbar. "
+     "The change takes effect after Flingport restarts."),
     ("Установить расширение…", "Install the extension…"),
     # About
     ("Версия ", "Version "),
@@ -134,8 +134,8 @@ PHRASES = [
     ("Авторы", "Authors"),
     ("© 2026 orfixe и участники порта Fling", "© 2026 orfixe and the Fling port contributors"),
     ("Оригинальный Fling для macOS создали {a} и {b}", "The original Fling for macOS was made by {a} and {b}"),
-    ("Порт сделан с разрешения авторов Fling.",
-     "This port is made with the permission of Fling's authors."),
+    ("Порт сделан с разрешения авторов Flingport.",
+     "This port is made with the permission of Flingport's authors."),
     ("Лицензия MIT — для кода этого порта.", "MIT License, for the code of this port."),
     ("Лицензия", "License"), ("Сторонние компоненты", "Third-party notices"), ("Благодарности", "Credits"),
     ("Ссылки", "Links"), ("Исходный код", "Source code"), ("Сообщить о проблеме", "Report a problem"),
@@ -147,8 +147,8 @@ PHRASES = [
      "The repository is private for now; automatic checks are unavailable. See “Releases” on GitHub."),
     ("Не удалось связаться с GitHub.", "Couldn't reach GitHub."),
     ("Скопировать сведения", "Copy details"), ("Скопировано", "Copied"),
-    ("Версия Fling, системы, Python и Qt — для сообщения о проблеме.",
-     "The Fling, system, Python and Qt versions, for a problem report."),
+    ("Версия Flingport, системы, Python и Qt — для сообщения о проблеме.",
+     "The Flingport, system, Python and Qt versions, for a problem report."),
 ]
 
 _registered = False
@@ -344,7 +344,7 @@ ICONS = frozenset({"gear", "palette", "sliders", "remote", "cast", "globe", "moo
 
 def tile_icon(name, tint, size=22) -> QIcon:
     """macOS-like sidebar tile: a white line icon on a coloured rounded square
-    (tint None = the Fling logo)."""
+    (tint None = the Flingport logo)."""
     k = _dpr() * 2
     pm = QPixmap(int(size * k), int(size * k)); pm.setDevicePixelRatio(k)
     pm.fill(Qt.GlobalColor.transparent)
@@ -507,7 +507,7 @@ def toggle_row(title, desc, on, changed):
 # ---------------------------------------------------------------- the panel, in miniature
 
 class PreviewPanel(QWidget):
-    """A small drawing of the Fling panel in a given palette: header, what's playing,
+    """A small drawing of the Flingport panel in a given palette: header, what's playing,
     transport, the d-pad, two menu rows and the footer."""
 
     W, H = 256, 468
@@ -858,7 +858,7 @@ class SettingsWindow(QWidget):
         super().__init__(None, Qt.WindowType.Window)
         T = F.T
         self.state, self.holder = state, holder
-        self.setWindowTitle(F.tr("Fling — настройки"))
+        self.setWindowTitle(F.tr("Flingport — настройки"))
         self.setWindowIcon(F.tray_icon())
         pal = self.palette(); pal.setColor(self.backgroundRole(), T.bg); self.setPalette(pal)
         self.setAutoFillBackground(True)
@@ -875,7 +875,7 @@ class SettingsWindow(QWidget):
         logo.setFixedSize(30, 30)
         brand.addWidget(logo)
         bt = QVBoxLayout(); bt.setSpacing(0)
-        bt.addWidget(F.label("Fling", 14, weight=QFont.Weight.Bold))
+        bt.addWidget(F.label("Flingport", 14, weight=QFont.Weight.Bold))
         bt.addWidget(F.label(F.tr("Версия ") + F.VERSION, 10.5, T.fg_a(0.5)))
         brand.addLayout(bt, 1)
         sl.addLayout(brand)
@@ -1072,7 +1072,7 @@ class SettingsWindow(QWidget):
         bar = QHBoxLayout(self.look_bar); bar.setSpacing(8)
         m = F.PAGE_MARGINS
         bar.setContentsMargins(m[0], 10, m[2], 10)
-        bar.addWidget(note("Чтобы применить тему, Fling перезапустится.", 11), 1)
+        bar.addWidget(note("Чтобы применить тему, Flingport перезапустится.", 11), 1)
         self.b_cancel = button("Отменить", self._cancel)
         self.b_apply = button("Применить", self._apply, primary=True)
         bar.addWidget(self.b_cancel); bar.addWidget(self.b_apply)
@@ -1287,14 +1287,14 @@ class SettingsWindow(QWidget):
             row.addWidget(b)
         row.addStretch(1)
         lay.addLayout(row)
-        lay.addWidget(note("Fling перезапустится на выбранном языке."))
+        lay.addWidget(note("Flingport перезапустится на выбранном языке."))
         v.addWidget(box)
 
         box, lay = card()
         self.t_login = toggle_row(
             "Запускать при входе в систему",
-            "Fling работает в области уведомлений, открывается по клику или Win+Shift+C." if sys.platform == "win32"
-            else "Fling работает в трее, открывается по клику.",
+            "Flingport работает в области уведомлений, открывается по клику или Win+Shift+C." if sys.platform == "win32"
+            else "Flingport работает в трее, открывается по клику.",
             F.login_enabled(), lambda on: on != F.login_enabled() and F.toggle_login())
         lay.addWidget(self.t_login)
         lay.addWidget(self._hr())
@@ -1308,7 +1308,7 @@ class SettingsWindow(QWidget):
 
         row = QHBoxLayout(); row.setSpacing(8)
         row.addWidget(button("Как пользоваться…", lambda: F.open_help(self.holder or self)))
-        row.addWidget(button("Журнал Fling", lambda: F.P.open_path(F.P.LOG)))
+        row.addWidget(button("Журнал Flingport", lambda: F.P.open_path(F.P.LOG)))
         row.addWidget(button("Отчёт для разработчика…", lambda: F.make_report(self.state)))
         row.addWidget(button("Папка настроек", lambda: F.P.open_path(os.path.dirname(F.CONF))))
         row.addStretch(1)
@@ -1447,16 +1447,16 @@ class SettingsWindow(QWidget):
         m.exec(self.tva_btn.mapToGlobal(self.tva_btn.rect().bottomLeft()))
 
     def _keys_menu(self):
-        """Forget pairing keys without resetting Fling."""
+        """Forget pairing keys without resetting Flingport."""
         from PyQt6.QtWidgets import QMenu, QMessageBox
         s = self.state
         items = []
         if s.device and not F.SV.is_sv(s.device):
             items.append(("atv", F.tr("Забыть связь пульта с «%s»") % s.device.get("name", s.ip),
-                          F.tr("Fling забудет ключ пульта для этого ТВ. Чтобы снова управлять, "
+                          F.tr("Flingport забудет ключ пульта для этого ТВ. Чтобы снова управлять, "
                                "нажмите «Связать с ТВ» и введите код с экрана.")))
         items.append(("atv_all", F.tr("Забыть связи пульта со всеми ТВ (Android TV)"),
-                      F.tr("Fling забудет ключи пульта для всех телевизоров Android TV / Google TV.")))
+                      F.tr("Flingport забудет ключи пульта для всех телевизоров Android TV / Google TV.")))
         items.append(("samsung", F.tr("Забыть разрешения телевизоров"),
                       F.tr("При следующем подключении телевизор снова спросит «Разрешить?» на своём экране.")))
         items.append(("adb", F.tr("Новый ключ ADB для этого компьютера"),
@@ -1466,7 +1466,7 @@ class SettingsWindow(QWidget):
         m = QMenu(self)
         for what, title, warn in items:
             def go(_=False, what=what, title=title, warn=warn):
-                r = QMessageBox.question(self, "Fling", f"{title}?\n\n{warn}",
+                r = QMessageBox.question(self, "Flingport", f"{title}?\n\n{warn}",
                                          QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
                                          QMessageBox.StandardButton.Cancel)
                 if r == QMessageBox.StandardButton.Yes:
@@ -1520,8 +1520,8 @@ class SettingsWindow(QWidget):
                                  lambda on: (self._save(notify_track=bool(on)), self.state.changed.emit())))
         lay.addWidget(self._hr())
         lay.addWidget(toggle_row("Связь с расширением браузера",
-                                 "Расширение сообщает Fling, какая вкладка открыта, и добавляет кнопку Fling на панель браузера. "
-                                 "Изменение вступит в силу после перезапуска Fling.",
+                                 "Расширение сообщает Flingport, какая вкладка открыта, и добавляет кнопку Flingport на панель браузера. "
+                                 "Изменение вступит в силу после перезапуска Flingport.",
                                  self.state.conf.get("bridge", True),
                                  lambda on: self._save(bridge=bool(on))))
         v.addWidget(box)
@@ -1546,7 +1546,7 @@ class SettingsWindow(QWidget):
         logo = QLabel(); logo.setPixmap(F.logo_pixmap(84, dpr=_dpr())); logo.setFixedSize(84, 84)
         top.addWidget(logo, 0, Qt.AlignmentFlag.AlignTop)
         tv = QVBoxLayout(); tv.setSpacing(3)
-        tv.addWidget(F.label("Fling", 26, weight=QFont.Weight.Bold))
+        tv.addWidget(F.label("Flingport", 26, weight=QFont.Weight.Bold))
         tv.addWidget(F.label(F.tr("Версия ") + F.VERSION + " · " + F.P.OS_NAME, 12, T.fg_a(0.6)))
         b = F.P.build_info()
         parts = [F.tr("Сборка ") + (b["commit"] or "?")]
@@ -1591,12 +1591,12 @@ class SettingsWindow(QWidget):
             lay.addWidget(self._hr())
             conf = self.state.conf
             lay.addWidget(toggle_row("Проверять обновления автоматически",
-                                     "Раз в день Fling смотрит, не вышла ли новая версия.",
+                                     "Раз в день Flingport смотрит, не вышла ли новая версия.",
                                      conf.get("upd_check", True), lambda on: self._upd_set("upd_check", on)))
             if up.can_install():
                 lay.addWidget(self._hr())
                 lay.addWidget(toggle_row("Устанавливать обновления автоматически",
-                                         "Новая версия скачивается в фоне, проверяется подписью релиза и ставится, когда панель закрыта и экран ТВ не показывается. Затем Fling перезапускается.",
+                                         "Новая версия скачивается в фоне, проверяется подписью релиза и ставится, когда панель закрыта и экран ТВ не показывается. Затем Flingport перезапускается.",
                                          conf.get("upd_auto", True), lambda on: self._upd_set("upd_auto", on)))
             up.status.connect(self._upd_status)
             self._upd_status("found" if up.rel else ("ready" if up.ready else ""))
@@ -1605,16 +1605,16 @@ class SettingsWindow(QWidget):
         # authors
         box, lay = card()
         lay.addWidget(F.label("Авторы", 12.5, weight=QFont.Weight.DemiBold))
-        lay.addWidget(F.label("© 2026 orfixe и участники порта Fling", 12, T.fg_a(0.85)))
+        lay.addWidget(F.label("© 2026 orfixe и участники порта Flingport", 12, T.fg_a(0.85)))
         a = lambda url, text: f'<a href="{url}" style="color:{_css(T.accent)};text-decoration:none">{text}</a>'
-        orig = F.label(F.tr("Оригинальный Fling для macOS создали {a} и {b}").format(
+        orig = F.label(F.tr("Оригинальный Flingport для macOS создали {a} и {b}").format(
                            a=a("https://github.com/damionrashford", "Damion Rashford"),
                            b=a("https://github.com/tatianathevisionary", "Tatiana"))
                        + " · " + a(ORIGINAL, "github.com/tatianathevisionary/fling"), 12, T.fg_a(0.85), wrap=True)
         orig.setOpenExternalLinks(True)
         orig.setTextInteractionFlags(Qt.TextInteractionFlag.TextBrowserInteraction)
         lay.addWidget(orig)
-        lay.addWidget(note("Порт сделан с разрешения авторов Fling."))
+        lay.addWidget(note("Порт сделан с разрешения авторов Flingport."))
         lay.addWidget(self._hr())
         lay.addWidget(F.label("Лицензия MIT — для кода этого порта.", 12, T.fg_a(0.85)))
         lr = QHBoxLayout(); lr.setSpacing(2); lr.setContentsMargins(-8, 0, 0, 0)
@@ -1639,7 +1639,7 @@ class SettingsWindow(QWidget):
 
         row = QHBoxLayout(); row.setSpacing(10)
         self.b_copy = button("Скопировать сведения", self._copy_info, icon_name="copy")
-        self.b_copy.setToolTip("Версия Fling, системы, Python и Qt — для сообщения о проблеме.")
+        self.b_copy.setToolTip("Версия Flingport, системы, Python и Qt — для сообщения о проблеме.")
         row.addWidget(self.b_copy)
         row.addStretch(1)
         v.addLayout(row)
@@ -1660,7 +1660,7 @@ class SettingsWindow(QWidget):
     def system_info() -> str:
         from PyQt6.QtCore import QT_VERSION_STR, PYQT_VERSION_STR
         osname = f"{platform.system()} {platform.release()} ({platform.version()})"
-        return (f"Fling {F.VERSION} · {osname} · Python {platform.python_version()} · "
+        return (f"Flingport {F.VERSION} · {osname} · Python {platform.python_version()} · "
                 f"Qt {QT_VERSION_STR} · PyQt {PYQT_VERSION_STR} · {F.LANG} · "
                 f"build {F.P.build_info()['commit'] or '?'}"
                 + (" · frozen" if getattr(sys, "frozen", False) else ""))

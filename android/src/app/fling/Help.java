@@ -17,7 +17,7 @@ final class Help {
     /** Russian sections: {title, body}. Body lines start with "• ". */
     private static final String[][] RU = {
             {"Подключение",
-             "• Телефон и ТВ — в одной сети Wi‑Fi. Fling сам находит Android TV, Google TV, Chromecast, Samsung, LG, Roku и другие.\n"
+             "• Телефон и ТВ — в одной сети Wi‑Fi. Flingport сам находит Android TV, Google TV, Chromecast, Samsung, LG, Roku и другие.\n"
            + "• Настройки → «Первые шаги» проведут по подключению. Samsung и LG спросят разрешение на своём экране, Android TV покажет код.\n"
            + "• Отладка по Wi‑Fi (там же, в «Первых шагах») открывает больше: LIVE, снимки, сведения о ТВ, значки приложений на плитках и Fling Agent."},
             {"Телевизоры",
@@ -42,12 +42,12 @@ final class Help {
            + "• В углу — пинг до ТВ. Видео YouTube и Netflix может быть чёрным — защита от записи, меню видно.\n"
            + "• «Сделать снимок» — снимок экрана ТВ."},
             {"Fling Agent на телевизоре",
-             "• Маленькое приложение Fling на ТВ. Ставится с компьютера или с телефона: «⋯» → «Поставить Fling Agent».\n"
+             "• Маленькое приложение Flingport на ТВ. Ставится с компьютера или с телефона: «⋯» → «Поставить Fling Agent».\n"
            + "• Держит ТВ на связи во сне — поэтому включение работает без пульта.\n"
            + "• Следит за местом, памятью, нагревом и Wi‑Fi: проблема — уведомление на ТВ. Состояние видно и в телефоне: кнопка «⋯» вверху → строка «Fling Agent»."},
             {"Вне дома",
              "• Установите Tailscale на телефон.\n"
-           + "• Есть дома компьютер с Fling — включите на нём «Настройки → Удалённый доступ → Через этот компьютер» и добавьте ТВ по адресу, который он покажет. Tailscale на ТВ тогда не нужен.\n"
+           + "• Есть дома компьютер с Flingport — включите на нём «Настройки → Удалённый доступ → Через этот компьютер» и добавьте ТВ по адресу, который он покажет. Tailscale на ТВ тогда не нужен.\n"
            + "• Нет компьютера — поставьте Tailscale на сам ТВ и добавьте ТВ по его адресу из Tailscale: «Добавить по адресу»."},
             {"Если не работает",
              "• ТВ не нашёлся — «Искать снова» или «Добавить по адресу».\n"
@@ -61,7 +61,7 @@ final class Help {
     /** English sections, same order as RU. */
     private static final String[][] EN = {
             {"Connecting",
-             "• The phone and the TV are on the same Wi‑Fi. Fling finds Android TV, Google TV, Chromecast, Samsung, LG, Roku and others.\n"
+             "• The phone and the TV are on the same Wi‑Fi. Flingport finds Android TV, Google TV, Chromecast, Samsung, LG, Roku and others.\n"
            + "• Settings → “First steps” walks you through it. A Samsung or an LG asks for permission on its own screen, an Android TV shows a code.\n"
            + "• Wi‑Fi debugging (also in “First steps”) opens up more: LIVE, screenshots, TV details, app icons on the tiles and Fling Agent."},
             {"TVs",
@@ -86,12 +86,12 @@ final class Help {
            + "• The corner shows the ping to the TV. YouTube and Netflix video may be black — copy protection; menus show.\n"
            + "• “Take screenshot” — a picture of the TV screen."},
             {"Fling Agent on the TV",
-             "• A small Fling app on the TV. Installed from the computer or from the phone: “⋯” → “Install Fling Agent”.\n"
+             "• A small Flingport app on the TV. Installed from the computer or from the phone: “⋯” → “Install Fling Agent”.\n"
            + "• Keeps the TV reachable while it sleeps — that's why turning it on works without the remote.\n"
            + "• Watches storage, memory, heat and Wi‑Fi: a problem means a notification on the TV. The phone shows it too: the “⋯” key at the top → the “Fling Agent” line."},
             {"Away from home",
              "• Install Tailscale on the phone.\n"
-           + "• A computer with Fling at home? Turn on Settings → Remote access → “Through this computer” there and add the TV by the address it shows. No Tailscale on the TV needed then.\n"
+           + "• A computer with Flingport at home? Turn on Settings → Remote access → “Through this computer” there and add the TV by the address it shows. No Tailscale on the TV needed then.\n"
            + "• No computer: put Tailscale on the TV itself and add the TV by its Tailscale address: “Add by address”."},
             {"If it doesn't work",
              "• TV not found — “Search again” or “Add by address”.\n"

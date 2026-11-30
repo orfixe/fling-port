@@ -5,10 +5,10 @@
 **Connect TV → ADB commands → Optimise TV…** shows which of the maker's ad, promo and telemetry
 preinstalls are on the selected Android TV / Google TV, and lets you switch the ones you choose off.
 
-> **Everything you do here is at your own risk.** Fling has not been tested on your TV, and things
+> **Everything you do here is at your own risk.** Flingport has not been tested on your TV, and things
 > may go wrong. Any change can be undone with **Restore all**.
 
-## What Fling does
+## What Flingport does
 
 - **Looks (read-only).** `getprop` (maker, brand, model, device), `pm list packages`,
   `pm list packages -d` (already off), the apps that answer the Home button and the keyboard in use.
@@ -16,8 +16,8 @@ preinstalls are on the selected Android TV / Google TV, and lets you switch the 
 - **Offers only what is installed** and is on the lists for this TV's maker (plus the general
   Android TV / Google TV list). Never offered, whatever a list says: the system, Home apps, the
   setup wizard, Settings, the package installer, keyboards, the remote service, Play services /
-  Play Store, network / Bluetooth / HDMI / tuner services, DRM, Chromecast built-in (Fling casts
-  through it) and Fling's own TV apps.
+  Play Store, network / Bluetooth / HDMI / tuner services, DRM, Chromecast built-in (Flingport casts
+  through it) and Flingport's own TV apps.
 - **Nothing is ticked.** You choose; a confirmation repeats the warning and lists the packages.
 - **Switches off, never removes:** `pm disable-user --user 0 <package>`, one package per command,
   the name checked against a strict package-name pattern and against the lists. No `pm uninstall`,
@@ -52,7 +52,7 @@ preinstalls are on the selected Android TV / Google TV, and lets you switch the 
 | Amazon Fire TV (Fire OS — a separate system; Amazon protects some services and updates may re-enable apps) | 14 | 9 | 0 |
 
 Hisense VIDAA is not Android and has no ADB — not covered. Sponsored rows on the Google TV home come
-from the launcher itself, which Fling never touches; Google TV's own *Apps only mode* (Settings →
+from the launcher itself, which Flingport never touches; Google TV's own *Apps only mode* (Settings →
 Accounts) hides them.
 
 The maker is matched from `ro.product.manufacturer` / `ro.product.brand` / `ro.product.model` /
@@ -81,4 +81,4 @@ Each entry in `desktop/fling_tvtweaks.py` names its own sources, shown as links 
 - Animation scales (Developer options): <https://developer.android.com/studio/debug/dev-options>
 
 The lists were cross-checked against a real Xiaomi Mi TV Stick 4K (MiTV-AFKR0, Android 14) with
-read-only commands only. Nothing has been disabled on a real TV by Fling's authors while building this.
+read-only commands only. Nothing has been disabled on a real TV by Flingport's authors while building this.

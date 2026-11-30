@@ -2,10 +2,10 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
 #
-# Builds tvkeyboard/ into assets/tv-keyboard.apk: Fling's keyboard for the TV (draws nothing),
+# Builds tvkeyboard/ into assets/tv-keyboard.apk: Flingport's keyboard for the TV (draws nothing),
 # installed over ADB while LIVE runs so the TV's own on-screen keyboard doesn't cover the
 # picture. Rebuild after changing it; the APK is committed so a normal build needs nothing
-# extra. Signed with the local debug key: Fling reinstalls it when the signature differs.
+# extra. Signed with the local debug key: Flingport reinstalls it when the signature differs.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 SDK="${ANDROID_HOME:-$HOME/Android/Sdk}"

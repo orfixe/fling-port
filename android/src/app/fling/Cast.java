@@ -532,7 +532,7 @@ final class Cast {
         try { mediaCmd("QUEUE_UPDATE", new JSONObject().put("jump", by)); } catch (Exception ignored) {}
     }
 
-    /** Playback speed (0.5–2×) of what Fling casts; the Default Media Receiver takes it. */
+    /** Playback speed (0.5–2×) of what Flingport casts; the Default Media Receiver takes it. */
     void setRate(double rate) {
         synchronized (st) { st.elapsed = st.elapsedNow(); st.updatedAt = SystemClock.elapsedRealtime(); st.rate = rate; }
         try { mediaCmd("SET_PLAYBACK_RATE", new JSONObject().put("playbackRate", rate)); } catch (Exception ignored) {}

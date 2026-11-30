@@ -44,7 +44,7 @@ public final class SamsungHub {
     public var current: SamsungTV? { remote.tv }
     public var ready: Bool { remote.state == .ready }
 
-    /// Samsung TVs on the network plus the ones Fling knew (offline ones stay listed).
+    /// Samsung TVs on the network plus the ones Flingport knew (offline ones stay listed).
     public func scan() async -> [SamsungTV] {
         let found = await discover()
         dlnaLocation.merge(found.dlna) { $1 }
@@ -199,7 +199,7 @@ public final class SamsungHub {
         }
     }
 
-    /// "Toggle" (play / pause) or "Stop": over DLNA when Fling sent something
+    /// "Toggle" (play / pause) or "Stop": over DLNA when Flingport sent something
     /// there, else the remote's play / stop keys.
     public func transport(_ action: String) async {
         if let ip = remote.tv?.ip, let control = dlnaControl[ip] {
@@ -224,8 +224,8 @@ public enum SamsungText {
     public static let pressAllow = "Press Allow on the TV screen"
     public static let denied = "The TV refused the connection. On the TV: General → External Device Manager → Device Connection Manager — allow Fling."
     public static let noAnswer = "The TV doesn't answer — it's off or on another network."
-    public static let unknownApp = "Fling doesn't know this app on Samsung — open it with the remote."
-    public static let noMAC = "Fling doesn't know the TV's MAC address yet — turn the TV on once with its remote so Fling can remember it."
+    public static let unknownApp = "Flingport doesn't know this app on Samsung — open it with the remote."
+    public static let noMAC = "Flingport doesn't know the TV's MAC address yet — turn the TV on once with its remote so Flingport can remember it."
     public static let powerOnHint = "To turn on over the network, on the TV: General → Network → Expert Settings → Power On with Mobile."
     public static let noDLNA = "The TV doesn't support DLNA or it's off."
     public static let noVoice = "Voice search isn't available on Samsung TVs — type instead."

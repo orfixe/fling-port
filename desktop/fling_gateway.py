@@ -3,7 +3,7 @@
 """This computer as a gateway to the TVs at home, over Tailscale.
 
 Tailscale on the TV is no longer needed: the computer at home already is on the tailnet and
-on the TV's network, so Fling forwards the TV's ports from the computer's tailnet address
+on the TV's network, so Flingport forwards the TV's ports from the computer's tailnet address
 to the TV. A phone or a laptop away from home adds the TV by the *computer's* Tailscale
 address — and gets the remote, ADB (apps, files, LIVE) and Cast as if it were the TV.
 
@@ -15,7 +15,7 @@ Rules that keep it safe and fast:
   * Windows: SO_EXCLUSIVEADDRUSE, so no other program can take over a forwarded port;
   * TCP_NODELAY and keep-alive on both legs: a key press is a few bytes and goes at once;
   * every TV keeps its standard ports (ADB 5555, remote 6466/6467, Cast 8009, Samsung
-    8001/8002/9197…), so Fling elsewhere finds them by itself. Two TVs that need the same port
+    8001/8002/9197…), so Flingport elsewhere finds them by itself. Two TVs that need the same port
     can't share one computer address: the second one's clashing ports are reported, not taken.
 
 Pure sockets and threads, no Qt: `Gateway` is driven by fling_app (start / apply / stop) and
@@ -36,7 +36,7 @@ F = None          # fling_app, set by fling_app right after the import
 
 IS_WIN = sys.platform == "win32"
 
-# What a TV of each kind listens on (service name → ports). The ADB port is the one Fling
+# What a TV of each kind listens on (service name → ports). The ADB port is the one Flingport
 # last reached the TV on (wireless debugging may use another); the gateway still offers 5555.
 KIND_PORTS = {
     "androidtv": (("ADB", 5555), ("Пульт", 6466), ("Пульт", 6467), ("Cast", 8009), ("Cast", 8008)),
@@ -450,7 +450,7 @@ def firewall_spec(gw: "Gateway | None") -> tuple[str, str]:
 
 
 def firewall_current(gw: "Gateway") -> bool | None:
-    """The rule is there and covers today's ports and network (what Fling allowed is remembered)."""
+    """The rule is there and covers today's ports and network (what Flingport allowed is remembered)."""
     have = firewall_rule_exists()
     if have is None or not have:
         return have
@@ -497,9 +497,9 @@ def firewall_allow(gw: "Gateway | None" = None) -> bool:
 PHRASES = [
     ("ПК как шлюз к ТВ", "This computer as a gateway to the TV"),
     ("Tailscale на телевизоре не нужен: телефон или ноутбук вне дома подключается к ТВ через этот компьютер. "
-     "Fling слушает только адрес Tailscale этого компьютера и пускает только устройства вашей сети Tailscale.",
+     "Flingport слушает только адрес Tailscale этого компьютера и пускает только устройства вашей сети Tailscale.",
      "No Tailscale on the TV needed: a phone or laptop away from home reaches the TV through this computer. "
-     "Fling listens only on this computer's Tailscale address and lets in only devices on your tailnet."),
+     "Flingport listens only on this computer's Tailscale address and lets in only devices on your tailnet."),
     ("Какие ТВ доступны через шлюз", "Which TVs the gateway serves"),
     ("На телефоне или ноутбуке добавьте ТВ по адресу ", "On the phone or laptop, add the TV by the address "),
     (" — это адрес этого компьютера в Tailscale.", " — that's this computer's Tailscale address."),
@@ -663,7 +663,7 @@ def save(state):
 # ---------------------------------------------------------------- Settings → Remote access: modes + guide
 
 MODES = (
-    ("off", "Только дома", "Удалённого доступа нет: Fling работает с ТВ в домашней сети."),
+    ("off", "Только дома", "Удалённого доступа нет: Flingport работает с ТВ в домашней сети."),
     ("gateway", "Через этот компьютер",
      "Tailscale нужен только на этом компьютере и на телефоне. Компьютер должен быть включён."),
     ("direct", "Напрямую к ТВ",
@@ -675,8 +675,8 @@ PHRASES += [
     ("Только дома", "Home only"),
     ("Через этот компьютер", "Through this computer"),
     ("Напрямую к ТВ", "Directly to the TV"),
-    ("Удалённого доступа нет: Fling работает с ТВ в домашней сети.",
-     "No remote access: Fling works with the TV on the home network."),
+    ("Удалённого доступа нет: Flingport работает с ТВ в домашней сети.",
+     "No remote access: Flingport works with the TV on the home network."),
     ("Tailscale нужен только на этом компьютере и на телефоне. Компьютер должен быть включён.",
      "Tailscale is needed only on this computer and on the phone. The computer has to stay on."),
     ("Tailscale стоит на самом телевизоре, компьютер не нужен.",
@@ -693,14 +693,14 @@ PHRASES += [
     ("ТВ для шлюза выбраны", "TVs for the gateway are chosen"),
     ("Брандмауэр пускает устройства Tailscale", "The firewall lets Tailscale devices in"),
     ("Телефон или ноутбук", "Phone or laptop"),
-    ("Установите там Tailscale с тем же аккаунтом и добавьте ТВ в Fling по адресу {ip}.",
+    ("Установите там Tailscale с тем же аккаунтом и добавьте ТВ в Flingport по адресу {ip}.",
      "Install Tailscale there with the same account and add the TV in Fling by the address {ip}."),
     ("Tailscale на телевизоре", "Tailscale on the TV"),
     ("Установите Tailscale на ТВ из Google Play и войдите в тот же аккаунт.",
      "Install Tailscale on the TV from Google Play and sign in with the same account."),
     ("Найдено ТВ в сети Tailscale: ", "TVs on the tailnet: "),
     ("Установить на ТВ…", "Install on the TV…"),
-    ("ТВ добавлен в Fling", "The TV is added to Fling"),
+    ("ТВ добавлен в Flingport", "The TV is added to Flingport"),
     ("Добавьте его в списке «Телевизоры в сети Tailscale» ниже.",
      "Add it in the “TVs on the tailnet” list below."),
     ("Удалённый доступ выключен. Выберите режим выше и пройдите шаги.",
@@ -1067,7 +1067,7 @@ def mode_section(win, v):
     adv = _Advanced(state, lay, lambda: render())
     st_tvts = _Step(lay, "Tailscale на телевизоре",
                     S.button("Установить на ТВ…", lambda: TS.install_tailscale_on_tv(state)))
-    st_added = _Step(lay, "ТВ добавлен в Fling")
+    st_added = _Step(lay, "ТВ добавлен в Flingport")
     v.addWidget(gbox)
 
     gw_steps = (st_tvs, st_awake, st_fw, st_test, st_phone)
@@ -1076,7 +1076,7 @@ def mode_section(win, v):
     tv_rows: dict = {}
 
     def run_test():
-        """By itself, with the slow refresh: Fling connects to its own forward like the phone would."""
+        """By itself, with the slow refresh: Flingport connects to its own forward like the phone would."""
         snap = state.gateway.snapshot()
         host = snap["host"]
         ports = [r["port"] for rows in snap["tvs"].values() for r in rows if r["ok"]]
@@ -1179,7 +1179,7 @@ def mode_section(win, v):
                 st_test.set(t[0], t[1] or "ТВ не отвечает через шлюз")
             if host:
                 st_phone.set(True if t and t[0] else None,
-                             _tr("Установите там Tailscale с тем же аккаунтом и добавьте ТВ в Fling по адресу {ip}.")
+                             _tr("Установите там Tailscale с тем же аккаунтом и добавьте ТВ в Flingport по адресу {ip}.")
                              .replace("{ip}", host))
             else:
                 st_phone.set(False, "Tailscale на этом компьютере не подключён. Шлюз включится, когда Tailscale подключится."

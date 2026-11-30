@@ -3,15 +3,15 @@
 // Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 import Foundation
 
-/// Port (macOS guard): command-line modes of the Fling binary (no UI, handled in main.swift
+/// Port (macOS guard): command-line modes of the Flingport binary (no UI, handled in main.swift
 /// before the app starts).
 ///
 ///   Fling --verify-release SHA256SUMS.txt [SHA256SUMS.txt.minisig] [file…]
 ///       the list is signed with the release key, and each file matches it (by its name);
 ///       prints "OK version=<v>", exit 0 — exit 1 otherwise. install.sh uses an already
-///       installed, verified Fling Port for this when minisign isn't there.
-///   Fling --guard-check <program>…     what the guard thinks of each program (exit 0)
-///   Fling --guard-selfcheck            the start-up self check, printed
+///       installed, verified Flingport for this when minisign isn't there.
+///   Flingport --guard-check <program>…     what the guard thinks of each program (exit 0)
+///   Flingport --guard-selfcheck            the start-up self check, printed
 public enum GuardCLI {
     /// nil when `args` asks for no CLI mode; otherwise the exit code.
     public static func handle(_ args: [String], out: (String) -> Void = { print($0) },

@@ -12,7 +12,7 @@ import android.os.Process;
 
 import java.util.List;
 
-/** The agent's state for Fling over ADB:
+/** The agent's state for Flingport over ADB:
  *    adb shell content query --uri content://app.fling.tv.state/health
  *  Rows key / value: the TV's state (Health), `problem` rows ("<code>\t<detail>"), `fixed` rows
  *  (what the agent put back), `checked_at` (ms). Answers only the shell (adb), root and the

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
 # Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
-"""Build the Fling browser extension for every browser from one source tree.
+"""Build the Flingport browser extension for every browser from one source tree.
 
     python extension/build.py            → extension/dist/{chrome,firefox,safari}/ + .zip files
 
@@ -29,13 +29,13 @@ VERSION = "0.8.8"
 BASE = {
     "manifest_version": 3,
     "name": "__MSG_extName__",
-    "short_name": "Fling",
+    "short_name": "Flingport",
     "description": "__MSG_extDesc__",
     "version": VERSION,
     "default_locale": "en",
     "icons": {str(n): f"icons/fling-{n}.png" for n in (16, 32, 48, 96, 128)},
     "action": {
-        "default_title": "Fling",
+        "default_title": "Flingport",
         "default_popup": "popup.html",
         "default_icon": {str(n): f"icons/fling-{n}.png" for n in (16, 19, 32, 38)},
     },
@@ -44,7 +44,7 @@ BASE = {
     # page's player (resume position) only when you cast; contextMenus: the right-click
     # "Cast…" items; storage: settings and recent casts; alarms: heartbeat to the app.
     "permissions": ["tabs", "activeTab", "scripting", "storage", "contextMenus", "alarms"],
-    # the Fling desktop app on this computer — nothing else
+    # the Flingport desktop app on this computer — nothing else
     "host_permissions": ["http://127.0.0.1/*"],
     # only if the person turns on "Offer to cast YouTube videos" (the popup asks the browser then):
     # a small "Cast to <TV>?" card on YouTube's video pages

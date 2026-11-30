@@ -52,7 +52,7 @@ final class Welcome {
         logoBox.addView(logo, new FrameLayout.LayoutParams(ui.dp(96), ui.dp(96), Gravity.CENTER));
         col.addView(logoBox, new LinearLayout.LayoutParams(ui.dp(240), ui.dp(220)));
 
-        TextView title = ui.text("Fling", 28, ui.fg, true);          // the same in both languages
+        TextView title = ui.text("Flingport", 28, ui.fg, true);          // the same in both languages
         title.setGravity(Gravity.CENTER);
         col.addView(title, ui.margins(Ui.lp(-1, -2), 0, 8, 0, 24));
 

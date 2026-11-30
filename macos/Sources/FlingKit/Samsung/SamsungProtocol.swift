@@ -224,7 +224,7 @@ public struct SamsungApp: Equatable, Hashable, Sendable {
     public init(name: String, id: String, type: Int) { self.name = name; self.id = id; self.type = type }
 }
 
-/// A Samsung TV as its /api/v2/ describes it (and as Fling remembers it).
+/// A Samsung TV as its /api/v2/ describes it (and as Flingport remembers it).
 public struct SamsungTV: Equatable, Hashable, Codable, Sendable {
     public var ip: String
     public var name: String

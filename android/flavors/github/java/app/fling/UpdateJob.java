@@ -11,13 +11,13 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.SharedPreferences;
 
-/** The daily update check, also while Fling is closed: Android runs it about once a day when
+/** The daily update check, also while Flingport is closed: Android runs it about once a day when
  *  there is a network (and again after a reboot).
  *
  *  A newer version (not skipped) is installed right here when "Install updates automatically"
- *  is on, Fling may install apps and isn't on screen: the job downloads it (350 KB, well within
+ *  is on, Flingport may install apps and isn't on screen: the job downloads it (350 KB, well within
  *  a job's time) and hands it to the installer. Android 12+ installs it without asking once
- *  Fling has updated itself before (it is then the app's installer); otherwise "Tap to install"
+ *  Flingport has updated itself before (it is then the app's installer); otherwise "Tap to install"
  *  appears. Else the version comes as a notification with "Update" / "Skip this version",
  *  once per version. Off in Settings → "Tell me about new versions".
  *

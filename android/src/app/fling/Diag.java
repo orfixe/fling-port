@@ -25,7 +25,7 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Fling's own log and the report for the developer.
+/** Flingport's own log and the report for the developer.
  *
  *  log(): a line with the time into files/logs/app.log (256 KB, then app.log.old) and logcat.
  *  A crash is written there with its stack before Android closes the app.
@@ -58,7 +58,7 @@ final class Diag {
     }
 
     static void log(String tag, String msg) {
-        Log.i("Fling/" + tag, msg == null ? "null" : msg);
+        Log.i("Flingport/" + tag, msg == null ? "null" : msg);
         File d = dir;
         if (d == null) return;
         String line = new SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.ROOT).format(new Date())
@@ -88,9 +88,9 @@ final class Diag {
 
     private static String build(Context ctx) {
         StringBuilder b = new StringBuilder();
-        b.append("Fling report — attach this file to an issue: https://github.com/orfixe/fling-port/issues\n");
+        b.append("Flingport report — attach this file to an issue: https://github.com/orfixe/fling-port/issues\n");
         section(b, "app");
-        b.append("Fling ").append(BuildConfig.VERSION_NAME).append(" (").append(BuildConfig.VERSION_CODE).append(") ")
+        b.append("Flingport ").append(BuildConfig.VERSION_NAME).append(" (").append(BuildConfig.VERSION_CODE).append(") ")
                 .append(BuildConfig.FLAVOR).append(" · ").append(BuildConfig.GIT_COMMIT).append(" · ")
                 .append(BuildConfig.BUILD_DATE).append('\n');
         b.append("time: ").append(new SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", Locale.ROOT).format(new Date())).append('\n');
@@ -159,7 +159,7 @@ final class Diag {
             Intent send = new Intent(Intent.ACTION_SEND)
                     .setType("text/plain")
                     .putExtra(Intent.EXTRA_STREAM, u)
-                    .putExtra(Intent.EXTRA_SUBJECT, "Fling " + BuildConfig.VERSION_NAME + " report")
+                    .putExtra(Intent.EXTRA_SUBJECT, "Flingport " + BuildConfig.VERSION_NAME + " report")
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             send.setClipData(ClipData.newRawUri(name, u));
             a.startActivity(Intent.createChooser(send, L.t("Отправить отчёт")));

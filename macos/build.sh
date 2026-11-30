@@ -13,10 +13,10 @@ UPSTREAM_URL="${FLING_UPSTREAM:-https://github.com/tatianathevisionary/fling.git
 command -v swift >/dev/null || { echo "swift not found — need macOS with Xcode/Swift"; exit 1; }
 uname | grep -q Darwin || { echo "this build only runs on macOS"; exit 1; }
 
-# Sign with the Mac's own "Fling Port Local" identity when it exists: the
+# Sign with the Mac's own "Fling Local" identity when it exists: the
 # keychain then remembers "Always Allow" across updates (an ad-hoc signature
 # changes with every build, so macOS asks for the TV key again each time).
-SIGN_ID="$(security find-identity -p codesigning 2>/dev/null | awk '/"Fling Port Local"/ {print $2; exit}')"
+SIGN_ID="$(security find-identity -p codesigning 2>/dev/null | awk '/"Fling Local"/ {print $2; exit}')"
 SIGN_ID="${SIGN_ID:--}"
 
 rm -rf "$WORK" "$OUT"
@@ -61,7 +61,7 @@ python3 "$EXT_OUT/build.py" chrome firefox >/dev/null
   cp "$ROOT/macos/Info.plist" "$APP/Contents/Info.plist"
   mkdir -p "$APP/Contents/Resources/extension"
   cp -R "$EXT_OUT/dist/chrome" "$EXT_OUT/dist/firefox" "$APP/Contents/Resources/extension/"
-  # Fling's keyboard for the TV: typing in any alphabet over ADB (TVKeyboard.swift)
+  # Flingport's keyboard for the TV: typing in any alphabet over ADB (TVKeyboard.swift)
   cp "$ROOT/android/assets/tv-keyboard.apk" "$APP/Contents/Resources/"
   # Hardened runtime (macOS guard): no code injection through DYLD_* variables, no
   # unsigned libraries, no debugger attach. The entitlements re-allow the microphone

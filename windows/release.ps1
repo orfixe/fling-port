@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Builds and signs a Fling release on the maintainer's machine. Asks for the release key
+  Builds and signs a Flingport release on the maintainer's machine. Asks for the release key
   password once, then:
     1. windows\build.ps1 -Official   (guard built as official, fling.manifest signed)
     2. collects the release files in dist\release: the setup, the Linux .run, the Android APK, the
@@ -55,7 +55,7 @@ if ($saved) {
   $secure = Import-Clixml $Store                  # a SecureString only this Windows user can decrypt
   Write-Host "==> release key password: saved one (-ForgetPassword deletes it)" -ForegroundColor Cyan
 } else {
-  $secure = Read-Host "Fling $Ver - release key password" -AsSecureString
+  $secure = Read-Host "Flingport $Ver - release key password" -AsSecureString
 }
 $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
 $env:FLING_SIGN_PASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)

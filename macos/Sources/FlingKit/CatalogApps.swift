@@ -88,7 +88,7 @@ public enum Catalog {
             signers: ["5cdb295551bfe1a087fed6acda07141c6c929fa7c29bd273a7092813acc434bf"], tile: ("TS", "#242424")),
         CatalogApp(
             key: "files", title: "Material Files", pkg: "me.zhanghai.android.files",
-            purpose: "A file manager: open what Fling copied to the TV's Download folder.",
+            purpose: "A file manager: open what Flingport copied to the TV's Download folder.",
             license: "GPL-3.0", licenseURL: "https://github.com/zhanghai/MaterialFiles/blob/master/LICENSE",
             homepage: "https://github.com/zhanghai/MaterialFiles",
             source: GitHubSource("zhanghai/MaterialFiles", ["": #"app-release-universal\.apk"#]),

@@ -248,7 +248,7 @@ final class TvCleanup {
         } catch (Exception e) { return new Result(pkg, false, nz(e.getMessage(), "?")); }
     }
 
-    /** Turns a package Fling switched off back on (install-existing first if it went missing). */
+    /** Turns a package Flingport switched off back on (install-existing first if it went missing). */
     static Result enable(AdbLink link, String pkg) {
         if (!validPkg(pkg)) return new Result(String.valueOf(pkg), false, "bad package name");
         try {
@@ -282,7 +282,7 @@ final class TvCleanup {
         return ok;
     }
 
-    // ================================================================ what Fling changed (kept per TV)
+    // ================================================================ what Flingport changed (kept per TV)
 
     private static SharedPreferences book(Context c) { return c.getSharedPreferences("tvcleanup", Context.MODE_PRIVATE); }
 
@@ -296,7 +296,7 @@ final class TvCleanup {
         else book(c).edit().putString(key, r.toString()).commit();
     }
 
-    /** Packages Fling switched off on this TV. */
+    /** Packages Flingport switched off on this TV. */
     static List<String> mine(Context c, String key) {
         List<String> out = new ArrayList<>();
         JSONArray p = rec(c, key).optJSONArray("pkgs");
@@ -332,7 +332,7 @@ final class TvCleanup {
         return out;
     }
 
-    /** Keeps the values from before Fling's first change (never overwrites them with 0.5). */
+    /** Keeps the values from before Flingport's first change (never overwrites them with 0.5). */
     static void animNote(Context c, Detection det) {
         try {
             JSONObject r = rec(c, det.key);

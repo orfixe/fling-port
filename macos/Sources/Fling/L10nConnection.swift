@@ -14,7 +14,7 @@ enum PlainWords {
         "Pair with TV": "Связать с ТВ",
         "Online": "В сети",
         "Offline": "Не в сети",
-        "Offline — Fling can't reach this TV": "Не в сети — Fling не достаёт до этого ТВ",
+        "Offline — Flingport can't reach this TV": "Не в сети — Flingport не достаёт до этого ТВ",
         "Checking…": "Проверяю связь…",
         "“{a}” is offline — switch to “{b}”": "«{a}» не в сети — переключиться на «{b}»",
         "There's no link on the clipboard.": "В буфере обмена нет ссылки.",
@@ -27,11 +27,11 @@ enum PlainWords {
         "The remote isn't answering: the TV is off or on another network. Try again when the TV is on.":
             "Пульт не отвечает: телевизор выключен или в другой сети. Попробуйте ещё раз, когда ТВ включится.",
         "The connection to the TV remote dropped. Press again to reconnect.":
-            "Связь с пультом ТВ прервалась. Нажмите ещё раз — Fling подключится заново.",
+            "Связь с пультом ТВ прервалась. Нажмите ещё раз — Flingport подключится заново.",
         "The TV didn't answer in time. Try again.": "Телевизор не ответил вовремя. Попробуйте ещё раз.",
         "Reconnecting to the TV…": "Подключаюсь к ТВ заново…",
-        "Fling couldn't prepare this Mac's remote key. Try “Pair with TV” again.":
-            "Fling не смог подготовить ключ пульта на этом Mac. Нажмите «Связать с ТВ» ещё раз.",
+        "Flingport couldn't prepare this Mac's remote key. Try “Pair with TV” again.":
+            "Flingport не смог подготовить ключ пульта на этом Mac. Нажмите «Связать с ТВ» ещё раз.",
         "The TV remote didn't work this time. Try again.": "Пульт ТВ сейчас не сработал. Попробуйте ещё раз.",
     ]
 }

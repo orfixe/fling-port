@@ -37,7 +37,7 @@ import javax.net.ssl.X509TrustManager;
 
 /** Wireless debugging (Android 11+): pairing with the TV's 6-digit code, the TLS that the
  *  paired connection then speaks, and finding both ports over mDNS. What `adb pair` and
- *  `adb connect` do on a computer — so a TV works with Fling alone, no PC and no port 5555.
+ *  `adb connect` do on a computer — so a TV works with Flingport alone, no PC and no port 5555.
  *  Protocol: AOSP packages/modules/adb pairing_connection + pairing_auth, SPAKE2 in Spake2. */
 final class AdbPair {
     private AdbPair() {}

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- Hardened runtime exceptions Fling Port needs (codesign options "runtime" + these entitlements).
-     Keep in sync with the copy written by macos/install.sh. No sandbox: Fling starts catt,
+<!-- Hardened runtime exceptions Flingport needs (codesign options "runtime" + these entitlements).
+     Keep in sync with the copy written by macos/install.sh. No sandbox: Flingport starts catt,
      osascript, adb… and talks to TVs on the LAN, which the hardened runtime allows as is. -->
 <plist version="1.0">
 <dict>

@@ -59,7 +59,7 @@ fn keygen() -> Result<(), String> {
     }
     fs::create_dir_all(sk_path.parent().unwrap()).map_err(|e| e.to_string())?;
     if password().is_none() {
-        eprintln!("Choose a password for the Fling release key (you will type it for every release).");
+        eprintln!("Choose a password for the Flingport release key (you will type it for every release).");
     }
     let kp = KeyPair::generate_encrypted_keypair(password()).map_err(|e| e.to_string())?;
     let pk_box = kp.pk.to_box().map_err(|e| e.to_string())?;
@@ -99,7 +99,7 @@ fn sign(args: &[String]) -> Result<(), String> {
         let data = fs::read(&f).map_err(|e| format!("{f}: {e}"))?;
         let name = std::path::Path::new(&f).file_name().unwrap().to_string_lossy().into_owned();
         let tc = comment.clone().unwrap_or_else(|| format!("fling-release file:{name}"));
-        let sig = minisign::sign(pk.as_ref(), &sk, Cursor::new(&data), Some(&tc), Some("Fling release signature"))
+        let sig = minisign::sign(pk.as_ref(), &sk, Cursor::new(&data), Some(&tc), Some("Flingport release signature"))
             .map_err(|e| e.to_string())?;
         let out = format!("{f}.minisig");
         fs::write(&out, sig.to_string()).map_err(|e| e.to_string())?;

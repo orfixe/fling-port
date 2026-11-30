@@ -11,7 +11,7 @@ import FlingKit
 ///
 /// Mirroring: the Windows build uses Miracast, which macOS doesn't have. Samsung
 /// TVs from 2018 on take AirPlay instead, and that is macOS's own Screen
-/// Mirroring; there's no public API to start it, so Fling opens the Displays
+/// Mirroring; there's no public API to start it, so Flingport opens the Displays
 /// settings (its "+" menu lists AirPlay TVs) and says where else to find it.
 struct SamsungRows: View {
     @ObservedObject var state: AppState

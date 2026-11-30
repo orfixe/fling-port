@@ -110,7 +110,7 @@ class PortTest(unittest.TestCase):
     """Never in another program's way: a busy port is skipped, never shared."""
 
     def _free_base(self):
-        # SPARE_PORTS free ports in a row, high up (not the real 47613 a running Fling may hold)
+        # SPARE_PORTS free ports in a row, high up (not the real 47613 a running Flingport may hold)
         for base in range(52000, 60000, 37):
             socks = []
             try:

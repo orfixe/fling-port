@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
 # Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
-"""Give the Fling launcher its own name and icon, so Task Manager shows "Fling", not "Python".
+"""Give the Flingport launcher its own name and icon, so Task Manager shows "Flingport", not "Python".
 
     uv run --no-project --with pyinstaller python brand-exe.py <Fling.exe> <fling.ico> <version>
 
 <Fling.exe> is a copy of the venv's base pythonw.exe (install.ps1 makes it). Only its
 resources change: the icon and the version info (FileDescription is what Task Manager
-lists). PyInstaller is used just for its resource helpers, it is not installed into Fling.
+lists). PyInstaller is used just for its resource helpers, it is not installed into Flingport.
 """
 import sys
 
@@ -27,9 +27,9 @@ def main(exe: str, ico: str, version: str) -> None:
                           OS=0x40004, fileType=0x1, subtype=0x0, date=(0, 0)),
         kids=[
             StringFileInfo([StringTable("040904B0", [
-                StringStruct("FileDescription", "Fling"),
-                StringStruct("ProductName", "Fling"),
-                StringStruct("InternalName", "Fling"),
+                StringStruct("FileDescription", "Flingport"),
+                StringStruct("ProductName", "Flingport"),
+                StringStruct("InternalName", "Flingport"),
                 StringStruct("OriginalFilename", "Fling.exe"),
                 StringStruct("FileVersion", version),
                 StringStruct("ProductVersion", version),
@@ -39,7 +39,7 @@ def main(exe: str, ico: str, version: str) -> None:
         ])
     CopyIcons(exe, ico)
     write_version_info_to_executable(exe, info)
-    print(f"branded {exe} as Fling {version}")
+    print(f"branded {exe} as Flingport {version}")
 
 
 if __name__ == "__main__":

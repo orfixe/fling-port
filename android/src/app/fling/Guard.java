@@ -23,9 +23,9 @@ import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
 
-/** Fling checks itself before it talks to a TV.
+/** Flingport checks itself before it talks to a TV.
  *
- *  - The signature: the GitHub release APK must be signed with Fling's own key (or the old key
+ *  - The signature: the GitHub release APK must be signed with Flingport's own key (or the old key
  *    it was signed with up to 0.5.0, which Android 8 still checks). A repacked APK — someone
  *    else's key — shows one message and does nothing with the TV. BuildConfig.SIGNERS (from
  *    build.gradle.kts) is empty for debug builds and the Play bundle (Play signs it itself),
@@ -38,8 +38,8 @@ final class Guard {
 
     private static volatile Boolean genuine;
 
-    /** A random value of this process: Fling's own screens put it on the intents they send to an
-     *  exported activity, so extras like "host" are trusted only from Fling itself. */
+    /** A random value of this process: Flingport's own screens put it on the intents they send to an
+     *  exported activity, so extras like "host" are trusted only from Flingport itself. */
     private static final String CALLER = java.util.UUID.randomUUID().toString();
     private static final String EXTRA_CALLER = "app.fling.caller";
 
@@ -59,7 +59,7 @@ final class Guard {
         return s;
     }
 
-    /** True when this APK is signed by Fling's key (always true where the check doesn't apply). */
+    /** True when this APK is signed by Flingport's key (always true where the check doesn't apply). */
     static boolean genuine(Context c) {
         Boolean g = genuine;
         if (g != null) return g;
@@ -86,10 +86,10 @@ final class Guard {
         int flags = Build.VERSION.SDK_INT >= 28 ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
         PackageInfo pi = pm.getPackageArchiveInfo(apk.getPath(), flags);
         if (pi == null) throw new SecurityException(L.t("Файл обновления повреждён"));
-        if (!c.getPackageName().equals(pi.packageName)) throw new SecurityException(L.t("Файл обновления не от Fling"));
+        if (!c.getPackageName().equals(pi.packageName)) throw new SecurityException(L.t("Файл обновления не от Flingport"));
         Set<String> have;
         try { have = digests(pi); } catch (Exception e) { return; }
-        if (!have.isEmpty() && !allowed().containsAll(have)) throw new SecurityException(L.t("Файл обновления не от Fling"));
+        if (!have.isEmpty() && !allowed().containsAll(have)) throw new SecurityException(L.t("Файл обновления не от Flingport"));
     }
 
     @SuppressWarnings("deprecation")
@@ -134,7 +134,7 @@ final class Guard {
         }
         if (want == null || !want.equals(hex(MessageDigest.getInstance("SHA-256").digest(b)))) {
             Diag.log("app", "asset checksum mismatch: " + name);
-            throw new SecurityException(L.f("Файл %s повреждён — переустановите Fling", name));
+            throw new SecurityException(L.f("Файл %s повреждён — переустановите Flingport", name));
         }
         return b;
     }
@@ -152,10 +152,10 @@ final class Guard {
         box.setGravity(Gravity.CENTER);
         box.setBackgroundColor(ui.page);
         box.setPadding(ui.dp(24), ui.dp(24), ui.dp(24), ui.dp(24));
-        TextView t = ui.text(L.t("Эта копия Fling изменена и не работает с ТВ."), 18, ui.fg, true);
+        TextView t = ui.text(L.t("Эта копия Flingport изменена и не работает с ТВ."), 18, ui.fg, true);
         t.setGravity(Gravity.CENTER);
         box.addView(t);
-        TextView get = ui.text(L.t("Скачать Fling с GitHub"), 15, ui.accent, true);
+        TextView get = ui.text(L.t("Скачать Flingport с GitHub"), 15, ui.accent, true);
         get.setGravity(Gravity.CENTER);
         get.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12));
         get.setBackground(ui.rippleRound(ui.accA(ui.dark ? 0.22f : 0.14f), 14));

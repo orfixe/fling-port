@@ -3,7 +3,7 @@
 # Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 """The TV chooser: a small window instead of a context menu.
 
-Opening it starts a search right away; while Fling looks for TVs a radar animation
+Opening it starts a search right away; while Flingport looks for TVs a radar animation
 runs and the TVs already known stay listed. Each TV is a card (name, model, address,
 remote pairing); a click switches to it. A TV can be added by IP inline, and TVs added
 by hand can be removed. The window follows `State.changed`, so a search started
@@ -22,7 +22,7 @@ from PyQt6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton
 F = None          # fling_app, set by open_picker()
 
 PHRASES = [
-    ("Fling — телевизоры", "Fling — TVs"),
+    ("Flingport — телевизоры", "Flingport — TVs"),
     ("Телевизоры", "TVs"),
     ("Искать снова", "Search again"),
     ("Ищу телевизоры в этой сети…", "Looking for TVs on this network…"),
@@ -257,7 +257,7 @@ class DevicePicker(QWidget):
         super().__init__(None, Qt.WindowType.Window)
         T = F.T
         self.state = state
-        self.setWindowTitle(F.tr("Fling — телевизоры"))
+        self.setWindowTitle(F.tr("Flingport — телевизоры"))
         self.setWindowIcon(F.tray_icon())
         pal = self.palette()
         pal.setColor(self.backgroundRole(), T.bg)

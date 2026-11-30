@@ -86,7 +86,7 @@ struct PortPanelRows: View {
 
     private var extensionHint: some View {
         HStack(alignment: .top, spacing: 6) {
-            Text(tr("Firefox, Edge, Brave…: add the Fling browser extension to cast their tabs, from where the video is."))
+            Text(tr("Firefox, Edge, Brave…: add the Flingport browser extension to cast their tabs, from where the video is."))
                 .font(.system(size: 10)).foregroundStyle(.tertiary)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 2)

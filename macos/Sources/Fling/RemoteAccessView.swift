@@ -65,7 +65,7 @@ struct RemoteAccessView: View {
                 card { addBlock }
                 section("What works away from home") { card { worksBlock } }
                 section("Security") { card { securityBlock } }
-                Text(tr("Fling only reads the Tailscale status and never changes its settings."))
+                Text(tr("Flingport only reads the Tailscale status and never changes its settings."))
                     .font(.system(size: 11)).foregroundStyle(.secondary)
             }
             .padding(18)
@@ -105,7 +105,7 @@ struct RemoteAccessView: View {
             title(backend == "NeedsLogin" || backend == "NeedsMachineAuth"
                   ? "You aren't signed in to Tailscale."
                   : "Tailscale is off.")
-            note("Turn it on and sign in from the Tailscale icon in the menu bar, then press Refresh. Fling doesn't switch Tailscale on by itself.")
+            note("Turn it on and sign in from the Tailscale icon in the menu bar, then press Refresh. Flingport doesn't switch Tailscale on by itself.")
             links(download: false)
         case .running(let s)?:
             title("Tailscale is on")
@@ -218,7 +218,7 @@ struct RemoteAccessView: View {
     private var securityBlock: some View {
         VStack(alignment: .leading, spacing: 8) {
             title("ADB over Tailscale is full access to the TV")
-            note("In your Tailscale access rules (ACLs), let only your own devices reach the TV's ports 5555, 6466 and 6467. Fling opens nothing to the internet and forwards no ports.")
+            note("In your Tailscale access rules (ACLs), let only your own devices reach the TV's ports 5555, 6466 and 6467. Flingport opens nothing to the internet and forwards no ports.")
             note("Tag the TV as tag:tv in the Tailscale admin console (Machines → the TV → Edit ACL tags) and paste the rule below. If your rules allow everything to everyone (src \"*\" → dst \"*:*\"), remove that rule, or every device on the tailnet can reach the TV.")
             Text(Tailnet.aclExample(login: model.state?.status?.login ?? ""))
                 .font(.system(size: 10.5, design: .monospaced))
@@ -318,7 +318,7 @@ struct TailnetBadge: View {
     }
 }
 
-/// The Remote access window. Fling is a menu-bar app (no main menu), so the window
+/// The Remote access window. Flingport is a menu-bar app (no main menu), so the window
 /// handles ⌘V / ⌘C / ⌘X / ⌘A for its address field itself.
 @MainActor
 enum RemoteAccessWindow {

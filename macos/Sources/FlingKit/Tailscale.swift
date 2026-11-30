@@ -4,10 +4,10 @@
 import Foundation
 import Network
 
-// Port: remote access over Tailscale — the TV at home, Fling anywhere (same as
+// Port: remote access over Tailscale — the TV at home, Flingport anywhere (same as
 // desktop/fling_tailscale.py in the Windows / Linux build).
 //
-// Fling embeds no VPN code. It relies on the official Tailscale app on the Mac and
+// Flingport embeds no VPN code. It relies on the official Tailscale app on the Mac and
 // on the TV and only *reads* the Mac's Tailscale state (`tailscale status --json`,
 // `tailscale ping`); it never runs `up`, `down`, `set` or `logout`, never changes
 // the tailnet's settings and never opens anything to the internet.
@@ -111,14 +111,14 @@ public enum Tailnet {
         device?.isTailnet ?? false
     }
 
-    /// The access rule the Security section suggests: only your devices, only Fling's ports.
+    /// The access rule the Security section suggests: only your devices, only Flingport's ports.
     public static func aclExample(login: String = "") -> String {
         let who = login.isEmpty ? "you@example.com" : login
         return """
         {
           "tagOwners": {"tag:tv": ["\(who)"]},
           "acls": [
-            // only your own devices reach the TV, and only the ports Fling uses
+            // only your own devices reach the TV, and only the ports Flingport uses
             {"action": "accept", "src": ["\(who)"],
              "dst": ["tag:tv:5555,6466,6467,8008,8009"]}
           ]
@@ -504,7 +504,7 @@ public final class TailnetTVStore: @unchecked Sendable {
 
 /// While a tailnet TV is selected (and someone is looking): ping it now and then, with
 /// backoff while it's away. Gives the footer its "via Tailscale · 38 ms". Nothing listens
-/// anywhere; this only measures Fling's own outgoing path.
+/// anywhere; this only measures Flingport's own outgoing path.
 @MainActor
 public final class TailnetLinkMonitor: ObservableObject {
     public static let shared = TailnetLinkMonitor()

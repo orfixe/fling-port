@@ -1,16 +1,16 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
 # Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
-"""Smart View for Samsung TVs (Tizen, 2016 and later), with Fling's extras.
+"""Smart View for Samsung TVs (Tizen, 2016 and later), with Flingport's extras.
 
-Samsung's Smart View is three things, and Fling does all three plus more:
+Samsung's Smart View is three things, and Flingport does all three plus more:
 
   * Screen mirroring. On a Samsung TV this is plain Miracast (Wi-Fi Display), which the
     computer's own OS speaks: Windows through its Cast panel (Win+K), Linux through
-    gnome-network-displays (its daemon's D-Bus API; Fling runs it, it doesn't link it).
+    gnome-network-displays (its daemon's D-Bus API; Flingport runs it, it doesn't link it).
   * The remote. Tizen TVs take keys, text and app launches over a local WebSocket
     (wss://TV:8002, older sets ws://TV:8001). The first time, the TV asks "Allow?" and
-    then hands out a token that Fling keeps, so it never asks again.
+    then hands out a token that Flingport keeps, so it never asks again.
   * Media. Videos, photos and music from this computer and web links go to the TV's
     DLNA renderer (UPnP AVTransport), so the TV plays them itself at full quality while
     the computer stays free.
@@ -59,7 +59,7 @@ CHANNEL = "/api/v2/channels/samsung.remote.control"
 BROWSER_APP = "org.tizen.browser"
 
 PHRASES = [
-    ("Fling — Smart View", "Fling — Smart View"),
+    ("Flingport — Smart View", "Flingport — Smart View"),
     ("Smart View…", "Smart View…"),
     ("Телевизор Samsung", "Samsung TV"),
     ("Искать", "Search"),
@@ -105,8 +105,8 @@ PHRASES = [
      "The TV refused the connection. On the TV: General → External Device Manager → Device Connection Manager — allow Fling."),
     ("ТВ не отвечает — он выключен или в другой сети.", "The TV doesn't answer — it's off or on another network."),
     ("Включаю {name}…", "Turning {name} on…"),
-    ("Не знаю MAC-адрес ТВ — включите его один раз пультом, чтобы Fling его запомнил.",
-     "Fling doesn't know the TV's MAC address — turn the TV on once with its remote so Fling remembers it."),
+    ("Не знаю MAC-адрес ТВ — включите его один раз пультом, чтобы Flingport его запомнил.",
+     "Flingport doesn't know the TV's MAC address — turn the TV on once with its remote so Flingport remembers it."),
     ("Чтобы включать по сети, на ТВ: Общие → Сеть → Экспертные настройки → «Включение с моб. устройства».",
      "To turn on over the network, on the TV: General → Network → Expert Settings → “Power On with Mobile”."),
     ("В буфере обмена нет ссылки.", "There's no link on the clipboard."),
@@ -128,8 +128,8 @@ PHRASES = [
     ("Этого приложения нет на ТВ.", "This app isn't on the TV."),
     ("Нет соединения с ТВ", "No connection to the TV"),
     ("На этот ТВ можно отправить видео, музыку или фото.", "This TV takes videos, music and photos."),
-    ("Это приложение Fling не знает на Samsung — откройте его пультом.",
-     "Fling doesn't know this app on Samsung — open it with the remote."),
+    ("Это приложение Flingport не знает на Samsung — откройте его пультом.",
+     "Flingport doesn't know this app on Samsung — open it with the remote."),
     ("По Wi‑Fi Direct можно только зеркалировать экран — нажмите «Зеркалировать экран».",
      "Over Wi‑Fi Direct only screen mirroring works — press “Mirror screen”."),
     ("На Samsung можно отправить видео, музыку или фото.", "You can send videos, music or photos to a Samsung."),
@@ -292,7 +292,7 @@ def miracast_sinks() -> list[dict]:
 
 
 # Windows often gives a Miracast TV a 4:3 mode such as 1152x864: the picture is huge and
-# stretched. After "Mirror", Fling watches for the display that appears and moves it to the
+# stretched. After "Mirror", Flingport watches for the display that appears and moves it to the
 # largest 16:9 mode it offers (4K or 2K when the TV and Windows allow it, usually 1920x1080).
 # Displays that were there before are never touched.
 
@@ -407,7 +407,7 @@ def fix_new_tv_display(before: set) -> tuple | None:
 
 
 # Picks the TV in Windows' Cast panel (opened by Win+K) through UI Automation, so mirroring
-# is one click in Fling. Skips when the panel already shows a connection (no accidental
+# is one click in Flingport. Skips when the panel already shows a connection (no accidental
 # disconnect) and never clicks anything but an item named exactly like the TV.
 _CAST_PICK_PS = r"""
 param([string]$Name)
@@ -600,7 +600,7 @@ class SamsungRemote(QObject):
         self.ws = ws
         self._set("connecting")
         ws.open(QUrl(url))
-        # No answer in 4 s: the TV is asking "Allow?" or is off. A TV that already allowed Fling
+        # No answer in 4 s: the TV is asking "Allow?" or is off. A TV that already allowed Flingport
         # (a token) asks nothing — it is only slow (seen > 4 s while a video plays): wait longer
         # instead of telling the user to press Allow.
         self._wait_timer.start(15000 if tok else 4000)
@@ -619,7 +619,7 @@ class SamsungRemote(QObject):
 
     def _fallback_or_error(self):
         tv = self.tv
-        # A TV with the TLS port (or one that already gave Fling a token) must stay on TLS: the
+        # A TV with the TLS port (or one that already gave Flingport a token) must stay on TLS: the
         # plain port 8001 carries no token, so falling back there on a slow answer (a video
         # playing) put a new "Allow?" on the TV every time. Retry TLS once instead.
         tls_tv = bool(tv and (tv.get("tls") or self.tokens.get(tv.get("mac") or tv.get("ip") or "")))
@@ -979,7 +979,7 @@ class Hub(QObject):
         self.tv_dev = None               # the TV's display once mirroring is on (Windows)
         self.mira_seen: dict[str, float] = {}   # Miracast name → when the last search saw it
         self._gnd_unit = None
-        self._msg = None                 # the last status line Fling showed for this TV
+        self._msg = None                 # the last status line Flingport showed for this TV
 
     # ---- plumbing
     def _save(self):
@@ -1073,7 +1073,7 @@ class Hub(QObject):
                     continue
                 was = old.get(d["ip"]) or {}
                 out.append({**(was if was.get("kind") == d["kind"] else {}), **d})   # its MAC, learnt earlier, stays
-            if not isinstance(net, list):                  # the search failed: keep the ones Fling knew
+            if not isinstance(net, list):                  # the search failed: keep the ones Flingport knew
                 out += [d for d in old.values() if d["ip"] not in have]
             names = {t["name"] for t in out}
             for m in mira:
@@ -1194,7 +1194,7 @@ class Hub(QObject):
         elif re.match(r"https?://", link or ""):
             self.samsung.launch(BROWSER_APP, 4, link)
         else:
-            self._say("Это приложение Fling не знает на Samsung — откройте его пультом.")
+            self._say("Это приложение Flingport не знает на Samsung — откройте его пультом.")
 
     def power_on(self):
         d = self.device
@@ -1209,7 +1209,7 @@ class Hub(QObject):
                 r.key(NT.WAKEUP)                          # a Roku TV that sleeps lightly answers this
             if not NT.wake(d.get("mac") or "", d["ip"]):
                 if d["kind"] != "roku":
-                    self._say("Не знаю MAC-адрес ТВ — включите его один раз пультом, чтобы Fling его запомнил.")
+                    self._say("Не знаю MAC-адрес ТВ — включите его один раз пультом, чтобы Flingport его запомнил.")
                 return
             self._say(_t("Включаю {name}…", name=d["name"]))
             tries = {"n": 0}
@@ -1225,7 +1225,7 @@ class Hub(QObject):
             QTimer.singleShot(2500, again)
             return
         if not d.get("mac"):
-            self._say("Не знаю MAC-адрес ТВ — включите его один раз пультом, чтобы Fling его запомнил.")
+            self._say("Не знаю MAC-адрес ТВ — включите его один раз пультом, чтобы Flingport его запомнил.")
             return
         wake(d["mac"], d["ip"])
         self._say(_t("Включаю {name}…", name=d["name"]))

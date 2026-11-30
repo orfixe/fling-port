@@ -170,7 +170,7 @@ enum SceneEditorWindow {
         }()
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 500),
                          styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
-        w.title = tr("Fling — scene")
+        w.title = tr("Flingport — scene")
         w.isReleasedWhenClosed = false
         w.contentViewController = NSHostingController(rootView: SceneEditorView(
             extras: extras, scene: start, isNew: isNew, close: { [weak w] in w?.close() }))

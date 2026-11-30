@@ -1,6 +1,6 @@
 # Protocols
 
-Fling speaks five local protocols. Linux uses existing libraries for most of them;
+Flingport speaks five local protocols. Linux uses existing libraries for most of them;
 the Android app implements each one itself.
 
 ## Google Cast v2
@@ -27,7 +27,7 @@ the Android app implements each one itself.
   `SHA-256(client modulus, client exponent, server modulus, server exponent, code bytes 2–3)`;
   the digest's first byte must equal the code's first byte, which catches typos locally.
 - **Session — TLS, port 6466.** The TV opens with `configure` and `set_active`
-  (feature negotiation) and sends `ping` regularly. Fling sends key injections
+  (feature negotiation) and sends `ping` regularly. Flingport sends key injections
   (power 26, home 3, back 4, d-pad 19–23, volume 24/25, mute 164, play/pause 85,
   rewind 89, fast-forward 90), app-link launches, IME batch edits for typing, and
   voice begin / payload / end (8 kHz, 16-bit mono PCM). The TV reports power state
@@ -48,7 +48,7 @@ the Android app implements each one itself.
 
 - **Transport:** HTTPS to YouTube's Lounge API (long-polling), not to the TV directly.
 - **Linking:** on the TV, *YouTube → Settings → Link with TV code*; the 12-digit code
-  is exchanged for a screen id and a lounge token, which Fling stores and refreshes.
+  is exchanged for a screen id and a lounge token, which Flingport stores and refreshes.
 - **Use:** live `nowPlaying` / state events (video id, position, duration) and commands
   (play, pause, seek, next, previous). Library: [pyytlounge](https://github.com/FabioGNR/pyytlounge).
 

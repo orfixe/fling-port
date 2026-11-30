@@ -22,7 +22,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/** Fling's helper on the TV (app_process as the shell user; pushed over ADB, a few KB).
+/** Flingport's helper on the TV (app_process as the shell user; pushed over ADB, a few KB).
  *    <size> <pkg|component>...  each package's label and icon (PNG, base64) — the tiles
  *    apps <size>                every app the TV's launcher shows, with label and icon
  *    info                       the TV: model, Android, screen, memory, storage, uptime

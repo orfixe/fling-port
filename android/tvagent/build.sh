@@ -3,11 +3,11 @@
 # Copyright (c) 2026 orfixe and the Fling port contributors
 #
 # Builds tvagent/ (+ tvtool/Health.java) into assets/tv-agent.apk: Fling Agent (app.fling.tv), the
-# small companion Fling installs on the TV over ADB. Java only, no native code, so one APK runs on
+# small companion Flingport installs on the TV over ADB. Java only, no native code, so one APK runs on
 # every processor (ARM 32 / 64, x86) — there is no "universal" vs per-ABI split to get wrong —
 # and on Android 5.0 (API 21) and later.
 #
-# Signed with Fling's release key when windows\android-key.ps1 -Agent passes it in
+# Signed with Flingport's release key when windows\android-key.ps1 -Agent passes it in
 # (FLING_ANDROID_KS / FLING_ANDROID_KS_PASS, alias "fling"); otherwise with the local debug key
 # for development only (it says so). Rebuild after changing it; the APK is committed.
 set -euo pipefail
@@ -42,7 +42,7 @@ if [ -n "${FLING_ANDROID_KS:-}" ] && [ -n "${FLING_ANDROID_KS_PASS:-}" ]; then
         --ks-pass env:FLING_ANDROID_KS_PASS --key-pass env:FLING_ANDROID_KS_PASS \
         --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
         --out assets/tv-agent.apk "$tmp/aligned.apk"
-    echo "signed with the Fling release key"
+    echo "signed with the Flingport release key"
 else
     echo "WARNING: no release key given - signed with the local debug key (development only)" >&2
     "$BT/apksigner$ext" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android --key-pass pass:android \

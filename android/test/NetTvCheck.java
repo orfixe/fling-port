@@ -10,7 +10,7 @@ import java.util.List;
  *  (NetTvProto.java), no TV needed:
  *    cd android && javac -d build/check src/app/fling/WebOsProto.java src/app/fling/NetTvProto.java \
  *      test/NetTvCheck.java && java -ea -cp build/check app.fling.NetTvCheck
- *  The sample answers have the shape these TVs send; what Fling sends is compared with the
+ *  The sample answers have the shape these TVs send; what Flingport sends is compared with the
  *  protocols' public descriptions. It checks the text only: what a real TV does with it is
  *  not checked here. */
 public final class NetTvCheck {

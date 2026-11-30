@@ -235,8 +235,8 @@ def scheme_dark(conf: dict) -> bool | None:
 
 
 class SystemWatch(QObject):
-    """"As the system": restart Fling when Windows / KDE switches light ↔ dark or changes
-    its accent colour — but never under the user's hands: wait until no Fling window is
+    """"As the system": restart Flingport when Windows / KDE switches light ↔ dark or changes
+    its accent colour — but never under the user's hands: wait until no Flingport window is
     open. Qt says when the scheme or the palette changes; Windows doesn't always say when
     only the accent changes, so there it is also re-read once a minute (a registry read)."""
 

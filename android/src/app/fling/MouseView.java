@@ -56,7 +56,7 @@ final class MouseView extends LinearLayout {
         if (holding && host.equals(cs.host())) return;
         holding = true;
         cs.hold(this, host, 5555);
-        cs.plug(this, new byte[][]{ScrcpyProto.uhidCreate(MouseGestures.UHID_ID, 0, 0, "Fling Mouse", ScrcpyProto.HID_MOUSE),
+        cs.plug(this, new byte[][]{ScrcpyProto.uhidCreate(MouseGestures.UHID_ID, 0, 0, "Flingport Mouse", ScrcpyProto.HID_MOUSE),
                         ScrcpyProto.uhidInput(MouseGestures.UHID_ID, MouseGestures.released())},
                 new byte[][]{ScrcpyProto.uhidInput(MouseGestures.UHID_ID, MouseGestures.released()),
                         ScrcpyProto.uhidDestroy(MouseGestures.UHID_ID)});

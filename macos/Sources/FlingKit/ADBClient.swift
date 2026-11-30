@@ -7,7 +7,7 @@ import ImageIO
 /// Port: where adb lives on a Mac. GUI apps don't get the shell's PATH, so the
 /// usual install places are probed first, then PATH.
 public enum ADBLocator {
-    /// Shown when nothing is found; Fling never installs adb by itself.
+    /// Shown when nothing is found; Flingport never installs adb by itself.
     public static let installCommand = "brew install --cask android-platform-tools"
 
     public static func candidates(home: String = NSHomeDirectory(),
@@ -74,7 +74,7 @@ public enum ADBReach: Equatable, Sendable {
 }
 
 /// Thin, blocking wrapper over the adb command line. Every call goes to
-/// Fling's own adb server on its own port (`-P`), so quitting Fling stops
+/// Flingport's own adb server on its own port (`-P`), so quitting Flingport stops
 /// only that server — never Android Studio's on 5037.
 public final class ADBClient: @unchecked Sendable {
     public static let serverPort = 15037
@@ -96,7 +96,7 @@ public final class ADBClient: @unchecked Sendable {
         self.probe = probe
     }
 
-    /// True once Fling has started (or talked to) its adb server.
+    /// True once Flingport has started (or talked to) its adb server.
     public var used: Bool { lock.lock(); defer { lock.unlock() }; return _used }
 
     @discardableResult
@@ -231,7 +231,7 @@ public final class ADBClient: @unchecked Sendable {
         return ADBParse.installFailure(exitCode: r.exitCode, output: r.stdout + "\n" + r.stderr)
     }
 
-    /// Stops Fling's own adb server (its own port) — never someone else's.
+    /// Stops Flingport's own adb server (its own port) — never someone else's.
     public func stopOwnServer() {
         guard used else { return }
         _ = try? runner.run(executable, ["-P", String(Self.serverPort), "kill-server"], timeout: 5)

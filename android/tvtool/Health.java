@@ -22,7 +22,7 @@ import java.util.List;
 /** The TV's state and its problems, for Fling Agent (the app on the TV) and for the one-off
  *  `app_process … app.fling.tv.Agent health` over ADB. Plain Java, Android 5.0 (API 21) on.
  *
- *  Problem codes (Fling words them for people and fixes the ones it can):
+ *  Problem codes (Flingport words them for people and fixes the ones it can):
  *    net_standby_off  Android's Low Power Standby is on: the network goes off in standby
  *    vendor_suspend   the maker's deep sleep (Xiaomi) turns the network off in standby
  *    wifi_sleeps      the Wi-Fi sleep policy lets Wi-Fi sleep with the screen off
@@ -30,7 +30,7 @@ import java.util.List;
  *    ram_low          little free memory right now (apps get closed, LIVE stutters)
  *    hot              a temperature sensor at 85 °C or more
  *    wifi_weak        weak Wi-Fi signal (below −75 dBm): the remote and LIVE lag
- *    adb_off          ADB switched off on the TV (Fling loses apps, LIVE, files) */
+ *    adb_off          ADB switched off on the TV (Flingport loses apps, LIVE, files) */
 public final class Health {
     private Health() {}
 

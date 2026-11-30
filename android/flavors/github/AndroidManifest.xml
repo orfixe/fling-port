@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- GitHub APK only: Fling updates itself from the newest release (Updater). The Play build
+<!-- GitHub APK only: Flingport updates itself from the newest release (Updater). The Play build
      has neither the permission nor the receiver: Play updates the app itself. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />

@@ -14,7 +14,7 @@ import java.util.Set;
  *  in prefs "fling" / "remote_layout" as one line:
  *    v1|order=apps,modes,pad,volume,sliders,custom,sleep,type|hide=sleep|link=below|cols=0|size=1|preset=classic
  *  Unknown fields, blocks and values are dropped on load and missing blocks come back in their
- *  default place, so an older or newer Fling reads it safely.
+ *  default place, so an older or newer Flingport reads it safely.
  *
  *  Only these blocks exist here. The remote's header (TV name, pin, ⋯, power, the edit key),
  *  Settings, Help, the TV chooser ("Сменить"), the authorship and version lines and the first-

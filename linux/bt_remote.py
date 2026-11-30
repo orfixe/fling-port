@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
 # Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
-"""Fling Bluetooth remote: the laptop poses as a Bluetooth LE HID remote
+"""Flingport Bluetooth remote: the laptop poses as a Bluetooth LE HID remote
 (HID-over-GATT: keyboard + consumer control) that Google TV pairs with under
 Settings → Remotes & accessories. Controlled over a local UNIX socket:
     key <name>      up down left right ok back home play_pause vol_up vol_down
@@ -23,7 +23,7 @@ import dbus.mainloop.glib
 import dbus.service
 from gi.repository import GLib
 
-NAME = "Fling Remote"
+NAME = "Flingport Remote"
 SOCK = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "fling-bt.sock")
 STATE_FILE = os.path.expanduser("~/.local/share/fling/bt_state.json")
 

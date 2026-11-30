@@ -11,7 +11,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Build;
 
-/** Sleep timer: an alarm that turns the paired TV off, even with Fling closed and the phone asleep. */
+/** Sleep timer: an alarm that turns the paired TV off, even with Flingport closed and the phone asleep. */
 public class SleepTimer extends BroadcastReceiver {
 
     private static SharedPreferences prefs(Context c) { return c.getSharedPreferences("fling", Context.MODE_PRIVATE); }

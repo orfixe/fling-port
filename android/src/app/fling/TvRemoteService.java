@@ -23,7 +23,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** The TV in the notification shade and on the lock screen: what is on it now, and quick keys
- *  — power, volume −/+, play/pause, home — without opening Fling.
+ *  — power, volume −/+, play/pause, home — without opening Flingport.
  *
  *  "What's on" comes from MainActivity while it is open (the remote session reports the app),
  *  otherwise from ADB every 20 s while the phone's screen is on. Keys go over ADB
@@ -42,7 +42,7 @@ public class TvRemoteService extends Service {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService bg = Executors.newSingleThreadExecutor();
     private Adb adb;
-    private Atv atv;            // only while Fling isn't on screen and ADB is off
+    private Atv atv;            // only while Flingport isn't on screen and ADB is off
     private String host, name, app;
     private Boolean on;
 
@@ -94,7 +94,7 @@ public class TvRemoteService extends Service {
         }
         try {
             startForeground();
-        } catch (Exception e) {                                    // never take Fling down for the notification
+        } catch (Exception e) {                                    // never take Flingport down for the notification
             Diag.log("remote-notify", "foreground refused: " + e);
             stopSelf();
             return START_NOT_STICKY;
@@ -103,7 +103,7 @@ public class TvRemoteService extends Service {
         String a = i == null ? A_SHOW : i.getAction();
         if (A_KEY.equals(a)) key(i.getIntExtra("code", 0));
         else if (A_CLOSE.equals(a)) {
-            stopSelf();                                         // swiped away: back the next time Fling opens
+            stopSelf();                                         // swiped away: back the next time Flingport opens
             return START_NOT_STICKY;
         }
         main.removeCallbacks(poll);
@@ -133,7 +133,7 @@ public class TvRemoteService extends Service {
     }
 
     private Notification build() {
-        String tv = name != null && !name.isEmpty() ? name : host == null ? "Fling" : host;
+        String tv = name != null && !name.isEmpty() ? name : host == null ? "Flingport" : host;
         String text = Boolean.FALSE.equals(on) ? L.t("ТВ выключен")
                 : app != null ? L.f("Сейчас: %s", appLabel(app)) : L.t("Пульт и трансляция на телевизор");
         Intent open = new Intent(this, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -175,7 +175,7 @@ public class TvRemoteService extends Service {
         return tail.isEmpty() ? pkg : Character.toUpperCase(tail.charAt(0)) + tail.substring(1);
     }
 
-    /** ADB first (works without pairing); the remote when Fling is open or ADB is off. */
+    /** ADB first (works without pairing); the remote when Flingport is open or ADB is off. */
     private void key(int code) {
         final String h = host;
         if (h == null || code == 0) return;
@@ -209,7 +209,7 @@ public class TvRemoteService extends Service {
         if (atv != null) { atv.disconnect(); atv = null; }
     }
 
-    /** What's on the TV, over ADB, while the phone's screen is on and Fling is closed. */
+    /** What's on the TV, over ADB, while the phone's screen is on and Flingport is closed. */
     private final Runnable poll = new Runnable() {
         @Override public void run() {
             final String h = host;

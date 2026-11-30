@@ -18,8 +18,8 @@ import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.util.Locale;
 
-/** Remote access over Tailscale. Fling embeds no VPN code: the official Tailscale app
- *  (com.tailscale.ipn) puts the phone on the tailnet, and Fling talks to the TV by its
+/** Remote access over Tailscale. Flingport embeds no VPN code: the official Tailscale app
+ *  (com.tailscale.ipn) puts the phone on the tailnet, and Flingport talks to the TV by its
  *  tailnet address (100.x.y.z or a MagicDNS name) like to any other address. */
 final class Tailnet {
     private Tailnet() {}

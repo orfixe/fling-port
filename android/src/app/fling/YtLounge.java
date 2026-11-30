@@ -21,7 +21,7 @@ import java.util.regex.Pattern;
 
 /** YouTube on the TV as a remote the YouTube app itself knows: the Lounge API ("Link with TV
  *  code" in the TV app's settings). Exact seek, speed, next / previous — what keys can't do.
- *  The same protocol pyytlounge speaks for Fling on the PC. Blocking: call off the UI thread. */
+ *  The same protocol pyytlounge speaks for Flingport on the PC. Blocking: call off the UI thread. */
 final class YtLounge {
     private static final String API = "https://www.youtube.com/api/lounge";
     private static final Pattern SID = Pattern.compile("\\[\"c\",\"([^\"]+)\""),
@@ -72,7 +72,7 @@ final class YtLounge {
         Map<String, String> f = new LinkedHashMap<>();
         f.put("app", "web");
         f.put("mdx-version", "3");
-        f.put("name", "Fling");
+        f.put("name", "Flingport");
         f.put("id", deviceId());
         f.put("device", "REMOTE_CONTROL");
         f.put("capabilities", "que,dsdtr,atp,vsp");
@@ -103,7 +103,7 @@ final class YtLounge {
                 if (params != null) for (Map.Entry<String, String> p : params.entrySet()) f.put("req0_" + p.getKey(), p.getValue());
                 ofs++;
                 Map<String, String> q = new LinkedHashMap<>();
-                q.put("name", "Fling");
+                q.put("name", "Flingport");
                 q.put("loungeIdToken", prefs.getString("token", ""));
                 q.put("SID", sid);
                 q.put("AID", String.valueOf(aid));

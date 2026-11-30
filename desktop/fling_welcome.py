@@ -34,16 +34,16 @@ PAGES = [
       "“LIVE” shows the TV's screen in a window.")),
     ("pair",
      ("Подключите телевизор один раз", "Connect your TV once"),
-     ("Fling находит Chromecast и Google TV в этой сети. Для пульта ТВ покажет код — его нужно ввести один раз. Другой ТВ можно добавить по IP или через Tailscale.",
-      "Fling finds Chromecast and Google TV on this network. For the remote, the TV shows a code — "
+     ("Flingport находит Chromecast и Google TV в этой сети. Для пульта ТВ покажет код — его нужно ввести один раз. Другой ТВ можно добавить по IP или через Tailscale.",
+      "Flingport finds Chromecast and Google TV on this network. For the remote, the TV shows a code — "
       "type it once. Add another TV by IP or over Tailscale.")),
     ("mirror",
      ("Smart View для Samsung", "Smart View for Samsung"),
-     ("Экран компьютера на Samsung по Wi‑Fi Direct, в том числе без общей сети (например, в отеле). Fling подбирает разрешение ТВ, чтобы изображение не растягивалось.",
+     ("Экран компьютера на Samsung по Wi‑Fi Direct, в том числе без общей сети (например, в отеле). Flingport подбирает разрешение ТВ, чтобы изображение не растягивалось.",
       "Your whole screen on a Samsung over Wi‑Fi Direct, even in a hotel with no shared network. "
-      "Fling picks the resolution so the picture isn't stretched.")),
+      "Flingport picks the resolution so the picture isn't stretched.")),
     ("tray",
-     ("Fling работает в трее", "Fling runs in the tray"),
+     ("Flingport работает в трее", "Flingport runs in the tray"),
      ("Значок у часов открывает панель. Правый щелчок по нему — быстрые кнопки: питание ТВ, пауза и без звука. В «Настройках» — темы, язык и показ или скрытие элементов.",
       "The icon by the clock opens the panel. Right-click it for the quick keys: TV power, pause "
       "and mute. “Settings” has themes, the language and what to show or hide.")),
@@ -51,7 +51,7 @@ PAGES = [
 
 UI = {
     "skip": ("Пропустить", "Skip"), "next": ("Далее", "Next"), "back": ("Назад", "Back"),
-    "start": ("Начать", "Get started"), "title": ("Добро пожаловать в Fling", "Welcome to Fling"),
+    "start": ("Начать", "Get started"), "title": ("Добро пожаловать в Flingport", "Welcome to Flingport"),
     "lang": ("Выберите язык", "Choose your language"),
     "langsub": ("Его можно сменить потом в Настройках.", "You can change it later in Settings."),
 }
@@ -443,7 +443,7 @@ class Welcome(QWidget):
             self.body.setVisible(not lang_page)         # no empty gap above the language cards
             if lang_page:
                 self.art.setVisible(False)
-                self.title.setText("Fling")             # the same in both languages
+                self.title.setText("Flingport")             # the same in both languages
                 self.body.setText("")
                 self._lang_css()
                 self.skip.setVisible(False)

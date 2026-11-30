@@ -8,7 +8,7 @@ edition = "2021"
 license = "MIT"
 authors = ["orfixe and the Fling port contributors"]
 
-# Small, fast binaries: the guard runs next to Fling all the time.
+# Small, fast binaries: the guard runs next to Flingport all the time.
 [profile.release]
 opt-level = 3
 lto = true

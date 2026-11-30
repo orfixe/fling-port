@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 orfixe and the Fling port contributors
 // Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
-// Fling browser extension — background.
-// Talks only to the Fling desktop app on this computer (http://127.0.0.1:47613, or the next
-// free port up to 47622 when another program has 47613 — Fling moves there by itself).
+// Flingport browser extension — background.
+// Talks only to the Flingport desktop app on this computer (http://127.0.0.1:47613, or the next
+// free port up to 47622 when another program has 47613 — Flingport moves there by itself).
 // Chrome/Edge run this as a service worker, Firefox and Safari as an event page.
 "use strict";
 
@@ -37,13 +37,13 @@ function browserName() {
 }
 
 // ------------------------------------------------------------ the desktop app
-// Before anything is sent, the program on the port must say it is Fling (/v1/ping →
+// Before anything is sent, the program on the port must say it is Flingport (/v1/ping →
 // "app": "fling"): another program that happens to listen there gets only that GET, never
-// a tab's address. Fling takes 47613, or the next free port up to 47622 if another program
+// a tab's address. Flingport takes 47613, or the next free port up to 47622 if another program
 // has it; a port set by hand in the options is the only one asked.
 
 const PORT_RANGE = 10;
-let bridge = null;                       // { port, at } of the Fling found last
+let bridge = null;                       // { port, at } of the Flingport found last
 
 async function isFling(port, ms = 700) {
   const ctl = new AbortController();
@@ -179,7 +179,7 @@ api.tabs.onRemoved.addListener((id) => askedYt.delete(id));
 
 // ------------------------------------------------------------ YouTube: "Cast to <TV>?" on the page
 // Only with the optional youtube.com permission (the popup's "Offer to cast YouTube videos" asks for
-// it). Once per video per tab, never in private windows, only when Fling answers and has a TV. The
+// it). Once per video per tab, never in private windows, only when Flingport answers and has a TV. The
 // card names the TV and, with several, lets you pick one; it lives in a closed shadow root, so the
 // page's styles and scripts don't reach it, and it goes away by itself after 20 s.
 
@@ -324,7 +324,7 @@ async function castFromOffer(tab, ip) {
     const st = await fling("/v1/status");
     if (st && st.ok && st.device && st.device.ip !== ip) {
       await fling("/v1/action", { action: "select_device", ip });
-      await new Promise((r) => setTimeout(r, 400));      // Fling switches the TV first
+      await new Promise((r) => setTimeout(r, 400));      // Flingport switches the TV first
     }
   }
   return castTab(tab, "now");
@@ -436,7 +436,7 @@ function exactPoint(m) {
 
 // ------------------------------------------------------------ badge
 
-const DEFAULT_TITLE = "Fling";
+const DEFAULT_TITLE = "Flingport";
 let badgeTimer = null, titleTimer = null;
 
 async function flash(text, color, why) {
@@ -447,7 +447,7 @@ async function flash(text, color, why) {
     if (text !== "…") badgeTimer = setTimeout(() => api.action.setBadgeText({ text: "" }), 2500);
     // the reason stays in the button's tooltip for a while (no notifications permission needed)
     clearTimeout(titleTimer);
-    await api.action.setTitle({ title: why ? `Fling: ${why}` : DEFAULT_TITLE });
+    await api.action.setTitle({ title: why ? `Flingport: ${why}` : DEFAULT_TITLE });
     if (why) titleTimer = setTimeout(() => api.action.setTitle({ title: DEFAULT_TITLE }), 15000);
   } catch (e) { /* Safari may not support badges on all versions */ }
 }

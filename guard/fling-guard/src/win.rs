@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 orfixe and the Fling port contributors
-//! Windows: put Fling into a Job Object and watch every process it starts.
+//! Windows: put Flingport into a Job Object and watch every process it starts.
 //!
-//! * A program started by Fling (or by anything Fling starts) must be either a file of
+//! * A program started by Flingport (or by anything Flingport starts) must be either a file of
 //!   the signed install list with the same SHA-256, or live in a folder only an
 //!   administrator can write (System32, Program Files), or carry a valid Authenticode
 //!   signature. Anything else — a dropped miner, a script host copied to %TEMP% — is
@@ -81,7 +81,7 @@ fn alert(text: String) {
         return;
     }
     std::thread::spawn(move || {
-        let title = wide(if ru() { "Fling — защита" } else { "Fling — protection" });
+        let title = wide(if ru() { "Flingport — защита" } else { "Flingport — protection" });
         let body = wide(&text);
         unsafe {
             MessageBoxW(null_mut(), body.as_ptr(), title.as_ptr(),
@@ -156,14 +156,14 @@ fn image_path(h: HANDLE) -> Option<String> {
     (ok != 0).then(|| String::from_utf16_lossy(&buf[..n as usize]))
 }
 
-/// Tools Fling uses from outside its install (adb, scrcpy picked or installed by the Tools
+/// Tools Flingport uses from outside its install (adb, scrcpy picked or installed by the Tools
 /// window): `%LOCALAPPDATA%\Fling\guard-trusted.txt`, "sha256  full path" per line.
 fn trusted_path() -> PathBuf {
     let base = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
     base.join("Fling").join("guard-trusted.txt")
 }
 
-/// Where Fling's updater keeps a downloaded setup next to the release's signed checksum list
+/// Where Flingport's updater keeps a downloaded setup next to the release's signed checksum list
 /// (fling_update.DIR): `%LOCALAPPDATA%\Fling\updates`.
 fn updates_dir() -> String {
     let base = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
@@ -221,7 +221,7 @@ impl Rules {
         }
     }
 
-    /// The update setup Fling's updater runs: `Fling-Setup-<v>.exe` in the updates folder whose
+    /// The update setup Flingport's updater runs: `Fling-Setup-<v>.exe` in the updates folder whose
     /// SHA-256 is in the SHA256SUMS.txt beside it, that list signed with the release key as a
     /// release (trusted comment "fling-release version=<v>"). Returns <v>. Nobody can make such a
     /// pair without the release key — the same check fling_update did before it downloaded.
@@ -299,7 +299,7 @@ pub fn watch(pid: u32) -> i32 {
         log(&format!("watch: cannot open process {pid}"));
         return 1;
     }
-    // The guard watches the Fling that lives next to it, nothing else.
+    // The guard watches the Flingport that lives next to it, nothing else.
     let main_path = image_path(main).unwrap_or_default();
     if !norm(&main_path).starts_with(&(norm(&dir.to_string_lossy()) + "\\")) && OFFICIAL {
         log(&format!("watch: {main_path} is not in {}", dir.display()));
@@ -309,7 +309,7 @@ pub fn watch(pid: u32) -> i32 {
     // 1. the signed list — checked before anything else, it is quick
     let (list, enforce) = match check::load(&dir) {
         Ok(Load::Signed(m)) => {
-            log(&format!("watch: Fling {} (signed list, {} files)", m.version, m.files.len()));
+            log(&format!("watch: Flingport {} (signed list, {} files)", m.version, m.files.len()));
             (Some(m), true)
         }
         Ok(Load::Unsigned(m, why)) => {
@@ -360,7 +360,7 @@ pub fn watch(pid: u32) -> i32 {
                                 &assoc as *const _ as *const c_void,
                                 std::mem::size_of_val(&assoc) as u32);
         if AssignProcessToJobObject(job, main) == 0 {
-            log(&format!("watch: cannot put Fling into a job (error {})", GetLastError()));
+            log(&format!("watch: cannot put Flingport into a job (error {})", GetLastError()));
             return 1;
         }
     }
@@ -440,7 +440,7 @@ pub fn watch(pid: u32) -> i32 {
             cpu_tick(pid, secs, ncpu, &rules, &mut procs, &mut warned);
         }
     }
-    log("watch: Fling exited");
+    log("watch: Flingport exited");
     0
 }
 
@@ -457,7 +457,7 @@ fn on_new(id: u32, main_pid: u32, rules: &Arc<Mutex<Rules>>, procs: &mut HashMap
     if id != main_pid {
         let mut r = rules.lock().unwrap();
         let allowed = r.allowed(&path);
-        // The setup replaces this install (the guard too) and closes Fling; its own helper
+        // The setup replaces this install (the guard too) and closes Flingport; its own helper
         // (Inno's setup.tmp in %TEMP%) can't be listed anywhere. Step aside for it: watching on
         // would block that helper, or count the files it replaces as tampering and stop it.
         if allowed.is_none() {
@@ -475,14 +475,14 @@ fn on_new(id: u32, main_pid: u32, rules: &Arc<Mutex<Rules>>, procs: &mut HashMap
                 log(&format!("BLOCKED {id} {path}"));
                 if warned.insert(path.clone()) {
                     alert(if ru() {
-                        format!("Fling остановил программу, которой нет в его подписанном списке \
+                        format!("Flingport остановил программу, которой нет в его подписанном списке \
                                  и у которой нет подписи издателя:\n\n{path}\n\n\
-                                 Если это не вы её запустили через Fling — проверьте компьютер \
+                                 Если это не вы её запустили через Flingport — проверьте компьютер \
                                  антивирусом.\nПодробности: {}", log_path().display())
                     } else {
-                        format!("Fling stopped a program that is not in its signed file list and \
+                        format!("Flingport stopped a program that is not in its signed file list and \
                                  has no publisher signature:\n\n{path}\n\n\
-                                 If you did not start it through Fling, scan the computer for \
+                                 If you did not start it through Flingport, scan the computer for \
                                  malware.\nDetails: {}", log_path().display())
                     });
                 }
@@ -513,12 +513,12 @@ fn cpu_tick(main_pid: u32, secs: f64, ncpu: f64, rules: &Arc<Mutex<Rules>>,
         }
         p.hot_since = None;
         if id == main_pid {
-            // Fling itself: never stopped by the guard, only reported once
-            log(&format!("cpu: Fling itself at {:.0}% of the machine", share * 100.0));
+            // Flingport itself: never stopped by the guard, only reported once
+            log(&format!("cpu: Flingport itself at {:.0}% of the machine", share * 100.0));
             if warned.insert("cpu:main".into()) {
-                alert(if ru() { "Fling долго сильно грузит процессор. Если это не трансляция и не \
-                                 экран ТВ — перезапустите Fling и пришлите guard.log и app.log." }
-                      else { "Fling has been using a lot of CPU for a while. If it is not casting \
+                alert(if ru() { "Flingport долго сильно грузит процессор. Если это не трансляция и не \
+                                 экран ТВ — перезапустите Flingport и пришлите guard.log и app.log." }
+                      else { "Flingport has been using a lot of CPU for a while. If it is not casting \
                               or showing the TV screen, restart it and send guard.log and app.log." }
                       .to_string());
             }
@@ -535,10 +535,10 @@ fn cpu_tick(main_pid: u32, secs: f64, ncpu: f64, rules: &Arc<Mutex<Rules>>,
             log(&format!("STOPPED (cpu) {id} {}", p.path));
             if warned.insert(format!("cpu:{}", p.path)) {
                 alert(if ru() {
-                    format!("Fling остановил процесс, который больше {} с занимал больше {}% \
+                    format!("Flingport остановил процесс, который больше {} с занимал больше {}% \
                              процессора:\n\n{}", CPU_HOT_FOR.as_secs(), (CPU_SHARE * 100.0) as u32, p.path)
                 } else {
-                    format!("Fling stopped a process that used more than {}% of the CPU for over \
+                    format!("Flingport stopped a process that used more than {}% of the CPU for over \
                              {} s:\n\n{}", (CPU_SHARE * 100.0) as u32, CPU_HOT_FOR.as_secs(), p.path)
                 });
             }
@@ -546,7 +546,7 @@ fn cpu_tick(main_pid: u32, secs: f64, ncpu: f64, rules: &Arc<Mutex<Rules>>,
     }
 }
 
-/// The install does not match its signed list: stop Fling and everything it started.
+/// The install does not match its signed list: stop Flingport and everything it started.
 fn tampered(main: HANDLE, job: Option<HANDLE>, lines: &[String]) -> i32 {
     unsafe {
         match job {
@@ -560,18 +560,18 @@ fn tampered(main: HANDLE, job: Option<HANDLE>, lines: &[String]) -> i32 {
     let shown: Vec<&str> = lines.iter().take(8).map(String::as_str).collect();
     let more = if lines.len() > 8 { format!("\n… +{}", lines.len() - 8) } else { String::new() };
     let text = if ru() {
-        format!("Файлы Fling изменены после установки, поэтому Fling закрыт:\n\n{}{}\n\n\
-                 Установите Fling заново со страницы релизов на GitHub (orfixe/fling-port) \
+        format!("Файлы Flingport изменены после установки, поэтому Flingport закрыт:\n\n{}{}\n\n\
+                 Установите Flingport заново со страницы релизов на GitHub (orfixe/fling-port) \
                  и проверьте компьютер антивирусом.", shown.join("\n"), more)
     } else {
-        format!("Fling's files were changed after the install, so Fling was closed:\n\n{}{}\n\n\
-                 Install Fling again from the GitHub releases page (orfixe/fling-port) and scan \
+        format!("Flingport's files were changed after the install, so Flingport was closed:\n\n{}{}\n\n\
+                 Install Flingport again from the GitHub releases page (orfixe/fling-port) and scan \
                  the computer for malware.", shown.join("\n"), more)
     };
     if quiet() {
         return 2;
     }
-    let title = wide(if ru() { "Fling — защита" } else { "Fling — protection" });
+    let title = wide(if ru() { "Flingport — защита" } else { "Flingport — protection" });
     let body = wide(&text);
     unsafe {
         MessageBoxW(null_mut(), body.as_ptr(), title.as_ptr(), MB_OK | MB_ICONERROR | MB_TOPMOST | MB_SETFOREGROUND);

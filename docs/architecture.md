@@ -41,8 +41,8 @@ Larger features live in their own modules; `fling_app.py` only calls into them t
 | `fling_media.py` | Formats, queues, playlists, slideshows, subtitles, resume and recent casts |
 | `fling_tools.py` | Registry of outside tools (adb, scrcpy): detection, choice in `tools.json`, verified install |
 
-On Windows, `fling-guard.exe` (Rust, `guard/`) starts with Fling, checks the install against
-`fling.manifest` signed with the release key, and keeps Fling's child processes to listed or
+On Windows, `fling-guard.exe` (Rust, `guard/`) starts with Flingport, checks the install against
+`fling.manifest` signed with the release key, and keeps Flingport's child processes to listed or
 trusted files; see [SECURITY.md](../SECURITY.md).
 
 ## Media: files, queues, slideshows
@@ -66,7 +66,7 @@ trusted files; see [SECURITY.md](../SECURITY.md).
   into mojibake) and can't read ASS/SSA.
 - **Start position.** A browser's position, then `?t=` / `#t=` in the link (YouTube, Twitch,
   Vimeo, media fragments), then the remembered position: for anything 10 minutes or longer
-  Fling remembers where it was stopped (`positions` in `fling.json`, 150 entries) and forgets
+  Flingport remembers where it was stopped (`positions` in `fling.json`, 150 entries) and forgets
   it once watched to the end.
 - **Recent.** The last 25 casts (links, files, folders, playlists, slideshows) are in
   *Files from this computer to the TV…* in the panel and the tray menu.
@@ -85,7 +85,7 @@ thread and answered with a JSON snapshot of the state.
   applies), remote state (`ready`, `paired`, the package of the app on the TV), the remote's app chips `tv_apps [{name, pkg}]` (this TV's favourites), last error.
 - `POST /v1/tab` — the extension reports the active tab `{url, title, browser, media}` on tab
   switches, page loads, window focus and once a minute; a report older than 3 minutes counts
-  as "browser closed" and Fling falls back to Firefox's session store.
+  as "browser closed" and Flingport falls back to Firefox's session store.
 - `POST /v1/action` — `cast {url, title, start, media_src}`, `play_pause`, `seek {seconds}`,
   `stop`, `next`, `prev`, `volume {level}`, `key {key}`, `launch {pkg, app}`, `text {text}`, `wake`,
   `select_device {ip}`, `rescan`, `refresh`, `open_panel`, `open_setup`, `pair_remote`, `notify_track {on}`.
@@ -126,7 +126,7 @@ The current Firefox tab is read from `sessionstore-backups/recovery.jsonlz4`
 `bt_remote.py` (system `python3`, `dbus-python`, GLib) registers a BlueZ GATT
 application with a HID service `0x1812` — report 1 is a keyboard, report 2 a
 consumer control — and a Battery service `0x180F`. It advertises as
-**Fling Remote** (appearance `0x0180`) and is discoverable only during a
+**Flingport Remote** (appearance `0x0180`) and is discoverable only during a
 180-second pairing window; the desktop's own Bluetooth agent confirms pairing.
 Key presses are sent to the TV as notifications on the HID report characteristics.
 
@@ -161,7 +161,7 @@ Sources, highest priority first:
 3. **Cast status** — what a Cast sender reported.
 
 Native YouTube on Google TV often leaves a *frozen* Cast session behind
-(`BUFFERING`, position 0, old artwork) and ignores Cast pause. Fling treats that
+(`BUFFERING`, position 0, old artwork) and ignores Cast pause. Flingport treats that
 session as stale: its artwork and title are hidden, play / pause is sent as remote
 key 85 and seeking as keys 89 / 90 (about 10 s per press).
 

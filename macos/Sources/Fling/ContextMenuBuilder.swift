@@ -73,7 +73,7 @@ struct ContextMenuBuilder {
         menu.addItem(login)
 
         menu.addItem(action(Lang.switchTitle) { Lang.toggle() })
-        menu.addItem(action("Quit Fling", key: "q", modifiers: [.command]) {
+        menu.addItem(action("Quit Flingport", key: "q", modifiers: [.command]) {
             NSApp.terminate(nil)
         })
         return menu

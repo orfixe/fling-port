@@ -1,9 +1,9 @@
 {
   "extName": {
-    "message": "Fling — cast to TV"
+    "message": "Flingport — cast to TV"
   },
   "extDesc": {
-    "message": "Cast this tab to a Chromecast / Google TV and control the TV. Works with the Fling app (Windows, macOS, Linux)."
+    "message": "Cast this tab to a Chromecast / Google TV and control the TV. Works with the Flingport app (Windows, macOS, Linux)."
   },
   "cmdCastTab": {
     "message": "Cast this tab to the TV"
@@ -21,13 +21,13 @@
     "message": "Not a web page"
   },
   "offlineTitle": {
-    "message": "The Fling app isn't running"
+    "message": "The Flingport app isn't running"
   },
   "offlineBody": {
-    "message": "This extension talks to the Fling app. Start Fling on this computer and it connects on its own."
+    "message": "This extension talks to the Flingport app. Start Flingport on this computer and it connects on its own."
   },
   "offlineGuide": {
-    "message": "How to install Fling →"
+    "message": "How to install Flingport →"
   },
   "retry": {
     "message": "Try again"
@@ -63,7 +63,7 @@
     "message": "Open a web page in this browser, then try again."
   },
   "needCatt": {
-    "message": "Fling needs catt — open the Fling panel."
+    "message": "Flingport needs catt — open the Flingport panel."
   },
   "pairHint": {
     "message": "Pair once with the TV to unlock apps, the d-pad and typing."
@@ -108,7 +108,7 @@
     "message": "Type on TV ↵"
   },
   "openPanel": {
-    "message": "Open the Fling panel"
+    "message": "Open the Flingport panel"
   },
   "settings": {
     "message": "Settings"
@@ -123,13 +123,13 @@
     "message": "Search again"
   },
   "optionsTitle": {
-    "message": "Fling extension settings"
+    "message": "Flingport extension settings"
   },
   "optShareTabs": {
-    "message": "Let Fling see which tab is open"
+    "message": "Let Flingport see which tab is open"
   },
   "optShareTabsHint": {
-    "message": "Lets the panel's “Cast this tab” and the system-wide shortcut work with this browser. The address goes only to the Fling app on this computer (127.0.0.1), never to the internet. Tabs from private windows are never shared."
+    "message": "Lets the panel's “Cast this tab” and the system-wide shortcut work with this browser. The address goes only to the Flingport app on this computer (127.0.0.1), never to the internet. Tabs from private windows are never shared."
   },
   "optPause": {
     "message": "Pause the video here after casting"
@@ -138,13 +138,13 @@
     "message": "So the sound doesn't play twice."
   },
   "optPort": {
-    "message": "Fling app port"
+    "message": "Flingport app port"
   },
   "optPortHint": {
-    "message": "Leave 47613: if another program has that port, Fling takes the next free one and the extension finds it. Another number only if bridge_port is set in fling.json."
+    "message": "Leave 47613: if another program has that port, Flingport takes the next free one and the extension finds it. Another number only if bridge_port is set in fling.json."
   },
   "optConnected": {
-    "message": "✓ Connected to Fling $1 on $2 · TV: $3"
+    "message": "✓ Connected to Flingport $1 on $2 · TV: $3"
   },
   "credit": {
     "message": "Original Fling by Damion Rashford and Tatiana · port by orfixe, with the authors' permission"
@@ -153,7 +153,7 @@
     "message": "Notify when the video changes"
   },
   "optNotifyHint": {
-    "message": "A Windows / desktop notification from the Fling app with the new title. Same switch as “Notify when the video changes” in the Fling panel."
+    "message": "A Windows / desktop notification from the Flingport app with the new title. Same switch as “Notify when the video changes” in the Flingport panel."
   },
   "cmdCastNow": {
     "message": "Cast this tab from the current moment"
@@ -237,7 +237,7 @@
     "message": "Remember recent casts"
   },
   "optRecentHint": {
-    "message": "They appear under the Fling toolbar button, so you can cast them again. Stored only in this browser; nothing from private windows is saved."
+    "message": "They appear under the Flingport toolbar button, so you can cast them again. Stored only in this browser; nothing from private windows is saved."
   },
   "clearRecent": {
     "message": "Clear now"
@@ -270,6 +270,6 @@
     "message": "Offer to cast YouTube videos to the TV"
   },
   "optAskYoutubeHint": {
-    "message": "A small “Cast to the TV?” card shows on YouTube's video pages, with the device to pick. Needs access to youtube.com — the browser asks once; page addresses go only to Fling on this computer."
+    "message": "A small “Cast to the TV?” card shows on YouTube's video pages, with the device to pick. Needs access to youtube.com — the browser asks once; page addresses go only to Flingport on this computer."
   }
 }

@@ -83,7 +83,7 @@ final class Tls {
     private static synchronized void savePins() {
         if (pinFile == null) return;
         try (java.io.FileOutputStream out = new java.io.FileOutputStream(pinFile)) {
-            PINS.store(out, "Fling: TV certificate pins (SHA-256)");
+            PINS.store(out, "Flingport: TV certificate pins (SHA-256)");
         } catch (IOException ignored) {
         }
     }
@@ -143,7 +143,7 @@ final class Tls {
         TrustManager[] pinned = {new X509TrustManager() {
             public void checkClientTrusted(X509Certificate[] c, String a)
                     throws java.security.cert.CertificateException {
-                throw new java.security.cert.CertificateException("Fling is the client here");
+                throw new java.security.cert.CertificateException("Flingport is the client here");
             }
             public void checkServerTrusted(X509Certificate[] c, String a)
                     throws java.security.cert.CertificateException {

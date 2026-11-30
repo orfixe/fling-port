@@ -11,10 +11,10 @@
             <action android:name="android.view.InputMethod" />
         </intent>
     </queries>
-    <application android:label="Fling" android:allowBackup="false">
+    <application android:label="Flingport" android:allowBackup="false">
         <service
             android:name=".FlingKeyboard"
-            android:label="Fling"
+            android:label="Flingport"
             android:exported="true"
             android:permission="android.permission.BIND_INPUT_METHOD">
             <intent-filter>

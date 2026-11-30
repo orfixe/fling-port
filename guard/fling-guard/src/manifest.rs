@@ -21,7 +21,7 @@ pub const MANIFEST: &str = "fling.manifest";
 pub const SIGNATURE: &str = "fling.manifest.minisig";
 
 /// Files at the top of the install that are not in the list: the list itself and what
-/// Inno Setup writes after the install (its uninstaller). Fling never starts them, and
+/// Inno Setup writes after the install (its uninstaller). Flingport never starts them, and
 /// the guard blocks them like any other unlisted program if something does.
 const NOT_LISTED: &[&str] = &[MANIFEST, SIGNATURE, "unins000.exe", "unins000.dat", "unins000.msg"];
 

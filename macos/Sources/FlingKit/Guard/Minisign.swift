@@ -4,8 +4,8 @@
 import CryptoKit
 import Foundation
 
-/// Port (macOS guard): checks minisign signatures — the format of the Fling release key
-/// (SECURITY.md → "Is my copy the real Fling?").
+/// Port (macOS guard): checks minisign signatures — the format of the Flingport release key
+/// (SECURITY.md → "Is my copy the real Flingport?").
 ///
 /// minisign signs with Ed25519. The current format ("ED", what the release tool
 /// `fling-sign` writes) signs the BLAKE2b-512 hash of the file; the legacy format ("Ed")
@@ -100,7 +100,7 @@ public enum Minisign {
     }
 }
 
-/// The Fling release key (the same one as security/fling-release.pub and fling-guard).
+/// The Flingport release key (the same one as security/fling-release.pub and fling-guard).
 public enum ReleaseKey {
     public static let publicKey = "RWRm6sdJduEyJc2SZt5ee5tDKKaWvAoJcDttUeHJh1wve7upw8c0p5AJ"
     public static let keyID = "2532E17649C7EA66"
@@ -112,7 +112,7 @@ public struct ReleaseSums: Equatable {
     public let sha256: [String: String]    // file name → lowercase hex
 
     /// Verifies the signature with `publicKey` (the release key by default), then parses.
-    /// The trusted comment must be a Fling release one: a file signed with the same key
+    /// The trusted comment must be a Flingport release one: a file signed with the same key
     /// for another purpose is not a release list.
     public init(sums: Data, signature: String, publicKey: String = ReleaseKey.publicKey) throws {
         let tc = try Minisign.verify(sums, signatureText: signature, publicKey: publicKey)

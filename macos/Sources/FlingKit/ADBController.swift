@@ -19,11 +19,11 @@ public final class ADBController: ObservableObject {
         case missing
         case working
         case connected(port: Int)
-        /// The TV shows "Allow debugging?" — Fling connects once it's pressed.
+        /// The TV shows "Allow debugging?" — Flingport connects once it's pressed.
         case waitingAllow
         /// The TV shows "Pair with code" — six digits needed.
         case needsCode
-        /// No ADB port answers: debugging is off. Fling connects once it's on.
+        /// No ADB port answers: debugging is off. Flingport connects once it's on.
         case debuggingOff
         case failed(String)
     }
@@ -327,7 +327,7 @@ public final class ADBController: ObservableObject {
         if let why { fail("APK install failed: \(why)") } else { done("Installed on the TV: \(name)") }
     }
 
-    /// Text into the TV's focused field over ADB, in any alphabet, through Fling's keyboard on
+    /// Text into the TV's focused field over ADB, in any alphabet, through Flingport's keyboard on
     /// the TV (TVKeyboard). False when ADB isn't connected (the caller tries another way).
     public func typeText(_ text: String) async -> Bool {
         guard isConnected, let ip, let c = adb() else { return false }
@@ -349,7 +349,7 @@ public final class ADBController: ObservableObject {
         return (c, ip)
     }
 
-    /// Quit: stops Fling's own adb server only (Android Studio's is left alone).
+    /// Quit: stops Flingport's own adb server only (Android Studio's is left alone).
     public func shutdown() {
         stopWatch()
         client?.stopOwnServer()

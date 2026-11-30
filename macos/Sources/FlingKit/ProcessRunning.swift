@@ -56,7 +56,7 @@ public struct SystemProcessRunner: ProcessRunning {
 
     public func run(_ executable: String, _ args: [String],
                     timeout: TimeInterval) throws -> ProcessResult {
-        // Port (macOS guard): every program Fling starts is checked first — the real file
+        // Port (macOS guard): every program Flingport starts is checked first — the real file
         // behind the path, its signature or the hash you trusted (Guard/ExecutablePolicy).
         try ProcessGuard.shared.authorize(executable)
         let process = Process()

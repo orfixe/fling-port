@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 orfixe and the Fling port contributors
-//! fling-guard — checks a Fling install against its signed file list and watches the
-//! processes Fling starts.
+//! fling-guard — checks a Flingport install against its signed file list and watches the
+//! processes Flingport starts.
 //!
 //!   fling-guard verify <file> [<file>.minisig]   check a release file's signature
 //!   fling-guard check [<install dir>]            compare an install with its signed list
 //!   fling-guard manifest <dir> <version> <platform>   write <dir>/fling.manifest (build)
-//!   fling-guard watch <pid>                      (Windows) started by Fling itself
+//!   fling-guard watch <pid>                      (Windows) started by Flingport itself
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 mod check;
@@ -108,7 +108,7 @@ fn verify(file: &Path, sig: &Path) -> ExitCode {
     };
     match check::verify(&data, &sig_text) {
         Ok(tc) => {
-            println!("OK: signed by the Fling release key\ntrusted comment: {tc}");
+            println!("OK: signed by the Flingport release key\ntrusted comment: {tc}");
             ExitCode::SUCCESS
         }
         Err(e) => {
@@ -121,11 +121,11 @@ fn verify(file: &Path, sig: &Path) -> ExitCode {
 fn check_dir(dir: &Path) -> ExitCode {
     let m = match check::load(dir) {
         Ok(check::Load::Signed(m)) => {
-            println!("signed list: Fling {} {} ({} files)", m.version, m.platform, m.files.len());
+            println!("signed list: Flingport {} {} ({} files)", m.version, m.platform, m.files.len());
             m
         }
         Ok(check::Load::Unsigned(m, why)) => {
-            println!("UNSIGNED list ({why}): Fling {} {}", m.version, m.platform);
+            println!("UNSIGNED list ({why}): Flingport {} {}", m.version, m.platform);
             m
         }
         Ok(check::Load::Unlisted) => {

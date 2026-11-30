@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Installs Fling for Windows (tray caster + TV remote) for the current user. No admin rights needed.
+  Installs Flingport for Windows (tray caster + TV remote) for the current user. No admin rights needed.
 
 .DESCRIPTION
   * uv (Python manager) if missing, a private Python 3.12 environment, PyQt6 and the TV libraries
@@ -34,7 +34,8 @@ $Pyw      = Join-Path $Venv 'Scripts\pythonw.exe'
 $Py       = Join-Path $Venv 'Scripts\python.exe'
 $Main     = Join-Path $App 'app\fling_app.py'
 $Programs = [Environment]::GetFolderPath('Programs')
-$Lnk      = Join-Path $Programs 'Fling.lnk'
+$Lnk      = Join-Path $Programs 'Flingport.lnk'
+$OldLnk   = Join-Path $Programs 'Fling.lnk'      # the name until 0.8.8
 
 function Step($t) { Write-Host "==> $t" -ForegroundColor Cyan }
 
@@ -64,39 +65,39 @@ function Stop-Fling {
   Get-CimInstance Win32_Process -Filter "Name='pythonw.exe' OR Name='python.exe' OR Name='Fling.exe'" -ErrorAction SilentlyContinue |
     Where-Object { $_.CommandLine -like '*fling_app.py*' } |
     ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
-  # a running catt.exe (Fling polls the TV with it) is locked and breaks `uv tool install`
+  # a running catt.exe (Flingport polls the TV with it) is locked and breaks `uv tool install`
   Get-Process catt -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 }
 
 # ------------------------------------------------------------------ uninstall
 if ($Uninstall) {
-  Step 'Removing Fling'
+  Step 'Removing Flingport'
   Stop-Fling
   Remove-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'Fling' -ErrorAction SilentlyContinue
-  Remove-Item $Lnk -Force -ErrorAction SilentlyContinue
-  Remove-Item (Join-Path ([Environment]::GetFolderPath('SendTo')) 'Fling - TV.lnk') -Force -ErrorAction SilentlyContinue
+  Remove-Item $Lnk, $OldLnk -Force -ErrorAction SilentlyContinue
+  Remove-Item (Join-Path ([Environment]::GetFolderPath('SendTo')) 'Flingport - TV.lnk') -Force -ErrorAction SilentlyContinue
   Remove-Item 'HKCU:\Software\Classes\SystemFileAssociations\.apk\shell\FlingInstallApk' -Recurse -Force -ErrorAction SilentlyContinue
   Remove-FromUserPath $Bin
   $uv = Get-Command uv -ErrorAction SilentlyContinue
   if ($uv) { Exec $uv.Source tool uninstall catt -AllowFail }
   Remove-Item $App -Recurse -Force -ErrorAction SilentlyContinue
   if (-not $KeepSettings) { Remove-Item $Conf -Recurse -Force -ErrorAction SilentlyContinue }
-  Write-Host 'Fling is removed. Remove the browser extension from the browser itself.' -ForegroundColor Green
+  Write-Host 'Flingport is removed. Remove the browser extension from the browser itself.' -ForegroundColor Green
   Write-Host 'The TV still lists "Fling (Windows)" among its remotes until you remove it there (optional).'
   return
 }
 
 if (-not (Test-Path (Join-Path $Repo 'desktop\fling_app.py'))) {
-  throw "Run this script from the Fling folder (expected $Repo\desktop\fling_app.py)."
+  throw "Run this script from the Flingport folder (expected $Repo\desktop\fling_app.py)."
 }
 
 # ------------------------------------------------------------------ this PC
 Step 'This PC'
 $os = [Environment]::OSVersion.Version
 if ($os.Major -lt 10 -or ($os.Major -eq 10 -and $os.Build -lt 17763)) {
-  throw "Fling needs Windows 10 (1809) or Windows 11; this is $os. Qt 6 doesn't run on older Windows."
+  throw "Flingport needs Windows 10 (1809) or Windows 11; this is $os. Qt 6 doesn't run on older Windows."
 }
-if (-not [Environment]::Is64BitOperatingSystem) { throw 'Fling needs 64-bit Windows.' }
+if (-not [Environment]::Is64BitOperatingSystem) { throw 'Flingport needs 64-bit Windows.' }
 # Windows on ARM (Snapdragon laptops): Qt's Python wheels are x64-only; Windows 11 runs them emulated.
 $arch = if ($env:PROCESSOR_ARCHITEW6432) { $env:PROCESSOR_ARCHITEW6432 } else { $env:PROCESSOR_ARCHITECTURE }
 $PySpec = if ($arch -eq 'ARM64') { 'cpython-3.12-windows-x86_64-none' } else { '3.12' }
@@ -135,7 +136,7 @@ Copy-Item (Join-Path $Repo 'desktop\*.py') (Join-Path $App 'app') -Force
 Exec $Py $Main --make-icon (Join-Path $App 'fling.ico')
 
 # Fling.exe: the venv's interpreter under Fling's own name and icon, so Task Manager lists
-# "Fling" instead of "Python", as one process. Falls back to pythonw.exe if anything fails.
+# "Flingport" instead of "Python", as one process. Falls back to pythonw.exe if anything fails.
 $FlingExe = Join-Path $Venv 'Scripts\Fling.exe'
 try {
   $home_ = ((Get-Content (Join-Path $Venv 'pyvenv.cfg')) -match '^home\s*=' | Select-Object -First 1) -replace '^home\s*=\s*', ''
@@ -184,7 +185,7 @@ if (-not $NoAdb) {
 
 # ------------------------------------------------------------------ launchers
 Step 'Start menu and the `fling` command'
-# fling.cmd: `start` returns at once; the running Fling picks the command up
+# fling.cmd: `start` returns at once; the running Flingport picks the command up
 $run = Join-Path $Bin 'fling-run.ps1'
 $pywLit = $Pyw.Replace("'", "''")
 $mainLit = $Main.Replace("'", "''")
@@ -204,8 +205,8 @@ if (-not (($userPath -split ';') -contains $Bin)) {
 }
 
 $sh = New-Object -ComObject WScript.Shell
-# Explorer: Send to -> "Fling - TV" (fling send: installs APKs, plays media, copies the rest)
-$st = $sh.CreateShortcut((Join-Path ([Environment]::GetFolderPath('SendTo')) 'Fling - TV.lnk'))
+# Explorer: Send to -> "Flingport - TV" (fling send: installs APKs, plays media, copies the rest)
+$st = $sh.CreateShortcut((Join-Path ([Environment]::GetFolderPath('SendTo')) 'Flingport - TV.lnk'))
 $st.TargetPath = $Pyw
 $st.Arguments = "`"$Main`" send"
 $st.WorkingDirectory = $App
@@ -216,13 +217,13 @@ $l.TargetPath = $Pyw
 $l.Arguments = "`"$Main`" show"
 $l.WorkingDirectory = $App
 $l.IconLocation = (Join-Path $App 'fling.ico')
-$l.Description = 'Fling - cast to Chromecast / Google TV and control the TV'
+$l.Description = 'Flingport - cast to Chromecast / Google TV and control the TV'
 $l.Save()
 Note $Lnk
 
-# Explorer: right-click an .apk -> "Install on TV (Fling)" (fling install-apk)
+# Explorer: right-click an .apk -> "Install on TV (Flingport)" (fling install-apk)
 $apkKey = 'HKCU:\Software\Classes\SystemFileAssociations\.apk\shell\FlingInstallApk'
-$apkTitle = if ((Get-Culture).TwoLetterISOLanguageName -eq 'ru') { ((-join [char[]](0x423,0x441,0x442,0x430,0x43D,0x43E,0x432,0x438,0x442,0x44C,0x20,0x43D,0x430,0x20,0x422,0x412)) + ' (Fling)') } else { 'Install on TV (Fling)' }
+$apkTitle = if ((Get-Culture).TwoLetterISOLanguageName -eq 'ru') { ((-join [char[]](0x423,0x441,0x442,0x430,0x43D,0x43E,0x432,0x438,0x442,0x44C,0x20,0x43D,0x430,0x20,0x422,0x412)) + ' (Flingport)') } else { 'Install on TV (Flingport)' }
 New-Item -Path "$apkKey\command" -Force | Out-Null
 Set-ItemProperty -Path $apkKey -Name 'MUIVerb' -Value $apkTitle
 Set-ItemProperty -Path $apkKey -Name 'Icon' -Value (Join-Path $App 'fling.ico')
@@ -236,8 +237,8 @@ if (Get-ItemProperty -Path $run -Name 'Fling' -ErrorAction SilentlyContinue) {
 
 # ------------------------------------------------------------------ done
 Write-Host ''
-Write-Host 'Fling is installed.' -ForegroundColor Green
-Write-Host '  * Start menu -> Fling, or type  fling  in a new terminal.'
+Write-Host 'Flingport is installed.' -ForegroundColor Green
+Write-Host '  * Start menu -> Flingport, or type  fling  in a new terminal.'
 Write-Host '  * The icon sits in the notification area (bottom right; click ^ if hidden).'
 Write-Host "  * Browser extension: load $ExtDir\chrome (Chrome/Edge) - see docs\install-windows.md"
 if (-not $NoLaunch) {

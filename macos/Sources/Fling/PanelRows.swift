@@ -240,7 +240,7 @@ struct DeviceFooter: View {
         guard state.selectedDevice != nil else { return "" }
         switch online {
         case true?: return tr("Online")
-        case false?: return tr("Offline — Fling can't reach this TV")
+        case false?: return tr("Offline — Flingport can't reach this TV")
         case nil: return tr("Checking…")
         }
     }

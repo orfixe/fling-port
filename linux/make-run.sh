@@ -37,10 +37,10 @@ mkdir -p "$(dirname "$OUT")"
 {
 sed -e "s/@VER@/$VER/g" -e "s/@SUM@/$SUM/g" <<'HEAD'
 #!/usr/bin/env bash
-# Fling @VER@ for Linux — installer. Open it (double-click, or: bash Fling-Setup-@VER@-linux.run).
+# Flingport @VER@ for Linux — installer. Open it (double-click, or: bash Fling-Setup-@VER@-linux.run).
 # Installs into ~/.local for this user; nothing goes outside your home folder unless you
 # agree to the optional system packages. Options are passed to install.sh:
-#   --no-system   never ask for a password     --uninstall   remove Fling
+#   --no-system   never ask for a password     --uninstall   remove Flingport
 #   --extract DIR only unpack the files to DIR (to read them first)
 # Port of Fling by Damion Rashford and Tatiana, with their permission - MIT, see CREDITS.md and NOTICE.
 set -euo pipefail

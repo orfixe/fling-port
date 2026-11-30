@@ -12,7 +12,7 @@ a few milliseconds. Same idea as the Android app's FastKeys / ControlSession.
 Wire format (scrcpy ≥ 2.0, control socket client → TV, big-endian):
     u8 type = 0 (INJECT_KEYCODE), u8 action (0 down, 1 up), u32 keycode, u32 repeat, u32 metastate
 
-The TV side is the scrcpy-server that ships with the scrcpy Fling already uses for LIVE; the
+The TV side is the scrcpy-server that ships with the scrcpy Flingport already uses for LIVE; the
 server refuses a client of another version, so the version comes from that same scrcpy.
 Nothing here runs on the UI thread: `press()` only queues, a worker connects and sends.
 Never `adb kill-server` — the adb server is shared with other programs on this computer.
@@ -97,7 +97,7 @@ def device_path(version: str) -> str:
 
 
 def server_command(version: str, scid: int) -> str:
-    """The TV's sh command line. cleanup=false: Fling changes no TV setting that needs restoring,
+    """The TV's sh command line. cleanup=false: Flingport changes no TV setting that needs restoring,
     and with cleanup the server deletes its own jar — the next session would upload it again."""
     return (f"CLASSPATH={device_path(version)} app_process / com.genymobile.scrcpy.Server {version}"
             f" scid={scid:08x} log_level=info tunnel_forward=true video=false audio=false control=true"
@@ -111,7 +111,7 @@ _SERVER_CACHE: dict = {}
 
 
 def find_server(scrcpy_exe: str | None, run: Callable = subprocess.run) -> tuple[str, str] | None:
-    """(local scrcpy-server path, its version) for the scrcpy Fling uses, else None.
+    """(local scrcpy-server path, its version) for the scrcpy Flingport uses, else None.
     The version is scrcpy's own (`scrcpy --version`, cached per file)."""
     cands = []
     env = os.environ.get("SCRCPY_SERVER_PATH")
@@ -150,7 +150,7 @@ def find_server(scrcpy_exe: str | None, run: Callable = subprocess.run) -> tuple
 class FastKeys:
     """The control-only scrcpy session of one TV.
 
-    adb():     path of the adb to run (Fling's, may change in the Tools window)
+    adb():     path of the adb to run (Flingport's, may change in the Tools window)
     serial():  `ip:port` for adb -s (the port that last worked)
     server():  (local scrcpy-server, version) or None
     run/popen: subprocess.run / Popen without a console window (fling_platform)

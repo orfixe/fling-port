@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
 # Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
-# Loads Fling's unpacked extension into Chrome or Edge by driving the browser's own UI
+# Loads Flingport's unpacked extension into Chrome or Edge by driving the browser's own UI
 # (UI Automation): extensions page -> Developer mode -> Load unpacked -> pick the folder.
 # Browsers don't let programs add an extension that isn't from their store any other way.
-# Run by Fling ("Install the extension..." button):  install-extension.ps1 -Dir <ext folder> -Exe <chrome.exe>
+# Run by Flingport ("Install the extension..." button):  install-extension.ps1 -Dir <ext folder> -Exe <chrome.exe>
 # Prints one line: ok | already | fail:<step>.  ASCII only (Windows PowerShell 5.1 reads it as ANSI).
 param([Parameter(Mandatory)] [string]$Dir, [Parameter(Mandatory)] [string]$Exe, [string]$Page = 'chrome://extensions')
 $ErrorActionPreference = 'Stop'

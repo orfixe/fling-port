@@ -8,7 +8,7 @@ import java.util.Arrays;
 /** JVM self-check of the remote's saved layout (RemoteLayout.java), no phone needed:
  *    cd android && javac -d build/check src/app/fling/RemoteLayout.java test/LayoutCheck.java \
  *      && java -ea -cp build/check app.fling.LayoutCheck
- *  Whatever is saved — by an older or newer Fling, or broken — loads into a layout with every
+ *  Whatever is saved — by an older or newer Flingport, or broken — loads into a layout with every
  *  block exactly once and only known blocks hidden. */
 public final class LayoutCheck {
     private static int failures, checks;

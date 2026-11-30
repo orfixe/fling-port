@@ -22,7 +22,7 @@ import java.util.List;
 
 /** Fling Agent's watch on the TV. Checks when the screen goes off or on, when the network
  *  changes and every 10 minutes: puts back the standby settings that keep the network on (if
- *  Fling granted WRITE_SECURE_SETTINGS), keeps the latest state for Fling (StateProvider) and
+ *  Flingport granted WRITE_SECURE_SETTINGS), keeps the latest state for Flingport (StateProvider) and
  *  posts a notification on the TV for what a person has to fix (storage, heat, Wi-Fi, ADB) —
  *  each at most once in 12 hours. A foreground service with a silent notification, so the TV
  *  doesn't stop it. */
@@ -36,8 +36,8 @@ public final class AgentService extends Service {
     static volatile long checkedAt;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private CursorOverlay cursor;                  // Fling's exact cursor for LIVE (socket fling-cursor)
-    private Link link;                             // Fling's control link (socket fling-agent)
+    private CursorOverlay cursor;                  // Flingport's exact cursor for LIVE (socket fling-cursor)
+    private Link link;                             // Flingport's control link (socket fling-agent)
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             check();
@@ -82,7 +82,7 @@ public final class AgentService extends Service {
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         handler.removeCallbacks(delayed);
-        handler.post(delayed);                       // Fling asked: check now
+        handler.post(delayed);                       // Flingport asked: check now
         return START_STICKY;
     }
 
@@ -145,7 +145,7 @@ public final class AgentService extends Service {
             try {
                 nm.notify(100 + id, build(CH_PROBLEMS, text, false));
                 told.edit().putLong(p[0], now).apply();
-            } catch (Throwable ignored) {}          // notifications not allowed: Fling still shows it
+            } catch (Throwable ignored) {}          // notifications not allowed: Flingport still shows it
         }
     }
 

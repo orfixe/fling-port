@@ -1,8 +1,8 @@
 # Security
 
-Fling is open source: anyone can read it, build it and change it. That is a feature —
-but it also means anyone can build a copy with something bad inside and call it "Fling".
-This page explains how to tell the real releases apart, what Fling does to protect
+Flingport is open source: anyone can read it, build it and change it. That is a feature —
+but it also means anyone can build a copy with something bad inside and call it "Flingport".
+This page explains how to tell the real releases apart, what Flingport does to protect
 itself on your computer, and how to report a problem.
 
 ## Report a vulnerability
@@ -11,11 +11,11 @@ Please **do not open a public issue**. Use GitHub's private reporting
 (*Security → Report a vulnerability* on the repository page). You will get an answer
 within a few days. Please include the version, the OS and the steps to reproduce.
 
-## Is my copy the real Fling?
+## Is my copy the real Flingport?
 
 Only files from the **Releases page of `orfixe/fling-port`** are official. Every release
 carries `SHA256SUMS.txt` and its signature `SHA256SUMS.txt.minisig`, made with the
-Fling release key. The secret half of that key exists only on the maintainer's machine —
+Flingport release key. The secret half of that key exists only on the maintainer's machine —
 not in this repository, not in CI, not in any cloud.
 
 Release public key (minisign / Ed25519):
@@ -36,21 +36,21 @@ sha256sum -c SHA256SUMS.txt --ignore-missing       # your file is on the list
 or with Fling's own tool: `fling-guard verify SHA256SUMS.txt`. On a Mac, `macos/install.sh`
 does this by itself before it installs anything (see below).
 
-A copy that fails this check — or comes from anywhere else — is not Fling, whatever it
+A copy that fails this check — or comes from anywhere else — is not Flingport, whatever it
 calls itself. Forks are welcome, but they are signed with *their* key (or none), and
-they must not use the Fling release key or claim to be the official build.
+they must not use the Flingport release key or claim to be the official build.
 
 ## What protects you after the install (Windows)
 
 `fling-guard.exe` (source in [`guard/`](guard/), Rust, ~0.5 MB on disk, ~2 MB of RAM)
-starts together with Fling:
+starts together with Flingport:
 
 1. **Signed file list.** The setup contains `fling.manifest` — the SHA-256 of *every*
    file of the install — signed with the release key. On every start the guard checks the
    signature, then compares all files in the background at low priority. A changed file,
-   an added DLL or script, or a junction → Fling is closed and you are told what changed.
-   Fling checks the guard itself against the same list before starting it.
-2. **Every program Fling starts is checked.** Fling runs inside a Windows Job Object;
+   an added DLL or script, or a junction → Flingport is closed and you are told what changed.
+   Flingport checks the guard itself against the same list before starting it.
+2. **Every program Flingport starts is checked.** Flingport runs inside a Windows Job Object;
    Windows reports each new process to the guard at once. It may run only if it is
    - a file of the signed list with the same hash (adb, scrcpy…), or
    - in a folder only an administrator can write (System32, Program Files), or
@@ -61,24 +61,24 @@ starts together with Fling:
 
    Anything else — a miner dropped into `%TEMP%`, an unsigned helper — is stopped
    immediately and you get a warning. Processes cannot leave the job.
-3. **CPU watchdog.** A process started by Fling that keeps more than 30% of the whole
-   machine for 90 s is stopped (Fling itself is only reported, never killed).
+3. **CPU watchdog.** A process started by Flingport that keeps more than 30% of the whole
+   machine for 90 s is stopped (Flingport itself is only reported, never killed).
 4. Log: `%LOCALAPPDATA%\Fling\logs\guard.log`.
 
 Builds from source (no signed list) run the same checks in **report-only** mode.
 
 ### Honest limits
 
-- Software running as *your* Windows user can, in principle, replace all of Fling's
+- Software running as *your* Windows user can, in principle, replace all of Flingport's
   files at once, the guard included. The guard detects partial tampering, bad updates and
-  programs dropped next to Fling — it is not an antivirus. Keep Windows Defender on.
+  programs dropped next to Flingport — it is not an antivirus. Keep Windows Defender on.
 - If the release key ever leaked, signatures would no longer prove anything: the key
   would be replaced and announced on the Releases page.
 - Code signing with an Authenticode certificate (SmartScreen reputation) is planned.
 
 ## What protects you after the install (macOS)
 
-There is no separate guard process on the Mac: the checks are built into Fling Port itself
+There is no separate guard process on the Mac: the checks are built into Flingport itself
 (Swift, `macos/Sources/FlingKit/Guard/`) and use what macOS provides — code signatures
 (Security framework), the hardened runtime and the process tree (libproc).
 
@@ -86,17 +86,17 @@ There is no separate guard process on the Mac: the checks are built into Fling P
    `SHA256SUMS.txt` and `SHA256SUMS.txt.minisig`, checks the signature with the release key
    above and every file's SHA-256 against the list. Anything that doesn't match → nothing is
    installed. The check uses `minisign` (installed with Homebrew when it's missing), or the
-   Fling Port that is already installed and verified (`Fling --verify-release`, a built-in
+   Flingport that is already installed and verified (`Fling --verify-release`, a built-in
    minisign verifier: Ed25519 from CryptoKit, BLAKE2b in Swift). It also refuses a release
    older than the installed one. `FLING_PORT_UNVERIFIED=1` skips the check for a build you made
    yourself.
 2. **Self check at every start.** The whole app bundle must pass a strict code-signature check
    (a changed, added or removed file breaks it), signed ad-hoc or by this Mac's own
-   "Fling Port Local" identity. A verified install carries a sealed receipt, and the SHA-256 of
+   "Flingport Local" identity. A verified install carries a sealed receipt, and the SHA-256 of
    the signed program is kept in `~/Library/Application Support/Fling Port/install.plist`;
-   the program on disk must still have it. A problem → you are told what is wrong and Fling
+   the program on disk must still have it. A problem → you are told what is wrong and Flingport
    Port quits.
-3. **Every program Fling Port starts is checked first** — catt, osascript, openssl, and the
+3. **Every program Flingport starts is checked first** — catt, osascript, openssl, and the
    tools added later (adb, scrcpy, tailscale, brew). The path is resolved to the real file
    (links in `~/.local/bin` or `/opt/homebrew/bin` are judged by what they point to). It may run
    only if it is
@@ -104,7 +104,7 @@ There is no separate guard process on the Mac: the checks are built into Fling P
      `/bin`, root-installed `/usr/local/bin`…), or
    - signed by Apple, a Developer ID or the Mac App Store (checked offline), or
    - a program you allowed: unsigned programs (Homebrew builds, uv's Python…) are shown with
-     their path and SHA-256 and run only after you click *Allow*; Fling Port remembers those
+     their path and SHA-256 and run only after you click *Allow*; Flingport remembers those
      exact bytes and asks again when they change (after `brew upgrade`). The Tools window
      registers the tools it installs the same way, with the publisher's checksum where there is
      one. List: `~/Library/Application Support/Fling Port/trusted-tools.json`.
@@ -113,11 +113,11 @@ There is no separate guard process on the Mac: the checks are built into Fling P
      Python script from uv) is allowed together with its Python.
 
    Unsigned code in a temporary folder (`/tmp`, `/var/folders`, `~/Downloads`, caches, the
-   Trash, other volumes) is refused outright. Every 5 s Fling Port also looks at all processes
+   Trash, other volumes) is refused outright. Every 5 s Flingport also looks at all processes
    below it: one started *by* its programs that these rules refuse is stopped (except below an
    installer run such as `brew install`).
-4. **CPU watchdog.** A process started by Fling Port that keeps more than 30% of the whole
-   machine (all cores) busy for 90 s is stopped and you are told. Fling Port itself is never
+4. **CPU watchdog.** A process started by Flingport that keeps more than 30% of the whole
+   machine (all cores) busy for 90 s is stopped and you are told. Flingport itself is never
    stopped.
 5. **Hardened runtime.** The app is signed with `--options runtime`: no code injection through
    `DYLD_*` variables, no unsigned libraries, no debugger attach. Only two exceptions are
@@ -132,14 +132,14 @@ Builds from source (`./macos/build.sh`, no verified receipt) run the same checks
 
 - Software running as *your* macOS user can replace the whole app, re-sign it ad-hoc, and
   rewrite the receipt, the install record and the list of allowed programs. The checks catch
-  partial tampering, bad downloads and programs dropped next to Fling's tools — not malware
+  partial tampering, bad downloads and programs dropped next to Flingport's tools — not malware
   that already owns your account. Keep macOS up to date and XProtect on.
 - **No Gatekeeper, no notarization.** Those need an Apple Developer ID (a paid Apple
   account), which this port doesn't have: the app is signed ad-hoc or with a self-made local
   identity, so macOS itself vouches for nothing. That's why `install.sh` downloads with
   `curl` (no quarantine) and checks the release signature itself.
 - Child processes are checked by the file they start from, not by what they load: a Python
-  you allowed can run any Python code, a script's imports aren't hashed. Programs Fling Port
+  you allowed can run any Python code, a script's imports aren't hashed. Programs Flingport
   didn't start are not watched. Checks happen just before the start (and every 5 s for
   grandchildren), so a file swapped in between can slip through once.
 - Developer-ID signatures are checked offline: a revoked certificate isn't noticed until
@@ -157,15 +157,15 @@ Builds from source (`./macos/build.sh`, no verified receipt) run the same checks
 - Android updates go through Android's own installer, which refuses an APK signed with a
   different key.
 - GitHub Actions are pinned by commit SHA; CI never holds the release key.
-- Smart View (Samsung / Miracast): to send a file over DLNA, Fling starts a small web server
+- Smart View (Samsung / Miracast): to send a file over DLNA, Flingport starts a small web server
   that serves only the one file you picked, under a random path, and answers only the
   IP address of the TV it was sent to; every other client gets 404. Picking another file
-  replaces it; the server stops when Fling quits.
+  replaces it; the server stops when Flingport quits.
 - The Samsung network remote uses the TV's own TLS port (8002), whose certificate is
-  self-signed by Samsung, so Fling accepts that certificate for the connection to the TV's
+  self-signed by Samsung, so Flingport accepts that certificate for the connection to the TV's
   local address (there is nothing to verify it against). Only remote keys, typed text and
   app launches go over it; the access token the TV hands out is kept in `fling.json`.
-- Mirroring uses Windows' own Cast panel; Fling picks the TV in it through UI Automation
+- Mirroring uses Windows' own Cast panel; Flingport picks the TV in it through UI Automation
   only by its exact name and never when the panel already shows a connection. Display
   modes are changed only on the display that appeared after *Mirror screen*.
 
@@ -186,7 +186,7 @@ check:
 On top of that, each APK's **signer certificate** must match the developer's key pinned in
 `desktop/fling_catalog.py` (for F-Droid: the signer listed in the signed index), and its
 package name must be the expected one; Android verifies the signature itself on install,
-and afterwards Fling checks that the package really is on the TV. PC programs are
+and afterwards Flingport checks that the package really is on the TV. PC programs are
 registered with the guard by exact hash, like adb and scrcpy. If a developer changes keys,
 the install stops with "not signed with the developer's key" until the pin is updated —
 the intended, safe failure.

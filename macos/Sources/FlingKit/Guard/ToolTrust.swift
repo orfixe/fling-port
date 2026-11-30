@@ -94,7 +94,7 @@ public final class ToolTrust: @unchecked Sendable {
 
     // MARK: - API for the Tools window (and anything else that installs a tool)
 
-    /// Registers a tool the user just installed or picked, so Fling may start it without
+    /// Registers a tool the user just installed or picked, so Flingport may start it without
     /// asking. Call it right after the install, from the code that installed it.
     ///
     /// - `expectedSHA256`: the publisher's checksum of the program, when there is one; the

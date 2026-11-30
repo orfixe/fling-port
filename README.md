@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://boosty.to/orfixe"><img src="https://img.shields.io/badge/Support%20on-Boosty-F15F2C?style=for-the-badge&logo=boosty&logoColor=white" alt="Support on Boosty"></a>
-  <br><sub>Fling is free. If it helps you, support its development on <a href="https://boosty.to/orfixe">Boosty</a>.</sub>
+  <br><sub>Flingport is free. If it helps you, support its development on <a href="https://boosty.to/orfixe">Boosty</a>.</sub>
 </p>
 
 <p align="right">
@@ -8,14 +8,15 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/logo.png" width="96" alt="Fling logo">
+  <img src="docs/screenshots/logo.png" width="96" alt="Flingport logo">
 </p>
 
-<h1 align="center">Fling</h1>
+<h1 align="center">Flingport</h1>
 
 <p align="center">
   <b>Your TV, from the Windows tray, the KDE panel, the Mac menu bar, your browser and your phone.</b><br>
-  Cast a tab or a link to a Chromecast / Google TV — and drive the TV itself.
+  Cast a tab or a link to a Chromecast / Google TV — and drive the TV itself.<br>
+  <sub>Called <i>Fling</i> until version 0.8.8 — a port of <a href="https://github.com/tatianathevisionary/fling">Fling</a>, made with its authors' permission.</sub>
 </p>
 
 <p align="center">
@@ -30,7 +31,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/hero.png" width="100%" alt="Fling on Windows, in the browser, on KDE Plasma and on Android">
+  <img src="docs/screenshots/hero.png" width="100%" alt="Flingport on Windows, in the browser, on KDE Plasma and on Android">
 </p>
 
 > [!WARNING]
@@ -42,7 +43,7 @@
 > **Authorship.** A port, made with the authors' permission, of **[Fling](https://github.com/tatianathevisionary/fling)** —
 > the macOS menu-bar caster and TV remote created by **[Damion Rashford](https://github.com/damionrashford)**
 > (author of the original code) and published by **[Tatiana](https://github.com/tatianathevisionary)**.
-> Its idea, design, wording, app catalog and protocol work belong to them. They licensed Fling
+> Its idea, design, wording, app catalog and protocol work belong to them. They licensed Flingport
 > under the Boost Software License 1.0 and allowed this port; it brings their app to
 > Windows, Linux, Android and the browser. Windows, Linux, Android and the browser extension are an
 > independent re-implementation (Python/Qt, Java, JavaScript), not a fork: no Swift code was copied.
@@ -78,7 +79,7 @@ The computer / phone and the TV must be on the same network (or on one tailnet �
 
 ## Quick start
 
-1. **Install** Fling for your system (above). On Windows allow it on **Private networks** when the
+1. **Install** Flingport for your system (above). On Windows allow it on **Private networks** when the
    firewall asks — otherwise it can't find the TV.
 2. **Open the panel** (tray icon, `fling`, or the app on the phone): after a few seconds the TV
    shows at the bottom with a green dot.
@@ -102,7 +103,7 @@ The computer / phone and the TV must be on the same network (or on one tailnet �
   </tr>
   <tr>
     <td align="center" colspan="2"><img src="docs/screenshots/settings-remote-en.png" width="560" alt="Settings: Remote"><br><sub>Settings → Remote: the TV behind a box, keys and permissions</sub></td>
-    <td align="center"><img src="docs/screenshots/android-en.png" alt="Fling for Android"><br><sub>Android</sub></td>
+    <td align="center"><img src="docs/screenshots/android-en.png" alt="Flingport for Android"><br><sub>Android</sub></td>
   </tr>
   <tr>
     <td align="center" colspan="2"><img src="docs/screenshots/settings-access-en.png" width="560" alt="Settings: Remote access with the step-by-step check"><br><sub>Settings → Remote access: three modes and a checklist that ticks itself</sub></td>
@@ -117,7 +118,7 @@ The computer / phone and the TV must be on the same network (or on one tailnet �
 - **Remote modes** under the app grid: Arrows, Mouse (the computer's mouse drives a pointer on the TV), Numbers, Media; scroll or swipe anywhere = d-pad.
 - **Favourite apps per TV** (pin, reorder, rename, add by package), **scenes** and a **sleep timer**.
 - **App tiles** above the remote with the TV's own icons; **typing in any alphabet** (Cyrillic too)
-  through Fling's small keyboard on the TV.
+  through Flingport's small keyboard on the TV.
 - **Panel layout** (Settings → Panel layout): three presets, block order, hidden blocks, tiles per row, key size; changes apply at once, with Undo, Revert and Default.
 - **Quick keys in the tray icon's menu** (right-click): TV power, pause and mute as icons, without
   opening the panel; everything else about the TV stays in the panel.
@@ -151,7 +152,7 @@ The computer / phone and the TV must be on the same network (or on one tailnet �
 ### Android TV box on a TV
 - A box (Mi TV Stick and the like) plugged into a TV gets **two volume sliders, each under the
   device's own name**: the **TV's own volume (0–100)**, set over the network, and **the box's own
-  volume** (its steps). Many TVs ignore volume from a box over HDMI‑CEC, so Fling talks to the TV
+  volume** (its steps). Many TVs ignore volume from a box over HDMI‑CEC, so Flingport talks to the TV
   directly: Samsung, LG, Philips, Panasonic, Roku and UPnP TVs (*Settings → Remote → Volume of the
   TV behind the box*; Windows, Linux).
 - **Optimise TV** switches off the maker's ad and telemetry apps (switch-off only, *Restore all*
@@ -168,14 +169,14 @@ The computer / phone and the TV must be on the same network (or on one tailnet �
 ### Everywhere
 - English / Russian UI, themes (11 on the PC with Material You tones, Material You on Android),
   first-run welcome tour. Windows fit the screen at any display scaling.
-- Signed releases; on Windows `fling-guard` checks Fling's files against the signed list.
+- Signed releases; on Windows `fling-guard` checks Flingport's files against the signed list.
 
 <details>
 <summary><b>Full feature matrix</b></summary>
 
 | | Windows | Linux (KDE) | Android | Browser extension |
 |---|:---:|:---:|:---:|:---:|
-| Tray/panel UI modelled on the macOS Fling popover | ✓ | ✓ | ✓ | ✓ popup |
+| Tray/panel UI modelled on the macOS Flingport popover | ✓ | ✓ | ✓ | ✓ popup |
 | Cast the current browser tab | ✓ **Win+Shift+C** | ✓ **Meta+Shift+C** | — | ✓ **Alt+Shift+C** |
 | Resume on the TV where the page's video is | ✓ ¹ | ✓ ¹ | — | ✓ |
 | Cast a link: clipboard / share sheet / right-click menu | ✓ | ✓ | ✓ | ✓ |
@@ -242,7 +243,7 @@ Download **`Fling-Setup-<version>.exe`** and run it. It installs for your user o
 with a Start menu entry, the `fling` command and, if you like, autostart; uninstall from
 *Settings → Apps*. Python, Qt, catt, yt-dlp and scrcpy are bundled. SmartScreen may warn about an
 unsigned app: *More info → Run anyway*. The installed app is watched by `fling-guard`, which checks
-Fling's files against the signed list.
+Flingport's files against the signed list.
 
 **From source:** double-click **`windows\install.cmd`** — installs [uv](https://docs.astral.sh/uv/),
 a private Python 3.12, PyQt6, catt and ADB into `%LOCALAPPDATA%\Fling`; `windows\uninstall.cmd`
@@ -253,7 +254,7 @@ removes everything. Step by step: **[docs/install-windows.md](docs/install-windo
 1. Download **`Fling-Setup-<version>-linux.run`** ([verify it](SECURITY.md#is-my-copy-the-real-fling) if you like).
 2. In Dolphin / Files allow it to run (*Properties → Permissions → Is executable*) and double-click it,
    or in a terminal: `bash Fling-Setup-*-linux.run`.
-3. Start **Fling** from the app menu. The icon lives in the system tray.
+3. Start **Flingport** from the app menu. The icon lives in the system tray.
 
 The installer works for your user only and needs **no root**: everything goes to `~/.local`
 (a private Python environment in `~/.local/share/fling`, `fling` in `~/.local/bin`, menu entries,
@@ -264,7 +265,7 @@ On Debian/Ubuntu, Arch, Fedora and openSUSE it first offers the missing system p
 password; say no, or pass `--no-system`, to skip them — only KDE notifications and the Bluetooth
 remote need D-Bus / PyGObject from the system).
 
-Run a newer `.run` to update (a running Fling restarts). Remove everything with
+Run a newer `.run` to update (a running Flingport restarts). Remove everything with
 `bash Fling-Setup-*-linux.run --uninstall`; `--extract DIR` only unpacks the files.
 From source: `git clone https://github.com/orfixe/fling-port.git && fling-port/linux/install.sh`;
 a `.run` from your checkout: `linux/make-run.sh` (→ `dist/`).
@@ -296,14 +297,14 @@ volume and the TV remote; *Cast link / video / page* and *Cast from this moment*
 menu; **Alt+Shift+C** plus shortcuts you can assign; recent casts. It also tells the app which tab is
 active, so the panel's *Cast this tab* and the system-wide shortcut work with any browser.
 
-It talks **only** to the Fling app on the same computer (`http://127.0.0.1:47613`), which accepts
+It talks **only** to the Flingport app on the same computer (`http://127.0.0.1:47613`), which accepts
 browser extensions and local tools and refuses web pages.
 
 | Browser | Install |
 |---|---|
 | Chrome, Edge, Brave, Opera, Vivaldi, Yandex | `chrome://extensions` → Developer mode → **Load unpacked** → the `extension\chrome` folder of the installed app, or `fling-chrome-….zip` from Releases, unzipped |
 | Firefox | `about:debugging` → **Load Temporary Add-on** → `fling-firefox-….zip` (a permanent install needs Developer Edition until it's on AMO) |
-| Safari (Mac) | `extension/safari/build-safari.sh` on a Mac with Xcode; needs Fling (the macOS build or `desktop/fling_app.py`) running on that Mac (not tested yet) |
+| Safari (Mac) | `extension/safari/build-safari.sh` on a Mac with Xcode; needs Flingport (the macOS build or `desktop/fling_app.py`) running on that Mac (not tested yet) |
 
 Details: [Windows guide → Part 2](docs/install-windows.md#part-2-the-browser-extension).
 
@@ -321,13 +322,13 @@ Each step shows ✓ done · ⏳ working · ! needs you on the TV · ✗ failed.
    If the TV shows a pairing port and code, enter them in the window (`adb pair`).
 4. **YouTube on the TV** *(optional)* — *YouTube → Settings → Link with TV code*, enter the 12 digits.
 5. **Bluetooth remote** *(backup, Linux)* — on the TV: *Settings → Remotes & Accessories → Pair accessory →
-   "Fling Remote"*. KDE asks you to confirm pairing.
+   "Flingport Remote"*. KDE asks you to confirm pairing.
 
 ## Usage
 
 - **Panel:** click the tray icon. Space = play/pause, ←/→ = ±30 s, Ctrl+. = stop,
   scroll anywhere = d-pad, Esc = close. The ⟳ button on the artwork refreshes.
-- **Cast this tab:** with the [browser extension](#browser-extension) Fling knows the active tab of
+- **Cast this tab:** with the [browser extension](#browser-extension) Flingport knows the active tab of
   Chrome, Edge, Firefox or Safari. Without it, it reads the active Firefox tab from the
   session store (set `browser.sessionstore.interval` to `2000` in `about:config` for quick pick-up).
   Don't cast browser tabs? Press **Hide** under the extension hint in the panel — *Settings → General →
@@ -337,7 +338,7 @@ Each step shows ✓ done · ⏳ working · ! needs you on the TV · ✗ failed.
 - **Files, playlists, slideshows:** drop files or folders on the panel, use *Files from this computer to the TV…*, or
   `fling play` / `fling slideshow`. Subtitles next to a video are picked up automatically.
 - **Settings:** the gear in the panel's corner — themes, accent colour, remote and casting options.
-- **Android:** share a link to **Fling** from YouTube or a browser — it goes straight to the TV;
+- **Android:** share a link to **Flingport** from YouTube or a browser — it goes straight to the TV;
   share photos, videos or music (*Cast to TV*) and the phone plays them on the TV. Volume keys
   control the TV while the app is open or from the playback notification. Add the *Pause on TV*
   Quick Settings tile.
@@ -351,7 +352,7 @@ launched and controlled but not cast.
 <summary><b>Commands</b> (the same on Windows, in PowerShell / cmd)</summary>
 
 ```text
-fling             open the panel (starts Fling if needed)
+fling             open the panel (starts Flingport if needed)
 fling tray        start only the tray icon
 fling setup       open the Connect TV window
 fling settings    open Settings (themes, remote, casting)
@@ -378,7 +379,7 @@ fling tui         terminal remote (Linux)
 
 ## How it works
 
-Fling talks to the TV over several open protocols and uses whichever is available:
+Flingport talks to the TV over several open protocols and uses whichever is available:
 
 | Channel | Used for | Library / implementation |
 |---|---|---|
@@ -390,7 +391,7 @@ Fling talks to the TV over several open protocols and uses whichever is availabl
 | **Local bridge** (HTTP, 127.0.0.1:47613) | browser extension ↔ desktop app | `desktop/fling_bridge.py`, `extension/` |
 
 Why so many? Native YouTube on Google TV reports a *frozen* Cast session (stuck in
-`BUFFERING`, old artwork) and ignores Cast pause. Fling detects that, hides the stale data,
+`BUFFERING`, old artwork) and ignores Cast pause. Flingport detects that, hides the stale data,
 and routes control through the TV remote protocol, while ADB or YouTube Lounge provide the
 real title, artwork and position.
 
@@ -402,7 +403,7 @@ real title, artwork and position.
 | Old artwork / wrong title | That's the TV's frozen Cast session; connect ADB (step 3) for the real one. |
 | "Not a video page" | Plain web pages can't be cast; open the video page itself. |
 | Can't type the TV code | Use the on-screen keys under the field. |
-| TV screenshot is black | DRM: video surfaces are protected; Fling uses media metadata instead. |
+| TV screenshot is black | DRM: video surfaces are protected; Flingport uses media metadata instead. |
 | Bluetooth remote not visible (Linux) | Press *Connect as Bluetooth remote* again (the window lasts 3 min); check `bluetoothctl show` lists *Human Interface Device*. |
 | Panel is tiny / blurry (Linux) | Fling reads the XWayland scale from `~/.config/kwinrc`; set `QT_SCALE_FACTOR` to override. |
 | Windows: TV not found, extension offline, mic, shortcuts, black corners | See the [Windows guide](docs/install-windows.md#troubleshooting). |
@@ -411,11 +412,11 @@ Logs: `~/.cache/fling/app.log`, `~/.cache/fling/bt.log` (Linux), `%LOCALAPPDATA%
 
 ## Privacy
 
-Everything stays on your network. Fling contacts only your TV, plus `youtube.com` for
+Everything stays on your network. Flingport contacts only your TV, plus `youtube.com` for
 titles/artwork lookups (oEmbed and search) and the YouTube Lounge API when you link it.
 Only when you ask, it checks GitHub for a newer release (*Settings → About*) and downloads
 adb / scrcpy from Google and GitHub (*Tools*).
-The browser extension sends tab addresses only to the Fling app on the same computer and never
+The browser extension sends tab addresses only to the Flingport app on the same computer and never
 from private windows. Pairing certificates live in `~/.local/share/fling/atv/` (Linux),
 `%LOCALAPPDATA%\Fling\atv\` (Windows) or the app's private storage (Android).
 No analytics, no accounts.
@@ -477,7 +478,7 @@ android/
                      LiveActivity + Scrcpy (LIVE), FastKeys, GamepadActivity, IrRemote, TvAudio (TV behind a box),
                      AppsActivity, InstallActivity, CleanupActivity (the TV's apps), MediaServer (phone files)
   flavors/           github: self-update (Updater); play: no self-update
-  tvagent/, tvkeyboard/, tvtool/   what Fling installs or runs on the TV: Fling Agent, the keyboard, the helper
+  tvagent/, tvkeyboard/, tvtool/   what Flingport installs or runs on the TV: Fling Agent, the keyboard, the helper
   res/, AndroidManifest.xml, build.gradle.kts, build.sh
 docs/                guides, architecture, protocols, screenshots
 ```

@@ -23,7 +23,7 @@ import javax.net.ssl.SSLSocket;
  *  and that nobody sits between it and the phone.
  *
  *  A Chromecast's TLS certificate is self-signed and changes every day or so, so it can't be
- *  pinned. Instead (as Chrome and the Google Cast SDK do) Fling sends a random nonce on the
+ *  pinned. Instead (as Chrome and the Google Cast SDK do) Flingport sends a random nonce on the
  *  deviceauth namespace; the device answers with its device certificate, issued by Google's
  *  Cast Root CA (or the older Eureka Root CA), and a signature over nonce + the TLS
  *  certificate it uses on this very connection. A man in the middle has neither a device key
@@ -98,7 +98,7 @@ final class CastAuth {
     /** The device failed the check: not a genuine Cast device, or a man in the middle. */
     static final class Failed extends IOException {
         Failed(String why) {
-            super(L.t("Устройство не подтвердило, что это настоящий Chromecast, поэтому Fling не стал с ним соединяться.") + " (" + why + ")");
+            super(L.t("Устройство не подтвердило, что это настоящий Chromecast, поэтому Flingport не стал с ним соединяться.") + " (" + why + ")");
         }
     }
 

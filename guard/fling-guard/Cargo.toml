@@ -1,6 +1,6 @@
 [package]
 name = "fling-guard"
-description = "Fling's guard: checks the signed file list of an install and watches the processes Fling starts"
+description = "Flingport's guard: checks the signed file list of an install and watches the processes Flingport starts"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

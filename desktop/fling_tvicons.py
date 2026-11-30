@@ -8,7 +8,7 @@ small program (tv-icons.dex, source android/tvtool/Icons.java) is pushed to /dat
 as scrcpy-server is — and run with app_process: it asks the TV's PackageManager and prints
 "package TAB label TAB base64 PNG" per app. It reads only; nothing on the TV is changed.
 
-Icons are kept in Fling's data folder (tv-icons/<package>.png), names beside them
+Icons are kept in Flingport's data folder (tv-icons/<package>.png), names beside them
 (names.json), so the tiles show them later without ADB. Nothing goes onto the TV unasked:
 the helper runs only once the person said yes (conf "tv_helper": "yes" | "no").
 
@@ -97,7 +97,7 @@ def _run(adb, ip: str, args: str, timeout: int) -> str:
     the TV has another version (or none), then runs it."""
     dex = dex_path()
     if not dex:
-        raise OSError("tv-icons.dex is missing from this Fling")
+        raise OSError("tv-icons.dex is missing from this Flingport")
     if ip not in _checked:
         with open(dex, "rb") as f:
             want = hashlib.sha256(f.read()).hexdigest()

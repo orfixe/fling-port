@@ -15,7 +15,7 @@ import java.util.function.Consumer;
 /** Philips TVs without Android TV, over Philips' JointSpace: JSON over plain HTTP on port 1925
  *  (NetTvProto has the requests). Keys, the volume as a level, standby; on over Wake-on-LAN.
  *  The TV has no typing, links or files over this remote. A Philips with Android TV keeps
- *  Fling's normal remote (NetTv never takes an address that answers on 6466). */
+ *  Flingport's normal remote (NetTv never takes an address that answers on 6466). */
 final class PhilipsTv extends NetTv {
     private volatile int min = 0, max = 60;                 // the TV's own volume scale
 

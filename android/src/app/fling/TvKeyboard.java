@@ -11,7 +11,7 @@ import java.security.MessageDigest;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** LIVE: Fling's keyboard on the TV (assets/tv-keyboard.apk, source android/tvkeyboard), so the
+/** LIVE: Flingport's keyboard on the TV (assets/tv-keyboard.apk, source android/tvkeyboard), so the
  *  TV's own on-screen keyboard does not cover the picture while the phone types, and Cyrillic
  *  goes in as it is. Switched on when the phone's keyboard opens; it talks over the LIVE ADB
  *  link to the TV keyboard's socket ("localabstract:fling-kb"), no extra process on the TV.
@@ -42,20 +42,20 @@ final class TvKeyboard {
         this.ctx = ctx.getApplicationContext(); this.s = s; this.host = host; this.port = port;
     }
 
-    /** The TV's keyboard before Fling's, kept per TV: put back later even if LIVE ended badly. */
+    /** The TV's keyboard before Flingport's, kept per TV: put back later even if LIVE ended badly. */
     private static android.content.SharedPreferences prefs(Context c) {
         return c.getSharedPreferences("tvkb", Context.MODE_PRIVATE);
     }
 
-    /** LIVE screens using Fling's keyboard right now (the main screen leaves it alone meanwhile). */
+    /** LIVE screens using Flingport's keyboard right now (the main screen leaves it alone meanwhile). */
     static volatile int inUse;
 
-    /** Fling's keyboard still on the TV with no LIVE using it: back to the TV's own (the keyboard
+    /** Flingport's keyboard still on the TV with no LIVE using it: back to the TV's own (the keyboard
      *  can switch itself only while a text field is focused). Blocking: off the main thread. */
     static void restoreIfLeft(Context c, Adb adb, String host, int port) {
         if (inUse > 0 || host == null) return;
         String prev = prefs(c).getString(host, null);
-        if (prev == null) return;                                  // Fling never switched this TV
+        if (prev == null) return;                                  // Flingport never switched this TV
         try (AdbLink link = AdbLink.open(adb, host, port)) {
             String cur = link.shell("settings get secure default_input_method", 5000).trim();
             if (cur.startsWith(PKG + "/")) link.shell("ime set " + prev, 5000);
@@ -71,7 +71,7 @@ final class TvKeyboard {
 
     private volatile boolean activated;
 
-    /** The phone's keyboard opened: the TV gets Fling's keyboard (installed the first time). */
+    /** The phone's keyboard opened: the TV gets Flingport's keyboard (installed the first time). */
     void activate() {
         if (failed) return;
         if (!activated) inUse++;

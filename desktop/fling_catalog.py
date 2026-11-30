@@ -4,7 +4,7 @@
 """Catalog: extra modules from official sources only (the "Каталог" tab of the Tools window).
 
   * TV apps — Android apps that fit a casting and remote tool (VLC, Kodi, Jellyfin, Moonlight,
-    LocalSend, Tailscale, F-Droid, Material Files; ezMod, a store of app mods). Fling downloads the
+    LocalSend, Tailscale, F-Droid, Material Files; ezMod, a store of app mods). Flingport downloads the
     APK built for the TV's processor from the project's own channel, verifies it and
     installs it over ADB; shows which are already on the TV, opens and removes them;
   * PC programs — registered as ordinary toolkit tools (fling_tools.Tool, catalog=True),
@@ -828,7 +828,7 @@ add(TvApp(
 
 add(TvApp(
     key="files", title="Material Files", pkg="me.zhanghai.android.files",
-    purpose="Файловый менеджер: открыть то, что Fling скопировал на ТВ в папку Download.",
+    purpose="Файловый менеджер: открыть то, что Flingport скопировал на ТВ в папку Download.",
     license="GPL-3.0", license_url="https://github.com/zhanghai/MaterialFiles/blob/master/LICENSE",
     homepage="https://github.com/zhanghai/MaterialFiles",
     source=GitHub("zhanghai/MaterialFiles", {"": r"app-release-universal\.apk"}),
@@ -838,13 +838,13 @@ add(TvApp(
 add(TvApp(
     key="ezmod", title="ezMod", pkg="com.blackmods.ezmod",
     purpose="Магазин приложений и модов для Android TV и телефонов. Сайт не публикует контрольную сумму — "
-            "Fling проверяет только ключ подписи разработчика.",
+            "Flingport проверяет только ключ подписи разработчика.",
     license="Закрытая, есть платная версия", license_url="https://ezmod.ru/terms.html",
     homepage="https://ezmod.ru/",
     source=Direct("ezmod.ru", "https://ezmod.ru/", "https://ezmod.ru/release_build/ezmod.apk"),
     # read from ezmod.apk 2.4.3.9 (2026-11-25) and the same app already on a TV: one key
     signers=("6d9f6c67335a80dc838791970ed2b76b5190a381527e533326920409be9cc751",), tile=("ez", "#7cb342"),
-    friend="Разработчик ezMod помогает проекту Fling",
+    friend="Разработчик ezMod помогает проекту Flingport",
 ))
 
 add(TvApp(
@@ -945,7 +945,7 @@ add(TvApp(
 
 add(TvApp(
     key="gallery", title="Fossify Gallery", pkg="org.fossify.gallery",
-    purpose="Галерея фото и видео: посмотреть на ТВ то, что Fling скопировал в папку Download.",
+    purpose="Галерея фото и видео: посмотреть на ТВ то, что Flingport скопировал в папку Download.",
     license="GPL-3.0", license_url="https://github.com/FossifyOrg/Gallery/blob/master/LICENSE",
     homepage="https://www.fossify.org/",
     source=FDroid("org.fossify.gallery"), tile=("G", "#5e35b1"),
@@ -1043,7 +1043,7 @@ class TvInfo:
 
 
 def tv_basic() -> TvInfo:
-    """What Fling already knows, without touching the network (UI thread)."""
+    """What Flingport already knows, without touching the network (UI thread)."""
     s = state()
     if not s or not s.ip:
         return TvInfo()
@@ -1277,7 +1277,7 @@ def install_on_tv(key: str, state=None, on_done: Callable[[bool, str], None] | N
 # ================================================================ texts
 
 EN_PHRASES = [
-    ("Разработчик ezMod помогает проекту Fling", "ezMod's developer helps the Fling project"),
+    ("Разработчик ezMod помогает проекту Flingport", "ezMod's developer helps the Flingport project"),
     ("YouTube для Android TV без рекламы, с пропуском спонсорских вставок и выбором качества до 8K.",
      "YouTube for Android TV without ads, skipping sponsor segments, quality up to 8K."),
     ("YouTube, SoundCloud и PeerTube без рекламы и аккаунта; фоновое воспроизведение и загрузки.",
@@ -1297,17 +1297,17 @@ EN_PHRASES = [
      "Emulators of classic consoles and arcade machines in one app; play with a gamepad."),
     ("Приложения из Google Play без аккаунта Google — когда на ТВ нет Play Маркета или он урезан.",
      "Apps from Google Play without a Google account — when the TV has no Play Store or a cut-down one."),
-    ("Галерея фото и видео: посмотреть на ТВ то, что Fling скопировал в папку Download.",
-     "A photo and video gallery: see on the TV what Fling copied to the Download folder."),
+    ("Галерея фото и видео: посмотреть на ТВ то, что Flingport скопировал в папку Download.",
+     "A photo and video gallery: see on the TV what Flingport copied to the Download folder."),
     ("Файл на сайте от {d}", "The file on the site is from {d}"), ("файл на сайте от {d}", "the file on the site is from {d}"),
     ("Версию сайт не сообщает", "The site doesn't say the version"), ("Обновить с сайта", "Update from the site"),
     ("Магазин приложений и модов для Android TV и телефонов. Сайт не публикует контрольную сумму — "
-     "Fling проверяет только ключ подписи разработчика.",
-     "A store of apps and mods for Android TV and phones. The site publishes no checksum — Fling checks "
+     "Flingport проверяет только ключ подписи разработчика.",
+     "A store of apps and mods for Android TV and phones. The site publishes no checksum — Flingport checks "
      "only the developer's signing key."),
     ("Закрытая, есть платная версия", "Closed source, with a paid version"),
-    ("Программы и приложения с сайтов и страниц их авторов. Перед установкой Fling сверяет каждый файл с контрольной суммой издателя или его подписанным каталогом, а у приложений для ТВ проверяет и ключ разработчика. Где издатель не публикует контрольную сумму (ezMod), проверяется только ключ.",
-     "Programs and apps from their authors' own sites and pages. Before installing, Fling checks every file "
+    ("Программы и приложения с сайтов и страниц их авторов. Перед установкой Flingport сверяет каждый файл с контрольной суммой издателя или его подписанным каталогом, а у приложений для ТВ проверяет и ключ разработчика. Где издатель не публикует контрольную сумму (ezMod), проверяется только ключ.",
+     "Programs and apps from their authors' own sites and pages. Before installing, Flingport checks every file "
      "against the publisher's checksum or signed catalogue, and for TV apps also the developer's signing key. "
      "Where the publisher publishes no checksum (ezMod), only the key is checked."),
     ("Приложения для ТВ", "TV apps"),
@@ -1322,8 +1322,8 @@ EN_PHRASES = [
     ("Последняя версия {v}", "Latest version {v}"),
     (" для {abi}", " for {abi}"),
     ("Не удалось узнать версию: ", "Couldn't check the version: "),
-    ("Телевизор не выбран — приложения для ТВ можно будет установить, когда Fling найдёт телевизор.",
-     "No TV selected — TV apps can be installed once Fling finds a TV."),
+    ("Телевизор не выбран — приложения для ТВ можно будет установить, когда Flingport найдёт телевизор.",
+     "No TV selected — TV apps can be installed once Flingport finds a TV."),
     ("{name}: ADB не подключён. Приложения на ТВ устанавливаются через ADB.",
      "{name}: ADB isn't connected. TV apps are installed over ADB."),
     ("{name}: проверяю ADB…", "{name}: checking ADB…"),
@@ -1337,7 +1337,7 @@ EN_PHRASES = [
     ("Телевизор не выбран.", "No TV selected."),
     ("Удалить {name} с телевизора?", "Remove {name} from the TV?"),
     ("Настройки и данные приложения на ТВ тоже удалятся.", "The app's settings and data on the TV are removed too."),
-    ("Fling — каталог", "Fling — Catalog"),
+    ("Flingport — каталог", "Flingport — Catalog"),
     ("Установлено на ТВ: {name} {version}. Подпись разработчика проверена.",
      "Installed on the TV: {name} {version}. The developer's signature checked out."),
     ("Удалено с ТВ: {name}.", "Removed from the TV: {name}."),
@@ -1356,8 +1356,8 @@ EN_PHRASES = [
      "После установки откройте его на ТВ и войдите в аккаунт.",
      "Your own private network: reach the TV from your phone and computer even away from home. "
      "After installing, open it on the TV and sign in."),
-    ("Файловый менеджер: открыть то, что Fling скопировал на ТВ в папку Download.",
-     "A file manager: open what Fling copied to the TV's Download folder."),
+    ("Файловый менеджер: открыть то, что Flingport скопировал на ТВ в папку Download.",
+     "A file manager: open what Flingport copied to the TV's Download folder."),
     ("Магазин свободных приложений: остальные программы с открытым кодом и их обновления.",
      "A store of free apps: other open-source programs and their updates."),
     ("Перекодирует видео и звук, которые ТВ не воспроизводит. Работает из командной строки.",
@@ -1419,7 +1419,7 @@ def _tr(text: str) -> str:
 
 
 def app_icon(app: TvApp, size: int = 0):
-    """The card's picture: the icon Fling ships (fling_catalog_icons), the TV's own once the app is
+    """The card's picture: the icon Flingport ships (fling_catalog_icons), the TV's own once the app is
     on it (fling_tvicons), else the lettered tile. Rounded like the tiles, crisp at any scale."""
     from PyQt6.QtCore import QRectF
     from PyQt6.QtGui import QGuiApplication, QImage, QPainter, QPainterPath, QPixmap
@@ -1618,7 +1618,7 @@ class AppCard(QFrame):
     def _remove(self):
         box = QMessageBox(self)
         box.setIcon(QMessageBox.Icon.Question)
-        box.setWindowTitle(_tr("Fling — каталог"))
+        box.setWindowTitle(_tr("Flingport — каталог"))
         box.setText(_tr("Удалить {name} с телевизора?").format(name=self.app.title))
         box.setInformativeText(_tr("Настройки и данные приложения на ТВ тоже удалятся."))
         yes = box.addButton(_tr("Удалить с ТВ"), QMessageBox.ButtonRole.DestructiveRole)
@@ -1648,7 +1648,7 @@ class CatalogPage(QWidget):
         self._probed_ip = None
         v = QVBoxLayout(self); v.setContentsMargins(18, 6, 18, 16); v.setSpacing(10)
         self.again = F.small_button("Обновить", lambda: self.refresh(fresh=True))
-        v.addWidget(F.label("Программы и приложения с сайтов и страниц их авторов. Перед установкой Fling сверяет каждый файл с контрольной суммой издателя или его подписанным каталогом, а у приложений для ТВ проверяет и ключ разработчика. Где издатель не публикует контрольную сумму (ezMod), проверяется только ключ.", 11.5, T.fg_a(0.6), wrap=True))
+        v.addWidget(F.label("Программы и приложения с сайтов и страниц их авторов. Перед установкой Flingport сверяет каждый файл с контрольной суммой издателя или его подписанным каталогом, а у приложений для ТВ проверяет и ключ разработчика. Где издатель не публикует контрольную сумму (ezMod), проверяется только ключ.", 11.5, T.fg_a(0.6), wrap=True))
         # the TV strip
         self.strip = QFrame(); self.strip.setObjectName("tvstrip")
         self.strip.setStyleSheet(f"QFrame#tvstrip{{background:{K._css(T.acc_a(0.08))};border-radius:10px}}")
@@ -1750,7 +1750,7 @@ class CatalogPage(QWidget):
         F, tv = K._F, self.tv
         if not tv.ip:
             text = _tr("Телевизор не выбран — приложения для ТВ можно будет установить, "
-                       "когда Fling найдёт телевизор.")
+                       "когда Flingport найдёт телевизор.")
         elif not tv.adb:
             text = _tr("{name}: ADB не подключён. Приложения на ТВ устанавливаются через ADB.").format(name=tv.name)
         elif self._probing:

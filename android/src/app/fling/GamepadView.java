@@ -21,7 +21,7 @@ final class GamepadView extends View {
         void close();
         /** A button went down (hold = false), or has been held for a moment (hold = true). */
         void haptic(boolean hold);
-        /** The gear under the pad: Fling's settings. */
+        /** The gear under the pad: Flingport's settings. */
         default void settings() {}
     }
 

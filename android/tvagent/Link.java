@@ -40,7 +40,7 @@ import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.regex.Pattern;
 
-/** Fling's control link to the agent: abstract socket "fling-agent" (adb forward tcp:N localabstract:fling-agent),
+/** Flingport's control link to the agent: abstract socket "fling-agent" (adb forward tcp:N localabstract:fling-agent),
  *  shell / root only. One JSON object per line. On connect the agent sends
  *    {"ev":"hello","proto":1,"code":6,"version":"…","features":[…],"perm":{…}}
  *  Requests {"id":n,"op":…} get {"id":n,"ok":true,…} or {"id":n,"ok":false,"err":"…"}:

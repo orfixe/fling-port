@@ -73,7 +73,7 @@ public class GamepadActivity extends Activity {
         if (cs == null) { cs = ControlSession.shared(this); cs.listen(csl); }
         held = true;
         cs.hold(this, host, port);
-        cs.plug(this, new byte[][]{ScrcpyProto.uhidCreate(PAD_ID, 0x045E, 0x028E, "Fling Gamepad", ScrcpyProto.HID_GAMEPAD),
+        cs.plug(this, new byte[][]{ScrcpyProto.uhidCreate(PAD_ID, 0x045E, 0x028E, "Flingport Gamepad", ScrcpyProto.HID_GAMEPAD),
                         ScrcpyProto.uhidInput(PAD_ID, GamepadView.neutral())},
                 new byte[][]{ScrcpyProto.uhidInput(PAD_ID, GamepadView.neutral()),   // nothing stays held
                         ScrcpyProto.uhidDestroy(PAD_ID)});

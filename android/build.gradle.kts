@@ -2,7 +2,7 @@
 // Copyright (c) 2026 orfixe and the Fling port contributors
 // Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 //
-// Fling for Android. One module at the root of android/: the sources stay where they were
+// Flingport for Android. One module at the root of android/: the sources stay where they were
 // (src/, res/, AndroidManifest.xml), flavour-only files live in flavors/<name>/.
 //
 //   github  — the APK on GitHub Releases: updates itself (Updater), signed by android/build.sh
@@ -28,7 +28,7 @@ fun git(vararg args: String): String = try {
 
 val commit: String = git("rev-parse", "--short", "HEAD").ifEmpty { "?" } +
         (if (git("status", "--porcelain", "--untracked-files=no").isNotEmpty()) "+" else "")
-// the files Fling pushes to the TV: Guard.asset checks each against this before it is used
+// the files Flingport pushes to the TV: Guard.asset checks each against this before it is used
 val assetSums: String = (file("assets").listFiles() ?: emptyArray()).filter { it.isFile }.sortedBy { it.name }
     .joinToString(";") { f -> f.name + "=" + MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString("") { "%02x".format(it) } }
 // SHA-256 of the GitHub APK's signing certificates (apksigner verify --print-certs android/Fling.apk):
@@ -136,7 +136,7 @@ android {
     }
 
     lint {
-        // Fling talks to TVs over plain HTTP on the local network on purpose
+        // Flingport talks to TVs over plain HTTP on the local network on purpose
         disable += "InsecureBaseConfiguration"
     }
 

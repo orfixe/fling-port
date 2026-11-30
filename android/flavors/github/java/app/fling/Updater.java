@@ -42,13 +42,13 @@ import java.net.URL;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** Updates Fling itself from the newest GitHub release of the port (asset "Fling.apk").
+/** Updates Flingport itself from the newest GitHub release of the port (asset "Fling.apk").
  *
- *  - Checking: once a day in the background (UpdateJob, also when Fling is closed) and when the
+ *  - Checking: once a day in the background (UpdateJob, also when Flingport is closed) and when the
  *    app opens; a newer version comes as a notification ("Update" downloads it).
  *  - Downloading: in the background (UpdateService), with the progress in a notification; the
  *    app can be closed meanwhile. Two sources, retries, a dropped connection resumes.
- *  - Installing: PackageInstaller. Android shows its own confirm screen: at once when Fling is on
+ *  - Installing: PackageInstaller. Android shows its own confirm screen: at once when Flingport is on
  *    screen, otherwise from the "Tap to install" notification (Android doesn't let an app in the
  *    background open a screen). The update goes over the old app (same signing key), keeping
  *    pairing and settings.
@@ -97,7 +97,7 @@ final class Updater {
     /** From the screens' onResume: back from Android's settings with the permission given →
      *  the "Update" window comes up again by itself. */
     void resumed() {
-        // kept in prefs: Android may restart Fling while its settings screen is open
+        // kept in prefs: Android may restart Flingport while its settings screen is open
         Release r = Release.ofJson(prefs.getString("upd_await", ""));
         if (r == null || a.isFinishing()) return;
         if (!a.getPackageManager().canRequestPackageInstalls()) return;   // not given (yet): keep waiting
@@ -173,7 +173,7 @@ final class Updater {
             col.addView(sv, ui.margins(Ui.lp(-1, -2), 0, 8, 0, 0));
             notes = col;
         }
-        ui.ask(a, L.f("Fling %s", r.version),
+        ui.ask(a, L.f("Flingport %s", r.version),
                 L.f("Установлена %s. Загрузка идёт в фоне, ход — в уведомлении. Связь с ТВ и настройки сохранятся.", have),
                 notes,
                 new String[]{L.t("Обновить"), L.t("Позже"), L.t("Пропустить эту версию")},
@@ -218,10 +218,10 @@ final class Updater {
 
     /** "Update": the permissions it needs, then the download in the background. */
     private void download(Release r) {
-        // Android 8+: Fling needs "Install unknown apps" once; the system asks on its own screen
+        // Android 8+: Flingport needs "Install unknown apps" once; the system asks on its own screen
         if (!a.getPackageManager().canRequestPackageInstalls()) {
             ui.ask(a, L.t("Разрешите установку"),
-                    L.t("Чтобы Fling мог поставить своё обновление, разрешите ему «Установку неизвестных приложений». Когда вернётесь, Fling сразу предложит обновиться."),
+                    L.t("Чтобы Flingport мог поставить своё обновление, разрешите ему «Установку неизвестных приложений». Когда вернётесь, Flingport сразу предложит обновиться."),
                     null,
                     new String[]{L.t("Открыть настройки"), L.t("Отмена")},
                     new Runnable[]{() -> {
@@ -420,7 +420,7 @@ final class Updater {
         }
     }
 
-    /** PackageInstaller's answer: Android's confirm screen (at once if Fling is on screen, else
+    /** PackageInstaller's answer: Android's confirm screen (at once if Flingport is on screen, else
      *  from a notification), or why it failed. */
     public static final class Result extends BroadcastReceiver {
         @Override public void onReceive(Context ctx, Intent i) {
@@ -437,7 +437,7 @@ final class Updater {
             } else if (st != PackageInstaller.STATUS_SUCCESS) {
                 String msg = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
                 if (st == PackageInstaller.STATUS_FAILURE_CONFLICT || st == PackageInstaller.STATUS_FAILURE_INCOMPATIBLE)
-                    msg = L.t("подпись нового APK не совпадает с установленным — удалите старый Fling и поставьте новый вручную.");
+                    msg = L.t("подпись нового APK не совпадает с установленным — удалите старый Flingport и поставьте новый вручную.");
                 else if (st == PackageInstaller.STATUS_FAILURE_ABORTED)
                     msg = L.t("установка отменена.");
                 notifyFailed(ctx, null, L.t("Обновление не установилось: ") + (msg != null ? msg : st));
@@ -445,7 +445,7 @@ final class Updater {
         }
     }
 
-    /** Fling has a screen in front of the user (it may then open the installer itself). */
+    /** Flingport has a screen in front of the user (it may then open the installer itself). */
     static boolean onScreen() {
         ActivityManager.RunningAppProcessInfo info = new ActivityManager.RunningAppProcessInfo();
         ActivityManager.getMyMemoryState(info);
@@ -457,7 +457,7 @@ final class Updater {
     static void channels(Context ctx) {
         NotificationManager nm = ctx.getSystemService(NotificationManager.class);
         if (nm == null) return;
-        NotificationChannel u = new NotificationChannel(CH_UPDATES, L.t("Обновления Fling"), NotificationManager.IMPORTANCE_DEFAULT);
+        NotificationChannel u = new NotificationChannel(CH_UPDATES, L.t("Обновления Flingport"), NotificationManager.IMPORTANCE_DEFAULT);
         u.setDescription(L.t("Новая версия вышла, скачана или не скачалась."));
         nm.createNotificationChannel(u);
         NotificationChannel p = new NotificationChannel(CH_PROGRESS, L.t("Загрузка обновления"), NotificationManager.IMPORTANCE_LOW);
@@ -489,7 +489,7 @@ final class Updater {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP));
         String text = L.f("Установлена %s.", have);
         Notification n = note(ctx, CH_UPDATES)
-                .setContentTitle(L.f("Новая версия Fling %s", r.version))
+                .setContentTitle(L.f("Новая версия Flingport %s", r.version))
                 .setContentText(text)
                 .setStyle(new Notification.BigTextStyle().bigText(
                         r.notes == null || r.notes.isEmpty() ? text : text + "\n\n" + r.notes))
@@ -508,7 +508,7 @@ final class Updater {
         prefs(ctx).edit().putString("upd_ready", version == null ? "" : version).apply();
         int flags = PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT;
         Notification n = note(ctx, CH_UPDATES)
-                .setContentTitle(version == null ? L.t("Обновление скачано") : L.f("Fling %s скачан", version))
+                .setContentTitle(version == null ? L.t("Обновление скачано") : L.f("Flingport %s скачан", version))
                 .setContentText(L.t("Готово к установке."))
                 .setContentIntent(PendingIntent.getActivity(ctx, 1, confirm, flags))
                 .setAutoCancel(true)

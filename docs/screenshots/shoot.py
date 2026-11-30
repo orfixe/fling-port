@@ -4,7 +4,7 @@
     python docs/screenshots/shoot.py            # both languages, into docs/screenshots
     python docs/screenshots/shoot.py en panel   # one language, some shots
 
-Each language runs in its own process: Fling reads the language once, at import. The conf
+Each language runs in its own process: Flingport reads the language once, at import. The conf
 lives in a temporary APPDATA / LOCALAPPDATA, so the real fling.json is never read or touched.
 TVs are on documentation addresses (192.0.2.x, 100.64.0.x) with demo names; nothing is
 contacted on purpose (they don't exist), and the gateway is shown on a demo tailnet address.
@@ -202,7 +202,7 @@ def child(lang: str, shots: list[str]):
                 QObject.__init__(t)
                 t.state, t.panel = state, panel
                 t.menu = QMenu()
-                type(state).panel = property(lambda self: "casting")   # a video Fling sent plays: its keys show
+                type(state).panel = property(lambda self: "casting")   # a video Flingport sent plays: its keys show
                 t.build_menu()
                 t.menu.popup(panel.screen().availableGeometry().center())
                 QTimer.singleShot(900, lambda: (save(t.menu, "tray-menu"), t.menu.hide(), step()))

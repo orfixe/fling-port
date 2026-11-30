@@ -37,7 +37,7 @@ import java.util.function.Consumer;
  *  on the TV: "connected" means the TV answered the last request.
  *
  *  An address where an Android TV remote answers (port 6466) is never taken: such a TV keeps
- *  Fling's normal remote, even when it also speaks one of these protocols. */
+ *  Flingport's normal remote, even when it also speaks one of these protocols. */
 abstract class NetTv implements TvLink {
     protected final Context ctx;
     protected final Listener l;
@@ -88,7 +88,7 @@ abstract class NetTv implements TvLink {
         throw new IOException(L.t("Этот ТВ не принимает файлы"));
     }
     @Override public void wake(String h) {
-        if (!wol(h)) say(L.t("Не знаю MAC-адрес ТВ — включите его один раз пультом, чтобы Fling его запомнил."));
+        if (!wol(h)) say(L.t("Не знаю MAC-адрес ТВ — включите его один раз пультом, чтобы Flingport его запомнил."));
     }
 
     protected void say(String message) { l.onLink(this, "info", message); }
@@ -106,7 +106,7 @@ abstract class NetTv implements TvLink {
         return true;
     }
 
-    // ------------------------------------------------------------ the TVs Fling knows
+    // ------------------------------------------------------------ the TVs Flingport knows
 
     @Override public List<Discovery.Device> known() {
         List<Discovery.Device> out = new ArrayList<>();
@@ -178,7 +178,7 @@ abstract class NetTv implements TvLink {
 
     private JSONObject ours(String h) {
         try {
-            if (androidTv(h)) return null;                 // Fling's normal remote drives it
+            if (androidTv(h)) return null;                 // Flingport's normal remote drives it
             JSONObject i = identify(h);
             return i == null ? null : i.put("host", h);
         } catch (Exception e) {

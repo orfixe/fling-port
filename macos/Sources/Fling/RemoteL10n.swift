@@ -50,7 +50,7 @@ enum RemoteRU {
         // scenes
         "Scenes": "Сцены", "No scenes yet": "Сцен пока нет", "New scene…": "Новая сцена…", "Edit": "Изменить",
         "Stop the scene: ": "Остановить сцену: ",
-        "Movie night": "Вечер кино", "Fling — scene": "Fling — сцена", "Scene": "Сцена",
+        "Movie night": "Вечер кино", "Flingport — scene": "Flingport — сцена", "Scene": "Сцена",
         "A scene runs its steps in order: for example, it turns on the TV, opens an app and sets the volume. Run it from the “⋯” menu in the panel or from the menu-bar icon's right-click menu.":
             "Сцена выполняет шаги по порядку: например, включает ТВ, открывает приложение и ставит громкость. Запустить её можно из меню «⋯» на панели или из меню значка в строке меню (правый щелчок).",
         "Name": "Название", "Switch to this TV first: ": "Сначала переключиться на ТВ: ",

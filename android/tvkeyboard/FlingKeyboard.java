@@ -26,10 +26,10 @@ import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 
-/** Fling's keyboard on the TV. It draws nothing, so LIVE shows the picture and not the TV's own
+/** Flingport's keyboard on the TV. It draws nothing, so LIVE shows the picture and not the TV's own
  *  on-screen keyboard while the phone types.
  *
- *  Fling switches the TV to it only when the phone's keyboard opens in LIVE, and talks to it
+ *  Flingport switches the TV to it only when the phone's keyboard opens in LIVE, and talks to it
  *  over ADB through the abstract socket "fling-kb" (only the shell or root may connect), one
  *  line per command: "V <keyboard to go back to>", "S <base64 text>" (the field becomes that
  *  text), "E" (Enter / the field's action), "X" (done). Nothing runs while nobody types: no
@@ -37,7 +37,7 @@ import java.nio.charset.StandardCharsets;
  *
  *  It hands the TV back to the keyboard it had before:
  *   - when a key comes from a real remote (not injected by LIVE) — someone took the remote;
- *   - when Fling's connection ends (LIVE closed, the phone gone, the app killed);
+ *   - when Flingport's connection ends (LIVE closed, the phone gone, the app killed);
  *   - when it starts with nobody connected (e.g. after a TV restart). */
 public class FlingKeyboard extends InputMethodService {
     private static final String TAG = "FlingKeyboard";
@@ -64,14 +64,14 @@ public class FlingKeyboard extends InputMethodService {
                 server.start();
             }
         }
-        h.postDelayed(backIfAlone, 5000);              // switched on without Fling: give it back
+        h.postDelayed(backIfAlone, 5000);              // switched on without Flingport: give it back
     }
 
     @Override public void onDestroy() {
         h.removeCallbacks(backIfAlone);
         if (current == this) {
             current = null;
-            LocalSocket c = client;                    // switched away: Fling's line ends, it knows
+            LocalSocket c = client;                    // switched away: Flingport's line ends, it knows
             if (c != null) try { Os.shutdown(c.getFileDescriptor(), OsConstants.SHUT_RDWR); } catch (Exception ignored) {}
         }
         super.onDestroy();
@@ -94,7 +94,7 @@ public class FlingKeyboard extends InputMethodService {
         return d != null && !d.isVirtual();
     }
 
-    // ------------------------------------------------------------ Fling's line
+    // ------------------------------------------------------------ Flingport's line
 
     private static void serve() {
         LocalServerSocket server;
@@ -117,7 +117,7 @@ public class FlingKeyboard extends InputMethodService {
             } finally {
                 client = null;
             }
-            if (fling) h.post(() -> { FlingKeyboard k = current; if (k != null) k.back(); });   // Fling is gone
+            if (fling) h.post(() -> { FlingKeyboard k = current; if (k != null) k.back(); });   // Flingport is gone
         }
     }
 
@@ -160,7 +160,7 @@ public class FlingKeyboard extends InputMethodService {
         }
     }
 
-    /** The keyboard the TV had before Fling's. */
+    /** The keyboard the TV had before Flingport's. */
     private void back() {
         if (Build.VERSION.SDK_INT < 28) return;
         String prev = prefs.getString("prev", null);

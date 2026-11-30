@@ -10,6 +10,11 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Changed
+- **New name: Flingport** (was Fling): one word that a search finds, instead of a name shared with dozens of apps. App names on Windows, Linux, macOS, Android and the browser extension, windows, tray, notifications, installer, Start menu shortcut, help and README. Credits to the original Fling stay as they are.
+- What stays the same, so nothing breaks for people who have it installed: the Android package (app.fling), settings folders and fling.json, the `fling` command, file names in releases (Fling-Setup-….exe, Fling.apk), the name TVs know this remote by ("Fling (Windows)" and so on: no new "Allow?" on the TV), the repository address.
+- Windows: the old "Fling" shortcuts in Start, on the desktop and in Send to are removed by the setup and made again as "Flingport".
+
 ## [0.8.8] - 2026-11-30
 
 ### Changed (desktop)
