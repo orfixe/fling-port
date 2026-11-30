@@ -61,6 +61,14 @@ Fling.app/Contents/MacOS/Fling --verify-release SHA256SUMS.txt Fling Info.plist
 - files / folders / m3u / pls as a **queue**, **photo slideshows**, subtitles, resume
   (`MediaFiles.swift`, `MediaQueue.swift` — one lasting `catt cast` per item);
 - "Now on TV" **notifications** when the video / track changes; a **Settings** window.
+- **Add TV by IP…** / **Forget a TV** in the TV chooser (Samsung, LG, Roku, Philips, Panasonic);
+- the **TV helper** (asked once, Settings → General): Fling Agent and `tv-icons.dex` over ADB —
+  the TV's own app names and icons on the tiles, "Add an app from the TV", **Dimming** in "⋯"
+  (`TVAgent.swift`, `TVIcons.swift`, `TVHelper.swift`);
+- **Optimise TV…** in the ADB block: `pm disable-user` only, Safe / Caution / Expert, Restore all
+  (`TVTweaks.swift`, lists in `android/assets/tv-cleanup.json`);
+- **Settings → Panel layout** (presets, block order, hidden blocks, tiles per row, key size) and
+  the **pinned remote** window ("⋯" → Pin the remote).
 
 Tests: `macos/Tests/` (swift-testing). With the Command Line Tools only (no Xcode) upstream's
 XCTest suite can't build; run the port's tests against a package of `FlingKit` with

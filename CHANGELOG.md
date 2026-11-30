@@ -10,6 +10,9 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Added
+- **macOS: features from the PC version.** Add TV by IP… and Forget a TV in the TV chooser; the sleep timer and "Turn off the TV" turn LG / Roku / Philips / Panasonic off without toggling. The TV helper (asked once): Fling Agent and the icon reader over ADB give the tiles the TV's own app names and icons, "Add an app from the TV", and Dimming (Off, 20–80 %) in ⋯. Optimise TV… in the ADB block (pm disable-user only, Safe / Caution / Expert, Restore all). Settings → Panel layout (presets, block order, hidden blocks, tiles per row, key size) and the pinned remote window. Built and unit-tested in CI; not yet tried on a real Mac.
+
 ## [0.8.9] - 2026-11-30
 
 ### Added

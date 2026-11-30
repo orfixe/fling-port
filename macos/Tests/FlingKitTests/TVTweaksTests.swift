@@ -128,8 +128,11 @@ struct TVTweaksTests {
         #expect(TVTweaks.enable(tv.run, "com.mitv.ads.banner").ok)
         #expect(!tv.disabled.contains("com.mitv.ads.banner"))
         let anim = TVTweaks.animApply(tv.run)
-        #expect(anim.count == 3 && anim.allSatisfy(\.ok))
-        #expect(TVTweaks.animRestore(tv.run, saved: d.anim).allSatisfy(\.ok))
+        let animOK = anim.allSatisfy { $0.ok }
+        #expect(anim.count == 3 && animOK)
+        let back = TVTweaks.animRestore(tv.run, saved: d.anim)
+        let backOK = back.allSatisfy { $0.ok }
+        #expect(back.count == 3 && backOK)
     }
 
     @Test func book() {
