@@ -71,9 +71,9 @@ jobs:
         run: |
           swift test --parallel 2>&1 | tee ../../../macos.txt
           rc=${PIPESTATUS[0]}
-          # Swift Testing: "Test run with N tests …"; XCTest: "Executed N tests"
-          st=$(grep -oE 'Test run with [0-9]+ tests' ../../../macos.txt | tail -1 | grep -oE '[0-9]+')
-          xc=$(grep -oE 'Executed [0-9]+ tests' ../../../macos.txt | tail -1 | grep -oE '[0-9]+')
+          # Swift Testing: "Test run with N tests …"; XCTest run in parallel prints "[k/N] Testing …"
+          st=$(grep -oE 'Test run with [0-9]+ tests' ../../../macos.txt | tail -1 | grep -oE '[0-9]+' || true)
+          xc=$(grep -oE '^\[[0-9]+/[0-9]+\] Testing ' ../../../macos.txt | sed -E 's#^\[[0-9]+/([0-9]+)\].*##' | sort -n | tail -1 || true)
           echo "count=$(( ${st:-0} + ${xc:-0} ))" >> "$GITHUB_OUTPUT"
           exit $rc
 
