@@ -92,7 +92,7 @@ struct TVTweaksTests {
 
     @Test func keysAndVendors() {
         #expect(TVTweaks.tvKey(["maker": "Xiaomi", "model": "Mi TV / 4K", "serial": "ABC123"], ip: "192.0.2.5") == "Xiaomi|Mi_TV_4K|ABC123")
-        #expect(TVTweaks.tvKey(["maker": "", "model": "X", "serial": "?"], ip: "192.0.2.5") == "?|X|192.0.2.5")
+        #expect(TVTweaks.tvKey(["maker": "", "model": "X", "serial": "?"], ip: "192.0.2.5") == "_|X|192.0.2.5")   // as on the PC: "?" is cleaned to "_"
         let c = Self.catalog
         #expect(TVTweaks.matchVendors(["maker": "Xiaomi"], installed: [], catalog: c) == ["android", "xiaomi"])
         #expect(TVTweaks.matchVendors(["maker": "Demo"], installed: ["com.mitv.tvhome"], catalog: c) == ["android", "xiaomi"])
