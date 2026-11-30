@@ -2615,11 +2615,13 @@ class State(QObject):
         elif self.ip:
             self.atv.launch(self.ip, link)
 
+    _ATV_DOWN = ("ТВ забыл этот компьютер", "Пульт не отвечает", "Связь с пультом ТВ прервалась")
+
     def _on_atv_error(self, m):
-        # The TV forgot this PC but ADB drives it: keys and typing work, the panel keeps
-        # "Pair with TV" on screen — don't keep shouting the same error over it.
-        if m and m.startswith("Телевизор забыл этот компьютер") and self.ip and self.adb_ok():
-            print("remote: the TV forgot this PC; ADB carries on", flush=True)
+        # The remote session is down (the TV forgot this PC, its remote service doesn't answer)
+        # but ADB drives the TV: keys and typing work — don't keep shouting the error over it.
+        if m and m.startswith(self._ATV_DOWN) and self.ip and self.adb_ok():
+            print("remote: the session is down, ADB carries on:", m, flush=True)
             return
         self._atv_err = m
         self._set(last_error=m)
