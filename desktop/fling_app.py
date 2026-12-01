@@ -621,6 +621,7 @@ class ATV(QObject):
     error = pyqtSignal(str)
     voice = pyqtSignal(bool)
     volume = pyqtSignal(object)      # {"level", "max", "muted"} as the TV reports it | None
+    volume_walked = pyqtSignal()     # set_volume's walk is over, whether it got there or not
 
     def __init__(self):
         super().__init__()
@@ -897,12 +898,12 @@ class ATV(QObject):
     def set_volume(self, host, target: int):
         """Walk the TV volume to `target` with VOLUME_UP / VOLUME_DOWN: the remote protocol has
         no "set level" command. A newer target replaces the walk in progress."""
-        async def walk():
+        async def steps():
             await self._connect(host)
             r = self.remote
             stuck = 0
             for _ in range(200):                        # never more steps than a full scale twice
-                v = r.volume_info
+                v = r.volume_info if r else None
                 if not v or v.get("level") == target:
                     return
                 before = v["level"]
@@ -918,6 +919,15 @@ class ATV(QObject):
                     stuck += 1
                     if stuck >= 3:                      # the TV ignores the steps (limit, locked): stop
                         return
+
+        async def walk():
+            try:
+                await steps()
+            except asyncio.CancelledError:              # a newer target took over: its walk reports
+                raise
+            except Exception as e:
+                print("remote: volume walk:", type(e).__name__, e, flush=True)
+            self.volume_walked.emit()
         async def start():
             if self._vol_task and not self._vol_task.done():
                 self._vol_task.cancel()
@@ -1245,6 +1255,46 @@ _TV_INFO_CMD = ("echo maker=$(getprop ro.product.manufacturer); echo model=$(get
                 "echo screen=$(wm size | tail -n 1 | cut -d: -f2); echo data=$(df -h /data | tail -n 1)")
 
 
+def adb_volume(ip: str) -> tuple[int, int] | None:
+    """(level, max) of the TV's music stream over ADB; None when it doesn't say."""
+    r = adb_cmd(ip, ["shell", "cmd", "media_session", "volume", "--stream", "3", "--get"], timeout=8)
+    m = re.search(r"volume is (\d+) in range \[0\.\.(\d+)\]", r.stdout or "")
+    return (int(m.group(1)), int(m.group(2))) if m and int(m.group(2)) > 0 else None
+
+
+def adb_set_volume(ip: str, pct: int) -> tuple[int, int] | None:
+    """Set the TV's music stream to pct % of its scale; (level, max) as the TV has it after.
+    Fling Agent sets it directly. Without it: `media_session volume --set`, which Android 14
+    accepts and ignores (seen on Google TV 14; `cmd audio set-volume` too) — so the level is read
+    back, and what is still missing is walked with the volume keys, as a remote would."""
+    lk = AG.link_for(_ADB, _adb_serial(ip))
+    if lk is not None and lk.has("volume") and AG.answering(_adb_serial(ip), lk):
+        try:
+            v = lk.volume(set=round(pct * lk.volume()["max"] / 100))
+            return int(v["level"]), int(v["max"])
+        except (AG.AgentError, KeyError, TypeError, ValueError):
+            pass
+    now = adb_volume(ip)
+    if not now:
+        raise OSError("the TV didn't say its volume")
+    want = max(0, min(now[1], round(pct * now[1] / 100)))
+    if now[0] == want:
+        return now
+    adb_cmd(ip, ["shell", "cmd", "media_session", "volume", "--stream", "3", "--set", str(want)], timeout=8)
+    now = adb_volume(ip) or now
+    stuck = 0
+    for _ in range(12):                              # a 0..100 scale is four calls of 30 keys
+        if now[0] == want or stuck >= 3:             # three calls that moved nothing: fixed volume
+            break
+        before = now[0]
+        code = "24" if want > before else "25"
+        adb_cmd(ip, ["shell", "input", "keyevent", *[code] * min(30, abs(want - before))], timeout=15)
+        time.sleep(0.3)
+        now = adb_volume(ip) or now
+        stuck = stuck + 1 if now[0] == before else 0
+    return now
+
+
 def adb_wake_probe(ip: str) -> bool:
     """After Wake-on-LAN: is the box back? A TCP check first (cheap), then one adb connect."""
     import socket as _s
@@ -1432,6 +1482,7 @@ class State(QObject):
         self.tv_voice = False
         self._refreshing = False
         self._scanned = False
+        self._vol_busy = False
         self._vol_timer = QTimer(singleShot=True, interval=180)
         self._vol_timer.timeout.connect(self._send_volume)
         self.atv = ATV()
@@ -1442,6 +1493,7 @@ class State(QObject):
         self.atv.voice.connect(lambda v: self._set(tv_voice=v))
         self.tv_volume = None        # {"level", "max", "muted"} pushed by the TV over the remote session
         self.atv.volume.connect(self._on_tv_volume)
+        self.atv.volume_walked.connect(self._on_tv_volume_walked)
         self._tv_vol_want = None
         self._tv_vol_timer = QTimer(singleShot=True, interval=150)
         self._tv_vol_timer.timeout.connect(lambda: self.ip and self._tv_vol_want is not None
@@ -1959,6 +2011,7 @@ class State(QObject):
             return
         self._refreshing = True
         ip = None if SV.is_sv(self.device) else self.ip    # no Cast status from a Samsung / Miracast TV
+        by_adb = bool(ip) and self.adb_ok()
         def work():
             tab = current_tab(self.browser_tab) if with_tab else None
             st = None
@@ -1979,6 +2032,13 @@ class State(QObject):
                     st["title"] = m.get("title")
                     if m.get("author"):
                         st["subtitle"] = f"{m['author']} · YouTube"
+                if by_adb:                              # the slider sets the TV's own level then: show that one
+                    try:
+                        lv = adb_volume(ip)
+                    except Exception:
+                        lv = None
+                    if lv:
+                        st["volume"] = round(100 * lv[0] / lv[1])
             return tab, st
         def done(r, e):
             self._refreshing = False
@@ -1989,7 +2049,7 @@ class State(QObject):
                 if st is not None and ip == self.ip:
                     self.status = st
                     self.media.observe(st)
-                    if st.get("volume") is not None and not self._vol_timer.isActive():
+                    if st.get("volume") is not None and not self._vol_timer.isActive() and not self._vol_busy:
                         self.volume = st["volume"]
             self.changed.emit()
             if not self._scanned:
@@ -2213,6 +2273,7 @@ class State(QObject):
         self.status = {}
         self.tvm = {}                      # now-playing, remote state and screenshots belong to the old TV
         self.tv_on = self.tv_app = None
+        self.tv_volume = self._tv_vol_want = None     # the last TV's level is not this TV's
         self.tv_pairing, self.tv_pairing_msg = "idle", ""
         self.conf["device"] = d
         save_conf(self.conf)
@@ -2496,23 +2557,24 @@ class State(QObject):
         # An app started on the TV (YouTube from the TV's remote) has no Cast session to take a Cast
         # volume: with ADB, set the TV's own volume, whatever plays; Cast only without it.
         if self.ip and not SV.is_sv(self.device) and self.adb_ok():
+            if self._vol_busy:                       # one walk at a time: two would add their keys up
+                return
             ip, v = self.ip, self.volume
+            self._vol_busy = True
 
-            def work():
-                lk = AG.link_for(_ADB, _adb_serial(ip))
-                if lk is not None and lk.has("volume"):
-                    try:
-                        lk.volume(set=round(v * lk.volume()["max"] / 100))
-                        return
-                    except AG.AgentError:
-                        pass
-                r = adb_cmd(ip, ["shell", "cmd", "media_session", "volume", "--stream", "3", "--get"], timeout=8)
-                m = re.search(r"range \[0\.\.(\d+)\]", r.stdout or "")
-                if not m:
-                    raise OSError("the TV didn't say its volume range")
-                level = round(v * int(m.group(1)) / 100)
-                adb_cmd(ip, ["shell", "cmd", "media_session", "volume", "--stream", "3", "--set", str(level)], timeout=8)
-            self.bg(work, lambda r, e: e and self._catt(["volume", str(v)]))
+            def done(r, e):
+                self._vol_busy = False
+                if ip != self.ip:
+                    return
+                if self.volume != v or self._vol_timer.isActive():
+                    self._vol_timer.start()          # the slider moved meanwhile: its last value
+                    return
+                if e or not r:
+                    self._catt(["volume", str(v)])
+                    return
+                self.volume = round(100 * r[0] / r[1])       # what the TV really has now
+                self.changed.emit()
+            self.bg(lambda: adb_set_volume(ip, v), done)
             return
         self._catt(["volume", str(self.volume)])
 
@@ -2523,6 +2585,13 @@ class State(QObject):
         if v and self._tv_vol_want == v.get("level"):
             self._tv_vol_want = None                    # arrived
         self.changed.emit()
+
+    def _on_tv_volume_walked(self):
+        # The walk stopped short (the TV's own limit, a locked volume, the session dropped): the
+        # slider used to stay on the level asked for, for good. It shows the TV's level again.
+        if self._tv_vol_want is not None and not self._tv_vol_timer.isActive():
+            self._tv_vol_want = None
+            self.changed.emit()
 
     def set_tv_volume(self, level: int):
         v = self.tv_volume

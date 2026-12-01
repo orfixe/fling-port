@@ -68,13 +68,26 @@ class PowerOff(unittest.TestCase):
     def test_samsung_on_with_a_dropped_link_goes_off_once_it_is_back(self):
         h, keys, _, calls = hub(dict(SAMSUNG), state="error")
         h.state = types.SimpleNamespace(changed=types.SimpleNamespace(emit=lambda: None))
+        h.power_off = lambda: SV.Hub.power_off(h)
         with unittest.mock.patch.object(SV, "device_info", lambda ip, t=2.5: {"power": "on"}):
             SV.Hub.power_off(h)
-        self.assertEqual((keys, calls), ([], [("connect", SAMSUNG["ip"])]))
-        h.samsung.state = "ready"
-        SV.Hub._on_remote(h, "ready")
-        SV.Hub._on_remote(h, "ready")
+            self.assertEqual((keys, calls), ([], [("connect", SAMSUNG["ip"])]))
+            h.samsung.state = "ready"
+            SV.Hub._on_remote(h, "ready")
+            SV.Hub._on_remote(h, "ready")
         self.assertEqual(keys, ["KEY_POWER"])            # once
+
+    def test_samsung_that_went_to_standby_while_the_link_came_back_is_left_asleep(self):
+        h, keys, _, calls = hub(dict(SAMSUNG), state="error")
+        h.state = types.SimpleNamespace(changed=types.SimpleNamespace(emit=lambda: None))
+        h.power_off = lambda: SV.Hub.power_off(h)
+        power = {"now": "on"}
+        with unittest.mock.patch.object(SV, "device_info", lambda ip, t=2.5: {"power": power["now"]}):
+            SV.Hub.power_off(h)
+            power["now"] = "standby"
+            h.samsung.state = "ready"
+            SV.Hub._on_remote(h, "ready")
+        self.assertEqual(keys, [])
 
     def test_two_requests_at_once_send_one_key(self):
         h, keys, _, _ = hub(dict(SAMSUNG))
