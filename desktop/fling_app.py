@@ -2800,7 +2800,6 @@ EN_PHRASES = [  # longest first is applied automatically
     ("Нет parecord/pw-record для записи микрофона.", "parecord/pw-record not found for the microphone."),
     ("Остановить трансляцию", "Stop casting"),
     ("Откройте вкладку в браузере и попробуйте снова.", "Open a tab in your browser, then try again."),
-    ("Flingport не видит вкладки браузера", "Flingport can't see your browser tabs"),
     ("Чтобы Flingport видел вкладки Chrome и Edge, нужно один раз добавить в браузер расширение Flingport.",
      "For Flingport to see Chrome and Edge tabs, add the Flingport extension to the browser once."),
     ("Установить расширение…", "Install the extension…"),
@@ -3089,8 +3088,6 @@ EN_PHRASES += [   # Connect TV window, TV menu, screenshots
     ('Ищет телевизоры в этой сети.', 'Looks for TVs on this network.'),
     ('Свяжет пульт и включит ADB для этого ТВ. Что нажать на ТВ, написано в шагах ниже.',
      'Pairs the remote and turns on ADB for this TV. The steps below say what to press on the TV.'),
-    ('Flingport подключает выбранный телевизор по шагам ниже. Что нажать на ТВ, написано в каждом шаге.',
-     'Flingport connects the chosen TV in the steps below. Each step says what to press on the TV.'),
     ('Поиск ТВ в локальной сети', 'Find the TV on the local network'),
     ('Пульт ТВ (по сети)', 'TV remote (network)'),
     ('ADB: что играет, название и обложка', "ADB: what's playing, title and artwork"),
@@ -3468,7 +3465,7 @@ EN_PHRASES += D.PHRASES + [("Найти ТВ…", "Find TVs…")]   # the TV cho
 EN_PHRASES += TS.PHRASES   # remote access over Tailscale (fling_tailscale.py)
 TRAY_PHRASES = [
     ("Включить или выключить ТВ", "Turn the TV on or off"), ("Продолжить", "Resume"),
-    ("Как пользоваться…", "How to use…"), ("О программе Flingport…", "About Flingport…"),
+    ("Как пользоваться…", "How to use…"),
 ]
 EN_PHRASES += GW.PHRASES + TRAY_PHRASES + KA.PHRASES + AG.PHRASES   # the gateway (fling_gateway.py), the tray remote
 EN_PHRASES += SV.PHRASES   # Smart View for Samsung TVs (fling_samsung.py)
@@ -7210,13 +7207,11 @@ class Panel(QWidget):
         # no browser extension has ever talked to Flingport: one line with a link
         self.i_ext = QWidget()
         eh = QHBoxLayout(self.i_ext); eh.setContentsMargins(14, 0, 14, 6); eh.setSpacing(6)
-        eh.addWidget(label("Нужно расширение Flingport в браузере", 11, T.fg_a(0.6)))
-        ext = QToolButton()
-        ext.setText("Установить")
+        ext = QToolButton()                             # the title above already says what is missing
+        ext.setText("Установить расширение…")
         ext.setFont(font(11))
         ext.setCursor(Qt.CursorShape.PointingHandCursor)
         ext.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        ext.setToolTip("Установить расширение…")
         ext.setStyleSheet(f"QToolButton{{border:none;padding:0;color:{Theme.css(T.accent)};background:transparent}}")
         ext.clicked.connect(lambda: install_extension(self, state))
         eh.addWidget(ext)
@@ -8249,7 +8244,7 @@ class Panel(QWidget):
             no_ext = tabs_on and not s.tab and not s.conf.get("ext_seen") and not P.IS_MAC
             self.i_tabbox.setVisible(tabs_on)
             self.i_title.setText((s.tab or {}).get("title") or (
-                "Flingport не видит вкладки браузера" if no_ext else
+                "Нужно расширение Flingport в браузере" if no_ext else
                 "Нет открытой страницы" if not s.tab else url))
             self.i_host.setText(host_of(url))
             kind, reason = classify(url)
@@ -9140,8 +9135,6 @@ class SetupWindow(QWidget):
         v.addLayout(head)
         self.bar = StepsBar()
         v.addWidget(self.bar)
-        v.addWidget(label("Flingport подключает выбранный телевизор по шагам ниже. "
-                          "Что нажать на ТВ, написано в каждом шаге.", 11.5, T.fg_a(0.6), wrap=True))
         # one button that says what it does: "Find a TV" or "Connect “Living room”" (sync)
         self.go = QPushButton()
         self.go.setFixedHeight(32); self.go.setFont(font(12, QFont.Weight.DemiBold))
@@ -10066,7 +10059,6 @@ class Tray(QObject):
         m.addAction("Инструменты…", lambda: fling_tools.open_window(tab="tools"))
         m.addAction("Настройки…", lambda: open_settings(self.panel))
         m.addAction("Как пользоваться…", lambda: open_help(self.panel))   # guide from the tray menu
-        m.addAction("О программе Flingport…", lambda: open_settings(self.panel, "about"))
         m.addAction("Отчёт для разработчика…", lambda: make_report(self.state))
         m.addSeparator()
         m.addAction("Выйти из Flingport", QApplication.quit)

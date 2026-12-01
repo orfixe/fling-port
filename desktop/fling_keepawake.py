@@ -128,8 +128,6 @@ PHRASES = [
     ("Не знаю MAC-адрес приставки — включите её пультом один раз, Flingport его запомнит.",
      "I don't know the box's MAC address. Turn it on with its remote once and Flingport remembers it."),
     ("Не терять связь со спящим ТВ", "Stay connected while the TV sleeps"),
-    ("Приставка не отключает сеть во сне (Android: Low Power Standby, сон Wi‑Fi, глубокий сон Xiaomi), "
-     "поэтому её можно включить с компьютера или телефона. Во сне она потребляет чуть больше.",
-     "The box keeps its network on while asleep (Android: Low Power Standby, Wi‑Fi sleep, Xiaomi's deep "
-     "sleep), so it can be turned on from the computer or the phone. It uses a little more power asleep."),
+    ("Приставку можно включить с компьютера или телефона. Во сне она потребляет чуть больше.",
+     "The box can be turned on from the computer or the phone. It uses a little more power asleep."),
 ]

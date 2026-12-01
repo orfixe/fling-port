@@ -1306,10 +1306,8 @@ EN_PHRASES = [
      "A store of apps and mods for Android TV and phones. The site publishes no checksum — Flingport checks "
      "only the developer's signing key."),
     ("Закрытая, есть платная версия", "Closed source, with a paid version"),
-    ("Программы и приложения с сайтов и страниц их авторов. Перед установкой Flingport сверяет каждый файл с контрольной суммой издателя или его подписанным каталогом, а у приложений для ТВ проверяет и ключ разработчика. Где издатель не публикует контрольную сумму (ezMod), проверяется только ключ.",
-     "Programs and apps from their authors' own sites and pages. Before installing, Flingport checks every file "
-     "against the publisher's checksum or signed catalogue, and for TV apps also the developer's signing key. "
-     "Where the publisher publishes no checksum (ezMod), only the key is checked."),
+    ("Только из официальных источников. Перед установкой Flingport проверяет контрольную сумму файла и ключ разработчика.",
+     "From official sources only. Before installing, Flingport checks the file's checksum and the developer's key."),
     ("Приложения для ТВ", "TV apps"),
     ("Программы для компьютера", "Programs for this computer"),
     ("Обновить", "Refresh"),
@@ -1648,7 +1646,7 @@ class CatalogPage(QWidget):
         self._probed_ip = None
         v = QVBoxLayout(self); v.setContentsMargins(18, 6, 18, 16); v.setSpacing(10)
         self.again = F.small_button("Обновить", lambda: self.refresh(fresh=True))
-        v.addWidget(F.label("Программы и приложения с сайтов и страниц их авторов. Перед установкой Flingport сверяет каждый файл с контрольной суммой издателя или его подписанным каталогом, а у приложений для ТВ проверяет и ключ разработчика. Где издатель не публикует контрольную сумму (ezMod), проверяется только ключ.", 11.5, T.fg_a(0.6), wrap=True))
+        v.addWidget(F.label("Только из официальных источников. Перед установкой Flingport проверяет контрольную сумму файла и ключ разработчика.", 11.5, T.fg_a(0.6), wrap=True))
         # the TV strip
         self.strip = QFrame(); self.strip.setObjectName("tvstrip")
         self.strip.setStyleSheet(f"QFrame#tvstrip{{background:{K._css(T.acc_a(0.08))};border-radius:10px}}")

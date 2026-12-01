@@ -10,6 +10,9 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Changed
+- PC: fewer words and no doubled controls. The panel says once that the browser extension is missing (it said it twice); Connect TV opens without its introduction, and its ADB card keeps one "Install ADB" button instead of a button and a link; the tray menu has no "About Flingport…" (it is a page of Settings); the Catalog's introduction, the TV chooser's footnote and the "Stay connected while the TV sleeps" note are one sentence each.
+
 ### Fixed
 - PC: the sleep timer, a scene's "Turn off the TV" / "Turn on the TV" and the "⋯" menu now work on a Samsung, LG, Roku, Philips and Panasonic TV (they answered "no connection to the remote or ADB" and the TV stayed on). A Samsung that already sleeps is not turned on by the timer.
 - PC: "Turn on" for a Samsung no longer takes the remote back to that TV when another TV was chosen meanwhile.

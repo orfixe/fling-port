@@ -72,10 +72,8 @@ PHRASES = [
     ("ТВ сейчас не в сети Tailscale", "The TV isn't on the tailnet right now"),
     ("Добавить этот ТВ и управлять им через Tailscale",
      "Add this TV and control it over Tailscale"),
-    ("Вдали от дома работают пульт, приложения, набор текста, ADB и экран ТВ; трансляция — только если ТВ отвечает на порт Cast. В поле выше можно ввести адрес Tailscale: 100.x.y.z или имя MagicDNS.",
-     "Away from home, the remote, apps, typing, ADB and the TV's screen work, and casting does "
-     "if the TV answers on the Cast port. The field above also takes a Tailscale address: "
-     "100.x.y.z or a MagicDNS name."),
+    ("В поле выше подойдёт и адрес Tailscale (100.x.y.z) или имя MagicDNS.",
+     "The field above also takes a Tailscale address (100.x.y.z) or a MagicDNS name."),
     ("Этот компьютер: ", "This computer: "),
     # security
     ("ADB через Tailscale — полный доступ к ТВ", "ADB over Tailscale is full access to the TV"),
@@ -739,7 +737,7 @@ class TailnetSection(QWidget):
             self.sec = SecurityNote(state, on_dismiss=self._relayout)
             self.sec.hide()
             v.addWidget(self.sec)
-        self.foot = F.label("Вдали от дома работают пульт, приложения, набор текста, ADB и экран ТВ; трансляция — только если ТВ отвечает на порт Cast. В поле выше можно ввести адрес Tailscale: 100.x.y.z или имя MagicDNS.", 10.5, T.fg_a(0.5), wrap=True)
+        self.foot = F.label("В поле выше подойдёт и адрес Tailscale (100.x.y.z) или имя MagicDNS.", 10.5, T.fg_a(0.5), wrap=True)
         v.addWidget(self.foot)
         state.changed.connect(self._state_changed)
         self._known = self._known_ips()
