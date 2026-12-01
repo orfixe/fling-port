@@ -1018,8 +1018,8 @@ def toggle_login() -> None:
 # ---------------------------------------------------------------- system-wide shortcut
 
 # Linux: install.sh registers Meta+Shift+C with KDE (kglobalaccel → `fling cast-tab`).
-# Windows: Flingport registers Win+Shift+C itself (RegisterHotKey); if another app owns it,
-# Ctrl+Alt+Shift+C is used instead.
+# Windows: Flingport registers the key from Settings (fling.json "cast_hotkey", Win+Shift+C by
+# default) itself (RegisterHotKey); if another app owns it, Ctrl+Alt+Shift+C is used instead.
 if IS_WIN:
     GLOBAL_SHORTCUT, SHORTCUT_LABEL = "Meta+Shift+C", "Win+Shift+C"
 elif IS_MAC:
@@ -1028,39 +1028,93 @@ else:
     GLOBAL_SHORTCUT, SHORTCUT_LABEL = "Meta+Shift+C", "Meta ⇧ C"
 
 
+HOTKEY_MODS = (("Win", 8), ("Ctrl", 2), ("Alt", 1), ("Shift", 4))
+
+
+def hotkey_parse(text: str):
+    """"Win+Shift+C" → (mods, vk) for RegisterHotKey, or None. Keys: A–Z, 0–9, F1–F24;
+    letters and digits need Win, Ctrl or Alt."""
+    parts = [p.strip() for p in (text or "").split("+") if p.strip()]
+    if not parts:
+        return None
+    names = {n.lower(): m for n, m in HOTKEY_MODS}
+    mods = 0
+    for p in parts[:-1]:
+        m = names.get(p.lower())
+        if m is None:
+            return None
+        mods |= m
+    key = parts[-1].upper()
+    if len(key) == 1 and (key.isascii() and key.isalnum()):
+        vk = ord(key)
+        if not mods & (8 | 2 | 1):
+            return None
+    elif key[:1] == "F" and key[1:].isdigit() and 1 <= int(key[1:]) <= 24:
+        vk = 0x6F + int(key[1:])
+    else:
+        return None
+    return mods, vk
+
+
+def hotkey_label(mods: int, vk: int) -> str:
+    key = chr(vk) if 0x30 <= vk <= 0x5A else f"F{vk - 0x6F}"
+    return "+".join([n for n, m in HOTKEY_MODS if mods & m] + [key])
+
+
 class GlobalHotkey:
     """Windows RegisterHotKey on a private message-loop thread.  `callback` runs on
     that thread — hop to the Qt thread yourself (fling_app uses a signal)."""
     MOD_ALT, MOD_CONTROL, MOD_SHIFT, MOD_WIN, MOD_NOREPEAT = 1, 2, 4, 8, 0x4000
     WM_HOTKEY, WM_QUIT = 0x0312, 0x0012
+    DEFAULT, SPARE = "Win+Shift+C", "Ctrl+Alt+Shift+C"
 
-    def __init__(self, callback):
+    def __init__(self, callback, wanted: str | None = None):
         self.callback = callback
+        self.wanted = self._valid(wanted)
         self.label = None                     # what actually got registered
         self._tid = None
+        self._thread = None
         self._ready = threading.Event()
 
     def start(self) -> str | None:
         if not IS_WIN:
             return None
-        threading.Thread(target=self._loop, daemon=True, name="fling-hotkey").start()
+        self.label, self._tid = None, None
+        self._ready.clear()
+        self._thread = threading.Thread(target=self._loop, daemon=True, name="fling-hotkey")
+        self._thread.start()
         self._ready.wait(2)
         return self.label
+
+    def _valid(self, wanted) -> str:
+        return wanted if isinstance(wanted, str) and wanted else self.DEFAULT   # fling.json edited by hand
+
+    def restart(self, wanted: str | None) -> str | None:
+        old = self._thread
+        self.stop()
+        self.wanted = self._valid(wanted)
+        if old is not None and old.is_alive():
+            print("hotkey: the old key is still held, not starting a second one", flush=True)
+            return None
+        return self.start()
 
     def _loop(self):
         import ctypes
         from ctypes import wintypes
         user32, kernel32 = ctypes.windll.user32, ctypes.windll.kernel32
         self._tid = kernel32.GetCurrentThreadId()
-        vk_c = 0x43
-        for mods, lab in ((self.MOD_WIN | self.MOD_SHIFT, "Win+Shift+C"),
-                          (self.MOD_CONTROL | self.MOD_ALT | self.MOD_SHIFT, "Ctrl+Alt+Shift+C")):
-            if user32.RegisterHotKey(None, 1, mods | self.MOD_NOREPEAT, vk_c):
-                self.label = lab
+        tries = []
+        for lab in (self.wanted, self.DEFAULT, self.SPARE):
+            k = hotkey_parse(lab)
+            if k and k not in tries:
+                tries.append(k)
+        for mods, vk in tries:
+            if user32.RegisterHotKey(None, 1, mods | self.MOD_NOREPEAT, vk):
+                self.label = hotkey_label(mods, vk)
                 break
         self._ready.set()
         if not self.label:
-            print("hotkey: Win+Shift+C and Ctrl+Alt+Shift+C are both taken", flush=True)
+            print(f"hotkey: {self.wanted}, {self.DEFAULT} and {self.SPARE} are all taken", flush=True)
             return
         msg = wintypes.MSG()
         while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
@@ -1075,6 +1129,9 @@ class GlobalHotkey:
         if IS_WIN and self._tid:
             import ctypes
             ctypes.windll.user32.PostThreadMessageW(self._tid, self.WM_QUIT, 0, 0)
+            if self._thread and self._thread is not threading.current_thread():
+                self._thread.join(1)          # the key is free again before a new one registers
+        self._tid = None
 
 
 class RemoteKeyHook:
