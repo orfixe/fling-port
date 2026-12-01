@@ -31,6 +31,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 KINDS = {"webos": "LG", "roku": "Roku", "philips": "Philips", "viera": "Panasonic"}
+STALE_PRESS = 6.0        # s: a key press that waited this long in a remote's queue is dropped
 PORTS = {"webos": (3001, 3000), "roku": (8060,), "philips": (1925,), "viera": (55000,)}
 LABEL = {"webos": "LG · webOS", "roku": "Roku", "philips": "Philips · JointSpace", "viera": "Panasonic · Viera"}
 WAKEUP = 224
@@ -477,35 +478,83 @@ def identify(ip: str, hints: str = "", location: str = "") -> dict | None:
 _SSDP_ST = (WEBOS_ST, ROKU_ST, VIERA_NRC, "urn:schemas-upnp-org:device:MediaRenderer:1")
 
 
+def local_ipv4() -> list[str]:
+    """This computer's own IPv4 addresses, without loopback and link-local ones."""
+    out: list[str] = []
+    try:
+        for a in socket.gethostbyname_ex(socket.gethostname())[2]:
+            if not a.startswith(("127.", "169.254.")) and a not in out:
+                out.append(a)
+    except OSError:
+        pass
+    return out
+
+
+def ssdp_search(sts, timeout: float = 3.0, mx: int = 2) -> list[tuple[str, str]]:
+    """An SSDP search for every type in `sts`: [(the answer's text, the address it came from)].
+    The question leaves by the system's own choice of network and by every address this
+    computer has: with a VPN or a virtual adapter (Hyper-V, VirtualBox, WSL) the system's
+    choice can be a network the TV is not on, and then no TV was ever found."""
+    import select
+    socks = []
+    for src in (None, *local_ipv4()):
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
+        try:
+            s.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 2)
+            if src:
+                s.bind((src, 0))
+                s.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_IF, socket.inet_aton(src))
+            s.setblocking(False)
+            sent = 0
+            for st in sts:
+                msg = (f'M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: "ssdp:discover"\r\n'
+                       f"MX: {mx}\r\nST: {st}\r\n\r\n").encode()
+                for _ in range(2):
+                    try:
+                        s.sendto(msg, ("239.255.255.250", 1900))
+                        sent += 1
+                    except OSError:
+                        pass
+            if not sent:
+                raise OSError("no route for multicast")
+            socks.append(s)
+        except OSError:
+            s.close()
+    out: list[tuple[str, str]] = []
+    try:
+        end = time.monotonic() + timeout
+        while socks and len(out) < 1024:
+            left = end - time.monotonic()
+            if left <= 0:
+                break
+            try:
+                ready = select.select(socks, [], [], min(0.4, left))[0]
+            except (OSError, ValueError):
+                break
+            for s in ready:
+                try:
+                    data, addr = s.recvfrom(65535)
+                except OSError:                          # Windows: an ICMP "port unreachable"
+                    continue
+                out.append((data.decode(errors="replace"), addr[0]))
+    finally:
+        for s in socks:
+            s.close()
+    return out
+
+
 def discover(timeout: float = 3.0, skip=()) -> list[dict]:
     """LG, Roku, Philips and Panasonic TVs on the network (SSDP, then each address says what it is)."""
     seen: dict[str, list[str]] = {}
-    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
-    try:
-        s.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 2)
-        s.settimeout(0.4)
-        for st in _SSDP_ST:
-            msg = f'M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: "ssdp:discover"\r\nMX: 2\r\nST: {st}\r\n\r\n'
-            for _ in range(2):
-                s.sendto(msg.encode(), ("239.255.255.250", 1900))
-        end = time.time() + timeout
-        while time.time() < end and len(seen) < 64:
-            try:
-                data, addr = s.recvfrom(65535)
-            except socket.timeout:
-                continue
-            except OSError:
-                break
-            text = data.decode(errors="replace")
-            loc = re.search(r"(?im)^location:\s*(\S+)", text)
-            had = seen.setdefault(addr[0], ["", ""])
+    for text, ip in ssdp_search(_SSDP_ST, timeout):
+        if ip not in seen and len(seen) >= 64:
+            continue
+        loc = re.search(r"(?im)^location:\s*(\S+)", text)
+        had = seen.setdefault(ip, ["", ""])
+        if len(had[0]) < 65536:
             had[0] += text.lower()
-            if loc and ("lge" in text.lower() or not had[1]):
-                had[1] = loc.group(1)
-    except OSError:
-        pass
-    finally:
-        s.close()
+        if loc and ("lge" in text.lower() or not had[1]):
+            had[1] = loc.group(1)
     ips = [ip for ip in sorted(seen) if ip not in skip]
     if not ips:
         return []
@@ -1277,9 +1326,11 @@ def make_remotes(conf: dict, save) -> dict:
 
         def _loop(self):
             while True:
-                gen, fn, ok = self._q.get()
+                gen, fn, ok, at = self._q.get()
                 if gen != self._gen:
                     continue                            # another TV was chosen meanwhile
+                if at is not None and time.monotonic() - at > STALE_PRESS:
+                    continue                            # it waited behind a TV that didn't answer
                 try:
                     fn()
                     if ok:
@@ -1299,10 +1350,12 @@ def make_remotes(conf: dict, save) -> dict:
             else:
                 self._set(res)
 
-        def _do(self, fn, ok=True) -> bool:
+        def _do(self, fn, ok=True, keep=False) -> bool:
+            """`keep`: run it however long it waited (the hello); a key press or a launch that
+            waited longer than STALE_PRESS is not what the person wants any more."""
             if self.tv is None:
                 return False
-            self._q.put((self._gen, fn, ok))
+            self._q.put((self._gen, fn, ok, None if keep else time.monotonic()))
             return True
 
         def connect_to(self, tv: dict):
@@ -1310,7 +1363,7 @@ def make_remotes(conf: dict, save) -> dict:
             self.tv = tv
             self.apps = []
             self._set("connecting")
-            self._do(lambda: self._hello(tv))
+            self._do(lambda: self._hello(tv), keep=True)
 
         def close(self):
             self._gen += 1
@@ -1400,13 +1453,22 @@ def make_remotes(conf: dict, save) -> dict:
         def _call(self, path: str, call: tuple[str, str]):
             http("POST", self._url(path), call[1], 'text/xml; charset="utf-8"', {"SOAPACTION": call[0]})
 
+        def connect_to(self, tv: dict):
+            self._play_pause = True
+            super().connect_to(tv)
+
         def key(self, code: int) -> bool:
-            k = VIERA_KEYS.get(int(code))
+            code = int(code)
+            if code == 85:                              # play / pause is two buttons on this TV
+                code = 127 if getattr(self, "_play_pause", True) else 126
+                self._play_pause = code == 126
+            k = VIERA_KEYS.get(code)
             if not k:
                 return True
             return self._do(lambda: self._call("/nrc/control_0", soap(VIERA_NRC, "X_SendKey", X_KeyEvent=k)))
 
         def play(self, url: str, title: str, mime: str):
+            self._play_pause = True
             self._call("/dmr/control_0", av_set_uri(url, title, mime))
             self._call("/dmr/control_0", soap(UPNP_AVT, "Play", InstanceID=0, Speed=1))
 
@@ -1512,6 +1574,8 @@ def make_remotes(conf: dict, save) -> dict:
                 key = p.get("client-key")
                 if key and tv:
                     self._keys()[tv["ip"]] = str(key)
+                    if tv.get("mac"):                   # the address changes (DHCP), the TV doesn't
+                        self._keys()[tv["mac"]] = str(key)
                     save()
                 self._set("ready")
                 for id2, uri in (("ptr", URI_POINTER), ("apps", URI_APPS), ("net", URI_NET), ("sw", URI_SW)):
@@ -1530,6 +1594,9 @@ def make_remotes(conf: dict, save) -> dict:
                 macs = webos_macs(p)
                 if macs and (id_ == "net" or not tv.get("mac")) and tv.get("mac") != macs[0]:
                     tv["mac"] = macs[0]                 # to turn it on later (Wake-on-LAN)
+                    key = self._keys().get(tv["ip"])
+                    if key:                             # and to know the TV again under a new address
+                        self._keys()[macs[0]] = key
                     save()
 
         def _open_pointer(self, path):

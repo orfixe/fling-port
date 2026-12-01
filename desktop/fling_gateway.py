@@ -140,6 +140,11 @@ class Forward:
             s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             if IS_WIN and hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
                 s.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            elif not IS_WIN:
+                # Linux, macOS: a port whose last connections are still closing can be taken again
+                # at once (the gateway switched off and on, a TV changed). Not on Windows: there
+                # this option would let another program share the port.
+                s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             s.bind((self.host, self.port))
             s.listen(16)
         except OSError as e:
@@ -155,18 +160,29 @@ class Forward:
 
     def stop(self):
         self._closed = True
-        if self.sock:
+        s, self.sock = self.sock, None
+        if s:
             try:
-                self.sock.close()
+                # Linux: close() alone leaves the accept() of the other thread waiting and the
+                # port open — it took one more connection after the gateway was switched off.
+                # shutdown() wakes it. (Windows refuses it on a listening socket; close() is enough.)
+                s.shutdown(socket.SHUT_RDWR)
             except OSError:
                 pass
-            self.sock = None
+            try:
+                s.close()
+            except OSError:
+                pass
 
     def _accept(self):
-        while not self._closed:
+        sock = self.sock
+        while sock is not None and not self._closed:
             try:
-                c, addr = self.sock.accept()
+                c, addr = sock.accept()
             except OSError:
+                return
+            if self._closed:                          # stopped while this one was coming in
+                c.close()
                 return
             ok = self.gw.allowed(addr[0]) if self.gw else is_tailnet_ip(addr[0])
             if not ok:                            # only the VPN's own network: belt and braces
