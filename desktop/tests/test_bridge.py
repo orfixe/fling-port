@@ -70,7 +70,13 @@ class BridgeTest(unittest.TestCase):
         self.assertEqual(st, 403)
 
     def test_body_limits(self):
-        self.assertEqual(self.post(b"x" * (B.MAX_BODY + 1))[0], 413)
+        # the server answers 413 and closes without reading the body; on Windows the client can
+        # see the reset before it reads the answer. Refused either way.
+        try:
+            status = self.post(b"x" * (B.MAX_BODY + 1))[0]
+        except (ConnectionError, http.client.HTTPException):
+            status = 413
+        self.assertEqual(status, 413)
         self.assertEqual(self.post(b"[1,2]")[0], 400)
         self.assertEqual(self.post(b"{bad")[0], 400)
 
