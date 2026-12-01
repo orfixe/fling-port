@@ -108,7 +108,7 @@ public final class SamsungHub {
             // The sleep timer found the link down and the TV on. It may have gone to sleep while
             // the link came back: it is asked again, not sent the key on the old answer.
             if st == .ready, off.ip == remote.tv?.ip, Date() < off.until {
-                Task { [weak self] in await self?.powerOff() }
+                Task { [weak self] in await self?.powerOff(only: off.ip) }    // that TV, not one chosen since
             }
         }
         switch st {
@@ -209,8 +209,10 @@ public final class SamsungHub {
     /// to one that says it is on: no answer means off or away, and a key sent on a guess would
     /// turn a sleeping TV on. One question at a time, and no second "off" within 15 s of the
     /// key — two keys would toggle it back.
-    public func powerOff() async {
+    /// `only`: the TV this "off" was meant for, when it waited for the link.
+    public func powerOff(only: String? = nil) async {
         guard let tv = remote.tv, !offAsking else { return }
+        if let only, tv.ip != only { return }
         if let at = offSentAt[tv.ip], Date().timeIntervalSince(at) < 15 { return }   // it is turning off
         offAsking = true
         let info = await probe(tv.ip)

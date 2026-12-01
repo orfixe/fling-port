@@ -245,6 +245,26 @@ struct NetworkTVPowerTests {
         }
     }
 
+    @Test func samsungOffMeantForOneTVNeverGoesToAnother() async throws {
+        let sim = try FakeSamsungRemoteServer(mode: .allow(token: nil))
+        defer { sim.stop() }
+        let on = SamsungTV(ip: tv.ip, name: tv.name, model: tv.model, mac: tv.mac, isOn: true)
+        try await withDefaults { d in
+            let hub = makeHub(sim, d, probe: { _ in on })
+            hub.remote.connect(tv)                        // this TV is the one chosen now
+            let ready = await until { hub.ready }
+            #expect(ready)
+            await hub.powerOff(only: "192.168.1.99")      // an "off" that waited for another TV's link
+            hub.key(19)
+            _ = await until { keys(sim).contains("KEY_UP") }
+            #expect(keys(sim) == ["KEY_UP"])
+            await hub.powerOff(only: tv.ip)               // its own: goes
+            let got = await until { keys(sim) == ["KEY_UP", "KEY_POWER"] }
+            #expect(got)
+            hub.remote.close()
+        }
+    }
+
     @Test func samsungOffWaitingForTheLinkIsDroppedWhenAnotherTVIsChosen() async throws {
         let sim = try FakeSamsungRemoteServer(mode: .silent)      // the link never comes up by itself
         defer { sim.stop() }

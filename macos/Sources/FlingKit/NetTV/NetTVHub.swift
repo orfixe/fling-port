@@ -31,7 +31,9 @@ public final class NetTVHub {
     private var liveText = ""
     /// Panasonic: the next play / pause press pauses (NetTVProto.vieraKey).
     private var vieraPauseNext = true
-    private var vieraTurnBusy = false
+    /// The play / pause press in flight (its number), nil when none.
+    private var vieraTurn: Int?
+    private var vieraTurns = 0
     static let knownKey = "netTVs", keysKey = "webosKeys", appsKey = "netTVApps"
 
     public init(defaults: UserDefaults = .standard) {
@@ -204,7 +206,7 @@ public final class NetTVHub {
         volume = nil
         liveText = ""
         vieraPauseNext = true
-        vieraTurnBusy = false
+        vieraTurn = nil
         connect()
     }
 
@@ -354,17 +356,20 @@ public final class NetTVHub {
             let turn = code == 85
             // one play / pause at a time: a second press before the TV took the first would
             // send the same key again
-            if turn, vieraTurnBusy { return }
+            if turn, vieraTurn != nil { return }
             guard let k = NetTVProto.vieraKey(code, pauseNext: vieraPauseNext) else { return }
             let pausing = vieraPauseNext
+            vieraTurns += 1
+            let mine = vieraTurns
             let started = send(tv) {
-                defer { if turn { self.vieraTurnBusy = false } }
+                // only the press that holds the turn gives it back, and only a press the TV
+                // took flips play / pause (another TV may have been chosen meanwhile)
+                defer { if turn, self.vieraTurn == mine { self.vieraTurn = nil } }
                 try await self.viera(tv, NetTVProto.vieraNRCPath, NetTVProto.vieraSendKey(k))
-                // only a press the TV took flips play / pause
-                if turn, self.current?.ip == tv.ip { self.vieraPauseNext = !pausing }
+                if turn, self.vieraTurn == mine { self.vieraPauseNext = !pausing }
                 if isVolume { await self.readVolume(tv) }
             }
-            if turn { vieraTurnBusy = started }
+            if turn, started { vieraTurn = mine }
         }
     }
 
