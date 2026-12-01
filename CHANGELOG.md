@@ -10,6 +10,9 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Added
+- **Mac scenes for work.** New steps: cast the browser tab, the copied link or a given link, type text on the TV, take a TV screenshot, open LIVE; a key can be pressed several times, and scenes can press arrows, stop, next / previous, volume, captions and info. Ready-made scenes in the Scenes menu open in the editor, nothing runs or is saved until asked.
+
 ## [0.10.0] - 2026-12-01
 
 ### Added
