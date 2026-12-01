@@ -42,6 +42,7 @@ public final class SamsungRemote {
     public private(set) var tv: SamsungTV?
     public private(set) var apps: [SamsungApp] = []
     public var onState: ((State) -> Void)?
+    public var onApps: (() -> Void)?
 
     private let tokens: SamsungTokenStore
     private let tlsPort: Int
@@ -68,6 +69,7 @@ public final class SamsungRemote {
 
     public func connect(_ tv: SamsungTV, plain: Bool = false) {
         teardown()
+        if self.tv?.tokenKey != tv.tokenKey { apps = [] }
         self.tv = tv
         triedPlain = plain
         generation += 1
@@ -130,6 +132,10 @@ public final class SamsungRemote {
         send(SamsungProtocol.launchMessage(appId: appId, appType: type, meta: meta))
     }
 
+    @discardableResult public func requestApps() -> Bool {
+        send(SamsungProtocol.installedAppsMessage)
+    }
+
     @discardableResult private func send(_ text: String) -> Bool {
         guard state == .ready, let task else { return false }
         task.send(.string(text)) { _ in }
@@ -181,7 +187,7 @@ public final class SamsungRemote {
             state = .error
             teardownKeepingState()
         case .installedApps(let list):
-            if !list.isEmpty { apps = list }
+            if !list.isEmpty { apps = list; onApps?() }
         case .other:
             break
         }
