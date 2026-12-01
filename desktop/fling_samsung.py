@@ -151,7 +151,6 @@ def _t(ru: str, **kw) -> str:
 
 # ---------------------------------------------------------------- discovery
 
-_SSDP_ADDR = ("239.255.255.250", 1900)
 _SSDP_ST = ("urn:samsung.com:device:RemoteControlReceiver:1",
             "urn:schemas-upnp-org:device:MediaRenderer:1")
 
@@ -183,35 +182,17 @@ def discover(timeout: float = 3.0) -> tuple[list[dict], dict[str, str]]:
     Returns (tvs, dlna_locations by ip)."""
     found: set[str] = set()
     dlna: dict[str, str] = {}
-    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
-    try:
-        s.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 2)
-        s.settimeout(0.4)
-        for st in _SSDP_ST:
-            msg = (f"M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\n"
-                   f'MAN: "ssdp:discover"\r\nMX: 2\r\nST: {st}\r\n\r\n')
-            for _ in range(2):
-                s.sendto(msg.encode(), _SSDP_ADDR)
-        end = time.time() + timeout
-        while time.time() < end:
-            try:
-                data, addr = s.recvfrom(65535)
-            except socket.timeout:
-                continue
-            except OSError:
-                break
-            text = data.decode(errors="replace")
-            st = re.search(r"(?im)^st:\s*(\S+)", text)
-            loc = re.search(r"(?im)^location:\s*(\S+)", text)
-            server = re.search(r"(?im)^server:\s*(.+)$", text)
-            st = st.group(1) if st else ""
-            if "MediaRenderer" in st and loc:
-                dlna[addr[0]] = loc.group(1)
-            if "samsung" in st.lower() or (server and "samsung" in server.group(1).lower()) \
-                    or "MediaRenderer" in st:
-                found.add(addr[0])
-    finally:
-        s.close()
+    for text, ip in NT.ssdp_search(_SSDP_ST, timeout):       # out of every network this computer is on
+        st = re.search(r"(?im)^st:\s*(\S+)", text)
+        loc = re.search(r"(?im)^location:\s*(\S+)", text)
+        server = re.search(r"(?im)^server:\s*(.+)$", text)
+        st = st.group(1) if st else ""
+        if "MediaRenderer" in st and loc:
+            dlna[ip] = loc.group(1)
+        if "samsung" in st.lower() or (server and "samsung" in server.group(1).lower()) \
+                or "MediaRenderer" in st:
+            if len(found) < 64:
+                found.add(ip)
     tvs = []
     for ip in sorted(found):
         info = device_info(ip)
@@ -1000,6 +981,9 @@ class Hub(QObject):
         self.mira_seen: dict[str, float] = {}   # Miracast name → when the last search saw it
         self._gnd_unit = None
         self._msg = None                 # the last status line Flingport showed for this TV
+        self._pause_next = True          # play / pause is two keys on a Samsung: the next press pauses
+        self._off_busy = False           # power_off is asking the TV whether it is on
+        self._off_when_ready = None      # (ip, until): turn it off as soon as its link is back
 
     # ---- plumbing
     def _save(self):
@@ -1115,6 +1099,8 @@ class Hub(QObject):
         self._clear()
         if (d or {}).get("ip") != self._apps_of:        # another TV: its apps are not the last one's
             self.apps, self._apps_of = [], (d or {}).get("ip")
+        self._pause_next = True
+        self._off_when_ready = None
         self.server.stop()               # the file shared with the previous TV stops being served
         for r in self.net.values():
             r.close()
@@ -1142,6 +1128,10 @@ class Hub(QObject):
     def _on_remote(self, st):
         if not self.device or is_miracast(self.device):
             return
+        off, self._off_when_ready = (self._off_when_ready, None) if st in ("ready", "error", "denied") \
+            else (None, self._off_when_ready)
+        if st == "ready" and off and off[0] == self.device.get("ip") and time.monotonic() < off[1]:
+            self.samsung.key("KEY_POWER")             # the sleep timer found the link down and the TV on
         if st == "ready":
             self._clear()
         elif st == "waiting":
@@ -1180,9 +1170,16 @@ class Hub(QObject):
         if code == WAKEUP or (code == 26 and self.samsung.state in ("off", "error")):
             self.power_on()
             return
-        name = ANDROID_KEYS.get(int(code))
-        if name and not self.samsung.key(name):
+        if int(code) == 85:                       # one play / pause button here, two keys on the TV
+            name = "KEY_PAUSE" if self._pause_next else "KEY_PLAY"
+        else:
+            name = ANDROID_KEYS.get(int(code))
+        if not name:
+            return
+        if not self.samsung.key(name):
             self._reconnect()
+        elif int(code) == 85:
+            self._pause_next = not self._pause_next
 
     def text(self, s: str):
         r = self._net()
@@ -1220,16 +1217,20 @@ class Hub(QObject):
                 self._reconnect()
             return
         own = parse_tizen(link)
+        aid, typ = (None, None) if own else self._app_for(link)
         if own:                                     # a tile of the TV's own app: its id, as the TV gave it
-            self.samsung.launch(*own)
-            return
-        aid, typ = self._app_for(link)
-        if aid:
-            self.samsung.launch(aid, typ or 2)
+            sent = self.samsung.launch(*own)
+        elif aid:
+            sent = self.samsung.launch(aid, typ or 2)
         elif re.match(r"https?://", link or ""):
-            self.samsung.launch(BROWSER_APP, 4, link)
+            sent = self.samsung.launch(BROWSER_APP, 4, link)
         else:
             self._say("Это приложение Flingport не знает на Samsung — откройте его пультом.")
+            return
+        if sent:
+            self._pause_next = True                 # something new plays: the next press pauses
+        else:
+            self._reconnect()                       # the link dropped: back up for the next press
 
     def power_on(self):
         d = self.device
@@ -1266,10 +1267,17 @@ class Hub(QObject):
         self._say(_t("Включаю {name}…", name=d["name"]))
         tries = {"n": 0}
 
+        def still():                               # another TV was chosen meanwhile: not its remote
+            return (self.device or {}).get("ip") == d["ip"]
+
         def poll():
             tries["n"] += 1
+            if not still():
+                return
 
             def done(info):
+                if not still():
+                    return
                 if isinstance(info, dict) and info.get("power", "on") == "on":
                     self._clear()
                     self.samsung.connect_to(d)
@@ -1280,6 +1288,36 @@ class Hub(QObject):
                               "«Включение с моб. устройства».")
             self.bridge.run(lambda: device_info(d["ip"], 1.5), done)
         QTimer.singleShot(1500, poll)
+
+    def power_off(self) -> bool:
+        """Turn the TV off — the sleep timer, a scene's step, the "⋯" menu. Never turns on a TV
+        that already sleeps: the discrete key where the TV has one, and a Samsung (its power key
+        toggles) is asked first whether it is in standby. False: this TV can't be turned off."""
+        d = self.device
+        if not d or is_miracast(d):
+            return False
+        r = self._net()
+        if r is not None:
+            r.key(223)                                # LG, Roku: "off"; Philips asks its state first
+            return True
+        if self._off_busy:
+            return True                               # one question at a time: two keys would toggle it back
+        self._off_busy = True
+
+        def done(info):
+            self._off_busy = False
+            # only a TV that says it is on: no answer means off or away, and a key sent on a
+            # guess would turn a sleeping TV on
+            if not isinstance(info, dict) or info.get("power") != "on" or (self.device or {}).get("ip") != d["ip"]:
+                return
+            if self.samsung.state == "ready":
+                self.samsung.key("KEY_POWER")
+            else:                                     # it is on, the link dropped: off once it is back
+                self._off_when_ready = (d["ip"], time.monotonic() + 20)
+                if self.samsung.state in ("off", "error"):
+                    self.samsung.connect_to(d)
+        self.bridge.run(lambda: device_info(d["ip"], 1.5), done)
+        return True
 
     # ---- casting: links, files (DLNA), the TV's browser
     def cast_url(self, url: str, title: str | None = None):

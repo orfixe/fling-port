@@ -178,6 +178,7 @@ EN = [
     ("Отправить: ", "Cast: "), ("Напечатать: ", "Type: "), ("Снимок экрана ТВ в «Изображения»", "TV screenshot to Pictures"),
     ("Ссылка должна начинаться с http:// или https://.", "The link must start with http:// or https://."),
     ("Ссылка слишком длинная.", "The link is too long."),
+    ("Этот ТВ не выключается по сети.", "This TV can't be turned off over the network."),
     ("Вверх", "Up"), ("Вниз", "Down"), ("Влево", "Left"), ("Вправо", "Right"),
     ("Следующее", "Next"), ("Предыдущее", "Previous"), ("Громче", "Volume up"), ("Тише", "Volume down"),
     ("Субтитры", "Captions"), ("Сведения", "Info"), ("Стоп", "Stop"),
@@ -442,6 +443,15 @@ class Remote(QObject):
 
     def tv_on(self):
         s = self.s
+        if F.SV.is_sv(s.device):               # a Samsung, LG, Roku, Philips, Panasonic: its own way
+            if F.SV.is_miracast(s.device):
+                return False
+            # a Samsung's and an LG's link is a lasting one: "ready" is "on". A Roku's and a
+            # Philips's only says the last request was answered — it may be off since.
+            lasting = (s.device or {}).get("kind") in ("samsung", "webos", "viera")
+            if not (s.sv.ready and lasting):
+                s.sv.power_on()
+            return True
         if s.ip and s.online.get(s.ip) is False and not s.adb_ok():
             return self.wake_box()             # asleep with its network off: wake it over the LAN
         if s.tv_paired and s.ip:
@@ -456,6 +466,11 @@ class Remote(QObject):
 
     def tv_off(self):
         s = self.s
+        if F.SV.is_sv(s.device):               # no Android TV remote and no ADB on these: their own key
+            if not s.sv.power_off():
+                s._set(last_error="Этот ТВ не выключается по сети.")
+                return False
+            return True
         if s.tv_paired and s.ip:
             if s.tv_on is not False:
                 s.atv.key(s.ip, K["power"] if s.tv_on is True else K["sleep"])

@@ -1986,7 +1986,11 @@ class State(QObject):
                 print("scan: catt failed, keeping the known TVs:", e, flush=True)
                 found = [d for d in self.devices if not SV.is_sv(d)]
             found = list(found or [])                  # catt scan result, may be empty
-            found += [d for d in self.devices if SV.is_sv(d)]   # Samsung / Miracast found meanwhile
+            own = [d for d in self.devices if SV.is_sv(d)]      # Samsung / Miracast found meanwhile
+            own_ips = {d["ip"] for d in own}
+            # a TV that is both (an LG with Chromecast built in) is one line, as in _merge_sv:
+            # two lines with one address could not be told apart, and the second never opened
+            found = [d for d in found if d["ip"] not in own_ips] + own
             known = {d["ip"] for d in found}           # IPs seen on the network right now
             found += [d for d in self.conf.get("manual", []) if d["ip"] not in known]   # TVs added by IP
             if not found:

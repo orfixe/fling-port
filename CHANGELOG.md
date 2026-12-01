@@ -10,6 +10,16 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Fixed
+- PC: the sleep timer, a scene's "Turn off the TV" / "Turn on the TV" and the "⋯" menu now work on a Samsung, LG, Roku, Philips and Panasonic TV (they answered "no connection to the remote or ADB" and the TV stayed on). A Samsung that already sleeps is not turned on by the timer.
+- PC: "Turn on" for a Samsung no longer takes the remote back to that TV when another TV was chosen meanwhile.
+- PC: play / pause on a Samsung and a Panasonic sends pause and play in turn (it always sent "play").
+- PC: Roku, Philips, Panasonic: presses made while the TV did not answer are dropped after 6 s instead of all arriving when it is back.
+- PC: an LG TV is known by its MAC as well as its address, so it does not ask "Allow?" again after its address changes; an LG with Chromecast built in is one line in the TV list, not two.
+- PC: a Samsung app tile pressed after the connection dropped connects again (as a key does).
+- PC: the search for Samsung, LG, Roku, Philips and Panasonic TVs goes out of every network the computer is on, not only the one the system prefers (a VPN or a virtual adapter could hide every TV).
+- Linux: a gateway port that was switched off closes at once (it accepted one more connection) and can be opened again right away.
+
 ## [0.10.3] - 2026-12-01
 
 ### Fixed
