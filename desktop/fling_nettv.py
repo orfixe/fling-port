@@ -1459,13 +1459,17 @@ def make_remotes(conf: dict, save) -> dict:
 
         def key(self, code: int) -> bool:
             code = int(code)
-            if code == 85:                              # play / pause is two buttons on this TV
-                code = 127 if getattr(self, "_play_pause", True) else 126
-                self._play_pause = code == 126
-            k = VIERA_KEYS.get(code)
-            if not k:
+            if code != 85 and code not in VIERA_KEYS:
                 return True
-            return self._do(lambda: self._call("/nrc/control_0", soap(VIERA_NRC, "X_SendKey", X_KeyEvent=k)))
+
+            def send():
+                c = code
+                if c == 85:                             # play / pause is two buttons on this TV
+                    c = 127 if getattr(self, "_play_pause", True) else 126
+                self._call("/nrc/control_0", soap(VIERA_NRC, "X_SendKey", X_KeyEvent=VIERA_KEYS[c]))
+                if code == 85:                          # only a press the TV took flips it
+                    self._play_pause = c == 126
+            return self._do(send)
 
         def play(self, url: str, title: str, mime: str):
             self._play_pause = True
@@ -1596,7 +1600,7 @@ def make_remotes(conf: dict, save) -> dict:
                     tv["mac"] = macs[0]                 # to turn it on later (Wake-on-LAN)
                     key = self._keys().get(tv["ip"])
                     if key:                             # and to know the TV again under a new address
-                        self._keys()[macs[0]] = key
+                        self._keys().setdefault(macs[0], key)   # never over another TV's key: the MAC is its word
                     save()
 
         def _open_pointer(self, path):

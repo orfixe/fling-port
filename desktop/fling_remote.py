@@ -446,7 +446,10 @@ class Remote(QObject):
         if F.SV.is_sv(s.device):               # a Samsung, LG, Roku, Philips, Panasonic: its own way
             if F.SV.is_miracast(s.device):
                 return False
-            if not s.sv.ready:
+            # a Samsung's and an LG's link is a lasting one: "ready" is "on". A Roku's and a
+            # Philips's only says the last request was answered — it may be off since.
+            lasting = (s.device or {}).get("kind") in ("samsung", "webos", "viera")
+            if not (s.sv.ready and lasting):
                 s.sv.power_on()
             return True
         if s.ip and s.online.get(s.ip) is False and not s.adb_ok():

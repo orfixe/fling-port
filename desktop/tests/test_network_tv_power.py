@@ -38,6 +38,7 @@ def hub(device, state="ready", net=None):
         launch=lambda aid, typ=2, meta="": calls.append(("launch", aid)) or sam.state == "ready",
         connect_to=lambda d: calls.append(("connect", d["ip"])))
     h = types.SimpleNamespace(device=device, samsung=sam, apps=[], bridge=_Now(), _pause_next=True,
+                              _off_busy=False, _off_when_ready=None,
                               _net=lambda: net, _reconnect=lambda: calls.append(("reconnect",)),
                               _say=lambda t: said.append(t), _clear=lambda: None)
     h._app_for = lambda link: SV.Hub._app_for(h, link)
@@ -57,11 +58,35 @@ class PowerOff(unittest.TestCase):
             self.assertTrue(SV.Hub.power_off(h))
         self.assertEqual(keys, [])                       # its power key toggles: it would turn on
 
-    def test_samsung_without_a_link_is_off_already(self):
-        h, keys, _, _ = hub(dict(SAMSUNG), state="error")
-        with unittest.mock.patch.object(SV, "device_info", lambda ip, t=2.5: self.fail("not asked")):
-            self.assertTrue(SV.Hub.power_off(h))
-        self.assertEqual(keys, [])
+    def test_samsung_that_doesnt_answer_gets_no_key(self):
+        for state in ("ready", "error"):
+            h, keys, _, calls = hub(dict(SAMSUNG), state=state)
+            with unittest.mock.patch.object(SV, "device_info", lambda ip, t=2.5: None):
+                self.assertTrue(SV.Hub.power_off(h))
+            self.assertEqual((keys, calls), ([], []))    # a key on a guess would turn a sleeping TV on
+
+    def test_samsung_on_with_a_dropped_link_goes_off_once_it_is_back(self):
+        h, keys, _, calls = hub(dict(SAMSUNG), state="error")
+        h.state = types.SimpleNamespace(changed=types.SimpleNamespace(emit=lambda: None))
+        with unittest.mock.patch.object(SV, "device_info", lambda ip, t=2.5: {"power": "on"}):
+            SV.Hub.power_off(h)
+        self.assertEqual((keys, calls), ([], [("connect", SAMSUNG["ip"])]))
+        h.samsung.state = "ready"
+        SV.Hub._on_remote(h, "ready")
+        SV.Hub._on_remote(h, "ready")
+        self.assertEqual(keys, ["KEY_POWER"])            # once
+
+    def test_two_requests_at_once_send_one_key(self):
+        h, keys, _, _ = hub(dict(SAMSUNG))
+        waiting = []
+        h.bridge = types.SimpleNamespace(run=lambda work, cb: waiting.append((work, cb)))
+        with unittest.mock.patch.object(SV, "device_info", lambda ip, t=2.5: {"power": "on"}):
+            SV.Hub.power_off(h)
+            SV.Hub.power_off(h)
+            self.assertEqual(len(waiting), 1)
+            work, cb = waiting[0]
+            cb(work())
+        self.assertEqual(keys, ["KEY_POWER"])
 
     def test_another_tv_chosen_meanwhile_gets_nothing(self):
         h, keys, _, _ = hub(dict(SAMSUNG))
@@ -114,6 +139,11 @@ class RemoteMenu(unittest.TestCase):
         rx, calls, _ = self.rx(dict(LG), ready=False)
         self.assertTrue(R.Remote.tv_on(rx))
         self.assertEqual(calls, ["on"])
+        # a Roku's or a Philips's "ready" only says the last request was answered: it may be off since
+        for kind in ("roku", "philips"):
+            rx, calls, _ = self.rx({"kind": kind, "ip": "192.0.2.32"}, ready=True)
+            self.assertTrue(R.Remote.tv_on(rx))
+            self.assertEqual(calls, ["on"], kind)
 
 
 class SamsungKeys(unittest.TestCase):
@@ -225,6 +255,12 @@ class NetRemotes(unittest.TestCase):
         self.assertEqual(NT._webos_key(moved, self.conf), "k1")
         r.tv, r.state = moved, "connecting"
         r._on_message(json.dumps({"type": "registered", "id": "reg", "payload": {"client-key": "k2"}}))
+        self.assertEqual(self.conf["webos_keys"]["aa:bb:cc:dd:ee:03"], "k2")
+        # another address that claims the same MAC doesn't replace that TV's key
+        r.tv, r.state = {"ip": "192.0.2.88", "kind": "webos"}, "connecting"
+        r._on_message(json.dumps({"type": "registered", "id": "reg", "payload": {"client-key": "other"}}))
+        r._on_message(json.dumps({"type": "response", "id": "net",
+                                  "payload": {"wiredInfo": {"macAddress": "AA:BB:CC:DD:EE:03"}}}))
         self.assertEqual(self.conf["webos_keys"]["aa:bb:cc:dd:ee:03"], "k2")
 
 

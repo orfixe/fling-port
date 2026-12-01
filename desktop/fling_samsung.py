@@ -982,6 +982,8 @@ class Hub(QObject):
         self._gnd_unit = None
         self._msg = None                 # the last status line Flingport showed for this TV
         self._pause_next = True          # play / pause is two keys on a Samsung: the next press pauses
+        self._off_busy = False           # power_off is asking the TV whether it is on
+        self._off_when_ready = None      # (ip, until): turn it off as soon as its link is back
 
     # ---- plumbing
     def _save(self):
@@ -1098,6 +1100,7 @@ class Hub(QObject):
         if (d or {}).get("ip") != self._apps_of:        # another TV: its apps are not the last one's
             self.apps, self._apps_of = [], (d or {}).get("ip")
         self._pause_next = True
+        self._off_when_ready = None
         self.server.stop()               # the file shared with the previous TV stops being served
         for r in self.net.values():
             r.close()
@@ -1125,6 +1128,10 @@ class Hub(QObject):
     def _on_remote(self, st):
         if not self.device or is_miracast(self.device):
             return
+        off, self._off_when_ready = (self._off_when_ready, None) if st in ("ready", "error", "denied") \
+            else (None, self._off_when_ready)
+        if st == "ready" and off and off[0] == self.device.get("ip") and time.monotonic() < off[1]:
+            self.samsung.key("KEY_POWER")             # the sleep timer found the link down and the TV on
         if st == "ready":
             self._clear()
         elif st == "waiting":
@@ -1293,14 +1300,22 @@ class Hub(QObject):
         if r is not None:
             r.key(223)                                # LG, Roku: "off"; Philips asks its state first
             return True
-        if self.samsung.state != "ready":
-            return True                               # no link: it is off already (or away)
+        if self._off_busy:
+            return True                               # one question at a time: two keys would toggle it back
+        self._off_busy = True
 
         def done(info):
-            if isinstance(info, dict) and info.get("power") == "standby":
+            self._off_busy = False
+            # only a TV that says it is on: no answer means off or away, and a key sent on a
+            # guess would turn a sleeping TV on
+            if not isinstance(info, dict) or info.get("power") != "on" or (self.device or {}).get("ip") != d["ip"]:
                 return
-            if (self.device or {}).get("ip") == d["ip"]:
+            if self.samsung.state == "ready":
                 self.samsung.key("KEY_POWER")
+            else:                                     # it is on, the link dropped: off once it is back
+                self._off_when_ready = (d["ip"], time.monotonic() + 20)
+                if self.samsung.state in ("off", "error"):
+                    self.samsung.connect_to(d)
         self.bridge.run(lambda: device_info(d["ip"], 1.5), done)
         return True
 
