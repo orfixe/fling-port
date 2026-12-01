@@ -260,11 +260,13 @@ public enum NetTVProto {
 
     public static func webosClientKey(_ m: WebOSMessage) -> String { str(m.payload, "client-key") }
 
-    /// What an LG's client key is kept under: the TV's own id and MAC first — they stay when
-    /// the router hands out a new address — then the address.
+    /// What an LG's client key is kept under: the TV's own id first — it stays when the router
+    /// hands out a new address — then the address. Not the MAC: it is only what the TV says
+    /// about itself after it is let in, and a TV naming another TV's MAC must not be sent
+    /// that TV's key.
     public static func webosKeyIDs(_ tv: NetTV) -> [String] {
         var out: [String] = []
-        for id in [tv.uuid, tv.mac, tv.mac2, tv.ip] where !id.isEmpty && !out.contains(id) { out.append(id) }
+        for id in [tv.uuid, tv.ip] where !id.isEmpty && !out.contains(id) { out.append(id) }
         return out
     }
 
@@ -280,9 +282,8 @@ public enum NetTVProto {
         return out
     }
 
-    /// `all` with the TV's key also under the ids that have none yet (a MAC or an id it has
-    /// just told). Never over a key already there: the MAC is the TV's word, and another
-    /// address claiming it must not replace that TV's key.
+    /// `all` with the TV's key also under the ids that have none yet (an id a search has just
+    /// found for a TV added by IP). Never over a key already there.
     public static func webosKeys(_ all: [String: String], fillingFor tv: NetTV) -> [String: String] {
         guard let key = webosKey(all, for: tv) else { return all }
         var out = all

@@ -31,6 +31,7 @@ public final class NetTVHub {
     private var liveText = ""
     /// Panasonic: the next play / pause press pauses (NetTVProto.vieraKey).
     private var vieraPauseNext = true
+    private var vieraTurnBusy = false
     static let knownKey = "netTVs", keysKey = "webosKeys", appsKey = "netTVApps"
 
     public init(defaults: UserDefaults = .standard) {
@@ -41,9 +42,9 @@ public final class NetTVHub {
 
     private func makeWebOS() -> WebOSSession {
         let d = defaults
-        // The key is kept under the TV's id, its MAC and its address, and found under any of
-        // them: a TV added by IP has no id yet, and the router may give it a new address —
-        // either way it must not ask "Allow?" again.
+        // The key is kept under the TV's id and its address, and found under either: a TV added
+        // by IP has no id yet, and the router may give it a new address — either way it must
+        // not ask "Allow?" again.
         let s = WebOSSession(keys: { [weak self] id in
                                  let all = (d.dictionary(forKey: Self.keysKey) as? [String: String]) ?? [:]
                                  if let tv = self?.current, tv.kind == .webos, let k = NetTVProto.webosKey(all, for: tv) { return k }
@@ -71,7 +72,7 @@ public final class NetTVHub {
             if macs.count > 1 { tv.mac2 = macs[1] }
             if tv.model.isEmpty || tv.model == "LG", !model.isEmpty { tv.model = "LG \(model)" }
             self.remember([tv])
-            // the MAC is known now: the key goes under it too
+            // an id learned since the TV was added by IP: the key goes under it too
             let all = (self.defaults.dictionary(forKey: Self.keysKey) as? [String: String]) ?? [:]
             let next = NetTVProto.webosKeys(all, fillingFor: tv)
             if next != all { self.defaults.set(next, forKey: Self.keysKey) }
@@ -203,6 +204,7 @@ public final class NetTVHub {
         volume = nil
         liveText = ""
         vieraPauseNext = true
+        vieraTurnBusy = false
         connect()
     }
 
@@ -281,8 +283,9 @@ public final class NetTVHub {
     }
 
     /// One command; no answer makes the remote "not answering" (keys in the next 3 s don't each wait).
-    private func send(_ tv: NetTV, _ work: @escaping () async throws -> Void) {
-        if let f = failedAt[tv.ip], Date().timeIntervalSince(f) < 3 { return }
+    @discardableResult
+    private func send(_ tv: NetTV, _ work: @escaping () async throws -> Void) -> Bool {
+        if let f = failedAt[tv.ip], Date().timeIntervalSince(f) < 3 { return false }
         Task { [weak self] in
             do {
                 try await work()
@@ -295,6 +298,7 @@ public final class NetTVHub {
                 self?.down(tv.ip)
             }
         }
+        return true
     }
 
     private func post(_ tv: NetTV, _ path: String) async throws { _ = try await NetTVNet.http("POST", base(tv) + path, body: "") }
@@ -347,14 +351,20 @@ public final class NetTVHub {
             guard let k = NetTVProto.philipsKey(code) else { return }
             send(tv) { try await self.philipsKey(tv, k); if isVolume { await self.readVolume(tv) } }
         case .viera:
+            let turn = code == 85
+            // one play / pause at a time: a second press before the TV took the first would
+            // send the same key again
+            if turn, vieraTurnBusy { return }
             guard let k = NetTVProto.vieraKey(code, pauseNext: vieraPauseNext) else { return }
             let pausing = vieraPauseNext
-            send(tv) {
+            let started = send(tv) {
+                defer { if turn { self.vieraTurnBusy = false } }
                 try await self.viera(tv, NetTVProto.vieraNRCPath, NetTVProto.vieraSendKey(k))
                 // only a press the TV took flips play / pause
-                if code == 85, self.current?.ip == tv.ip { self.vieraPauseNext = !pausing }
+                if turn, self.current?.ip == tv.ip { self.vieraPauseNext = !pausing }
                 if isVolume { await self.readVolume(tv) }
             }
+            if turn { vieraTurnBusy = started }
         }
     }
 
@@ -503,7 +513,7 @@ public final class NetTVHub {
             case (.viera, .directMedia):
                 try await viera(tv, NetTVProto.vieraDMRPath, NetTVProto.avSetURI(url: url, title: title, mime: mime))
                 try await viera(tv, NetTVProto.vieraDMRPath, NetTVProto.avPlay())
-                vieraPauseNext = true
+                if current?.ip == tv.ip { vieraPauseNext = true }      // not another TV chosen meanwhile
             case (.viera, _), (.philips, _):
                 return NetTVText.noLinks
             }

@@ -29,6 +29,8 @@ public final class SamsungHub {
     private var offAsking = false
     /// Turn it off as soon as its link is back (the TV said "on", the remote had dropped).
     private var offWhenReady: (ip: String, until: Date)?
+    /// When the power key last went as "off": a second one soon after would turn the TV back on.
+    private var offSentAt: [String: Date] = [:]
     private var wakeTask: Task<Void, Never>?
     private var askedApps: Date?
     static let knownKey = "samsungTVs"
@@ -103,8 +105,11 @@ public final class SamsungHub {
     private func remoteChanged(_ st: SamsungRemote.State) {
         if [.ready, .error, .denied].contains(st), let off = offWhenReady {
             offWhenReady = nil
-            // the sleep timer found the link down and the TV on
-            if st == .ready, off.ip == remote.tv?.ip, Date() < off.until { remote.key("KEY_POWER") }
+            // The sleep timer found the link down and the TV on. It may have gone to sleep while
+            // the link came back: it is asked again, not sent the key on the old answer.
+            if st == .ready, off.ip == remote.tv?.ip, Date() < off.until {
+                Task { [weak self] in await self?.powerOff() }
+            }
         }
         switch st {
         case .ready, .off, .connecting: onMessage?(nil)
@@ -202,15 +207,17 @@ public final class SamsungHub {
     /// Off only (the sleep timer, a scene's step, "Turn off the TV"). The power key toggles and
     /// the remote can stay connected in standby, so the TV is asked first and the key goes only
     /// to one that says it is on: no answer means off or away, and a key sent on a guess would
-    /// turn a sleeping TV on. One question at a time — two keys would toggle it back.
+    /// turn a sleeping TV on. One question at a time, and no second "off" within 15 s of the
+    /// key — two keys would toggle it back.
     public func powerOff() async {
         guard let tv = remote.tv, !offAsking else { return }
+        if let at = offSentAt[tv.ip], Date().timeIntervalSince(at) < 15 { return }   // it is turning off
         offAsking = true
         let info = await probe(tv.ip)
         offAsking = false
         guard let info, info.isOn, remote.tv?.ip == tv.ip else { return }      // another TV meanwhile
         if remote.state == .ready {
-            remote.key("KEY_POWER")
+            if remote.key("KEY_POWER") { offSentAt[tv.ip] = Date() }
         } else {                                    // it is on, the link dropped: off once it is back
             offWhenReady = (tv.ip, Date().addingTimeInterval(20))
             reconnect()
