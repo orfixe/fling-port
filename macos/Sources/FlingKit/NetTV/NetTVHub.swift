@@ -29,6 +29,8 @@ public final class NetTVHub {
     private var failedAt: [String: Date] = [:]
     private var offAt: [String: Date] = [:]
     private var liveText = ""
+    /// Panasonic: the next play / pause press pauses (NetTVProto.vieraKey).
+    private var vieraPauseNext = true
     static let knownKey = "netTVs", keysKey = "webosKeys", appsKey = "netTVApps"
 
     public init(defaults: UserDefaults = .standard) {
@@ -39,10 +41,18 @@ public final class NetTVHub {
 
     private func makeWebOS() -> WebOSSession {
         let d = defaults
-        let s = WebOSSession(keys: { id in (d.dictionary(forKey: Self.keysKey) as? [String: String])?[id] },
-                             saveKey: { id, key in
+        // The key is kept under the TV's id, its MAC and its address, and found under any of
+        // them: a TV added by IP has no id yet, and the router may give it a new address —
+        // either way it must not ask "Allow?" again.
+        let s = WebOSSession(keys: { [weak self] id in
+                                 let all = (d.dictionary(forKey: Self.keysKey) as? [String: String]) ?? [:]
+                                 if let tv = self?.current, tv.kind == .webos, let k = NetTVProto.webosKey(all, for: tv) { return k }
+                                 return all[id]
+                             },
+                             saveKey: { [weak self] id, key in
                                  var all = (d.dictionary(forKey: Self.keysKey) as? [String: String]) ?? [:]
                                  all[id] = key
+                                 if let tv = self?.current, tv.kind == .webos { all = NetTVProto.webosKeys(all, adding: key, for: tv) }
                                  d.set(all, forKey: Self.keysKey)
                              })
         s.onState = { [weak self] st in self?.webosState(st) }
@@ -61,6 +71,10 @@ public final class NetTVHub {
             if macs.count > 1 { tv.mac2 = macs[1] }
             if tv.model.isEmpty || tv.model == "LG", !model.isEmpty { tv.model = "LG \(model)" }
             self.remember([tv])
+            // the MAC is known now: the key goes under it too
+            let all = (self.defaults.dictionary(forKey: Self.keysKey) as? [String: String]) ?? [:]
+            let next = NetTVProto.webosKeys(all, fillingFor: tv)
+            if next != all { self.defaults.set(next, forKey: Self.keysKey) }
         }
         return s
     }
@@ -188,6 +202,7 @@ public final class NetTVHub {
         current = tv
         volume = nil
         liveText = ""
+        vieraPauseNext = true
         connect()
     }
 
@@ -332,8 +347,14 @@ public final class NetTVHub {
             guard let k = NetTVProto.philipsKey(code) else { return }
             send(tv) { try await self.philipsKey(tv, k); if isVolume { await self.readVolume(tv) } }
         case .viera:
-            guard let k = NetTVProto.vieraKey(code) else { return }
-            send(tv) { try await self.viera(tv, NetTVProto.vieraNRCPath, NetTVProto.vieraSendKey(k)); if isVolume { await self.readVolume(tv) } }
+            guard let k = NetTVProto.vieraKey(code, pauseNext: vieraPauseNext) else { return }
+            let pausing = vieraPauseNext
+            send(tv) {
+                try await self.viera(tv, NetTVProto.vieraNRCPath, NetTVProto.vieraSendKey(k))
+                // only a press the TV took flips play / pause
+                if code == 85, self.current?.ip == tv.ip { self.vieraPauseNext = !pausing }
+                if isVolume { await self.readVolume(tv) }
+            }
         }
     }
 
@@ -482,6 +503,7 @@ public final class NetTVHub {
             case (.viera, .directMedia):
                 try await viera(tv, NetTVProto.vieraDMRPath, NetTVProto.avSetURI(url: url, title: title, mime: mime))
                 try await viera(tv, NetTVProto.vieraDMRPath, NetTVProto.avPlay())
+                vieraPauseNext = true
             case (.viera, _), (.philips, _):
                 return NetTVText.noLinks
             }

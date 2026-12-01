@@ -259,6 +259,36 @@ public enum NetTVProto {
     }
 
     public static func webosClientKey(_ m: WebOSMessage) -> String { str(m.payload, "client-key") }
+
+    /// What an LG's client key is kept under: the TV's own id and MAC first — they stay when
+    /// the router hands out a new address — then the address.
+    public static func webosKeyIDs(_ tv: NetTV) -> [String] {
+        var out: [String] = []
+        for id in [tv.uuid, tv.mac, tv.mac2, tv.ip] where !id.isEmpty && !out.contains(id) { out.append(id) }
+        return out
+    }
+
+    /// The key this TV handed out before, under whichever of its ids it was kept.
+    public static func webosKey(_ all: [String: String], for tv: NetTV) -> String? {
+        webosKeyIDs(tv).lazy.compactMap { all[$0] }.first { !$0.isEmpty }
+    }
+
+    /// `all` with `key` under every id of the TV: the key the TV itself has just handed out.
+    public static func webosKeys(_ all: [String: String], adding key: String, for tv: NetTV) -> [String: String] {
+        var out = all
+        for id in webosKeyIDs(tv) { out[id] = key }
+        return out
+    }
+
+    /// `all` with the TV's key also under the ids that have none yet (a MAC or an id it has
+    /// just told). Never over a key already there: the MAC is the TV's word, and another
+    /// address claiming it must not replace that TV's key.
+    public static func webosKeys(_ all: [String: String], fillingFor tv: NetTV) -> [String: String] {
+        guard let key = webosKey(all, for: tv) else { return all }
+        var out = all
+        for id in webosKeyIDs(tv) where (out[id] ?? "").isEmpty { out[id] = key }
+        return out
+    }
     public static func webosPrompting(_ m: WebOSMessage) -> Bool { m.type == "response" && !str(m.payload, "pairingType").isEmpty }
     public static func webosDenied(_ m: WebOSMessage) -> Bool {
         m.type == "error" && m.error.trimmingCharacters(in: .whitespaces).hasPrefix("403")
@@ -552,6 +582,13 @@ public enum NetTVProto {
     public static let upnpRC = "urn:schemas-upnp-org:service:RenderingControl:1"
     public static let upnpAVT = "urn:schemas-upnp-org:service:AVTransport:1"
     public static let vieraNRCPath = "/nrc/control_0", vieraDMRPath = "/dmr/control_0", vieraDesc = "/nrc/ddd.xml"
+
+    /// Play / pause is one button on the panel and two keys on a Viera ("PLAY" never pauses):
+    /// pause and play in turn. `pauseNext` says which is next; the hub flips it only when the
+    /// press really went out.
+    public static func vieraKey(_ code: Int32, pauseNext: Bool) -> String? {
+        vieraKey(code == 85 ? (pauseNext ? 127 : 126) : code)
+    }
 
     public static func vieraKey(_ code: Int32) -> String? {
         let k: String
