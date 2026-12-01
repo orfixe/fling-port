@@ -80,7 +80,7 @@ struct SamsungAppsTests {
         try await withDefaults { d in
             let old = #"[{"name":"VLC","link":"market://launch?id=org.videolan.vlc","package":"org.videolan.vlc"}]"#
             d.set(Data(old.utf8), forKey: "favApps.Sim")
-            let vlc = FavoriteApp(package: "org.videolan.vlc")
+            let vlc = FavoriteApp(name: "VLC", link: "market://launch?id=org.videolan.vlc", package: "org.videolan.vlc")
             #expect(FavoriteApps.load(tv: "Sim", from: d) == [vlc])
 
             let emby = FavoriteApp(name: "emby", link: "tizen:vYmY3ACVaa.emby:2", package: "")
@@ -102,7 +102,7 @@ struct SamsungAppsTests {
                   ["appId": "org.tizen.browser", "name": "Internet", "app_type": 4],
                   ["appId": "bad id", "name": "Broken", "app_type": 2]]
         }
-        try await withDefaults { d in
+        await withDefaults { d in
             let hub = makeHub(sim, d)
             var changes = 0
             hub.onChange = { changes += 1 }
