@@ -50,6 +50,21 @@ class Hub(unittest.TestCase):
         SV.Hub.tv_apps(h)
         self.assertEqual(asked, [])
 
+    def test_another_tv_starts_without_the_last_ones_apps(self):
+        h, _, _ = self.hub([("emby", "vYmY3ACVaa.emby", 2)])
+        h._apps_of = "192.0.2.30"
+        h._clear = lambda: None
+        h.server = types.SimpleNamespace(stop=lambda: None)
+        h.net = {}
+        h.samsung.connect_to = lambda d: None
+        h.samsung.close = lambda: None
+        h.state = types.SimpleNamespace(changed=types.SimpleNamespace(emit=lambda: None))
+        SV.Hub.select(h, {"kind": "samsung", "ip": "192.0.2.30"})          # the same TV again: its list stays
+        self.assertEqual(len(h.apps), 1)
+        SV.Hub.select(h, {"kind": "samsung", "ip": "192.0.2.31"})
+        self.assertEqual(h.apps, [])
+        self.assertEqual(h._apps_of, "192.0.2.31")
+
     def test_a_tile_opens_that_very_app(self):
         h, sent, _ = self.hub([("emby", "vYmY3ACVaa.emby", 2)])
         SV.Hub.launch(h, "tizen:vYmY3ACVaa.emby:2")

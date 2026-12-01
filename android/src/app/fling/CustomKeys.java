@@ -96,7 +96,7 @@ final class CustomKeys {
                 int c = num(value, -1);
                 return c > 0 && c < 400;
             }
-            case "a": return value.matches("[A-Za-z][\\w]*(\\.[\\w]+)+");
+            case "a": return value.matches("[A-Za-z][\\w]*(\\.[\\w]+)+") || SamsungProto.parseLink(value) != null;   // a package, or a Samsung's own app
             case "t": return true;
             case "v": {
                 int v = num(value, -1);

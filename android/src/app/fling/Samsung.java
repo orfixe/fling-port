@@ -392,7 +392,8 @@ final class Samsung {
             return;
         }
         if (t - keptAt > KEEP_MS && t - usedAt > IDLE_MS) { Diag.log("samsung", "idle: link closed"); closeNow(); return; }
-        try { w.ping(); } catch (Exception e) { w.close(); }          // the read loop ends and reports it
+        // a link closed here is not reported by its read loop: say it, so the link opens again
+        try { w.ping(); } catch (Exception e) { w.close(); onClosed(host, w); }
     }
 
     /** On `io`: the TV closed the link, or it went silent. */
@@ -456,7 +457,7 @@ final class Samsung {
         Ws w = ws;
         if (w == null || !ready || !h.equals(host)) return;
         appsAskedAt = now();
-        try { w.send(SamsungProto.appsRequest()); } catch (Exception e) { w.close(); }
+        try { w.send(SamsungProto.appsRequest()); } catch (Exception e) { w.close(); onClosed(h, w); }
     }
 
     /** The apps the TV says it has, by name: {name, tile link}; empty until it answers. Any thread. */
@@ -504,7 +505,7 @@ final class Samsung {
             synchronized (held) { e = held.pollFirst(); }
             if (e == null) return;
             if (now() - (Long) e[1] > HELD_MS) continue;
-            try { w.send((String) e[0]); } catch (Exception x) { hold((String) e[0]); w.close(); return; }
+            try { w.send((String) e[0]); } catch (Exception x) { hold((String) e[0]); w.close(); onClosed(host, w); return; }
         }
     }
 

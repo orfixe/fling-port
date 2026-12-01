@@ -80,7 +80,7 @@ struct FavoriteAppsGrid: View {
         let samsung = state.isSamsungSelected
         let own = state.samsungApps
         let names = Set(apps.map { $0.name.lowercased() })
-        let ownNew = own.filter { !names.contains($0.name.lowercased()) }
+        let ownNew = own.filter { !have.contains($0.id) && !names.contains($0.name.lowercased()) }
         let catalog = own.isEmpty ? TVApp.catalog.map(FavoriteApp.init).filter { !have.contains($0.id) } : []
         return Menu {
             if full {

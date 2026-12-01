@@ -22,7 +22,7 @@ run() {   # run <class> <sources…>
 S=src/app/fling
 {
     run CastAuthCheck  $S/CastAuth.java $S/Proto.java test/jvm/L.java test/CastAuthCheck.java
-    run CustomKeysCheck $S/CustomKeys.java test/CustomKeysCheck.java
+    run CustomKeysCheck $S/CustomKeys.java $S/SamsungProto.java $S/WebOsProto.java test/CustomKeysCheck.java
     run IrCheck        $S/IrProto.java test/IrCheck.java
     run LayoutCheck    $S/RemoteLayout.java test/LayoutCheck.java
     run NetTvCheck     $S/WebOsProto.java $S/NetTvProto.java test/NetTvCheck.java

@@ -21,6 +21,8 @@ public final class CustomKeysCheck {
         check("add text", c.add(new CustomKeys.Key("t", "a;b:c%d", "Па:роль;1", "")));
         check("add volume", c.add(new CustomKeys.Key("v", "20", "Тихо", "")));
         check("bad app refused", !c.add(new CustomKeys.Key("a", "not a package", "x", "")));
+        check("a Samsung's own app is a key", CustomKeys.valid("a", "tizen:vYmY3ACVaa.emby:2"));
+        check("a broken Samsung link is not", !CustomKeys.valid("a", "tizen:a b:2") && !CustomKeys.valid("a", "tizen:"));
         check("bad code refused", !c.add(new CustomKeys.Key("k", "-3", "x", "")));
         check("bad volume refused", !c.add(new CustomKeys.Key("v", "101", "x", "")));
         check("unknown kind refused", !c.add(new CustomKeys.Key("z", "1", "x", "")));
