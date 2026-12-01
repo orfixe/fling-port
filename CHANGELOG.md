@@ -10,6 +10,8 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+## [0.10.4] - 2026-12-01
+
 ### Changed
 - PC: fewer words and no doubled controls. The panel says once that the browser extension is missing (it said it twice); Connect TV opens without its introduction, and its ADB card keeps one "Install ADB" button instead of a button and a link; the tray menu has no "About Flingport…" (it is a page of Settings); the Catalog's introduction, the TV chooser's footnote and the "Stay connected while the TV sleeps" note are one sentence each.
 
