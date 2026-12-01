@@ -287,6 +287,8 @@ def agent_launch(ip: str, app: dict) -> str | None:
     lk = F.AG.link_for(F._ADB, F._adb_serial(ip))
     if lk is None or not lk.has("launch"):
         return "no-agent"
+    if not F.AG.answering(F._adb_serial(ip), lk):          # frozen by the TV: ADB opens it now, not in 8 s
+        return "no-agent"
     if PKG_RE.fullmatch(pkg):
         return lk.launch(pkg=pkg)
     if "://" in link:
