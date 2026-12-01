@@ -362,6 +362,27 @@ struct NetworkTVPowerTests {
         #expect(NetTVProto.webosKey(all, for: fresh) == nil)
     }
 
+    @Test func aSearchThatFindsAnLGsIdPutsItsKeyUnderTheIdAtOnce() {
+        let name = "fling.network.tv.keys.tests.\(UUID().uuidString)"
+        let d = UserDefaults(suiteName: name)!
+        defer { d.removePersistentDomain(forName: name) }
+        d.set(["192.168.1.20": "k1"], forKey: NetTVHub.keysKey)       // added by IP, let in once
+        let hub = NetTVHub(defaults: d)
+        hub.remember([NetTV(kind: .webos, ip: "192.168.1.20", name: "LG", model: "LG")])
+        #expect((d.dictionary(forKey: NetTVHub.keysKey) as? [String: String]) == ["192.168.1.20": "k1"])
+
+        var found = NetTV(kind: .webos, ip: "192.168.1.20", name: "LG", model: "LG OLED")
+        found.uuid = "uuid:lg-1"
+        hub.remember([found])                                          // a search found its id
+        let keys = d.dictionary(forKey: NetTVHub.keysKey) as? [String: String]
+        #expect(keys?["uuid:lg-1"] == "k1" && keys?["192.168.1.20"] == "k1")
+
+        var roku = NetTV(kind: .roku, ip: "192.168.1.21", name: "Roku", model: "Roku")
+        roku.uuid = "uuid:roku"
+        hub.remember([roku])                                           // not an LG: no key of its own
+        #expect((d.dictionary(forKey: NetTVHub.keysKey) as? [String: String])?.count == 2)
+    }
+
     // MARK: - the search
 
     @Test func searchSourcesAndGroups() {

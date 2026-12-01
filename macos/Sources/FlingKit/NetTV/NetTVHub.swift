@@ -73,11 +73,7 @@ public final class NetTVHub {
             if let m = macs.first { tv.mac = m }
             if macs.count > 1 { tv.mac2 = macs[1] }
             if tv.model.isEmpty || tv.model == "LG", !model.isEmpty { tv.model = "LG \(model)" }
-            self.remember([tv])
-            // an id learned since the TV was added by IP: the key goes under it too
-            let all = (self.defaults.dictionary(forKey: Self.keysKey) as? [String: String]) ?? [:]
-            let next = NetTVProto.webosKeys(all, fillingFor: tv)
-            if next != all { self.defaults.set(next, forKey: Self.keysKey) }
+            self.remember([tv])                          // (the key goes under a learned id there)
         }
         return s
     }
@@ -88,7 +84,7 @@ public final class NetTVHub {
     public var ready: Bool { state == .ready }
     public var selected: NetTV? { current }
 
-    private func remember(_ tvs: [NetTV]) {
+    func remember(_ tvs: [NetTV]) {
         for tv in tvs {
             let old = known.first { $0.ip == tv.ip || (!tv.uuid.isEmpty && $0.uuid == tv.uuid) }
             known.removeAll { $0.ip == tv.ip || (!tv.uuid.isEmpty && $0.uuid == tv.uuid) }
@@ -96,6 +92,19 @@ public final class NetTVHub {
             if current?.ip == tv.ip { current = known.last }
         }
         if let data = try? JSONEncoder().encode(known) { defaults.set(data, forKey: Self.knownKey) }
+        fillWebOSKeys(tvs)
+    }
+
+    /// An LG's key goes under an id learned since (a search found the id of a TV added by IP):
+    /// at once, not at the next connection — its address may have changed by then.
+    private func fillWebOSKeys(_ tvs: [NetTV]) {
+        let all = (defaults.dictionary(forKey: Self.keysKey) as? [String: String]) ?? [:]
+        var next = all
+        for tv in tvs where tv.kind == .webos {
+            guard let now = known.first(where: { $0.ip == tv.ip }) else { continue }
+            next = NetTVProto.webosKeys(next, fillingFor: now)
+        }
+        if next != all { defaults.set(next, forKey: Self.keysKey) }
     }
 
     public func forget(ip: String) {
