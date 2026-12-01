@@ -18,6 +18,9 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 ### Added
 - PC, Android, macOS: a Samsung TV's own apps. The "+" tile lists the apps the TV says it has; a tile opens that very app by the id the TV gave.
 
+### Fixed
+- Android: the first-steps tour crashed the app when it was closed while it moved to the next step.
+
 ## [0.10.1] - 2026-12-01
 
 ### Added

@@ -139,6 +139,7 @@ final class Tour {
 
     /** Bring the target into view (smoothly), then continue. */
     private void scrollTo(View target, Runnable then) {
+        if (overlay == null) return;                     // closed while the step was changing
         int[] t = new int[2], s = new int[2];
         target.getLocationInWindow(t);
         scroll.getLocationInWindow(s);
@@ -151,6 +152,7 @@ final class Tour {
     }
 
     private void reveal() {
+        if (overlay == null) return;                     // closed during the scroll to this step
         Step s = steps.get(index);
         counter.setText((index + 1) + " / " + steps.size());
         title.setText(s.title);
@@ -201,7 +203,7 @@ final class Tour {
         o.animate().alpha(0f).setDuration(180).setInterpolator(accelerate)
                 .setListener(new AnimatorListenerAdapter() {
                     @Override public void onAnimationEnd(Animator an) {
-                        ((ViewGroup) o.getParent()).removeView(o);
+                        if (o.getParent() instanceof ViewGroup) ((ViewGroup) o.getParent()).removeView(o);
                     }
                 }).start();
     }
