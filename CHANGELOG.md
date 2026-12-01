@@ -10,6 +10,9 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Changed
+- macOS: the remote's arrows are one ring around OK (a click anywhere in a quarter of the ring is that arrow); Back and Home are wide named keys under it; the power key is red and apart from its neighbours.
+
 ## [0.10.0] - 2026-12-01
 
 ### Added

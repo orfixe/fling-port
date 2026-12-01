@@ -192,8 +192,9 @@ struct RemoteView: View {
             Spacer()
             if showBadge { keyboardBadge }
             RemoteMoreMenu(state: state)                 // port: scenes, sleep timer, on / off
-            KeyButton(symbol: "power", size: 26, state: state, code: ATVKeyCode.power)
+            KeyButton(symbol: "power", size: 26, danger: true, state: state, code: ATVKeyCode.power)
                 .help(tr(powerHelp))
+                .padding(.leading, 6)
         }
         .padding(.horizontal, 14).padding(.top, 10).padding(.bottom, 8)
     }
@@ -212,22 +213,17 @@ struct RemoteView: View {
         }
     }
 
-    /// Classic remote layout — Back and Home flank the OK row.
+    /// The ring of arrows around OK, Back and Home as named keys under it.
     private var dpad: some View {
         VStack(spacing: 6) {
-            KeyButton(symbol: "chevron.up", size: 30, state: state, code: ATVKeyCode.dpadUp)
-            HStack(spacing: 13) {
-                KeyButton(symbol: "arrow.uturn.backward", size: 30,
-                          state: state, code: ATVKeyCode.back)
+            DPadRingView(state: state)
+            HStack(spacing: 8) {
+                WideKey(symbol: "arrow.uturn.backward", label: "Back", state: state, code: ATVKeyCode.back)
                     .help(tr("Back"))
-                KeyButton(symbol: "chevron.left", size: 30, state: state, code: ATVKeyCode.dpadLeft)
-                KeyButton(label: "OK", size: 40, accented: true,
-                          state: state, code: ATVKeyCode.dpadCenter)
-                KeyButton(symbol: "chevron.right", size: 30, state: state, code: ATVKeyCode.dpadRight)
-                KeyButton(symbol: "house", size: 30, state: state, code: ATVKeyCode.home)
+                WideKey(symbol: "house", label: "Home", state: state, code: ATVKeyCode.home)
                     .help(tr("Home"))
             }
-            KeyButton(symbol: "chevron.down", size: 30, state: state, code: ATVKeyCode.dpadDown)
+            .padding(.top, 2)
             schemeSwitch.padding(.top, 2)
             keyLegend
         }
@@ -515,8 +511,11 @@ struct KeyButton: View {
     var label: String? = nil
     var size: CGFloat = 32
     var accented = false
+    var danger = false                 // power: red on a faint red disc
     @ObservedObject var state: AppState
     let code: Int32
+
+    static let red = Color(red: 0.898, green: 0.282, blue: 0.302)
 
     @State private var hovering = false
     @State private var flash = false   // pressed on the Mac keyboard (KeyRemote)
@@ -534,13 +533,10 @@ struct KeyButton: View {
                     Text(tr(label ?? "")).font(.system(size: side * 0.3, weight: .semibold))
                 }
             }
-            .foregroundStyle(accented ? Color.accentColor : Color.primary)
+            .foregroundStyle(danger ? Self.red : accented ? Color.accentColor : Color.primary)
             .frame(width: side, height: side)
-            .background(
-                Circle().fill(flash ? Color.accentColor.opacity(0.35)
-                              : hovering ? Color.accentColor.opacity(0.22)
-                                         : Color.primary.opacity(accented ? 0.1 : 0.07))
-            )
+            .background(Circle().fill(fill))
+            .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
@@ -550,9 +546,92 @@ struct KeyButton: View {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { flash = false }
         }
     }
+
+    private var fill: Color {
+        if danger { return Self.red.opacity(flash ? 0.4 : hovering ? 0.28 : 0.16) }
+        if flash { return Color.accentColor.opacity(0.35) }
+        if hovering { return Color.accentColor.opacity(0.22) }
+        return Color.primary.opacity(accented ? 0.1 : 0.07)
+    }
 }
 
-/// Wide pill key: Back/Home and the volume cluster.
+/// The arrows on one disc around OK. A click anywhere in a quarter of the disc is that arrow.
+struct DPadRingView: View {
+    @ObservedObject var state: AppState
+    @Environment(\.flingKeyScale) private var keyScale
+
+    var body: some View {
+        let diameter = 124 * keyScale
+        let okRadius = 20 * keyScale
+        let r = diameter / 2 - 19 * keyScale   // arrow centres, just inside the rim
+        return ZStack {
+            Circle().fill(Color.primary.opacity(0.05))
+                .contentShape(Circle())
+                .gesture(
+                    DragGesture(minimumDistance: 0).onEnded { g in
+                        guard let code = DPadRing.arrow(at: g.startLocation, diameter: diameter, okRadius: okRadius),
+                              code == DPadRing.arrow(at: g.location, diameter: diameter, okRadius: okRadius)
+                        else { return }
+                        RemoteKeyFlash.post(code)
+                        Task { await state.pressTVKey(code) }
+                    }
+                )
+            KeyButton(symbol: "chevron.up", size: 30, state: state, code: ATVKeyCode.dpadUp)
+                .offset(y: -r)
+            KeyButton(symbol: "chevron.down", size: 30, state: state, code: ATVKeyCode.dpadDown)
+                .offset(y: r)
+            KeyButton(symbol: "chevron.left", size: 30, state: state, code: ATVKeyCode.dpadLeft)
+                .offset(x: -r)
+            KeyButton(symbol: "chevron.right", size: 30, state: state, code: ATVKeyCode.dpadRight)
+                .offset(x: r)
+            KeyButton(label: "OK", size: 40, accented: true, state: state, code: ATVKeyCode.dpadCenter)
+        }
+        .frame(width: diameter, height: diameter)
+    }
+}
+
+/// Back / Home under the ring: a capsule with the key's icon and name.
+struct WideKey: View {
+    let symbol: String
+    let label: String
+    @ObservedObject var state: AppState
+    let code: Int32
+
+    @State private var hovering = false
+    @State private var flash = false
+    @Environment(\.flingKeyScale) private var keyScale
+
+    var body: some View {
+        let h = 28 * keyScale
+        return Button {
+            Task { await state.pressTVKey(code) }
+        } label: {
+            HStack(spacing: h * 0.2) {
+                Image(systemName: symbol).font(.system(size: h * 0.38, weight: .semibold))
+                Text(tr(label)).font(.system(size: h * 0.4, weight: .semibold)).lineLimit(1)
+            }
+            .foregroundStyle(Color.primary)
+            .frame(width: 92 * keyScale, height: h)
+            .background(Capsule().fill(fill))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .onReceive(NotificationCenter.default.publisher(for: RemoteKeyFlash.name)) { note in
+            guard note.userInfo?["code"] as? Int32 == code else { return }
+            flash = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { flash = false }
+        }
+    }
+
+    private var fill: Color {
+        if flash { return Color.accentColor.opacity(0.35) }
+        if hovering { return Color.accentColor.opacity(0.22) }
+        return Color.primary.opacity(0.07)
+    }
+}
+
+/// Wide pill key: the volume cluster.
 struct KeyPill: View {
     let symbol: String
     let label: String
