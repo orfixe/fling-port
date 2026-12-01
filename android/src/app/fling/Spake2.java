@@ -15,8 +15,8 @@ final class Spake2 {
     static final BigInteger L = BigInteger.ONE.shiftLeft(252).add(new BigInteger("27742317777372353535851937790883648493"));
     private static final BigInteger D = BigInteger.valueOf(-121665).multiply(BigInteger.valueOf(121666).modInverse(P)).mod(P);
     private static final BigInteger D2 = D.add(D).mod(P);
-    private static final BigInteger I = BigInteger.TWO.modPow(P.subtract(BigInteger.ONE).shiftRight(2), P);
-    private static final BigInteger TWO = BigInteger.TWO;
+    private static final BigInteger TWO = BigInteger.valueOf(2);   // BigInteger.TWO is Android 13+
+    private static final BigInteger I = TWO.modPow(P.subtract(BigInteger.ONE).shiftRight(2), P);
 
     /** A point in extended coordinates (X:Y:Z:T), x = X/Z, y = Y/Z, xy = T/Z. */
     static final class Pt {

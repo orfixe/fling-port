@@ -141,7 +141,8 @@ final class AdbPair {
     /** Pairs this phone's ADB key with the TV: host:port from "Pair device with pairing code".
      *  Throws with a readable message (a wrong code closes the connection on the TV's side). */
     static void pair(SSLContext c, String host, int port, String code, byte[] adbPubKey) throws Exception {
-        if (Build.VERSION.SDK_INT < 29) throw new IOException(L.t("Сопряжение по коду требует Android 10 или новее."));
+        // SSLSockets.exportKeyingMaterial is Android 12: on 10 and 11 the call was a NoSuchMethodError
+        if (Build.VERSION.SDK_INT < 31) throw new IOException(L.t("Сопряжение по коду требует Android 12 или новее."));
         Socket raw = new Socket();
         raw.connect(new InetSocketAddress(InetAddress.getByName(host), port), 4000);
         raw.setSoTimeout(15000);
