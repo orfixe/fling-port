@@ -68,6 +68,9 @@ final class DevicePicker {
     }
 
     private static final int SEARCH_MS = 10_000;
+    private static final int ADB_MAX = 32;                         // more is not a home network
+    private static final int FAKE_MAX = 3;                         // this many fake answers: stop the sweep
+    private static final int NO_PORT = 1;                          // closed on any real device
     private static final int[] PORTS = {8009, 6466, 5555};         // Cast, remote, ADB; then each TvLink's own
 
     /** What answered on one address, and how fast (ms; -1 = nothing). */
@@ -88,6 +91,7 @@ final class DevicePicker {
     private final Map<String, String> adbOnly = new HashMap<>();   // host → name, from the sweep
     private long searchUntil;
     private int generation;
+    private boolean syncPosted;
 
     private Radar radar;
     private TextView searchTitle, searchHint, againBtn, addHint;
@@ -279,6 +283,7 @@ final class DevicePicker {
     private void search() {
         final int gen = ++generation;
         searchUntil = SystemClock.elapsedRealtime() + SEARCH_MS;
+        adbOnly.clear();                                  // this search's ADB devices only (the Wi‑Fi may have changed)
         radar.start();
         host.rescan();
         sync();
@@ -302,6 +307,10 @@ final class DevicePicker {
             pool.execute(() -> {
                 Probe p = new Probe();
                 final int wait = Tailnet.isTailnetHost(h) ? 2500 : 1200;
+                if (!Tailnet.isTailnetHost(h) && Tailnet.connectMs(h, NO_PORT, 600) >= 0) {   // a proxy answers everything
+                    main.post(() -> { if (gen == generation) { probes.put(h, p); requestSync(); } });
+                    return;
+                }
                 for (int port : PORTS) {
                     long ms = Tailnet.connectMs(h, port, wait);
                     if (ms < 0) continue;
@@ -319,21 +328,34 @@ final class DevicePicker {
                         break;
                     }
                 }
-                main.post(() -> { if (gen == generation) { probes.put(h, p); sync(); } });
+                main.post(() -> { if (gen == generation) { probes.put(h, p); requestSync(); } });
             });
         }
+    }
+
+    /** Many results arrive at once: one redraw for them. */
+    private void requestSync() {
+        if (syncPosted) return;
+        syncPosted = true;
+        main.postDelayed(() -> { syncPosted = false; sync(); }, 250);
     }
 
     /** Port 5555 on every address of this Wi‑Fi (/24 around the phone): network debugging. */
     private void sweepAdb(int gen) {
         String[] own = wifiIpv4(a);
-        if (own == null) return;
+        if (own == null) { Diag.log("scan", "no home Wi‑Fi address: ADB sweep skipped"); return; }
+        Diag.log("scan", "ADB sweep of " + own[0] + "/24");
+        final java.util.concurrent.atomic.AtomicInteger fakes = new java.util.concurrent.atomic.AtomicInteger();   // this sweep's
         String base = own[0].substring(0, own[0].lastIndexOf('.') + 1);
         for (int i = 1; i < 255; i++) {
             final String ip = base + i;
             if (ip.equals(own[0])) continue;
             pool.execute(() -> {
-                if (gen != generation || Tailnet.connectMs(ip, 5555, 600) < 0) return;
+                if (gen != generation || fakes.get() >= FAKE_MAX || Tailnet.connectMs(ip, 5555, 600) < 0) return;
+                if (Tailnet.connectMs(ip, NO_PORT, 600) >= 0) {           // a VPN/proxy accepts every port
+                    if (fakes.incrementAndGet() == FAKE_MAX) Diag.log("scan", "every address answers (a VPN or proxy): sweep stopped");
+                    return;
+                }
                 String name;
                 try {
                     InetAddress ia = InetAddress.getByName(ip);
@@ -343,18 +365,21 @@ final class DevicePicker {
                 } catch (Exception e) { name = null; }
                 final String n = name;
                 main.post(() -> {
-                    if (gen != generation) return;
+                    if (gen != generation || adbOnly.size() >= ADB_MAX) return;
+                    Diag.log("scan", "ADB at " + ip + (n == null ? "" : " (" + n + ")"));
                     adbOnly.put(ip, n == null ? L.t("Устройство с ADB") : n);
                     Probe p = probes.get(ip);
                     if (p == null) { p = new Probe(); probes.put(ip, p); }
                     p.adb = true;
-                    sync();
+                    requestSync();
                 });
             });
         }
     }
 
-    /** The phone's IPv4 on Wi‑Fi (not the VPN): {address, prefix}. */
+    /** The phone's IPv4 on Wi‑Fi (not the VPN): {address, prefix}. A VPN network also carries
+     *  TRANSPORT_WIFI (its underlying one), so it is skipped by TRANSPORT_VPN; and only a home
+     *  address counts (10/8, 172.16/12, 192.168/16), not a proxy's 198.18.x. */
     @SuppressWarnings("deprecation")
     static String[] wifiIpv4(Context c) {
         ConnectivityManager cm = (ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE);
@@ -362,12 +387,14 @@ final class DevicePicker {
         try {
             for (Network n : cm.getAllNetworks()) {
                 NetworkCapabilities nc = cm.getNetworkCapabilities(n);
-                if (nc == null || !(nc.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                if (nc == null || nc.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+                        || !(nc.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
                         || nc.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))) continue;
                 LinkProperties lp = cm.getLinkProperties(n);
                 if (lp == null) continue;
                 for (LinkAddress la : lp.getLinkAddresses())
-                    if (la.getAddress() instanceof Inet4Address && la.getPrefixLength() >= 16)
+                    if (la.getAddress() instanceof Inet4Address && la.getAddress().isSiteLocalAddress()
+                            && la.getPrefixLength() >= 16)
                         return new String[]{la.getAddress().getHostAddress(), String.valueOf(la.getPrefixLength())};
             }
         } catch (Exception ignored) {}

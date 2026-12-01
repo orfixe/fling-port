@@ -55,6 +55,56 @@ final class Diag {
         });
         log("app", "start " + BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ", "
                 + BuildConfig.GIT_COMMIT + ") Android " + Build.VERSION.RELEASE + " API " + Build.VERSION.SDK_INT);
+        if (Build.VERSION.SDK_INT >= 30) {
+            final Context app = ctx.getApplicationContext();
+            new Thread(() -> lastExit(app), "fling-exit").start();
+        }
+    }
+
+    /** A freeze (ANR) or a kill leaves no Java crash: ask Android how the last runs ended. */
+    @android.annotation.TargetApi(30)
+    private static void lastExit(Context ctx) {
+        try {
+            android.content.SharedPreferences prefs = ctx.getSharedPreferences("diag", Context.MODE_PRIVATE);
+            long seen = prefs.getLong("exit_seen", 0), newest = seen;
+            android.app.ActivityManager am = ctx.getSystemService(android.app.ActivityManager.class);
+            for (android.app.ApplicationExitInfo x : am.getHistoricalProcessExitReasons(null, 0, 5)) {
+                if (x.getTimestamp() <= seen) continue;
+                newest = Math.max(newest, x.getTimestamp());
+                int r = x.getReason();
+                if (r == android.app.ApplicationExitInfo.REASON_EXIT_SELF
+                        || r == android.app.ApplicationExitInfo.REASON_USER_REQUESTED
+                        || r == android.app.ApplicationExitInfo.REASON_USER_STOPPED
+                        || r == android.app.ApplicationExitInfo.REASON_PACKAGE_UPDATED) continue;
+                StringBuilder b = new StringBuilder();
+                b.append(new SimpleDateFormat("MM-dd HH:mm:ss", Locale.ROOT).format(new Date(x.getTimestamp())))
+                        .append(" reason ").append(r).append(' ').append(x.getDescription())
+                        .append(" pss ").append(x.getPss() / 1024).append(" MB");
+                if (r == android.app.ApplicationExitInfo.REASON_ANR) {
+                    try (java.io.InputStream in = x.getTraceInputStream()) {
+                        if (in != null) {
+                            String t = new String(readMax(in, 64 * 1024), StandardCharsets.UTF_8);
+                            int m = t.indexOf("\"main\"");
+                            if (m >= 0) b.append('\n').append(t, m, Math.min(t.length(), m + 3000));
+                        }
+                    } catch (Exception e) {
+                        b.append(" (no trace: ").append(e).append(')');
+                    }
+                }
+                log("exit", b.toString());
+            }
+            if (newest != seen) prefs.edit().putLong("exit_seen", newest).apply();
+        } catch (Exception e) {
+            log("exit", "unknown: " + e);
+        }
+    }
+
+    private static byte[] readMax(java.io.InputStream in, int max) throws java.io.IOException {
+        java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        int n;
+        while (o.size() < max && (n = in.read(buf)) > 0) o.write(buf, 0, n);
+        return o.toByteArray();
     }
 
     static void log(String tag, String msg) {

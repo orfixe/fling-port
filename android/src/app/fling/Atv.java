@@ -237,6 +237,7 @@ final class Atv {
         io.execute(() -> {
             try { connectNow(host); } catch (Exception e) {
                 if (e instanceof Superseded) return;
+                Diag.log("atv", "connect " + host + ": " + e);
                 // the TV refusing this phone needs the user (pair again); the TV being away doesn't
                 if (e instanceof javax.net.ssl.SSLException) l.onError(message(e)); else l.onOffline(message(e));
             }
@@ -402,7 +403,9 @@ final class Atv {
                 body.run();
             } catch (Exception e) {
                 disconnectNow();
-                if (!(e instanceof Superseded)) l.onError(message(e));
+                if (e instanceof Superseded) return;
+                Diag.log("atv", "send to " + host + ": " + e);
+                l.onError(message(e));
             }
         });
     }
