@@ -69,6 +69,9 @@ public final class RemoteExtrasController: ObservableObject {
     /// state; otherwise the one-way WAKEUP / SLEEP keys. Unpaired: Cast wakes the TV.
     @discardableResult
     public func turnOn() async -> Bool {
+        // A Roku's "ready" only says the last request was answered — it may be off since; its
+        // "on" is a one-way key, safe to send to a TV that is on.
+        if state.isNetTVSelected, let hub = state.netTV, hub.selected?.kind == .roku { hub.powerOn(); return true }
         if state.tvPaired {
             if state.tvIsOn != true {
                 await state.pressTVKey(state.tvIsOn == false ? ATVKeyCode.power : TVKey.wakeUp)
@@ -83,6 +86,8 @@ public final class RemoteExtrasController: ObservableObject {
     public func turnOff() async -> Bool {
         // LG / Roku / Philips / Panasonic: an "off" that never turns the TV back on
         if state.isNetTVSelected, let hub = state.netTV { hub.powerOff(); return true }
+        // Samsung: its power key toggles — never turn on one that already sleeps
+        if state.isSamsungSelected, let hub = state.samsung { await hub.powerOff(); return true }
         guard state.tvPaired else {
             state.lastError = "Can't turn the TV off: the remote isn't paired with it."
             return false

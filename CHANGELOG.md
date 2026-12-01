@@ -13,6 +13,11 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 ### Fixed
 - PC, Android TV and Google TV: "Turn off the TV", "Turn on the TV" and the sleep timer decide by what the TV says once the remote session is up. Before, with the session just reconnecting they sent SLEEP / WAKEUP, which Google TV ignores over the remote (seen on a Google TV 14 emulator): the timer fired and the TV stayed on.
 - PC: an app tile the TV refuses to open over the remote (Google TV refuses "market://launch" links) now says so on the panel and points to ADB; it did nothing, silently.
+- macOS: the sleep timer, a scene's "Turn off the TV" and "Turn off the TV" in the "⋯" menu no longer turn on a Samsung that already sleeps (its power key toggles; the TV is asked first).
+- macOS: play / pause on a Samsung and a Panasonic sends pause and play in turn (it always sent "play").
+- macOS: an LG TV added by IP does not ask "Allow?" again once its id is known or its address changes (the key is kept under its id, MAC and address).
+- macOS: "Turn on the TV" reaches a Roku that went off after its last answer.
+- macOS: the search for Samsung, LG, Roku, Philips and Panasonic TVs goes out of every network the Mac is on, not only the one the system prefers.
 
 ## [0.10.4] - 2026-12-01
 

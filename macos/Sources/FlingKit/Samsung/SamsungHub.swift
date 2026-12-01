@@ -23,6 +23,12 @@ public final class SamsungHub {
     private var dlnaLocation: [String: String] = [:]
     private var dlnaControl: [String: URL] = [:]
     private var playing = false
+    /// Play / pause is one button on the panel and two keys on a Samsung: the next press pauses.
+    private var pauseNext = true
+    /// powerOff is asking the TV whether it is on: one question at a time.
+    private var offAsking = false
+    /// Turn it off as soon as its link is back (the TV said "on", the remote had dropped).
+    private var offWhenReady: (ip: String, until: Date)?
     private var wakeTask: Task<Void, Never>?
     private var askedApps: Date?
     static let knownKey = "samsungTVs"
@@ -79,6 +85,8 @@ public final class SamsungHub {
     public func select(ip: String?) {
         wakeTask?.cancel()
         playing = false
+        pauseNext = true
+        offWhenReady = nil
         if let ip, let tv = tv(ip: ip) {
             if remote.tv?.ip != ip || remote.state != .ready { remote.connect(tv) }
         } else {
@@ -93,6 +101,11 @@ public final class SamsungHub {
     }
 
     private func remoteChanged(_ st: SamsungRemote.State) {
+        if [.ready, .error, .denied].contains(st), let off = offWhenReady {
+            offWhenReady = nil
+            // the sleep timer found the link down and the TV on
+            if st == .ready, off.ip == remote.tv?.ip, Date() < off.until { remote.key("KEY_POWER") }
+        }
         switch st {
         case .ready, .off, .connecting: onMessage?(nil)
         case .waiting: onMessage?(SamsungText.pressAllow)
@@ -122,8 +135,10 @@ public final class SamsungHub {
         if code == 26 || code == 224, remote.state != .ready {      // power with no remote: wake it
             powerOn(); return
         }
-        guard let name = SamsungProtocol.androidKeys[code] else { return }
-        if !remote.key(name) { reconnect() }
+        // KEY_PLAY never pauses: pause and play in turn (as an LG does, and the PC build)
+        let name = code == 85 ? (pauseNext ? "KEY_PAUSE" : "KEY_PLAY") : SamsungProtocol.androidKeys[code]
+        guard let name else { return }
+        if !remote.key(name) { reconnect() } else if code == 85 { pauseNext.toggle() }
     }
 
     public func text(_ s: String) {
@@ -146,7 +161,8 @@ public final class SamsungHub {
     /// A tile: one of the TV's own apps by its id, else by its name.
     public func launch(_ app: TVApp) {
         guard let own = TizenLink(app.link) else { launch(appNamed: app.name); return }
-        if !remote.launch(appId: own.id, type: own.type) { reconnect(); onMessage?(SamsungText.noAnswer) }
+        if remote.launch(appId: own.id, type: own.type) { pauseNext = true }      // something new plays
+        else { reconnect(); onMessage?(SamsungText.noAnswer) }
     }
 
     /// An app from the panel's grid, by its name.
@@ -154,7 +170,8 @@ public final class SamsungHub {
         guard let app = SamsungProtocol.app(named: name, installed: remote.apps) else {
             onMessage?(SamsungText.unknownApp); return
         }
-        if !remote.launch(appId: app.id, type: app.type) { reconnect(); onMessage?(SamsungText.noAnswer) }
+        if remote.launch(appId: app.id, type: app.type) { pauseNext = true }
+        else { reconnect(); onMessage?(SamsungText.noAnswer) }
     }
 
     // MARK: - power
@@ -182,6 +199,24 @@ public final class SamsungHub {
         }
     }
 
+    /// Off only (the sleep timer, a scene's step, "Turn off the TV"). The power key toggles and
+    /// the remote can stay connected in standby, so the TV is asked first and the key goes only
+    /// to one that says it is on: no answer means off or away, and a key sent on a guess would
+    /// turn a sleeping TV on. One question at a time — two keys would toggle it back.
+    public func powerOff() async {
+        guard let tv = remote.tv, !offAsking else { return }
+        offAsking = true
+        let info = await probe(tv.ip)
+        offAsking = false
+        guard let info, info.isOn, remote.tv?.ip == tv.ip else { return }      // another TV meanwhile
+        if remote.state == .ready {
+            remote.key("KEY_POWER")
+        } else {                                    // it is on, the link dropped: off once it is back
+            offWhenReady = (tv.ip, Date().addingTimeInterval(20))
+            reconnect()
+        }
+    }
+
     // MARK: - casting
 
     /// A link to the TV: media files over DLNA, YouTube in its YouTube app,
@@ -195,7 +230,7 @@ public final class SamsungHub {
             return await playDLNA(url, title: URL(string: url)?.lastPathComponent ?? url, on: tv)
         case .youtube:
             let meta = SamsungProtocol.youtubeID(url).map { "v=\($0)" } ?? ""
-            if remote.launch(appId: SamsungProtocol.youtubeApp, type: 2, meta: meta) { return nil }
+            if remote.launch(appId: SamsungProtocol.youtubeApp, type: 2, meta: meta) { pauseNext = true; return nil }
         case .extractableSite:
             if remote.launch(appId: SamsungProtocol.browserApp, type: 4, meta: url) { return nil }
         }
