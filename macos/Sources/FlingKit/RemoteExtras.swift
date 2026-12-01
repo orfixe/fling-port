@@ -353,13 +353,42 @@ public enum SceneStore {
     public static let defaultsKey = "scenes"
 
     public static func load(from store: UserDefaults = .standard) -> [TVScene] {
-        guard let data = store.data(forKey: defaultsKey),
-              let scenes = try? JSONDecoder().decode([TVScene].self, from: data) else { return [] }
-        return scenes
+        read(store.data(forKey: defaultsKey)).scenes
     }
 
+    /// The scenes this version can't read (a step from a newer one) stay in the stored list.
     public static func save(_ scenes: [TVScene], to store: UserDefaults = .standard) {
-        if let data = try? JSONEncoder().encode(scenes) { store.set(data, forKey: defaultsKey) }
+        let encoder = JSONEncoder()
+        var entries = scenes.compactMap { try? encoder.encode($0) }
+        guard entries.count == scenes.count else { return }
+        entries += read(store.data(forKey: defaultsKey)).unread
+        var data = Data("[".utf8)
+        for (i, entry) in entries.enumerated() {
+            if i > 0 { data.append(Data(",".utf8)) }
+            data.append(entry)
+        }
+        data.append(Data("]".utf8))
+        store.set(data, forKey: defaultsKey)
+    }
+
+    /// Scene by scene: one that doesn't decode is left out of the list and kept as it was stored.
+    static func read(_ data: Data?) -> (scenes: [TVScene], unread: [Data]) {
+        guard let data, let stored = (try? JSONSerialization.jsonObject(with: data)) as? [Any] else {
+            return ([], [])
+        }
+        let decoder = JSONDecoder()
+        var scenes: [TVScene] = [], unread: [Data] = []
+        for item in stored {
+            guard let entry = try? JSONSerialization.data(withJSONObject: item, options: [.fragmentsAllowed]) else {
+                continue
+            }
+            if let scene = try? decoder.decode(TVScene.self, from: entry) {
+                scenes.append(scene)
+            } else {
+                unread.append(entry)
+            }
+        }
+        return (scenes, unread)
     }
 
     /// Names stay unique (case-insensitively): "Movie night" twice becomes "Movie night 2".

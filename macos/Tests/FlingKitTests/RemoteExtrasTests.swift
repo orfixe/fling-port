@@ -204,6 +204,55 @@ private struct NoProcesses: ProcessRunning {
         #expect(try json(Self.oldSteps) == wanted)
     }
 
+    /// A scene saved by a newer version (a step this one doesn't know) between two readable ones.
+    static let withNewerScene = """
+    [{"id":"5F0B1C0E-3C1B-4B1E-9D55-0B3C0C2E7A21","name":"Morning","steps":[{"wake":{}}]},
+     {"id":"5F0B1C0E-3C1B-4B1E-9D55-0B3C0C2E7A22","name":"Lights","steps":[{"wake":{}},{"lamp":{"level":40}}]},
+     {"id":"5F0B1C0E-3C1B-4B1E-9D55-0B3C0C2E7A23","name":"Off","steps":[{"off":{}}]}]
+    """
+
+    @Test func test_one_unreadable_scene_does_not_hide_the_others() {
+        let name = "fling-tests-\(UUID().uuidString)"
+        let d = UserDefaults(suiteName: name)!
+        defer { d.removePersistentDomain(forName: name) }
+        d.set(Data(Self.withNewerScene.utf8), forKey: SceneStore.defaultsKey)
+        let scenes = SceneStore.load(from: d)
+        #expect(scenes.map(\.name) == ["Morning", "Off"])
+        #expect(scenes.first?.steps == [.wake])
+        #expect(scenes.last?.id == UUID(uuidString: "5F0B1C0E-3C1B-4B1E-9D55-0B3C0C2E7A23"))
+    }
+
+    @Test func test_saving_keeps_the_unreadable_scene_in_storage() throws {
+        let name = "fling-tests-\(UUID().uuidString)"
+        let d = UserDefaults(suiteName: name)!
+        defer { d.removePersistentDomain(forName: name) }
+        d.set(Data(Self.withNewerScene.utf8), forKey: SceneStore.defaultsKey)
+        var scenes = SceneStore.load(from: d)
+        try #require(scenes.count == 2)
+        scenes.removeFirst()
+        scenes.append(TVScene(name: "Work", steps: [.castTab]))
+        SceneStore.save(scenes, to: d)
+        SceneStore.save(scenes, to: d)          // kept once, however often the list is saved
+
+        #expect(SceneStore.load(from: d) == scenes)
+        let data = try #require(d.data(forKey: SceneStore.defaultsKey))
+        let stored = try #require(JSONSerialization.jsonObject(with: data) as? [NSDictionary])
+        #expect(stored.compactMap { $0["name"] as? String } == ["Off", "Work", "Lights"])
+        let was = try #require(JSONSerialization.jsonObject(with: Data(Self.withNewerScene.utf8)) as? [NSDictionary])
+        #expect(stored.last == was[1], "as it was stored")
+    }
+
+    @Test func test_stored_data_that_is_not_a_list_loads_as_no_scenes() {
+        let name = "fling-tests-\(UUID().uuidString)"
+        let d = UserDefaults(suiteName: name)!
+        defer { d.removePersistentDomain(forName: name) }
+        d.set(Data("{broken".utf8), forKey: SceneStore.defaultsKey)
+        #expect(SceneStore.load(from: d).isEmpty)
+        let sc = TVScene(name: "Off", steps: [.off])
+        SceneStore.save([sc], to: d)
+        #expect(SceneStore.load(from: d) == [sc])
+    }
+
     @Test func test_unknown_step_is_refused() {
         #expect(throws: (any Error).self) {
             _ = try JSONDecoder().decode([SceneStep].self, from: Data(#"[{"run":{"_0":"rm"}}]"#.utf8))
