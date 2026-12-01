@@ -1131,7 +1131,9 @@ class Hub(QObject):
         off, self._off_when_ready = (self._off_when_ready, None) if st in ("ready", "error", "denied") \
             else (None, self._off_when_ready)
         if st == "ready" and off and off[0] == self.device.get("ip") and time.monotonic() < off[1]:
-            self.samsung.key("KEY_POWER")             # the sleep timer found the link down and the TV on
+            # the sleep timer found the link down and the TV on. Asked again now: a TV that went
+            # to standby meanwhile still takes the link, and the key would turn it on
+            self.power_off()
         if st == "ready":
             self._clear()
         elif st == "waiting":

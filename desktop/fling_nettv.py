@@ -773,7 +773,9 @@ def _webos_key(tv: dict, conf: dict) -> str | None:
     for c in (conf or {}, ((conf or {}).get("samsung") or {})):
         keys = c.get("webos_keys") if isinstance(c, dict) else None
         if isinstance(keys, dict):
-            k = keys.get(tv.get("mac") or tv.get("ip")) or keys.get(tv.get("ip"))
+            # the address first: the MAC is the TV's own word about itself, and a TV naming
+            # another TV's MAC must not be sent that TV's key
+            k = keys.get(tv.get("ip")) or keys.get(tv.get("mac") or "")
             if k:
                 return str(k)
     return None
@@ -1515,7 +1517,7 @@ def make_remotes(conf: dict, save) -> dict:
             url = f"ws://{tv['ip']}:3000/" if plain else f"wss://{tv['ip']}:3001/"
             ws = self._socket(url, self._on_message, self._on_closed, self._on_error)
             ws.connected.connect(lambda w=ws: w is self.ws and w.sendTextMessage(
-                webos_register(self._keys().get(tv.get("mac") or tv["ip"]) or self._keys().get(tv["ip"]))))
+                webos_register(self._keys().get(tv["ip"]) or self._keys().get(tv.get("mac") or ""))))
             self.ws = ws
             self._timer.start(8000)
 
