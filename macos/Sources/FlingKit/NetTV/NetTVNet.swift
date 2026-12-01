@@ -142,7 +142,7 @@ public enum NetTVNet {
             var polls = fds.map { pollfd(fd: $0, events: Int16(POLLIN), revents: 0) }
             let ready = poll(&polls, nfds_t(polls.count), Int32(min(left, 0.3) * 1000) + 1)
             if ready < 0 { if errno == EINTR { continue }; break }
-            for p in polls where p.revents != 0 {
+            for p in polls where p.revents != 0 && out.count < limit {
                 var from = sockaddr_in()
                 var len = size
                 let n = withUnsafeMutablePointer(to: &from) { q in

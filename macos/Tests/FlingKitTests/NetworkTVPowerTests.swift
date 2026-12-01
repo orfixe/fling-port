@@ -201,6 +201,50 @@ struct NetworkTVPowerTests {
         }
     }
 
+    @Test func samsungOffWaitingForTheLinkAsksAgainBeforeTheKey() async throws {
+        let sim = try FakeSamsungRemoteServer(mode: .allow(token: nil))
+        defer { sim.stop() }
+        let asked = Locked<Int>(0)
+        try await withDefaults { d in
+            // on when the timer fired; asleep by the time the link is back
+            let hub = makeHub(sim, d, probe: { [tv] _ in
+                asked.mutate { $0 += 1 }
+                return SamsungTV(ip: tv.ip, name: tv.name, model: tv.model, mac: tv.mac, isOn: asked.get() == 1)
+            })
+            hub.remote.connect(tv)
+            var ready = await until { hub.ready }
+            #expect(ready)
+            hub.remote.close()
+            await hub.powerOff()
+            ready = await until { hub.ready }
+            #expect(ready)
+            let again = await until { asked.get() == 2 }
+            #expect(again)
+            hub.key(19)
+            _ = await until { keys(sim).contains("KEY_UP") }
+            #expect(keys(sim) == ["KEY_UP"])              // the power key would have turned it on
+            hub.remote.close()
+        }
+    }
+
+    @Test func samsungOffAgainRightAfterTheKeySendsNoSecondKey() async throws {
+        let sim = try FakeSamsungRemoteServer(mode: .allow(token: nil))
+        defer { sim.stop() }
+        let on = SamsungTV(ip: tv.ip, name: tv.name, model: tv.model, mac: tv.mac, isOn: true)
+        try await withDefaults { d in
+            let hub = makeHub(sim, d, probe: { _ in on })     // it still says "on" while it turns off
+            hub.remote.connect(tv)
+            let ready = await until { hub.ready }
+            #expect(ready)
+            await hub.powerOff()
+            await hub.powerOff()
+            hub.key(19)
+            _ = await until { keys(sim).contains("KEY_UP") }
+            #expect(keys(sim) == ["KEY_POWER", "KEY_UP"])
+            hub.remote.close()
+        }
+    }
+
     @Test func samsungOffWaitingForTheLinkIsDroppedWhenAnotherTVIsChosen() async throws {
         let sim = try FakeSamsungRemoteServer(mode: .silent)      // the link never comes up by itself
         defer { sim.stop() }
@@ -248,47 +292,54 @@ struct NetworkTVPowerTests {
     @Test func webosKeyIsFoundUnderWhatStays() {
         var lg = NetTV(kind: .webos, ip: "192.168.1.20", name: "LG", model: "LG")
         #expect(NetTVProto.webosKeyIDs(lg) == ["192.168.1.20"])
-        // added by IP: no id and no MAC yet, the key goes under the address
+        // added by IP: no id yet, the key goes under the address
         var all = NetTVProto.webosKeys([:], adding: "k1", for: lg)
         #expect(all == ["192.168.1.20": "k1"])
 
-        // the TV said its MAC, a search found its id: the old key is still this TV's
-        lg.mac = "aa:bb:cc:00:11:22"
+        // a search found its id: the old key is still this TV's, and goes under the id too
         lg.uuid = "uuid:lg-1"
-        #expect(NetTVProto.webosKeyIDs(lg) == ["uuid:lg-1", "aa:bb:cc:00:11:22", "192.168.1.20"])
+        #expect(NetTVProto.webosKeyIDs(lg) == ["uuid:lg-1", "192.168.1.20"])
         #expect(NetTVProto.webosKey(all, for: lg) == "k1")
-        all = NetTVProto.webosKeys(all, adding: "k1", for: lg)
-        #expect(all["uuid:lg-1"] == "k1" && all["aa:bb:cc:00:11:22"] == "k1")
+        all = NetTVProto.webosKeys(all, fillingFor: lg)
+        #expect(all["uuid:lg-1"] == "k1" && all["192.168.1.20"] == "k1")
 
         // the router gave it a new address: no "Allow?" again
         var moved = NetTV(kind: .webos, ip: "192.168.1.77", name: "LG", model: "LG")
-        moved.mac = lg.mac
-        #expect(NetTVProto.webosKey(all, for: moved) == "k1")
-        moved.mac = ""
         moved.uuid = lg.uuid
         #expect(NetTVProto.webosKey(all, for: moved) == "k1")
 
         // another TV is not handed this one's key
         var other = NetTV(kind: .webos, ip: "192.168.1.30", name: "LG 2", model: "LG")
-        other.mac = "aa:bb:cc:00:11:99"
+        other.uuid = "uuid:lg-2"
         #expect(NetTVProto.webosKey(all, for: other) == nil)
         // the TV's own key under its id wins over an old one left under a reused address
         all["192.168.1.30"] = "stale"
-        all["aa:bb:cc:00:11:99"] = "k2"
+        all["uuid:lg-2"] = "k2"
         #expect(NetTVProto.webosKey(all, for: other) == "k2")
 
-        // a MAC the TV tells later fills what is empty and never replaces a key already there
-        var late = NetTV(kind: .webos, ip: "192.168.1.40", name: "LG 3", model: "LG")
-        all = NetTVProto.webosKeys(all, adding: "k3", for: late)
-        late.mac = "aa:bb:cc:00:11:33"
-        all = NetTVProto.webosKeys(all, fillingFor: late)
-        #expect(all["aa:bb:cc:00:11:33"] == "k3")
-        late.mac = "aa:bb:cc:00:11:99"                      // it claims the other TV's MAC
-        let kept = NetTVProto.webosKeys(all, fillingFor: late)
-        #expect(kept["aa:bb:cc:00:11:99"] == "k2" && kept["192.168.1.40"] == "k3")
-        var unknown = NetTV(kind: .webos, ip: "192.168.1.50", name: "LG 4", model: "LG")
-        unknown.mac = "aa:bb:cc:00:11:55"
-        #expect(NetTVProto.webosKeys(all, fillingFor: unknown) == all)   // no key yet: nothing to put
+        // filling never replaces a key already there, and with no key there is nothing to put
+        #expect(NetTVProto.webosKeys(all, fillingFor: other)["192.168.1.30"] == "stale")
+        let unknown = NetTV(kind: .webos, ip: "192.168.1.50", name: "LG 4", model: "LG")
+        #expect(NetTVProto.webosKeys(all, fillingFor: unknown) == all)
+    }
+
+    /// The MAC is what a TV says about itself once it is let in: a TV naming another TV's MAC
+    /// is never sent that TV's key.
+    @Test func webosKeyIsNotChosenByAMACTheTVNames() {
+        var b = NetTV(kind: .webos, ip: "192.168.1.30", name: "LG B", model: "LG")
+        b.uuid = "uuid:lg-b"
+        b.mac = "aa:bb:cc:00:11:99"
+        var all = NetTVProto.webosKeys([:], adding: "kB", for: b)
+        #expect(all["aa:bb:cc:00:11:99"] == nil)
+
+        var a = NetTV(kind: .webos, ip: "192.168.1.40", name: "LG A", model: "LG")
+        all = NetTVProto.webosKeys(all, adding: "kA", for: a)
+        a.mac = b.mac                                        // A claims B's MAC
+        #expect(NetTVProto.webosKey(all, for: a) == "kA")
+        #expect(NetTVProto.webosKeys(all, fillingFor: a) == all)
+        var fresh = NetTV(kind: .webos, ip: "192.168.1.60", name: "LG C", model: "LG")
+        fresh.mac = b.mac                                    // an unknown address with B's MAC: it asks "Allow?"
+        #expect(NetTVProto.webosKey(all, for: fresh) == nil)
     }
 
     // MARK: - the search

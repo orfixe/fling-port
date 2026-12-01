@@ -13,7 +13,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 ### Fixed
 - macOS: the sleep timer, a scene's "Turn off the TV" and "Turn off the TV" in the "⋯" menu no longer turn on a Samsung that already sleeps (its power key toggles; the TV is asked first).
 - macOS: play / pause on a Samsung and a Panasonic sends pause and play in turn (it always sent "play").
-- macOS: an LG TV added by IP does not ask "Allow?" again once its id is known or its address changes (the key is kept under its id, MAC and address).
+- macOS: an LG TV added by IP does not ask "Allow?" again once its id is known or its address changes (the key is kept under its id and its address).
 - macOS: "Turn on the TV" reaches a Roku that went off after its last answer.
 - macOS: the search for Samsung, LG, Roku, Philips and Panasonic TVs goes out of every network the Mac is on, not only the one the system prefers.
 
