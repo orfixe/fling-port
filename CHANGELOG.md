@@ -10,9 +10,27 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-01
+
 ### Added
+- **The remote's keys, on the phone and the computer.** The arrows are one ring around OK; Back and Home are wide named keys under it (they stood in the arrows' row); the power key is red and apart from its neighbours. Android: the volume is a rocker beside the ring with mute under it (a row of keys again when its block is moved, or in Touchpad / Mouse mode), and more app tiles than a row holds scroll sideways (a long press opens the grid to arrange them).
+- **PC scenes for work.** New steps: cast the browser tab, the copied link or a given link, type text on the TV, take a TV screenshot, open LIVE; a key can be pressed several times, and scenes can press arrows, stop, next / previous, volume, captions and info. Ready-made scenes in the Scenes menu (they open in the editor, nothing runs until asked): browser tab to the TV, copied link to the TV, TV screenshot, app check, TV screen on the computer, end of work.
+- Android: "Add by address" takes a device where only network debugging answers.
+- Logs: what the TV search found, the remote link's real error, and why the app last stopped (a freeze with the main thread's stack, a low-memory kill).
+- Tests that drive Flingport against a TV and check the result on the TV itself: `desktop/tests/e2e_virtual_tv.py` (an Android TV emulator or a real TV: keys, apps, volume, screenshot, scenes, power, Cast), `e2e_samsung.py`, `e2e_live.py`.
 - Windows: the "Cast tab" shortcut (Win+Shift+C) can be changed in Settings → Casting: click it and press the new keys; Default brings Win+Shift+C back. If another app owns the chosen keys, the page says which one works.
 - README GIFs: controls.gif names the TV behind a box (HDMI‑CEC, two volume sliders); extension.gif says where to change the shortcut.
+
+### Fixed
+- **Android: the TV chooser froze and the app died behind a VPN.** A VPN in TUN mode also counts as Wi‑Fi, so the search swept the proxy's 198.18.x range, where every address answers: hundreds of "ADB devices" and a redraw for each. VPN networks and non-home addresses are skipped, an address that answers on a closed port is not a device, the list is capped and redrawn at most four times a second.
+- Android: a TV was lost when mDNS gave its IPv6 address first (Android 14+); TVs of another Wi‑Fi stayed in the list; the search could stall or spin.
+- **"The TV is off or asleep" while it was being driven.** Android: the online check now tries ADB too, and a remote link that fails while ADB works is logged, not shown every few seconds. PC: the same guard compared with words the message no longer uses.
+- **Volume sliders.** Android: moves of the slider started overlapping bursts of keys; one walk now, reading the TV's level before every few keys. PC: the same for the box's slider. A box on HDMI‑CEC fixed volume (its level stays at the top, its keys move the TV) has no slider.
+- Android: the box's CEC TV was asked for again every 3 s while there was no answer; once in 10 minutes now.
+- PC: opening an app waited 8 s when Android 14 had frozen Fling Agent in the background; a 1 s check first, then ADB opens it at once.
+- PC: Connect TV is a window of its own (in the panel's place its lower cards were cut off).
+- Android: pairing ADB by code crashed on Android 8–12 (it needs Android 12, and says so now); Back in the app list cleared nothing on Android 16.
+- Windows: the Cast-tab shortcut page says when no key could be taken, and the labels follow the key Windows gave after Esc.
 
 ## [0.9.0] - 2026-11-30
 
