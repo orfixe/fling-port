@@ -175,7 +175,7 @@ enum SceneGlue {
         a.castTab = { await PortServices.shared.castFrontTab() }
         a.castClipboard = { await PortServices.shared.castClipboard() }
         a.castLink = { url in await PortServices.shared.castLink(url, start: MediaFiles.urlStart(url)) }
-        a.screenshot = { await ADBGlue.takeScreenshot() }
+        a.screenshot = { _ = await ADBGlue.takeScreenshot() }      // saved, not opened
         a.openLive = { [weak state] in
             guard let state, Live.bind(state).running != .screen else { return }
             Live.toggle(.screen, state)

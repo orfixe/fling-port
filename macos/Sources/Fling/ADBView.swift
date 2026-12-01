@@ -50,14 +50,17 @@ enum ADBGlue {
             .appendingPathComponent("Fling", isDirectory: true)
     }
 
+    /// The panel's button: the file opens.
     static func screenshot() {
-        Task { await takeScreenshot() }
+        Task {
+            if let url = await takeScreenshot() { NSWorkspace.shared.open(url) }
+        }
     }
 
-    static func takeScreenshot() async {
-        if let url = await shared.screenshot(to: screenshotFolder) {
-            NSWorkspace.shared.open(url)
-        }
+    /// Saves the file; the ADB block's line says where.
+    @discardableResult
+    static func takeScreenshot() async -> URL? {
+        await shared.screenshot(to: screenshotFolder)
     }
 
     /// File picker; several files at once are the parts of one split app.
