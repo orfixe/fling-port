@@ -1,9 +1,13 @@
 # SPDX-License-Identifier: MIT
-"""Flingport on the computer against a virtual TV (an Android TV emulator), end to end: every
-step acts through Flingport and is checked on the TV itself over adb.
+"""Flingport on the computer against a TV, end to end: every step acts through Flingport and
+is checked on the TV itself over adb. A virtual TV (an Android TV emulator) or a real one with
+network debugging already allowed for this computer:
 
     emulator -avd <an Android TV AVD> -port 5554        (its adb is then 127.0.0.1:5555)
-    python desktop/tests/e2e_virtual_tv.py [127.0.0.1]
+    python desktop/tests/e2e_virtual_tv.py [127.0.0.1 | the TV's address]
+
+On a real TV it opens Settings, changes the volume and puts it back, turns the TV off and on,
+and plays a 10 s test clip (FLING_E2E_VIDEO: another link) when the TV has a Cast receiver.
 
 Not a unit test (the name keeps `unittest discover` away): it needs the emulator. The settings
 live in a temporary profile, the real fling.json is never read; nothing takes the keyboard and
@@ -172,12 +176,21 @@ def child(ip: str) -> int:
         if len(vol0) < 2:
             return
         v = volume()
-        check("volume slider: the TV is at the level asked for", v and v[0] == vol0[1], f"asked {vol0[1]}, got {v}")
         check("volume slider: one walk, finished", state.tva._box_sending is False)
+        if v and v == vol0[0] and v[0] == v[1]:
+            # a real box on HDMI-CEC: its own level stays at the top, its keys moved the TV instead
+            fixed.append(True)
+            check("fixed volume (HDMI-CEC): noticed, the box's slider is hidden",
+                  ip in state.tva._box_fixed and state.tva.box_volume() is None, f"level stays {v}")
+            code = "24" if vol0[1] < vol0[0][0] else "25"      # the TV's volume back: the keys the walk sent, reversed
+            sh("input", "keyevent", *[code] * 9)
+            return
+        check("volume slider: the TV is at the level asked for", v and v[0] == vol0[1], f"asked {vol0[1]}, got {v}")
         state.tva.set_box(vol0[0][0])
+    fixed: list = []
     step(vol_check, 6.0)
     def vol_back():
-        if not vol0[0]:
+        if not vol0[0] or fixed:
             return
         v = volume()
         check("volume slider: back at the first level", v and v[0] == vol0[0][0], f"{v} vs {vol0[0]}")
@@ -229,6 +242,40 @@ def child(ip: str) -> int:
         check("type text: no error", not state.last_error, str(state.last_error))
         state.tv_key(R.K["home"])
     step(text_done, 1.5)
+
+    # Cast, when the TV has a receiver (an emulator has none): a public test video plays, then stops
+    VIDEO = os.environ.get("FLING_E2E_VIDEO") or         "https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4"
+    cast_on: list = []
+    seen: list = []
+    def cast_start():
+        if 8009 not in A.State._probe(state.device, {})[1]:
+            print("SKIP  cast: no Cast receiver on this TV", flush=True)
+            return
+        cast_on.append(True)
+        state._set(last_error=None)
+        state.cast(VIDEO)
+        for t in range(3, 30, 2):                    # a short clip: what the TV says while it plays
+            QTimer.singleShot(t * 1000, lambda: (state.refresh(with_tab=False),
+                                                 seen.append((state.status or {}).get("state") or "-")))
+    step(cast_start, 31.0)
+    def cast_check():
+        if not cast_on:
+            return
+        check("cast: the video played on the TV", "PLAYING" in seen, " ".join(seen) + f" err={state.last_error}")
+        state.stop()
+    step(cast_check, 5.0)
+    def cast_stopped():
+        if not cast_on:
+            return
+        state.refresh(with_tab=False)
+    step(cast_stopped, 4.0)
+    def cast_end():
+        if not cast_on:
+            return
+        st = state.status or {}
+        check("cast: stop ends it", st.get("state") not in ("PLAYING", "BUFFERING"), str(st.get("state")))
+        state.tv_key(R.K["home"])
+    step(cast_end, 2.0)
 
     # the remote session down while ADB works: logged, not shown
     def atv_error():
