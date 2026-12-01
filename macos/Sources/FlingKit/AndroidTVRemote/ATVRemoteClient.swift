@@ -176,6 +176,13 @@ public actor ATVRemoteClient {
         try await connection.send(ATVRemoteMessage.keyInject(keyCode: keyCode))
     }
 
+    /// Port: key down / key up, for a held key.
+    func sendKey(_ keyCode: Int32, down: Bool) async throws {
+        guard isConnected, let connection else { throw ATVError.notConnected }
+        try await connection.send(ATVRemoteMessage.keyInject(keyCode: keyCode,
+                                                             direction: down ? .startLong : .endLong))
+    }
+
     /// KEYCODE_POWER toggles: the same key wakes a sleeping TV and sleeps an
     /// awake one. `isOn` follows via the RemoteStart the TV pushes after.
     public func powerToggle() async throws {

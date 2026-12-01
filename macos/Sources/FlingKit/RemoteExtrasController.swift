@@ -4,6 +4,17 @@
 import Foundation
 import Combine
 
+/// The scene steps whose code lives in the app (PortServices, ADB, LIVE), set by it at start:
+/// the functions the panel calls by hand.
+public struct SceneActions {
+    public var castTab: (@MainActor () async -> Void)?
+    public var castClipboard: (@MainActor () async -> Void)?
+    public var castLink: (@MainActor (String) async -> Void)?
+    public var screenshot: (@MainActor () async -> Void)?
+    public var openLive: (@MainActor () -> Void)?
+    public init() {}
+}
+
 /// Port (Windows `fling_remote.Remote`): explicit Turn on / Turn off, the per-TV favourite
 /// apps, scenes and the sleep timer — on top of AppState, over the Android TV Remote
 /// session. One per AppState (`RemoteExtrasController.of(state)`); it outlives the panel,
@@ -12,6 +23,7 @@ import Combine
 public final class RemoteExtrasController: ObservableObject {
     public let state: AppState
     private let store: UserDefaults
+    public var sceneActions = SceneActions()
 
     @Published public private(set) var scenes: [TVScene]
     /// Bumped when a favourites list is saved, so the grid redraws.
@@ -146,6 +158,12 @@ public final class RemoteExtrasController: ObservableObject {
 
     // MARK: - scenes
 
+    /// The app a ready-made scene opens: the one on the TV now if it is a favourite, else the first.
+    public var readyMadeScenes: [TVScene] {
+        let apps = favorites
+        return TVScene.readyMade(app: apps.first { $0.package == state.tvCurrentApp } ?? apps.first)
+    }
+
     public func saveScenes(_ scenes: [TVScene]) {
         self.scenes = scenes
         SceneStore.save(scenes, to: store)
@@ -192,6 +210,11 @@ public final class RemoteExtrasController: ObservableObject {
         while !Task.isCancelled, !cond(), Date() < end { await pause(0.25) }
     }
 
+    private func castSettled() async {
+        await wait(30) { !state.castInFlight }
+        await pause(1)
+    }
+
     private func note(_ scene: TVScene, _ msg: String) {
         state.lastError = "Scene “\(scene.name)”: \(msg)"
     }
@@ -223,9 +246,38 @@ public final class RemoteExtrasController: ObservableObject {
             case .app(let app):
                 await launch(app)
                 await pause(2.5)
-            case .key(let id):
-                if let k = TVKey.sceneKeys.first(where: { $0.id == id }) { await state.pressTVKey(k.code) }
+            case .key(let id, let times):
+                if let k = TVKey.sceneKeys.first(where: { $0.id == id }) {
+                    for i in 0..<SceneStep.presses(times) {
+                        if i > 0 { await pause(0.3) }      // the TV drops keys sent faster
+                        if Task.isCancelled { return }
+                        await state.pressTVKey(k.code)
+                    }
+                }
                 await pause(0.5)
+            case .castTab:
+                if let cast = sceneActions.castTab { await cast() } else { await state.castFrontmostTab() }
+                await castSettled()
+            case .castClipboard:
+                if let cast = sceneActions.castClipboard { await cast() } else { await state.castClipboard() }
+                await castSettled()
+            case .cast(let raw):
+                guard let url = SceneStep.link(raw) else {
+                    note(scene, SceneStep.linkTooLong(raw) ? "the link is too long — step skipped."
+                                : "the link must start with http:// or https:// — step skipped.")
+                    continue
+                }
+                if let cast = sceneActions.castLink { await cast(url) } else { await state.castLink(url) }
+                await castSettled()
+            case .text(let t):
+                await state.sendTVText(SceneStep.typed(t))
+                await pause(1)
+            case .screenshot:
+                await sceneActions.screenshot?()
+                await pause(1)
+            case .live:
+                sceneActions.openLive?()
+                await pause(1)
             case .wait(let s):
                 await pause(Double(min(600, max(0, s))))
             case .sleepTimer(let m):

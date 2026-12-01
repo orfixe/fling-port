@@ -43,6 +43,12 @@ public final class AppState: ObservableObject {
     /// Port: where the slider asked the TV volume to go while the walk runs.
     @Published public private(set) var tvVolumeTarget: Int?
     private var tvVolumeTask: Task<Void, Never>?
+    private var fixedVolume = FixedVolume()
+    /// Port: the arrow held with the mouse (`holdTVKey`); the same timing as on the PC.
+    static let keyHoldDelay = 350, keyHoldRepeat = 110
+    private var keyHold: Task<Void, Never>?
+    private var keyRelease: Task<Void, Never>?
+    private var keyDown: Int32?
     /// True while the Mac microphone is streaming to the TV's voice search.
     @Published public private(set) var tvVoiceActive = false
     /// Port: which known TVs answer right now (ip → online); absent = not checked yet.
@@ -51,6 +57,8 @@ public final class AppState: ObservableObject {
     @Published public private(set) var suggestedDevice: DeviceInfo?
     private var switchAdvisor = SwitchAdvisor()
     private var lastOnlineCheck: Date?
+    /// Port: the ADB port that last worked for a TV; the online check knocks on it too.
+    var adbPorts: ADBPortStore = UserDefaultsADBPortStore()
     private var checkingOnline = false
     /// Port: the TV search succeeded once this run; until then it is retried.
     private var scanned = false
@@ -444,6 +452,52 @@ public final class AppState: ObservableObject {
         await sendATV { atv, host in try await atv.pressKey(code, host: host) }
     }
 
+    /// Port: an arrow held with the mouse. The key goes at once; still held 350 ms later, an
+    /// Android TV gets the real key down (it repeats the key itself) and the key up on release,
+    /// any other TV the key every 110 ms.
+    public func holdTVKey(_ code: Int32) {
+        let previous = releaseTVKey()
+        let timed = isSamsungSelected || isNetTVSelected
+        keyHold = Task { [weak self] in
+            await previous?.value
+            guard let self else { return }
+            if timed {
+                await self.pressTVKey(code)
+            } else if await self.sendATV({ atv, host in try await atv.pressKey(code, host: host) }) != nil {
+                return
+            }
+            try? await Task.sleep(for: .milliseconds(Self.keyHoldDelay))
+            if Task.isCancelled { return }
+            if !timed {
+                let failure = await self.sendATV { atv, host in try await atv.holdKey(code, down: true, host: host) }
+                if failure == nil { self.keyDown = code }
+                return
+            }
+            while !Task.isCancelled {
+                await self.pressTVKey(code)
+                try? await Task.sleep(for: .milliseconds(Self.keyHoldRepeat))
+            }
+        }
+    }
+
+    /// Port: the held arrow is let go. The task ends once the key up has gone out.
+    @discardableResult
+    public func releaseTVKey() -> Task<Void, Never>? {
+        guard let hold = keyHold else { return keyRelease }
+        keyHold = nil
+        hold.cancel()
+        let before = keyRelease
+        let release = Task { [weak self] in
+            await before?.value
+            await hold.value
+            guard let self, let code = self.keyDown else { return }
+            self.keyDown = nil
+            await self.sendATV { atv, host in try await atv.holdKey(code, down: false, host: host) }
+        }
+        keyRelease = release
+        return release
+    }
+
     /// Port (same as the Windows build): walk the TV volume to `level` with
     /// VOLUME_UP / VOLUME_DOWN — the remote protocol has no "set level". One
     /// step per answer from the TV so a slow TV doesn't overshoot; a newer
@@ -456,15 +510,23 @@ public final class AppState: ObservableObject {
         }
         guard let v = tvVolume else { return }
         let target = min(v.max, max(0, level))
+        let host = selectedDevice?.ip ?? ""
         tvVolumeTarget = target
-        tvVolumeTask?.cancel()
+        let previous = tvVolumeTask
+        previous?.cancel()
         tvVolumeTask = Task { [weak self] in
+            _ = await previous?.value                           // one walk at a time
             try? await Task.sleep(for: .milliseconds(150))      // until the slider settles
             var stuck = 0
             for _ in 0..<200 {
                 guard !Task.isCancelled, let self, let now = self.tvVolume?.level else { return }
                 if now == target { self.tvVolumeTarget = nil; return }
-                await self.pressTVKey(target > now ? ATVKeyCode.volumeUp : ATVKeyCode.volumeDown)
+                let code = target > now ? ATVKeyCode.volumeUp : ATVKeyCode.volumeDown
+                let failure = await self.sendATV { atv, host in try await atv.pressKey(code, host: host) }
+                if failure != nil {                             // the key didn't go out
+                    if !Task.isCancelled { self.tvVolumeTarget = nil }
+                    return
+                }
                 var moved = false
                 for _ in 0..<20 {
                     try? await Task.sleep(for: .milliseconds(20))
@@ -472,9 +534,24 @@ public final class AppState: ObservableObject {
                     if self.tvVolume?.level != now { moved = true; break }
                 }
                 stuck = moved ? 0 : stuck + 1
-                if stuck >= 3 { self.tvVolumeTarget = nil; return }   // limit / locked
+                if stuck >= 3 {                                 // limit / locked / fixed volume
+                    self.fixedVolume.walkStuck(host: host, level: now, max: v.max, target: target)
+                    self.tvVolumeTarget = nil
+                    self.gotTVVolume(self.tvVolume)
+                    return
+                }
             }
         }
+    }
+
+    /// Port: the level the TV reported; a box on HDMI-CEC fixed volume shows the volume keys.
+    func gotTVVolume(_ volume: TVVolume?) {
+        tvVolume = fixedVolume.shown(volume, host: selectedDevice?.ip ?? "")
+    }
+
+    /// Awaits the walk in flight. For tests.
+    func flushTVVolume() async {
+        await tvVolumeTask?.value
     }
 
     public func sendTVText(_ text: String) async {
@@ -483,7 +560,11 @@ public final class AppState: ObservableObject {
         if isNetTVSelected { netTV?.text(text); return }
         // No paired remote but ADB works: Flingport's keyboard on the TV (any alphabet)
         if !tvPaired, let adbTypeText, await adbTypeText(text) { return }
-        await sendATV { atv, host in try await atv.sendText(text, host: host) }
+        let failure = await sendATV { atv, host in try await atv.sendText(text, host: host) }
+        // Port: the text certainly didn't go over the remote and ADB works — it goes over ADB, no error shown.
+        if let failure, TVConnectionText.remoteIsDown(failure), let adbTypeText, await adbTypeText(text) {
+            lastError = nil
+        }
     }
 
     /// One press opens voice search on the TV and starts streaming the Mac
@@ -552,19 +633,23 @@ public final class AppState: ObservableObject {
 
     /// Counterpart of `send` for the remote session: resolves the host, starts
     /// consuming the event stream, and routes failures into `lastError`.
-    private func sendATV(_ body: (AndroidTVRemote, String) async throws -> Void) async {
-        guard let atv else { return }
-        guard let host = selectedDevice?.ip else { lastError = "No device selected"; return }
+    /// Port: returns the failure, nil when the command went out.
+    @discardableResult
+    private func sendATV(_ body: (AndroidTVRemote, String) async throws -> Void) async -> Error? {
+        guard let atv else { return nil }
+        guard let host = selectedDevice?.ip else { lastError = "No device selected"; return nil }
         watchATVEvents()
         do {
             try await body(atv, host)
             lastError = nil
             if !tvPaired { refreshTVPaired() }       // port: the TV still trusted us — mark restored
+            return nil
         } catch {
             lastError = Self.atvMessage(error)
             // Port: the TV forgot this Mac (mark dropped) → the panel shows "Pair with TV".
             if case ATVError.tlsHandshakeFailed = error { refreshTVPaired() }
             if case ATVError.notPaired = error { refreshTVPaired() }
+            return error
         }
     }
 
@@ -631,7 +716,7 @@ public final class AppState: ObservableObject {
                 case .powerChanged(let on): self?.tvIsOn = on
                 case .appChanged(let package): self?.tvCurrentApp = package
                 case .volumeChanged(let level, let max, let muted):
-                    self?.tvVolume = max > 0 ? TVVolume(level: level, max: max, muted: muted) : nil
+                    self?.gotTVVolume(max > 0 ? TVVolume(level: level, max: max, muted: muted) : nil)
                     if self?.tvVolumeTarget == level { self?.tvVolumeTarget = nil }
                 case .disconnected:
                     self?.tvVolume = nil

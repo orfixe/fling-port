@@ -247,6 +247,21 @@ public final class TVAgentLink: @unchecked Sendable {
         return Date().timeIntervalSince(t0) * 1000
     }
 
+    /// The agent answers right now. Android 14 freezes an app in the background: its socket stays
+    /// open and nothing comes back, so a call would wait out its whole timeout. A silent agent's
+    /// link is closed.
+    public func answering(timeout: TimeInterval = 1) -> Bool {
+        do {
+            _ = try call("ping", timeout: timeout)
+            return true
+        } catch Failure.agent {
+            return true
+        } catch {
+            close()
+            return false
+        }
+    }
+
     public func close() {
         lock.lock(); defer { lock.unlock() }
         closeLocked()

@@ -10,6 +10,12 @@ public enum TVReachability {
     /// Cast (8009, 8008), Android TV remote (6466), ADB (5555).
     public static let ports: [UInt16] = [8009, 8008, 6466, 5555]
 
+    /// The usual ports plus the ADB port that last worked for this TV (wireless debugging has its own).
+    public static func portsWith(adb: Int?) -> [UInt16] {
+        guard let adb, let p = UInt16(exactly: adb), p > 0, !ports.contains(p) else { return ports }
+        return ports + [p]
+    }
+
     public static func isReachable(host: String, ports: [UInt16] = ports,
                                    timeout: TimeInterval = 1.0) async -> Bool {
         await withTaskGroup(of: Bool.self) { group in

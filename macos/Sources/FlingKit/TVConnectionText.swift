@@ -60,6 +60,18 @@ public enum TVConnectionText {
         }
     }
 
+    /// The remote session isn't open and couldn't be opened (refused, closed, the TV forgot this
+    /// Mac): what was to be sent certainly didn't go. A timeout is not that: it may have arrived.
+    public static func remoteIsDown(_ error: Error) -> Bool {
+        switch error {
+        case ATVError.connectionFailed, ATVError.tlsHandshakeFailed, ATVError.connectionClosed,
+             ATVError.notConnected:
+            return true
+        default:
+            return false
+        }
+    }
+
     /// Grey for "…in progress" notes, red for errors (as on Windows / Linux).
     public static func isProgressNote(_ text: String) -> Bool {
         text.trimmingCharacters(in: .whitespaces).hasSuffix("…")

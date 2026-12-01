@@ -62,7 +62,32 @@ enum RemoteRU {
         "Open: ": "Открыть: ", "TV volume: ": "Громкость ТВ: ", "Button: ": "Кнопка: ",
         "Wait: ": "Подождать: ", "Sleep timer: ": "Таймер сна: ",
         "Give the scene a name.": "Дайте сцене название.", "Add at least one step.": "Добавьте хотя бы один шаг.",
+        // scenes for work at a computer
+        "Ready-made scenes": "Готовые сцены",
+        "Browser tab to the TV": "Вкладка браузера на ТВ", "Copied link to the TV": "Ссылка из буфера на ТВ",
+        "App check": "Проверка приложения", "TV screen on the computer": "Экран ТВ на компьютере",
+        "End of work": "Конец работы",
+        "Cast the browser tab": "Отправить вкладку браузера", "Cast the copied link": "Отправить скопированную ссылку",
+        "Cast a link…": "Отправить ссылку…", "Type text…": "Напечатать текст…",
+        "Take a TV screenshot": "Сделать снимок экрана ТВ", "Open LIVE (the TV screen)": "Открыть LIVE (экран ТВ)",
+        "Link (http:// or https://):": "Ссылка (http:// или https://):", "Text for the TV:": "Текст для ТВ:",
+        "Cast: ": "Отправить: ", "Type: ": "Напечатать: ",
+        "TV screenshot to Pictures": "Снимок экрана ТВ в «Изображения»",
+        "The link must start with http:// or https://.": "Ссылка должна начинаться с http:// или https://.",
+        "The link is too long.": "Ссылка слишком длинная.",
     ]
+
+    /// Scene keys whose English word means something else elsewhere ("Up" moves a step up).
+    static let sceneKeys: [String: String] = [
+        "Up": "Вверх", "Down": "Вниз", "Left": "Влево", "Right": "Вправо",
+        "Next": "Следующее", "Previous": "Предыдущее", "Volume up": "Громче", "Volume down": "Тише",
+        "Captions": "Субтитры", "Info": "Сведения",
+    ]
+
+    static func keyName(_ title: String) -> String {
+        if Lang.isRussian, let ru = sceneKeys[title] { return ru }
+        return tr(title)
+    }
 
     static let patterns: [(NSRegularExpression, String)] = [
         (#"^(\d+) min$"#, "$1 мин"),
@@ -71,5 +96,9 @@ enum RemoteRU {
          "Сцена «$1»: ТВ не сообщает громкость — шаг пропущен."),
         (#"^TV “(.+)” not found — the scene ran on the current TV\.$"#,
          "ТВ «$1» не найден — сцена выполнена на текущем ТВ."),
+        (#"^Scene “(.+)”: the link must start with http:// or https:// — step skipped\.$"#,
+         "Сцена «$1»: ссылка должна начинаться с http:// или https:// — шаг пропущен."),
+        (#"^Scene “(.+)”: the link is too long — step skipped\.$"#,
+         "Сцена «$1»: ссылка слишком длинная — шаг пропущен."),
     ].map { (try! NSRegularExpression(pattern: $0.0, options: [.dotMatchesLineSeparators]), $0.1) }
 }
