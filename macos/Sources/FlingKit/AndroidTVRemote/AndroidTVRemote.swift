@@ -249,6 +249,12 @@ public actor AndroidTVRemote {
         try await remote.sendKey(code)
     }
 
+    /// Port: key down / key up for a held key, connecting on demand.
+    func holdKey(_ code: Int32, down: Bool, host: String? = nil) async throws {
+        try await ensureConnected(host: host)
+        try await remote.sendKey(code, down: down)
+    }
+
     /// Launches an app, connecting on demand. A bare app id (no URL scheme)
     /// becomes a `market://launch?id=…` link.
     public func launchApp(link: String, host: String? = nil) async throws {

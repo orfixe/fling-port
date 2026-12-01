@@ -44,6 +44,11 @@ public final class AppState: ObservableObject {
     @Published public private(set) var tvVolumeTarget: Int?
     private var tvVolumeTask: Task<Void, Never>?
     private var fixedVolume = FixedVolume()
+    /// Port: the arrow held with the mouse (`holdTVKey`); the same timing as on the PC.
+    static let keyHoldDelay = 350, keyHoldRepeat = 110
+    private var keyHold: Task<Void, Never>?
+    private var keyRelease: Task<Void, Never>?
+    private var keyDown: Int32?
     /// True while the Mac microphone is streaming to the TV's voice search.
     @Published public private(set) var tvVoiceActive = false
     /// Port: which known TVs answer right now (ip → online); absent = not checked yet.
@@ -445,6 +450,52 @@ public final class AppState: ObservableObject {
         if isSamsungSelected { samsungKey(code); return }
         if isNetTVSelected { netTV?.key(code); return }
         await sendATV { atv, host in try await atv.pressKey(code, host: host) }
+    }
+
+    /// Port: an arrow held with the mouse. The key goes at once; still held 350 ms later, an
+    /// Android TV gets the real key down (it repeats the key itself) and the key up on release,
+    /// any other TV the key every 110 ms.
+    public func holdTVKey(_ code: Int32) {
+        let previous = releaseTVKey()
+        let timed = isSamsungSelected || isNetTVSelected
+        keyHold = Task { [weak self] in
+            await previous?.value
+            guard let self else { return }
+            if timed {
+                await self.pressTVKey(code)
+            } else if await self.sendATV({ atv, host in try await atv.pressKey(code, host: host) }) != nil {
+                return
+            }
+            try? await Task.sleep(for: .milliseconds(Self.keyHoldDelay))
+            if Task.isCancelled { return }
+            if !timed {
+                let failure = await self.sendATV { atv, host in try await atv.holdKey(code, down: true, host: host) }
+                if failure == nil { self.keyDown = code }
+                return
+            }
+            while !Task.isCancelled {
+                await self.pressTVKey(code)
+                try? await Task.sleep(for: .milliseconds(Self.keyHoldRepeat))
+            }
+        }
+    }
+
+    /// Port: the held arrow is let go. The task ends once the key up has gone out.
+    @discardableResult
+    public func releaseTVKey() -> Task<Void, Never>? {
+        guard let hold = keyHold else { return keyRelease }
+        keyHold = nil
+        hold.cancel()
+        let before = keyRelease
+        let release = Task { [weak self] in
+            await before?.value
+            await hold.value
+            guard let self, let code = self.keyDown else { return }
+            self.keyDown = nil
+            await self.sendATV { atv, host in try await atv.holdKey(code, down: false, host: host) }
+        }
+        keyRelease = release
+        return release
     }
 
     /// Port (same as the Windows build): walk the TV volume to `level` with

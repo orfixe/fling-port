@@ -512,6 +512,7 @@ struct KeyButton: View {
     var size: CGFloat = 32
     var accented = false
     var danger = false                 // power: red on a faint red disc
+    var holdName: String? = nil        // an arrow: repeats while held; its VoiceOver name
     @ObservedObject var state: AppState
     let code: Int32
 
@@ -523,28 +524,45 @@ struct KeyButton: View {
 
     var body: some View {
         let side = size * keyScale
-        return Button {
-            Task { await state.pressTVKey(code) }
-        } label: {
-            Group {
-                if let symbol {
-                    Image(systemName: symbol).font(.system(size: side * 0.36, weight: .semibold))
-                } else {
-                    Text(tr(label ?? "")).font(.system(size: side * 0.3, weight: .semibold))
+        return Group {
+            if let holdName {
+                face(side)
+                    .modifier(ArrowHold(state: state) { p in
+                        CGRect(x: 0, y: 0, width: side, height: side).contains(p) ? code : nil
+                    })
+                    .accessibilityElement()
+                    .accessibilityLabel(holdName)
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { Task { await state.pressTVKey(code) } }
+            } else {
+                Button {
+                    Task { await state.pressTVKey(code) }
+                } label: {
+                    face(side)
                 }
+                .buttonStyle(.plain)
             }
-            .foregroundStyle(danger ? Self.red : accented ? Color.accentColor : Color.primary)
-            .frame(width: side, height: side)
-            .background(Circle().fill(fill))
-            .contentShape(Circle())
         }
-        .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .onReceive(NotificationCenter.default.publisher(for: RemoteKeyFlash.name)) { note in
             guard note.userInfo?["code"] as? Int32 == code else { return }
             flash = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { flash = false }
         }
+    }
+
+    private func face(_ side: CGFloat) -> some View {
+        Group {
+            if let symbol {
+                Image(systemName: symbol).font(.system(size: side * 0.36, weight: .semibold))
+            } else {
+                Text(tr(label ?? "")).font(.system(size: side * 0.3, weight: .semibold))
+            }
+        }
+        .foregroundStyle(danger ? Self.red : accented ? Color.accentColor : Color.primary)
+        .frame(width: side, height: side)
+        .background(Circle().fill(fill))
+        .contentShape(Circle())
     }
 
     private var fill: Color {
@@ -555,7 +573,60 @@ struct KeyButton: View {
     }
 }
 
-/// The arrows on one disc around OK. A click anywhere in a quarter of the disc is that arrow.
+/// An arrow pressed with the mouse: held (`AppState.holdTVKey`) until the button is released,
+/// the pointer leaves the arrow, or the view goes away. `arrow` names the arrow under a point.
+@MainActor
+struct ArrowHold: ViewModifier {
+    private let state: AppState
+    private let arrow: (CGPoint) -> Int32?
+    @GestureState private var mouseDown = false
+    @State private var pressed = false
+    @State private var held: Int32?
+
+    init(state: AppState, arrow: @escaping (CGPoint) -> Int32?) {
+        self.state = state
+        self.arrow = arrow
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .updating($mouseDown) { _, down, _ in down = true }
+                    .onChanged { g in
+                        if !pressed {
+                            pressed = true
+                            guard let code = arrow(g.startLocation) else { return }
+                            held = code
+                            RemoteKeyFlash.post(code)
+                            state.holdTVKey(code)
+                        } else if let held, arrow(g.location) != held {
+                            release()
+                        }
+                    }
+                    .onEnded { _ in
+                        pressed = false
+                        release()
+                    }
+            )
+            .onChange(of: mouseDown) { _, down in      // a gesture the system cancels has no onEnded
+                if !down {
+                    pressed = false
+                    release()
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: NSPopover.didCloseNotification)) { _ in release() }
+            .onDisappear { release() }
+    }
+
+    private func release() {
+        guard held != nil else { return }
+        held = nil
+        state.releaseTVKey()
+    }
+}
+
+/// The arrows on one disc around OK. Anywhere in a quarter of the disc is that arrow.
 struct DPadRingView: View {
     @ObservedObject var state: AppState
     @Environment(\.flingKeyScale) private var keyScale
@@ -567,22 +638,21 @@ struct DPadRingView: View {
         return ZStack {
             Circle().fill(Color.primary.opacity(0.05))
                 .contentShape(Circle())
-                .gesture(
-                    DragGesture(minimumDistance: 0).onEnded { g in
-                        guard let code = DPadRing.arrow(at: g.startLocation, diameter: diameter, okRadius: okRadius),
-                              code == DPadRing.arrow(at: g.location, diameter: diameter, okRadius: okRadius)
-                        else { return }
-                        RemoteKeyFlash.post(code)
-                        Task { await state.pressTVKey(code) }
-                    }
-                )
-            KeyButton(symbol: "chevron.up", size: 30, state: state, code: ATVKeyCode.dpadUp)
+                .modifier(ArrowHold(state: state) { p in
+                    DPadRing.arrow(at: p, diameter: diameter, okRadius: okRadius)
+                })
+                .accessibilityHidden(true)      // the arrow keys are the same four
+            KeyButton(symbol: "chevron.up", size: 30, holdName: RemoteRU.keyName("Up"),
+                      state: state, code: ATVKeyCode.dpadUp)
                 .offset(y: -r)
-            KeyButton(symbol: "chevron.down", size: 30, state: state, code: ATVKeyCode.dpadDown)
+            KeyButton(symbol: "chevron.down", size: 30, holdName: RemoteRU.keyName("Down"),
+                      state: state, code: ATVKeyCode.dpadDown)
                 .offset(y: r)
-            KeyButton(symbol: "chevron.left", size: 30, state: state, code: ATVKeyCode.dpadLeft)
+            KeyButton(symbol: "chevron.left", size: 30, holdName: RemoteRU.keyName("Left"),
+                      state: state, code: ATVKeyCode.dpadLeft)
                 .offset(x: -r)
-            KeyButton(symbol: "chevron.right", size: 30, state: state, code: ATVKeyCode.dpadRight)
+            KeyButton(symbol: "chevron.right", size: 30, holdName: RemoteRU.keyName("Right"),
+                      state: state, code: ATVKeyCode.dpadRight)
                 .offset(x: r)
             KeyButton(label: "OK", size: 40, accented: true, state: state, code: ATVKeyCode.dpadCenter)
         }

@@ -106,6 +106,69 @@ private final class Typed: @unchecked Sendable {
     }
 }
 
+// MARK: - a held arrow
+
+@Suite struct PortHeldArrowTests {
+    /// A paired Android TV at 10.9.9.8 with its remote session open on `transport`.
+    @MainActor private func connected() throws -> (AppState, FakeTransport, URL) {
+        let transport = FakeTransport()
+        var configure = ProtoWriter()
+        configure.message(1) { c in c.varint(1, 0x26F) }
+        transport.push(configure.data)
+        transport.push(Data([0x12, 0x00]))                          // RemoteSetActive
+        transport.push(Data([0xc2, 0x02, 0x02, 0x08, 0x01]))        // RemoteStart, on
+
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("fling-port-hold-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try Data().write(to: dir.appendingPathComponent("atv-identity.p12"))
+        try Data().write(to: dir.appendingPathComponent("atv-client-cert.der"))
+        let store = ATVCertificateStore(directory: dir)
+        store.recordPairedHost("10.9.9.8")
+        let remote = ATVRemoteClient(store: store, transportFactory: { _, _ in transport })
+        let atv = AndroidTVRemote(store: store, remote: remote, retryWaits: [], refusalMemory: 60)
+        let state = AppState(catt: nil, browsers: BrowserReader(runner: Quiet()), atv: atv)
+        state.selectedDevice = DeviceInfo(ip: "10.9.9.8", name: "Box", model: "")
+        state.applyTVRemote(paired: true, isOn: nil, currentApp: nil)
+        return (state, transport, dir)
+    }
+
+    private func keys(_ transport: FakeTransport, _ code: Int32) -> [String] {
+        let names = [ATVRemoteMessage.keyInject(keyCode: code): "press",
+                     ATVRemoteMessage.keyInject(keyCode: code, direction: .startLong): "down",
+                     ATVRemoteMessage.keyInject(keyCode: code, direction: .endLong): "up"]
+        return transport.sentMessages.compactMap { names[$0] }
+    }
+
+    @MainActor @Test func heldArrowIsAPressThenKeyDownAndKeyUp() async throws {
+        let (state, transport, dir) = try connected()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        defer { transport.close() }
+        state.holdTVKey(ATVKeyCode.dpadDown)
+        #expect(await waitFor { keys(transport, ATVKeyCode.dpadDown) == ["press", "down"] })
+        _ = await state.releaseTVKey()?.value
+        #expect(keys(transport, ATVKeyCode.dpadDown) == ["press", "down", "up"])
+        _ = await state.releaseTVKey()?.value
+        #expect(keys(transport, ATVKeyCode.dpadDown) == ["press", "down", "up"], "one key up")
+    }
+
+    @MainActor @Test func clickedArrowIsOnePress() async throws {
+        let (state, transport, dir) = try connected()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        defer { transport.close() }
+        state.holdTVKey(ATVKeyCode.dpadLeft)
+        _ = await state.releaseTVKey()?.value
+        try await Task.sleep(for: .milliseconds(AppState.keyHoldDelay + 150))
+        #expect(keys(transport, ATVKeyCode.dpadLeft) == ["press"])
+
+        state.holdTVKey(ATVKeyCode.dpadLeft)                // another arrow straight after
+        state.holdTVKey(ATVKeyCode.dpadRight)
+        _ = await state.releaseTVKey()?.value
+        #expect(keys(transport, ATVKeyCode.dpadLeft) == ["press", "press"])
+        #expect(keys(transport, ATVKeyCode.dpadRight) == ["press"])
+    }
+}
+
 // MARK: - the volume slider
 
 @Suite struct PortFixesVolumeTests {
