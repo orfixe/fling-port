@@ -169,3 +169,92 @@ private final class Typed: @unchecked Sendable {
     }
 }
 
+// MARK: - Fling Agent frozen by the TV
+
+/// Fling Agent behind `adb forward`: says hello, then answers every request or stays silent
+/// (frozen: the socket is open and nothing comes back).
+private final class FakeAgent: @unchecked Sendable {
+    private let listener: NWListener
+    private let lock = NSLock()
+    private var connections: [NWConnection] = []
+    private let answers: Bool
+
+    init(answers: Bool) throws {
+        self.answers = answers
+        listener = try NWListener(using: .tcp, on: .any)
+        listener.newConnectionHandler = { [weak self] c in
+            guard let self else { c.cancel(); return }
+            self.lock.lock(); self.connections.append(c); self.lock.unlock()
+            c.start(queue: .global())
+            let hello = #"{"ev":"hello","proto":1,"code":7,"features":["ping","launch"],"perm":{}}"# + "\n"
+            c.send(content: Data(hello.utf8), completion: .contentProcessed { _ in })
+            if self.answers { self.read(c) }
+        }
+        listener.start(queue: .global())
+    }
+
+    var port: Int { Int(listener.port?.rawValue ?? 0) }
+
+    private func read(_ c: NWConnection) {
+        c.receive(minimumIncompleteLength: 1, maximumLength: 4096) { [weak self] data, _, done, error in
+            for line in String(decoding: data ?? Data(), as: UTF8.self).split(separator: "\n") {
+                guard let o = TVAgent.object(String(line)), let id = (o["id"] as? NSNumber)?.intValue else { continue }
+                c.send(content: Data("{\"id\":\(id),\"ok\":true}\n".utf8), completion: .contentProcessed { _ in })
+            }
+            if done || error != nil { return }
+            self?.read(c)
+        }
+    }
+
+    func stop() {
+        listener.cancel()
+        lock.lock(); let all = connections; connections = []; lock.unlock()
+        all.forEach { $0.cancel() }
+    }
+}
+
+@Suite struct PortFixesAgentTests {
+    private func makeLink(to agent: FakeAgent) -> (TVAgentLink, ADBScriptRunner) {
+        let runner = ADBScriptRunner()
+        runner.on(["forward", "tcp:0"], stdout: "\(agent.port)\n")
+        let adb = ADBClient(executable: "/nonexistent/adb", runner: runner, store: MemoryADBPortStore(),
+                            probe: { _, _ in true })
+        return (TVAgentLink(ip: "10.0.0.5", adb: adb), runner)
+    }
+
+    @Test func frozenAgentIsDroppedAfterAShortPing() async throws {
+        let agent = try FakeAgent(answers: false)
+        defer { agent.stop() }
+        #expect(await waitFor { agent.port != 0 })
+        let (link, runner) = makeLink(to: agent)
+        let r = await Task.detached { () -> (opened: Bool, answering: Bool, alive: Bool, took: TimeInterval) in
+            let opened = link.open()
+            let t0 = Date()
+            let answering = link.answering(timeout: 0.3)
+            return (opened, answering, link.alive, Date().timeIntervalSince(t0))
+        }.value
+        #expect(r.opened, "the socket is open and the hello came")
+        #expect(!r.answering)
+        #expect(!r.alive, "a silent agent's link is closed")
+        #expect(r.took < 2, "not the launch call's 8 s")
+        #expect(runner.calls.contains { $0.contains("--remove") })
+    }
+
+    @Test func agentThatAnswersKeepsItsLink() async throws {
+        let agent = try FakeAgent(answers: true)
+        defer { agent.stop() }
+        #expect(await waitFor { agent.port != 0 })
+        let (link, _) = makeLink(to: agent)
+        let r = await Task.detached { () -> (opened: Bool, answering: Bool, alive: Bool, launch: String?) in
+            let opened = link.open()
+            let answering = link.answering()
+            return (opened, answering, link.alive, link.launch(package: "com.example.tv"))
+        }.value
+        #expect(r.opened)
+        #expect(r.answering)
+        #expect(r.alive)
+        #expect(r.launch == nil)
+        link.close()
+    }
+}
+

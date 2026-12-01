@@ -31,6 +31,9 @@ public final class TVHelper: ObservableObject {
     private var links: [String: TVAgentLink] = [:]
     private var ensured: Set<String> = []
     private var listed: [String: [String]] = [:]
+    /// When a TV's agent last gave no answer; its link is tried again a minute later.
+    private var silentAt: [String: Date] = [:]
+    static let silentRetry: TimeInterval = 60
 
     public init(adb: ADBController, defaults: UserDefaults = .standard, icons: TVIconStore = .standard,
                 resource: @escaping (String, String) -> String? = { Bundle.main.path(forResource: $0, ofType: $1) }) {
@@ -93,6 +96,7 @@ public final class TVHelper: ObservableObject {
             if adb.ip == ip { tvApps = apps }
         }
         if let dim { dimLevel = dim }
+        if needAgent { silentAt[ip] = nil }    // a fresh agent: try its link at once
         revision += 1
         if let why { onMessage?(TVHelperText.agentFailed(why)) }
     }
@@ -108,15 +112,18 @@ public final class TVHelper: ObservableObject {
     public func launch(_ package: String, name: String) async -> Bool {
         guard consent == .yes, TVIcons.isPackage(package), let cc = adb.connectedClient else { return false }
         let c = cc.client, ip = cc.ip
+        if let at = silentAt[ip], Date().timeIntervalSince(at) < Self.silentRetry { return false }
         let link = linkFor(ip, c)
         let why = await Task.detached(priority: .userInitiated) { () -> String? in
-            if !link.alive && !link.open() { return "closed" }
+            if !link.alive && !link.open() { return "silent" }
             guard link.hello?.has("launch") == true else { return "closed" }
+            guard link.answering() else { return "silent" }      // frozen by the TV: the remote opens it now
             return link.launch(package: package)
         }.value
         switch why {
-        case nil: return true
+        case nil: silentAt[ip] = nil; return true
         case "missing"?: onMessage?(TVHelperText.notInstalled(name)); return true
+        case "silent"?: silentAt[ip] = Date(); return false
         default: return false
         }
     }
