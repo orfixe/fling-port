@@ -176,6 +176,7 @@ EN = [
     ("Сколько раз нажать:", "How many presses:"),
     ("Отправить: ", "Cast: "), ("Напечатать: ", "Type: "), ("Снимок экрана ТВ в «Изображения»", "TV screenshot to Pictures"),
     ("Ссылка должна начинаться с http:// или https://.", "The link must start with http:// or https://."),
+    ("Ссылка слишком длинная.", "The link is too long."),
     ("Вверх", "Up"), ("Вниз", "Down"), ("Влево", "Left"), ("Вправо", "Right"),
     ("Следующее", "Next"), ("Предыдущее", "Previous"), ("Громче", "Volume up"), ("Тише", "Volume down"),
     ("Субтитры", "Captions"), ("Сведения", "Info"), ("Стоп", "Stop"),
@@ -612,12 +613,12 @@ class Remote(QObject):
                 s.cast_tab(); nxt(3.0)
             elif do == "cast_clip":
                 s.cast_clipboard(); nxt(3.0)
-            elif do == "cast" and str(st.get("url") or "").startswith(("http://", "https://")):
+            elif do == "cast" and scene_link_ok(st.get("url")):
                 s.cast(st["url"]); nxt(3.0)
             elif do == "text" and st.get("text"):
                 s.tv_text(str(st["text"])[:500], whole=True); nxt(1.0)
             elif do == "shot":
-                s.tv_screenshot(); nxt(2.5)
+                s.tv_screenshot(show=False); nxt(2.5)
             elif do == "live":
                 F.open_live(s); nxt(1.0)
             elif do == "wait":
@@ -782,6 +783,14 @@ SCENE_KEYS = (("home", "Домой"), ("back", "Назад"), ("ok", "OK"),
               ("play_pause", "Пауза / Играть"), ("stop", "Стоп"), ("next", "Следующее"), ("prev", "Предыдущее"),
               ("vol_up", "Громче"), ("vol_down", "Тише"), ("mute", "Без звука"),
               ("captions", "Субтитры"), ("info", "Сведения"), ("input", "Источник"), ("settings", "Настройки ТВ"))
+
+
+SCENE_LINK_MAX = 2000
+
+
+def scene_link_ok(url) -> bool:
+    """A scene casts only a web link of a sane length."""
+    return isinstance(url, str) and url.startswith(("http://", "https://")) and len(url) <= SCENE_LINK_MAX
 
 
 def scene_templates(state) -> list[dict]:
@@ -2047,8 +2056,11 @@ class SceneEditor(QWidget):
         if not url.startswith(("http://", "https://")):
             self.msg.setText("Ссылка должна начинаться с http:// или https://."); self.msg.show()
             return
+        if len(url) > SCENE_LINK_MAX:                # a cut link doesn't open
+            self.msg.setText("Ссылка слишком длинная."); self.msg.show()
+            return
         self.msg.hide()
-        self._insert({"do": "cast", "url": url[:2000]})
+        self._insert({"do": "cast", "url": url})
 
     def _ask_text(self):
         text, ok = QInputDialog.getText(self, tr("Flingport — сцена"), tr("Текст для ТВ:"))

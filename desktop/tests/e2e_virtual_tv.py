@@ -204,8 +204,14 @@ def child(ip: str) -> int:
     step(shot)
 
     # scenes: a ready-made one, then power off / on
+    def shots() -> set:
+        d = os.path.join(os.environ["FLING_E2E_PICS"], "Fling")
+        return set(os.listdir(d)) if os.path.isdir(d) else set()
+
+    before: list = []
     def scene_check():
         opened.clear()
+        before.append(shots())
         sc = {"name": "App check", "steps": [{"do": "wake"}, {"do": "app", "name": "Settings", "pkg": SETTINGS},
                                               {"do": "wait", "s": 2}, {"do": "shot"},
                                               {"do": "key", "key": "down", "n": 3}]}
@@ -216,7 +222,8 @@ def child(ip: str) -> int:
     step(scene_check, 24.0)
     def scene_done():
         check("scene: its app was opened", any(x.endswith(" settings") for x in trace), " ".join(trace))
-        check("scene: its screenshot is saved", bool(opened))
+        check("scene: its screenshot is saved, not opened", len(shots() - before[0]) == 1 and not opened,
+              f"new files {len(shots() - before[0])}, opened {len(opened)}")
         check("scene: finished", rx._run is None)
     step(scene_done)
 

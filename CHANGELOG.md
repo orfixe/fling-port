@@ -10,11 +10,15 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-01
+
 ### Added
 - **Mac scenes for work.** New steps: cast the browser tab, the copied link or a given link, type text on the TV, take a TV screenshot (saved, not opened), open LIVE; a key can be pressed several times, and scenes can press arrows, stop, next / previous, volume, captions and info. Ready-made scenes in the Scenes menu open in the editor, nothing runs or is saved until asked. A link longer than 2000 characters is refused.
 
 ### Changed
 - macOS: the remote's arrows are one ring around OK (a click anywhere in a quarter of the ring is that arrow); Back and Home are wide named keys under it; the power key is red and apart from its neighbours. An arrow held with the mouse repeats until released; VoiceOver names the arrows.
+
+- PC scenes: the screenshot step only saves the picture (it used to open it, in front of everything); a link longer than 2000 characters is refused instead of cut.
 
 ### Fixed
 - macOS: a TV that answers only on its ADB port (wireless debugging) was shown offline; text typed while the remote session is down goes over ADB instead of an error (not after a timeout: the TV may have got it).
