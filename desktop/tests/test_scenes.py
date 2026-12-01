@@ -9,6 +9,7 @@ import unittest
 import unittest.mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+import fling_app  # noqa: E402,F401  (binds fling_remote: its tr())
 import fling_remote as R  # noqa: E402
 
 STEPS = {"wake", "off", "app", "key", "wait", "sleep", "volume",
@@ -36,6 +37,12 @@ class Scenes(unittest.TestCase):
                         self.assertIn(st["do"], STEPS)
                         if st["do"] == "key":
                             self.assertIn(st["key"], R.K)
+
+    def test_scene_link(self):
+        self.assertTrue(R.scene_link_ok("https://example.com/a"))
+        self.assertTrue(R.scene_link_ok("http://" + "a" * (R.SCENE_LINK_MAX - 7)))
+        for bad in (None, 5, "", "ftp://example.com", "example.com", "file:///c:/x", "https://" + "a" * R.SCENE_LINK_MAX):
+            self.assertFalse(R.scene_link_ok(bad), bad)
 
     def test_every_step_has_words(self):
         samples = [{"do": "cast_tab"}, {"do": "cast_clip"}, {"do": "cast", "url": "https://example.com/a"},
