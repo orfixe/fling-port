@@ -115,7 +115,7 @@ PHRASES = [
     ("ТВ не поддерживает DLNA или он выключен.", "The TV doesn't support DLNA or it's off."),
     ("Пауза", "Pause"), ("Играть", "Play"), ("Стоп", "Stop"),
     ("Miracast · Wi‑Fi Direct — только зеркалирование экрана", "Miracast · Wi‑Fi Direct — screen mirroring only"),
-    ("Samsung · пульт по сети", "Samsung · network remote"), ("Подключаюсь к ТВ…", "Connecting to the TV…"),
+("Подключаюсь к ТВ…", "Connecting to the TV…"),
     ("Samsung · ТВ не отвечает", "Samsung · the TV doesn't answer"),
     (" · ТВ не отвечает", " · the TV doesn't answer"),
     ("Подтвердите на экране ТВ", "Confirm on the TV screen"),
@@ -1039,7 +1039,7 @@ class Hub(QObject):
         r = self._net()
         if r is not None:
             return NT.status_text(d["kind"], r.state)
-        return {"ready": "Samsung · пульт по сети", "waiting": "Нажмите «Разрешить» на экране ТВ",
+        return {"ready": "Samsung", "waiting": "Нажмите «Разрешить» на экране ТВ",
                 "connecting": "Подключаюсь к ТВ…"}.get(self.samsung.state, "Samsung · ТВ не отвечает")
 
     # ---- discovery

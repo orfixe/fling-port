@@ -3348,8 +3348,8 @@ EN_PHRASES += [   # Connect TV: the steps, their states and the ADB commands
     ("Сначала выберите телевизор.", "Choose a TV first."),
     ("Miracast — только повтор экрана, пульт и ADB здесь не нужны.",
      "Miracast is screen mirroring only: no remote or ADB needed."),
-    ("Samsung: пульт по сети работает — кнопки, стрелки, ввод текста.",
-     "Samsung: the network remote works — buttons, arrows, typing."),
+    ("Samsung: кнопки, стрелки и ввод текста работают.",
+     "Samsung: buttons, arrows and typing work."),
     ("Телевизор спрашивает, пустить ли Flingport.", "The TV is asking whether to let Flingport in."),
     ("Нажмите «Разрешить» на экране ТВ пультом от телевизора.", "Press “Allow” on the TV screen with the TV's own remote."),
     ("ТВ не разрешил подключение.", "The TV refused the connection."),
@@ -9394,7 +9394,7 @@ class SetupWindow(QWidget):
             again = ("Попробовать снова", lambda: s.sv.remote.connect_to(s.device), "refresh")
             st = s.sv.remote.state
             if st == "ready":
-                return dict(st="ok", info="Samsung: пульт по сети работает — кнопки, стрелки, ввод текста.")
+                return dict(st="ok", info="Samsung: кнопки, стрелки и ввод текста работают.")
             if st == "connecting":
                 return dict(st="run", info="Подключаюсь к ТВ…")
             if st == "waiting":

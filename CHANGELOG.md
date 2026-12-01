@@ -10,6 +10,9 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Changed
+- PC, macOS: a Samsung TV's line under its name says "Samsung", without "network remote"; the same words are gone from the Connect TV card.
+
 ## [0.10.1] - 2026-12-01
 
 ### Added

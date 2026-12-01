@@ -11,7 +11,6 @@ enum SamsungRU {
         "Google TV / Android TV": "Google TV / Android TV",
         "Chromecast": "Chromecast",
         "Samsung": "Samsung",
-        "Samsung · network remote": "Samsung · пульт по сети",
         "Connecting to the TV…": "Подключаюсь к ТВ…",
         "Samsung · the TV doesn't answer": "Samsung · ТВ не отвечает",
         "Samsung · not allowed on the TV": "Samsung · ТВ не разрешил подключение",

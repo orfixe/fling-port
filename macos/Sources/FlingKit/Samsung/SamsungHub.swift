@@ -102,7 +102,7 @@ public final class SamsungHub {
 
     public var statusLine: String {
         switch remote.state {
-        case .ready: return "Samsung · network remote"
+        case .ready: return "Samsung"
         case .waiting: return SamsungText.pressAllow
         case .connecting: return "Connecting to the TV…"
         case .denied: return "Samsung · not allowed on the TV"
