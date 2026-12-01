@@ -10,6 +10,9 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Changed
+- PC scenes: the screenshot step only saves the picture (it used to open it, in front of everything); a link longer than 2000 characters is refused instead of cut.
+
 ## [0.10.0] - 2026-12-01
 
 ### Added

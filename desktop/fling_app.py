@@ -1478,8 +1478,9 @@ class State(QObject):
     def tvm_live(self):
         return self.tvm.get("state") in ("PLAYING", "PAUSED", "BUFFERING")
 
-    def tv_screenshot(self):
-        """Grab the TV screen over ADB → ~/Pictures/Fling/tv-*.png and open it."""
+    def tv_screenshot(self, show=True):
+        """Grab the TV screen over ADB → ~/Pictures/Fling/tv-*.png and open it (a scene's step
+        only saves it: `show=False`)."""
         ip = self.ip
         if not ip:
             self._set(last_error="Телевизор не выбран — нажмите «Выбрать» внизу панели.")
@@ -1514,7 +1515,8 @@ class State(QObject):
             if r.get("error"):
                 self._set(last_error=r["error"])
                 return
-            P.open_path(r["path"])
+            if show:
+                P.open_path(r["path"])
             if r["black"]:
                 self._set(last_error="Снимок чёрный: видео защищено от снимков (DRM у YouTube/Netflix). "
                                      "Меню и главный экран ТВ снимаются нормально.")
