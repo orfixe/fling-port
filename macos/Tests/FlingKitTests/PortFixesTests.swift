@@ -258,3 +258,22 @@ private final class FakeAgent: @unchecked Sendable {
     }
 }
 
+// MARK: - a saved value of the wrong type
+
+@Suite struct PortFixesSettingsTests {
+    @Test func oneWrongADBPortDoesNotHideTheOthers() throws {
+        let suite = "fling-port-fixes-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let stored: [String: Any] = ["10.0.0.2": 37123, "10.0.0.3": "5555", "10.0.0.4": "abc", "10.0.0.5": 0]
+        defaults.set(stored, forKey: "adb.ports")
+        let store = UserDefaultsADBPortStore(defaults: defaults)
+        #expect(store.port(for: "10.0.0.2") == 37123)
+        #expect(store.port(for: "10.0.0.3") == 5555, "written by hand as text")
+        #expect(store.port(for: "10.0.0.4") == nil)
+        #expect(store.port(for: "10.0.0.5") == nil)
+        store.setPort(5555, for: "10.0.0.9")
+        #expect(store.port(for: "10.0.0.2") == 37123)
+        #expect(store.port(for: "10.0.0.9") == 5555)
+    }
+}
