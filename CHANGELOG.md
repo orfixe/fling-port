@@ -12,6 +12,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ### Fixed
 - macOS: a TV that answers only on its ADB port (wireless debugging) was shown offline; text typed while the remote session is down goes over ADB instead of an error.
+- macOS: the TV volume slider of a box on HDMI‑CEC fixed volume (its level stays at the top, its keys move the TV) jumped back after every drag; such a box gets the volume keys. A new slider value waits for the walk in flight, and a key that doesn't go out ends the walk.
 
 ## [0.10.0] - 2026-12-01
 

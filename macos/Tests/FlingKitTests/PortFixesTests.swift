@@ -106,3 +106,66 @@ private final class Typed: @unchecked Sendable {
     }
 }
 
+// MARK: - the volume slider
+
+@Suite struct PortFixesVolumeTests {
+    @Test func fixedVolumeIsALevelThatStaysAtTheTopWhileKeysGoOut() {
+        var f = FixedVolume()
+        let top = TVVolume(level: 15, max: 15, muted: false)
+        #expect(f.shown(top, host: "box") == top)
+        f.walkStuck(host: "box", level: 8, max: 15, target: 3)        // stuck below the top: a limit
+        #expect(f.shown(top, host: "box") == top)
+        f.walkStuck(host: "box", level: 15, max: 15, target: 15)
+        #expect(f.shown(top, host: "box") == top)
+        f.walkStuck(host: "box", level: 15, max: 15, target: 6)
+        #expect(f.shown(top, host: "box") == nil)
+        #expect(f.shown(top, host: "tv") == top, "another TV keeps its slider")
+        #expect(f.shown(nil, host: "box") == nil)
+        let moved = TVVolume(level: 14, max: 15, muted: false)
+        #expect(f.shown(moved, host: "box") == moved, "the level moves after all: a slider again")
+        #expect(f.shown(top, host: "box") == top)
+    }
+
+    @MainActor @Test func boxOnFixedVolumeGetsNoSliderUntilItsLevelMoves() async {
+        let state = AppState(catt: nil, browsers: BrowserReader(runner: Quiet()))
+        state.selectedDevice = DeviceInfo(ip: "10.0.0.7", name: "Box", model: "")
+        let top = TVVolume(level: 15, max: 15, muted: false)
+        state.gotTVVolume(top)
+        #expect(state.tvVolume == top)
+
+        state.setTVVolume(6)                    // the keys go out, the level stays at 15
+        #expect(state.tvVolumeTarget == 6)
+        await state.flushTVVolume()
+        #expect(state.tvVolumeTarget == nil)
+        #expect(state.tvVolume == nil, "no slider to jump back")
+
+        state.gotTVVolume(top)
+        #expect(state.tvVolume == nil)
+        state.gotTVVolume(TVVolume(level: 12, max: 15, muted: false))
+        #expect(state.tvVolume?.level == 12)
+    }
+
+    @MainActor @Test func levelStuckBelowTheTopKeepsTheSlider() async {
+        let state = AppState(catt: nil, browsers: BrowserReader(runner: Quiet()))
+        state.selectedDevice = DeviceInfo(ip: "10.0.0.8", name: "TV", model: "")
+        state.gotTVVolume(TVVolume(level: 8, max: 15, muted: false))
+        state.setTVVolume(3)
+        await state.flushTVVolume()
+        #expect(state.tvVolumeTarget == nil)
+        #expect(state.tvVolume?.level == 8)
+    }
+
+    @MainActor @Test func newTargetReplacesTheWalkInFlight() async {
+        let state = AppState(catt: nil, browsers: BrowserReader(runner: Quiet()))
+        state.selectedDevice = DeviceInfo(ip: "10.0.0.9", name: "TV", model: "")
+        state.gotTVVolume(TVVolume(level: 8, max: 15, muted: false))
+        state.setTVVolume(3)
+        try? await Task.sleep(nanoseconds: 300_000_000)      // the first walk has pressed a key
+        state.setTVVolume(8)                                 // back where the TV is
+        #expect(state.tvVolumeTarget == 8)
+        await state.flushTVVolume()
+        #expect(state.tvVolumeTarget == nil)
+        #expect(state.tvVolume?.level == 8)
+    }
+}
+

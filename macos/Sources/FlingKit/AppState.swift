@@ -43,6 +43,7 @@ public final class AppState: ObservableObject {
     /// Port: where the slider asked the TV volume to go while the walk runs.
     @Published public private(set) var tvVolumeTarget: Int?
     private var tvVolumeTask: Task<Void, Never>?
+    private var fixedVolume = FixedVolume()
     /// True while the Mac microphone is streaming to the TV's voice search.
     @Published public private(set) var tvVoiceActive = false
     /// Port: which known TVs answer right now (ip → online); absent = not checked yet.
@@ -458,15 +459,23 @@ public final class AppState: ObservableObject {
         }
         guard let v = tvVolume else { return }
         let target = min(v.max, max(0, level))
+        let host = selectedDevice?.ip ?? ""
         tvVolumeTarget = target
-        tvVolumeTask?.cancel()
+        let previous = tvVolumeTask
+        previous?.cancel()
         tvVolumeTask = Task { [weak self] in
+            _ = await previous?.value                           // one walk at a time
             try? await Task.sleep(for: .milliseconds(150))      // until the slider settles
             var stuck = 0
             for _ in 0..<200 {
                 guard !Task.isCancelled, let self, let now = self.tvVolume?.level else { return }
                 if now == target { self.tvVolumeTarget = nil; return }
-                await self.pressTVKey(target > now ? ATVKeyCode.volumeUp : ATVKeyCode.volumeDown)
+                let code = target > now ? ATVKeyCode.volumeUp : ATVKeyCode.volumeDown
+                let failure = await self.sendATV { atv, host in try await atv.pressKey(code, host: host) }
+                if failure != nil {                             // the key didn't go out
+                    if !Task.isCancelled { self.tvVolumeTarget = nil }
+                    return
+                }
                 var moved = false
                 for _ in 0..<20 {
                     try? await Task.sleep(for: .milliseconds(20))
@@ -474,9 +483,24 @@ public final class AppState: ObservableObject {
                     if self.tvVolume?.level != now { moved = true; break }
                 }
                 stuck = moved ? 0 : stuck + 1
-                if stuck >= 3 { self.tvVolumeTarget = nil; return }   // limit / locked
+                if stuck >= 3 {                                 // limit / locked / fixed volume
+                    self.fixedVolume.walkStuck(host: host, level: now, max: v.max, target: target)
+                    self.tvVolumeTarget = nil
+                    self.gotTVVolume(self.tvVolume)
+                    return
+                }
             }
         }
+    }
+
+    /// Port: the level the TV reported; a box on HDMI-CEC fixed volume shows the volume keys.
+    func gotTVVolume(_ volume: TVVolume?) {
+        tvVolume = fixedVolume.shown(volume, host: selectedDevice?.ip ?? "")
+    }
+
+    /// Awaits the walk in flight. For tests.
+    func flushTVVolume() async {
+        await tvVolumeTask?.value
     }
 
     public func sendTVText(_ text: String) async {
@@ -641,7 +665,7 @@ public final class AppState: ObservableObject {
                 case .powerChanged(let on): self?.tvIsOn = on
                 case .appChanged(let package): self?.tvCurrentApp = package
                 case .volumeChanged(let level, let max, let muted):
-                    self?.tvVolume = max > 0 ? TVVolume(level: level, max: max, muted: muted) : nil
+                    self?.gotTVVolume(max > 0 ? TVVolume(level: level, max: max, muted: muted) : nil)
                     if self?.tvVolumeTarget == level { self?.tvVolumeTarget = nil }
                 case .disconnected:
                     self?.tvVolume = nil
