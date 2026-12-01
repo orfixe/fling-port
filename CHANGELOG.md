@@ -15,6 +15,10 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 ### Fixed
 - PC, volume: the panel's slider over ADB did nothing on Android 14 without Fling Agent — the TV accepts the "set volume" command and ignores it (seen on Google TV 14). The level is now read back and what is missing is walked with the volume keys. The slider shows the TV's own level, not the Cast app's, so it no longer jumps back after a refresh.
 - PC, volume: the TV-volume slider (a paired Android TV) stayed for good on a level the TV did not reach (its own limit, a dropped session); it returns to the TV's level when the walk ends. Choosing another TV no longer shows the last TV's level.
+- macOS: the volume slider no longer jumps back after a drag: a level just asked for is not replaced by an older answer of the TV (Cast, LG).
+- macOS: Philips and Panasonic end on the level the slider stopped at (levels sent during a drag could arrive out of order and leave the TV on an older one).
+- macOS: another TV chosen starts without the last TV's volume slider, and a volume change still on its way is not sent to it.
+- macOS: no volume slider that does nothing for a Samsung that is not connected yet (its volume is the remote's keys).
 - PC, Android TV and Google TV: "Turn off the TV", "Turn on the TV" and the sleep timer decide by what the TV says once the remote session is up. Before, with the session just reconnecting they sent SLEEP / WAKEUP, which Google TV ignores over the remote (seen on a Google TV 14 emulator): the timer fired and the TV stayed on.
 - PC: an app tile the TV refuses to open over the remote (Google TV refuses "market://launch" links) now says so on the panel and points to ADB; it did nothing, silently.
 - macOS: the sleep timer, a scene's "Turn off the TV" and "Turn off the TV" in the "⋯" menu no longer turn on a Samsung that already sleeps (its power key toggles; the TV is asked first).

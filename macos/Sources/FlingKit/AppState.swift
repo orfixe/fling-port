@@ -87,6 +87,16 @@ public final class AppState: ObservableObject {
     /// refresh that started before the bump discards its results.
     private var interactionGeneration = 0
     private var volumeTask: Task<Void, Never>?
+    /// Port: when the slider last asked for a level (see `apply`).
+    private var volumeAskedAt: Date?
+    /// Port: how long a level asked from the slider stands against what the device reports.
+    public static let volumeSettle: TimeInterval = 3
+
+    /// Port: does a reported level replace the one on the slider?
+    static func takesReportedVolume(_ reported: Int, shown: Int, askedAt: Date?, now: Date = Date()) -> Bool {
+        guard let askedAt, now.timeIntervalSince(askedAt) < volumeSettle else { return true }
+        return reported == shown
+    }
 
     /// How long the volume slider settles before a command is sent. Dragging
     /// emits an event per pixel, and each one would spawn a `catt` subprocess.
@@ -146,7 +156,9 @@ public final class AppState: ObservableObject {
     public func apply(tab: TabRef?, status: CastStatus) {
         self.tab = tab
         self.status = status
-        if let v = status.volume { self.volume = v }
+        // Port: a status read before the TV took the level just asked for would put the
+        // slider back for a moment; what was asked stays for `volumeSettle`.
+        if let v = status.volume, Self.takesReportedVolume(v, shown: volume, askedAt: volumeAskedAt) { self.volume = v }
 
         guard catt != nil else { panel = .setupNeeded; return }
 
@@ -305,6 +317,14 @@ public final class AppState: ObservableObject {
 
     public func select(device: DeviceInfo) async {
         interactionGeneration += 1
+        // Port: another TV — the last one's volume is not this one's. The slider would show the
+        // old level, and a walk still running would send its volume keys to the new TV.
+        if selectedDevice?.ip != device.ip {
+            tvVolumeTask?.cancel()
+            tvVolumeTarget = nil
+            tvVolume = nil
+            volumeAskedAt = nil
+        }
         selectedDevice = device
         lastError = nil
         // Port: a retry wait for the previous TV ends now; the choice survives a restart.
@@ -510,7 +530,8 @@ public final class AppState: ObservableObject {
         }
         guard let v = tvVolume else { return }
         let target = min(v.max, max(0, level))
-        let host = selectedDevice?.ip ?? ""
+        let chosen = selectedDevice?.ip                     // the walk is this TV's only
+        let host = chosen ?? ""
         tvVolumeTarget = target
         let previous = tvVolumeTask
         previous?.cancel()
@@ -519,7 +540,8 @@ public final class AppState: ObservableObject {
             try? await Task.sleep(for: .milliseconds(150))      // until the slider settles
             var stuck = 0
             for _ in 0..<200 {
-                guard !Task.isCancelled, let self, let now = self.tvVolume?.level else { return }
+                guard !Task.isCancelled, let self, self.selectedDevice?.ip == chosen,
+                      let now = self.tvVolume?.level else { return }
                 if now == target { self.tvVolumeTarget = nil; return }
                 let code = target > now ? ATVKeyCode.volumeUp : ATVKeyCode.volumeDown
                 let failure = await self.sendATV { atv, host in try await atv.pressKey(code, host: host) }
@@ -716,8 +738,12 @@ public final class AppState: ObservableObject {
                 case .powerChanged(let on): self?.tvIsOn = on
                 case .appChanged(let package): self?.tvCurrentApp = package
                 case .volumeChanged(let level, let max, let muted):
-                    self?.gotTVVolume(max > 0 ? TVVolume(level: level, max: max, muted: muted) : nil)
-                    if self?.tvVolumeTarget == level { self?.tvVolumeTarget = nil }
+                    // Port: the Android TV session can outlive the choice of a Samsung / LG /
+                    // Roku…: its level is not the selected TV's
+                    if let s = self, !s.isSamsungSelected, !s.isNetTVSelected {
+                        s.gotTVVolume(max > 0 ? TVVolume(level: level, max: max, muted: muted) : nil)
+                        if s.tvVolumeTarget == level { s.tvVolumeTarget = nil }
+                    }
                 case .disconnected:
                     self?.tvVolume = nil
                     self?.tvVolumeTarget = nil
@@ -742,6 +768,7 @@ public final class AppState: ObservableObject {
     public func setVolume(_ level: Int) {
         volume = min(100, max(0, level))
         let target = volume
+        volumeAskedAt = Date()
         volumeTask?.cancel()
         if isSamsungSelected { return }      // port: Samsung volume is the remote's Vol keys
         if isNetTVSelected { netTV?.setVolume(target); return }

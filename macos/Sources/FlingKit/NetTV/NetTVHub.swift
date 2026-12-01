@@ -31,6 +31,18 @@ public final class NetTVHub {
     private var liveText = ""
     /// Panasonic: the next play / pause press pauses (NetTVProto.vieraKey).
     private var vieraPauseNext = true
+    /// The level the slider asked for last, and when. A drag asks many times: one request
+    /// at a time goes out, the newest level last; the TV's own word about older ones is not
+    /// shown meanwhile (the slider would jump back).
+    private var wantedVolume: (ip: String, level: Int, at: Date)?
+    private var volumeSending = false
+    nonisolated static let volumeSettle: TimeInterval = 1.5
+
+    /// Is what the TV says its level is shown, or is it an echo of an older request?
+    nonisolated static func takesReportedVolume(_ reported: Int, wanted: Int?, askedAt: Date?, now: Date = Date()) -> Bool {
+        guard let wanted, let askedAt, now.timeIntervalSince(askedAt) < volumeSettle else { return true }
+        return reported == wanted
+    }
     /// The play / pause press in flight (its number), nil when none.
     private var vieraTurn: Int?
     private var vieraTurns = 0
@@ -61,7 +73,9 @@ public final class NetTVHub {
         s.onState = { [weak self] st in self?.webosState(st) }
         s.onVolume = { [weak self] v, mute in
             guard let self else { return }
-            self.volume = TVVolume(level: v, max: 100, muted: mute)
+            let mine = self.wantedVolume.flatMap { $0.ip == self.current?.ip ? $0 : nil }
+            let level = Self.takesReportedVolume(v, wanted: mine?.level, askedAt: mine?.at) ? v : (self.volume?.level ?? v)
+            self.volume = TVVolume(level: level, max: 100, muted: mute)
             self.onChange?()
         }
         s.onApps = { [weak self] list in
@@ -213,6 +227,7 @@ public final class NetTVHub {
         if current?.ip == ip, state == .ready || state == .waiting { return }
         current = tv
         volume = nil
+        wantedVolume = nil
         liveText = ""
         vieraPauseNext = true
         vieraTurn = nil
@@ -330,11 +345,12 @@ public final class NetTVHub {
             guard let x = try? await NetTVNet.text("GET", base(tv) + "audio/volume", timeout: 2.5),
                   let v = NetTVProto.philipsVolume(x) else { return }
             philipsRange[tv.ip] = (v.min, v.max)
-            if current?.ip == tv.ip { volume = TVVolume(level: v.level, max: 100, muted: v.muted); onChange?() }
+            // not over a level the slider has asked for since
+            if current?.ip == tv.ip, wantedVolume == nil { volume = TVVolume(level: v.level, max: 100, muted: v.muted); onChange?() }
         case .viera:
             guard let x = try? await viera(tv, NetTVProto.vieraDMRPath, NetTVProto.getVolume()),
                   let v = NetTVProto.volumeOf(x) else { return }
-            if current?.ip == tv.ip { volume = TVVolume(level: v, max: 100, muted: false); onChange?() }
+            if current?.ip == tv.ip, wantedVolume == nil { volume = TVVolume(level: v, max: 100, muted: false); onChange?() }
         default: break
         }
     }
@@ -491,13 +507,58 @@ public final class NetTVHub {
         let v = max(0, min(100, level))
         if let old = volume { volume = TVVolume(level: v, max: 100, muted: old.muted) }
         switch tv.kind {
-        case .webos: webos.call(NetTVProto.uriSetVolume, ["volume": v])
-        case .philips:
-            let r = philipsRange[tv.ip] ?? (0, 60)
-            send(tv) { _ = try await NetTVNet.http("POST", self.base(tv) + "audio/volume",
-                                                    body: NetTVProto.philipsVolumeBody(v, min: r.0, max: r.1), type: "application/json") }
-        case .viera: send(tv) { try await self.viera(tv, NetTVProto.vieraDMRPath, NetTVProto.setVolume(v)) }
+        case .webos:
+            wantedVolume = (tv.ip, v, Date())
+            webos.call(NetTVProto.uriSetVolume, ["volume": v])      // one socket: they arrive in order
+        case .philips, .viera:
+            wantedVolume = (tv.ip, v, Date())
+            sendVolume(tv)
         case .roku: break
+        }
+    }
+
+    /// Philips / Panasonic: each level is its own HTTP request, and requests sent together
+    /// arrive in any order — the TV could end on an older one. One at a time, the newest last,
+    /// then the TV is asked what it has.
+    private func sendVolume(_ tv: NetTV) {
+        guard !volumeSending else { return }
+        if let f = failedAt[tv.ip], Date().timeIntervalSince(f) < 3 { return }
+        volumeSending = true
+        Task { [weak self] in
+            var sent: Int?
+            var failure: Error?
+            while let self, let w = self.wantedVolume, w.ip == tv.ip, self.current?.ip == tv.ip, w.level != sent {
+                sent = w.level
+                do {
+                    if tv.kind == .philips {
+                        let r = self.philipsRange[tv.ip] ?? (0, 60)
+                        _ = try await NetTVNet.http("POST", self.base(tv) + "audio/volume",
+                                                    body: NetTVProto.philipsVolumeBody(w.level, min: r.0, max: r.1),
+                                                    type: "application/json")
+                    } else {
+                        try await self.viera(tv, NetTVProto.vieraDMRPath, NetTVProto.setVolume(w.level))
+                    }
+                } catch {
+                    failure = error
+                    break
+                }
+            }
+            guard let self else { return }
+            self.volumeSending = false
+            if failure is NetTVNet.Refused {
+                self.wantedVolume = nil
+                self.onMessage?(NetTVText.refused)
+            } else if failure != nil {
+                self.wantedVolume = nil
+                self.down(tv.ip)
+            } else if self.current?.ip == tv.ip {
+                self.failedAt[tv.ip] = nil
+                if self.state != .ready { self.state = .ready; self.onMessage?(nil) }
+                // a level asked while the last request was on its way: it goes now
+                if let w = self.wantedVolume, w.ip == tv.ip, w.level != sent { self.sendVolume(tv); return }
+                self.wantedVolume = nil
+                await self.readVolume(tv)                       // what the TV really has
+            }
         }
     }
 
