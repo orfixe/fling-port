@@ -150,7 +150,8 @@ struct PanelView: View {
 
             // Paired idle gets TV volume keys in the TV section instead; two
             // volume controls at once read as a mistake.
-            if !state.tvPaired {
+            // Port: not for a Samsung — its volume is the remote's keys, the slider would do nothing.
+            if !state.tvPaired, !state.isSamsungSelected {
                 Separator()
                 VolumeRow(state: state)
             }
