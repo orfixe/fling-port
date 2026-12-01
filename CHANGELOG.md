@@ -10,6 +10,9 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Added
+- **Mac scenes for work.** New steps: cast the browser tab, the copied link or a given link, type text on the TV, take a TV screenshot, open LIVE; a key can be pressed several times, and scenes can press arrows, stop, next / previous, volume, captions and info. Ready-made scenes in the Scenes menu open in the editor, nothing runs or is saved until asked.
+
 ### Changed
 - macOS: the remote's arrows are one ring around OK (a click anywhere in a quarter of the ring is that arrow); Back and Home are wide named keys under it; the power key is red and apart from its neighbours.
 

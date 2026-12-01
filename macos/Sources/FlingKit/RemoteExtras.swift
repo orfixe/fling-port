@@ -24,10 +24,19 @@ public enum TVKey {
     /// Keys a scene step can press: (id stored in the scene, English title, code).
     public static let sceneKeys: [(id: String, title: String, code: Int32)] = [
         ("home", "Home", ATVKeyCode.home), ("back", "Back", ATVKeyCode.back),
-        ("ok", "OK", ATVKeyCode.dpadCenter), ("play_pause", "Play / Pause", ATVKeyCode.mediaPlayPause),
-        ("mute", "Mute", ATVKeyCode.volumeMute), ("input", "Input", input),
-        ("settings", "TV settings", settings),
+        ("ok", "OK", ATVKeyCode.dpadCenter),
+        ("up", "Up", ATVKeyCode.dpadUp), ("down", "Down", ATVKeyCode.dpadDown),
+        ("left", "Left", ATVKeyCode.dpadLeft), ("right", "Right", ATVKeyCode.dpadRight),
+        ("play_pause", "Play / Pause", ATVKeyCode.mediaPlayPause), ("stop", "Stop", stop),
+        ("next", "Next", next), ("prev", "Previous", previous),
+        ("vol_up", "Volume up", ATVKeyCode.volumeUp), ("vol_down", "Volume down", ATVKeyCode.volumeDown),
+        ("mute", "Mute", ATVKeyCode.volumeMute),
+        ("captions", "Captions", captions), ("info", "Info", info),
+        ("input", "Input", input), ("settings", "TV settings", settings),
     ]
+
+    /// Keys a scene step can press several times in a row.
+    public static let repeatable: Set<String> = ["up", "down", "left", "right", "vol_up", "vol_down", "next", "prev"]
 }
 
 /// The pages under the app grid. Stored in UserDefaults under `RemoteMode.defaultsKey`
@@ -162,14 +171,37 @@ public enum FavoriteApps {
 // MARK: - scenes
 
 /// One step of a scene ("Movie night": turn on the TV → open an app → volume 20 %).
-public enum SceneStep: Codable, Hashable, Sendable {
+/// A step does only what the panel does by hand: none runs a program or a command.
+public enum SceneStep: Hashable, Sendable {
     case wake
     case off
     case app(FavoriteApp)
     case volume(percent: Int)
-    case key(String)                 // a `TVKey.sceneKeys` id
+    case key(String, times: Int = 1)     // a `TVKey.sceneKeys` id
     case wait(seconds: Int)
     case sleepTimer(minutes: Int)
+    case castTab
+    case castClipboard
+    case cast(url: String)
+    case text(String)
+    case screenshot
+    case live
+
+    public static let maxPresses = 20, maxLink = 2000, maxText = 500
+
+    public static func presses(_ n: Int) -> Int { min(maxPresses, max(1, n)) }
+
+    /// The link a "cast a link" step may hold: http:// or https:// with a host, no spaces; nil otherwise.
+    public static func link(_ raw: String) -> String? {
+        let s = String(raw.trimmingCharacters(in: .whitespacesAndNewlines).prefix(maxLink))
+        let bad = CharacterSet.whitespacesAndNewlines.union(.controlCharacters)
+        guard s.unicodeScalars.allSatisfy({ !bad.contains($0) }),
+              let c = URLComponents(string: s), let scheme = c.scheme?.lowercased(),
+              scheme == "http" || scheme == "https", !(c.host ?? "").isEmpty else { return nil }
+        return s
+    }
+
+    public static func typed(_ raw: String) -> String { String(raw.prefix(maxText)) }
 
     /// English; the UI translates the pieces (`tr("Open: ") + name`).
     public var parts: (String, String?) {
@@ -178,9 +210,99 @@ public enum SceneStep: Codable, Hashable, Sendable {
         case .off: return ("Turn off the TV", nil)
         case .app(let a): return ("Open: ", a.name)
         case .volume(let p): return ("TV volume: ", "\(p)%")
-        case .key(let id): return ("Button: ", TVKey.sceneKeys.first { $0.id == id }?.title ?? id)
+        case .key(let id, _): return ("Button: ", TVKey.sceneKeys.first { $0.id == id }?.title ?? id)
         case .wait(let s): return ("Wait: ", "\(s) s")
         case .sleepTimer(let m): return ("Sleep timer: ", "\(m) min")
+        case .castTab: return ("Cast the browser tab", nil)
+        case .castClipboard: return ("Cast the copied link", nil)
+        case .cast(let url): return ("Cast: ", String(url.prefix(60)))
+        case .text(let t): return ("Type: ", String(t.prefix(40)))
+        case .screenshot: return ("TV screenshot to Pictures", nil)
+        case .live: return ("Open LIVE (the TV screen)", nil)
+        }
+    }
+
+    /// " ×3" after a key pressed several times.
+    public var repeatSuffix: String {
+        if case .key(_, let n) = self, Self.presses(n) > 1 { return " ×\(Self.presses(n))" }
+        return ""
+    }
+
+    public var label: String { parts.0 + (parts.1 ?? "") + repeatSuffix }
+}
+
+/// The shape Swift synthesizes for an enum (`{"key":{"_0":"home"}}`), written by hand so a key's
+/// `times` can be absent: scenes saved before it existed decode, and it is left out when 1.
+extension SceneStep: Codable {
+    private struct Name: CodingKey {
+        var stringValue: String
+        var intValue: Int? { nil }
+        init(_ s: String) { stringValue = s }
+        init?(stringValue: String) { self.stringValue = stringValue }
+        init?(intValue: Int) { return nil }
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Name.self)
+        guard c.allKeys.count == 1, let name = c.allKeys.first else {
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "one step expected"))
+        }
+        let v = try c.nestedContainer(keyedBy: Name.self, forKey: name)
+        switch name.stringValue {
+        case "wake": self = .wake
+        case "off": self = .off
+        case "app": self = .app(try v.decode(FavoriteApp.self, forKey: Name("_0")))
+        case "volume": self = .volume(percent: try v.decode(Int.self, forKey: Name("percent")))
+        case "key":
+            self = .key(try v.decode(String.self, forKey: Name("_0")),
+                        times: Self.presses(try v.decodeIfPresent(Int.self, forKey: Name("times")) ?? 1))
+        case "wait": self = .wait(seconds: try v.decode(Int.self, forKey: Name("seconds")))
+        case "sleepTimer": self = .sleepTimer(minutes: try v.decode(Int.self, forKey: Name("minutes")))
+        case "castTab": self = .castTab
+        case "castClipboard": self = .castClipboard
+        case "cast": self = .cast(url: try v.decode(String.self, forKey: Name("url")))
+        case "text": self = .text(try v.decode(String.self, forKey: Name("_0")))
+        case "screenshot": self = .screenshot
+        case "live": self = .live
+        default:
+            throw DecodingError.dataCorruptedError(forKey: name, in: c, debugDescription: "unknown step")
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: Name.self)
+        func body(_ name: String) -> KeyedEncodingContainer<Name> {
+            c.nestedContainer(keyedBy: Name.self, forKey: Name(name))
+        }
+        switch self {
+        case .wake: _ = body("wake")
+        case .off: _ = body("off")
+        case .app(let a):
+            var v = body("app")
+            try v.encode(a, forKey: Name("_0"))
+        case .volume(let p):
+            var v = body("volume")
+            try v.encode(p, forKey: Name("percent"))
+        case .key(let id, let n):
+            var v = body("key")
+            try v.encode(id, forKey: Name("_0"))
+            if Self.presses(n) > 1 { try v.encode(Self.presses(n), forKey: Name("times")) }
+        case .wait(let s):
+            var v = body("wait")
+            try v.encode(s, forKey: Name("seconds"))
+        case .sleepTimer(let m):
+            var v = body("sleepTimer")
+            try v.encode(m, forKey: Name("minutes"))
+        case .castTab: _ = body("castTab")
+        case .castClipboard: _ = body("castClipboard")
+        case .cast(let url):
+            var v = body("cast")
+            try v.encode(url, forKey: Name("url"))
+        case .text(let t):
+            var v = body("text")
+            try v.encode(t, forKey: Name("_0"))
+        case .screenshot: _ = body("screenshot")
+        case .live: _ = body("live")
         }
     }
 }
@@ -202,6 +324,21 @@ public struct TVScene: Codable, Hashable, Identifiable, Sendable {
         if let app { steps.append(.app(app)) }
         steps.append(.volume(percent: 20))
         return TVScene(name: "Movie night", steps: steps)
+    }
+
+    /// Ready-made scenes for work at a computer; `app` is the one "App check" opens.
+    public static func readyMade(app: FavoriteApp?) -> [TVScene] {
+        var check: [SceneStep] = [.wake]
+        if let app { check.append(.app(app)) }
+        check += [.wait(seconds: 5), .screenshot]
+        return [
+            TVScene(name: "Browser tab to the TV", steps: [.wake, .castTab, .volume(percent: 15)]),
+            TVScene(name: "Copied link to the TV", steps: [.wake, .castClipboard]),
+            TVScene(name: "TV screenshot", steps: [.screenshot]),
+            TVScene(name: "App check", steps: check),
+            TVScene(name: "TV screen on the computer", steps: [.wake, .live]),
+            TVScene(name: "End of work", steps: [.key("home"), .wait(seconds: 1), .off]),
+        ]
     }
 }
 

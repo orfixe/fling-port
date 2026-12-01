@@ -26,6 +26,11 @@ struct RemoteMoreMenu: View {
                 }
                 Divider()
                 Button(tr("New scene…")) { SceneEditorWindow.open(extras, scene: nil) }
+                Menu(tr("Ready-made scenes")) {
+                    ForEach(extras.readyMadeScenes) { sc in
+                        Button(tr(sc.name)) { SceneEditorWindow.open(extras, scene: nil, template: sc) }
+                    }
+                }
                 if !extras.scenes.isEmpty {
                     Menu(tr("Edit")) {
                         ForEach(extras.scenes) { sc in
@@ -122,6 +127,13 @@ enum RemoteStatusMenu {
         }
         scenes.addItem(.separator())
         scenes.addItem(item(tr("New scene…")) { SceneEditorWindow.open(extras, scene: nil) })
+        let ready = NSMenu()
+        for sc in extras.readyMadeScenes {
+            ready.addItem(item(tr(sc.name)) { SceneEditorWindow.open(extras, scene: nil, template: sc) })
+        }
+        let readyItem = NSMenuItem(title: tr("Ready-made scenes"), action: nil, keyEquivalent: "")
+        readyItem.submenu = ready
+        scenes.addItem(readyItem)
         if !extras.scenes.isEmpty {
             let edit = NSMenu()
             for sc in extras.scenes { edit.addItem(item(sc.name) { SceneEditorWindow.open(extras, scene: sc) }) }
@@ -155,6 +167,23 @@ enum RemoteStatusMenu {
     }
 }
 
+/// The scene steps that need the app: the functions the panel, the ADB block and LIVE call.
+@MainActor
+enum SceneGlue {
+    static func install(state: AppState) {
+        var a = SceneActions()
+        a.castTab = { await PortServices.shared.castFrontTab() }
+        a.castClipboard = { await PortServices.shared.castClipboard() }
+        a.castLink = { url in await PortServices.shared.castLink(url, start: MediaFiles.urlStart(url)) }
+        a.screenshot = { await ADBGlue.takeScreenshot() }
+        a.openLive = { [weak state] in
+            guard let state, Live.bind(state).running != .screen else { return }
+            Live.toggle(.screen, state)
+        }
+        RemoteExtrasController.of(state).sceneActions = a
+    }
+}
+
 // MARK: - scene editor
 
 /// A small window (a dialog over the popover would close it): name, "switch to this TV
@@ -163,12 +192,13 @@ enum RemoteStatusMenu {
 enum SceneEditorWindow {
     private static var window: NSWindow?
 
-    static func open(_ extras: RemoteExtrasController, scene: TVScene?) {
+    /// `template`: a ready-made scene to start a new one from.
+    static func open(_ extras: RemoteExtrasController, scene: TVScene?, template: TVScene? = nil) {
         window?.close()
         let isNew = scene == nil
         let start = scene ?? {
-            var t = TVScene.template(app: extras.favorites.first { $0.package == extras.state.tvCurrentApp }
-                                     ?? extras.favorites.first)
+            var t = template ?? TVScene.template(app: extras.favorites.first { $0.package == extras.state.tvCurrentApp }
+                                                 ?? extras.favorites.first)
             t.name = tr(t.name)
             return t
         }()
@@ -195,7 +225,12 @@ private struct SceneEditorView: View {
     @State private var selection: Int?
     @State private var message: String?
     @State private var confirmDelete = false
+    @State private var asking: Ask?
+    @State private var input = ""
+    @FocusState private var inputFocused: Bool
     private let tvName: String?
+
+    private enum Ask { case link, text }
 
     init(extras: RemoteExtrasController, scene: TVScene, isNew: Bool, close: @escaping () -> Void) {
         self.extras = extras
@@ -234,6 +269,19 @@ private struct SceneEditorView: View {
                 Button(tr("Down")) { move(1) }.disabled(selection == nil || selection! >= scene.steps.count - 1)
                 Button(tr("Delete step")) { removeStep() }.disabled(selection == nil)
             }
+            if let asking {
+                HStack(spacing: 6) {
+                    Text(tr(asking == .link ? "Link (http:// or https://):" : "Text for the TV:"))
+                        .font(.system(size: 11.5))
+                    TextField("", text: $input)
+                        .textFieldStyle(.roundedBorder)
+                        .focused($inputFocused)
+                        .onSubmit { addAsked(asking) }
+                        .onExitCommand { self.asking = nil }
+                    Button(tr("Add")) { addAsked(asking) }
+                    Button(tr("Cancel")) { self.asking = nil }
+                }
+            }
             if let message {
                 Text(tr(message)).font(.system(size: 11)).foregroundStyle(.red)
             }
@@ -248,7 +296,7 @@ private struct SceneEditorView: View {
                 Button(tr("Save")) {
                     if valid() { extras.save(scene: scene); close() }
                 }
-                .keyboardShortcut(.defaultAction)
+                .keyboardShortcut(asking == nil ? KeyboardShortcut.defaultAction : nil)   // Return adds the asked step
             }
         }
         .padding(18)
@@ -269,8 +317,26 @@ private struct SceneEditorView: View {
             }
         }
         Menu(tr("Remote button")) {
-            ForEach(TVKey.sceneKeys, id: \.id) { k in Button(tr(k.title)) { insert(.key(k.id)) } }
+            ForEach(TVKey.sceneKeys, id: \.id) { k in
+                if TVKey.repeatable.contains(k.id) {
+                    Menu(RemoteRU.keyName(k.title)) {
+                        ForEach(1...SceneStep.maxPresses, id: \.self) { n in
+                            Button("×\(n)") { insert(.key(k.id, times: n)) }
+                        }
+                    }
+                } else {
+                    Button(RemoteRU.keyName(k.title)) { insert(.key(k.id)) }
+                }
+            }
         }
+        Divider()
+        Button(tr("Cast the browser tab")) { insert(.castTab) }
+        Button(tr("Cast the copied link")) { insert(.castClipboard) }
+        Button(tr("Cast a link…")) { ask(.link) }
+        Button(tr("Type text…")) { ask(.text) }
+        Button(tr("Take a TV screenshot")) { insert(.screenshot) }
+        Button(tr("Open LIVE (the TV screen)")) { insert(.live) }
+        Divider()
         Menu(tr("Wait")) {
             ForEach([1, 2, 3, 5, 10, 15, 30, 60], id: \.self) { s in
                 Button(tr("\(s) s")) { insert(.wait(seconds: s)) }
@@ -292,7 +358,33 @@ private struct SceneEditorView: View {
 
     private func stepText(_ st: SceneStep) -> String {
         let (head, tail) = st.parts
-        return tr(head) + (tail.map { tr($0) } ?? "")
+        switch st {
+        case .key: return tr(head) + RemoteRU.keyName(tail ?? "") + st.repeatSuffix
+        case .cast, .text: return tr(head) + (tail ?? "")      // the person's own words: not translated
+        default: return tr(head) + (tail.map { tr($0) } ?? "")
+        }
+    }
+
+    private func ask(_ what: Ask) {
+        input = ""
+        message = nil
+        asking = what
+        DispatchQueue.main.async { inputFocused = true }
+    }
+
+    private func addAsked(_ what: Ask) {
+        switch what {
+        case .link:
+            guard !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { asking = nil; return }
+            guard let url = SceneStep.link(input) else {
+                message = "The link must start with http:// or https://."
+                return
+            }
+            insert(.cast(url: url))
+        case .text:
+            if !input.isEmpty { insert(.text(SceneStep.typed(input))) }
+        }
+        asking = nil
     }
 
     private func insert(_ st: SceneStep) {

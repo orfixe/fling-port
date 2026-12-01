@@ -51,10 +51,12 @@ enum ADBGlue {
     }
 
     static func screenshot() {
-        Task {
-            if let url = await shared.screenshot(to: screenshotFolder) {
-                NSWorkspace.shared.open(url)
-            }
+        Task { await takeScreenshot() }
+    }
+
+    static func takeScreenshot() async {
+        if let url = await shared.screenshot(to: screenshotFolder) {
+            NSWorkspace.shared.open(url)
         }
     }
 
