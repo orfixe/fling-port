@@ -60,6 +60,17 @@ public enum TVConnectionText {
         }
     }
 
+    /// The remote session can't be opened or broke (its service is down, the TV forgot this Mac):
+    /// what was sent didn't arrive.
+    public static func remoteIsDown(_ error: Error) -> Bool {
+        switch error {
+        case ATVError.connectionFailed, ATVError.tlsHandshakeFailed, ATVError.connectionTimeout:
+            return true
+        default:
+            return false
+        }
+    }
+
     /// Grey for "…in progress" notes, red for errors (as on Windows / Linux).
     public static func isProgressNote(_ text: String) -> Bool {
         text.trimmingCharacters(in: .whitespaces).hasSuffix("…")

@@ -16,6 +16,12 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 ### Changed
 - macOS: the remote's arrows are one ring around OK (a click anywhere in a quarter of the ring is that arrow); Back and Home are wide named keys under it; the power key is red and apart from its neighbours.
 
+### Fixed
+- macOS: a TV that answers only on its ADB port (wireless debugging) was shown offline; text typed while the remote session is down goes over ADB instead of an error.
+- macOS: the TV volume slider of a box on HDMI‑CEC fixed volume (its level stays at the top, its keys move the TV) jumped back after every drag; such a box gets the volume keys. A new slider value waits for the walk in flight, and a key that doesn't go out ends the walk.
+- macOS: opening an app waited 8 s when Android 14 had frozen Fling Agent in the background; a 1 s check first, then the remote opens it at once.
+- macOS: one saved ADB port of the wrong type (written by hand as text) made Flingport forget every TV's ADB port.
+
 ## [0.10.0] - 2026-12-01
 
 ### Added

@@ -46,13 +46,21 @@ public final class UserDefaultsADBPortStore: ADBPortStore {
     private let key = "adb.ports"
     private let defaults: UserDefaults
     public init(defaults: UserDefaults = .standard) { self.defaults = defaults }
-    public func port(for ip: String) -> Int? {
-        (defaults.dictionary(forKey: key) as? [String: Int])?[ip]
-    }
+    public func port(for ip: String) -> Int? { ports()[ip] }
     public func setPort(_ port: Int, for ip: String) {
-        var d = (defaults.dictionary(forKey: key) as? [String: Int]) ?? [:]
+        var d = ports()
         d[ip] = port
         defaults.set(d, forKey: key)
+    }
+    /// Entry by entry: one value of the wrong type (a port written by hand as text) is read as a
+    /// number or dropped, the other TVs' ports stay.
+    private func ports() -> [String: Int] {
+        var out: [String: Int] = [:]
+        for (ip, v) in defaults.dictionary(forKey: key) ?? [:] {
+            guard let p = (v as? Int) ?? (v as? String).flatMap({ Int($0) }), p > 0, p < 65536 else { continue }
+            out[ip] = p
+        }
+        return out
     }
 }
 
