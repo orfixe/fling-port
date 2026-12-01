@@ -36,6 +36,8 @@ public final class NetTVHub {
     /// shown meanwhile (the slider would jump back).
     private var wantedVolume: (ip: String, level: Int, at: Date)?
     private var volumeSending = false
+    /// Counts the levels asked: a read of the TV's level that began before a newer one is old.
+    private var volumeAsks = 0
     nonisolated static let volumeSettle: TimeInterval = 1.5
 
     /// Is what the TV says its level is shown, or is it an echo of an older request?
@@ -340,17 +342,18 @@ public final class NetTVHub {
     }
 
     private func readVolume(_ tv: NetTV) async {
+        let asks = volumeAsks
         switch tv.kind {
         case .philips:
             guard let x = try? await NetTVNet.text("GET", base(tv) + "audio/volume", timeout: 2.5),
                   let v = NetTVProto.philipsVolume(x) else { return }
             philipsRange[tv.ip] = (v.min, v.max)
             // not over a level the slider has asked for since
-            if current?.ip == tv.ip, wantedVolume == nil { volume = TVVolume(level: v.level, max: 100, muted: v.muted); onChange?() }
+            if current?.ip == tv.ip, wantedVolume == nil, asks == volumeAsks { volume = TVVolume(level: v.level, max: 100, muted: v.muted); onChange?() }
         case .viera:
             guard let x = try? await viera(tv, NetTVProto.vieraDMRPath, NetTVProto.getVolume()),
                   let v = NetTVProto.volumeOf(x) else { return }
-            if current?.ip == tv.ip, wantedVolume == nil { volume = TVVolume(level: v, max: 100, muted: false); onChange?() }
+            if current?.ip == tv.ip, wantedVolume == nil, asks == volumeAsks { volume = TVVolume(level: v, max: 100, muted: false); onChange?() }
         default: break
         }
     }
@@ -506,6 +509,7 @@ public final class NetTVHub {
         guard let tv = current else { return }
         let v = max(0, min(100, level))
         if let old = volume { volume = TVVolume(level: v, max: 100, muted: old.muted) }
+        volumeAsks += 1
         switch tv.kind {
         case .webos:
             wantedVolume = (tv.ip, v, Date())
@@ -522,7 +526,8 @@ public final class NetTVHub {
     /// then the TV is asked what it has.
     private func sendVolume(_ tv: NetTV) {
         guard !volumeSending else { return }
-        if let f = failedAt[tv.ip], Date().timeIntervalSince(f) < 3 { return }
+        // the TV has just not answered: nothing is sent, so nothing is waited for either
+        if let f = failedAt[tv.ip], Date().timeIntervalSince(f) < 3 { wantedVolume = nil; return }
         volumeSending = true
         Task { [weak self] in
             var sent: Int?
@@ -545,11 +550,16 @@ public final class NetTVHub {
             }
             guard let self else { return }
             self.volumeSending = false
+            // another TV was chosen meanwhile and its slider moved: its level goes now
+            if let now = self.current, now.ip != tv.ip, now.kind == .philips || now.kind == .viera,
+               self.wantedVolume?.ip == now.ip {
+                self.sendVolume(now)
+            }
             if failure is NetTVNet.Refused {
-                self.wantedVolume = nil
+                if self.wantedVolume?.ip == tv.ip { self.wantedVolume = nil }
                 self.onMessage?(NetTVText.refused)
             } else if failure != nil {
-                self.wantedVolume = nil
+                if self.wantedVolume?.ip == tv.ip { self.wantedVolume = nil }
                 self.down(tv.ip)
             } else if self.current?.ip == tv.ip {
                 self.failedAt[tv.ip] = nil
