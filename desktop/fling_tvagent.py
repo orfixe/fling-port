@@ -513,6 +513,20 @@ def link_for(adb_exe: str, serial: str, retry: float = 60.0) -> AgentLink | None
     return None
 
 
+def answering(serial: str, lk: AgentLink, timeout: float = 1.0) -> bool:
+    """The agent answers right now. Android 14 freezes an app in the background: its socket
+    stays open and nothing comes back, so a call would wait out its whole timeout. A silent
+    agent's link is dropped (tried again in a minute) and the caller takes its other way."""
+    try:
+        lk.call("ping", timeout=timeout)
+        return True
+    except AgentError:
+        _links.pop(serial, None)
+        _link_miss[serial] = time.monotonic()
+        lk.close()
+        return False
+
+
 def forget_link(serial: str):
     """After a (re)install: try the link again at once."""
     _link_miss.pop(serial, None)

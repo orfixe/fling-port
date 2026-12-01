@@ -451,6 +451,8 @@ class TvAudio(QObject):
         self.box_want: int | None = None
         self._box_at = 0.0
         self._box_busy = False
+        self._box_sending = False
+        self._box_fixed: set = set()              # boxes whose own level never leaves the top
         self._box_timer = QTimer(self)
         self._box_timer.setSingleShot(True)
         self._box_timer.setInterval(200)          # wait until the slider stops moving
@@ -622,6 +624,8 @@ class TvAudio(QObject):
         over CEC: its keys move the TV then, not the box."""
         if self.cec_on():
             return None
+        if (self._box() or {}).get("ip") in self._box_fixed:   # fixed volume: there is no level to show
+            return None
         if self.box_level is not None and self.box_max and time.monotonic() - self._box_at < _SHOWN:
             return {"level": self.box_level, "max": self.box_max}
         v = self.s.tv_volume if self.s.tv_paired else None
@@ -642,6 +646,10 @@ class TvAudio(QObject):
 
         def done(res):
             self._box_busy = False
+            if isinstance(res, tuple) and res[0] < res[1] and ip in self._box_fixed:
+                self._box_fixed.discard(ip)                  # the level moves after all: a slider again
+                print(f"tv audio: {ip}: the box's level moves ({res[0]} of {res[1]}), slider back", flush=True)
+                self.s.changed.emit()
             if isinstance(res, tuple) and self.box_want is None:
                 changed = res != (self.box_level, self.box_max)
                 self.box_level, self.box_max = res
@@ -661,7 +669,10 @@ class TvAudio(QObject):
             self.box_want = None
             return
         ip = box.get("ip") or ""
+        if self._box_sending:                     # one walk at a time: two would add their keys up
+            return
         if self.s.adb_ok():
+            self._box_sending = True
             F = self._F()
 
             def level():
@@ -673,7 +684,7 @@ class TvAudio(QObject):
                 # Android 14 ignores `media_session volume --set` (and `cmd audio set-volume`) from
                 # the shell: step with the volume keys and read the level back, as a remote would.
                 # (The box's own keys stay on the box: its CEC volume forwarding is off.)
-                cur = level()
+                cur = first = level()
                 for _ in range(3):
                     if cur is None or cur == want:
                         break
@@ -681,9 +692,19 @@ class TvAudio(QObject):
                     F.adb_cmd(ip, ["shell", "input", "keyevent", *[code] * min(30, abs(want - cur))], timeout=15)
                     time.sleep(0.3)
                     cur = level()
-                return cur
+                return cur, first
 
-            def done(cur):
+            def done(res):
+                self._box_sending = False
+                cur, first = res if isinstance(res, tuple) else (None, None)
+                if self.box_want is not None and self.box_want != want:
+                    self._box_timer.start()               # the slider moved meanwhile: its last value
+                    return
+                # the keys went out and the level stayed at the top: HDMI-CEC "fixed volume" — the
+                # box's keys move the TV, and a slider of the box would jump back after every drag
+                if isinstance(cur, int) and cur == first == (self.box_max or -1) and want < cur:
+                    self._box_fixed.add(ip)
+                    print(f"tv audio: {ip}: fixed volume (HDMI-CEC), the box's slider is hidden", flush=True)
                 if self.box_want == want:
                     got = cur if isinstance(cur, int) else want
                     self.box_level, self.box_want, self._box_at = got, None, time.monotonic()

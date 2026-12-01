@@ -119,6 +119,43 @@ class FakeAgent:
         self.srv.close()
 
 
+class Frozen(unittest.TestCase):
+    """An agent the TV froze keeps its socket open and never answers."""
+    class Silent:
+        alive = True
+        closed = False
+
+        def call(self, op, timeout=4.0, **args):
+            raise AG.AgentError("timeout")
+
+        def close(self):
+            self.closed = True
+
+    class Awake(Silent):
+        def call(self, op, timeout=4.0, **args):
+            return {"ok": True}
+
+    def test_silent_link_is_dropped(self):
+        lk = self.Silent()
+        AG._links["tv:1"] = lk
+        try:
+            self.assertFalse(AG.answering("tv:1", lk, timeout=0.1))
+            self.assertTrue(lk.closed)
+            self.assertNotIn("tv:1", AG._links)
+            self.assertIsNone(AG.link_for("adb", "tv:1"))      # not tried again at once
+        finally:
+            AG._links.pop("tv:1", None); AG._link_miss.pop("tv:1", None)
+
+    def test_answering_link_stays(self):
+        lk = self.Awake()
+        AG._links["tv:2"] = lk
+        try:
+            self.assertTrue(AG.answering("tv:2", lk))
+            self.assertIs(AG._links.get("tv:2"), lk)
+        finally:
+            AG._links.pop("tv:2", None)
+
+
 class Link(unittest.TestCase):
     def setUp(self):
         self.agent = FakeAgent()

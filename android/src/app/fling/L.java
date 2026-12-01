@@ -440,7 +440,7 @@ final class L {
         e("Связываю…", "Pairing…");
         e("Не получилось.", "Didn't work.");
         e("ТВ не знает этот телефон — выполните сопряжение по коду.", "The TV doesn't know this phone — pair it with the code.");
-        e("Сопряжение по коду требует Android 10 или новее.", "Pairing with a code needs Android 10 or newer.");
+        e("Сопряжение по коду требует Android 12 или новее.", "Pairing with a code needs Android 12 or newer.");
         e("Введите код с экрана YouTube на ТВ.", "Type the code from YouTube on the TV.");
         e("YouTube не ответил, попробуйте ещё раз.", "YouTube didn't answer, try again.");
         e("Быстрые кнопки", "Fast keys");

@@ -1615,9 +1615,22 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         // with icons: wider tiles, icon + name in a line; a big display size: one column less (at most 3)
         final int cols = lay.cols == 0 ? (icons ? 3 : 4) - (narrow() ? 1 : 0) : narrow() ? Math.min(3, lay.cols) : lay.cols;
         int n = list.size() + (list.size() < MAX_APPS ? 1 : 0);   // + the "+" tile
+        // more tiles than a row holds: one row that scrolls sideways (the next tile peeks in), so
+        // the keys below stay under the thumb; while arranging, the full grid as before
+        final boolean strip = tilesStrip = !editTiles && !editLayout && n > cols;
+        final int sw = Math.min(getResources().getConfiguration().screenWidthDp, 508);
+        final int stripW = ui.dp(((sw <= 0 ? 360 : sw) - 76 - 6 * (cols - 1)) / (cols + 0.4f));
         LinearLayout r = null;
+        if (strip) {
+            android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(this);
+            hs.setHorizontalScrollBarEnabled(false);
+            hs.setOverScrollMode(View.OVER_SCROLL_NEVER);
+            r = ui.row();
+            hs.addView(r, new FrameLayout.LayoutParams(-2, -2));
+            appGrid.addView(hs, Ui.lp(-1, -2));
+        }
         for (int i = 0; i < n; i++) {
-            if (i % cols == 0) { r = ui.row(); appGrid.addView(r, ui.margins(Ui.lp(-1, -2), 0, i == 0 ? 0 : 6, 0, 0)); }
+            if (!strip && i % cols == 0) { r = ui.row(); appGrid.addView(r, ui.margins(Ui.lp(-1, -2), 0, i == 0 ? 0 : 6, 0, 0)); }
             View cellView;
             if (i < list.size()) {
                 final int idx = i;
@@ -1629,7 +1642,11 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 c.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 withIcon(c, app[2], 24);
                 c.setMinHeight(tileH);
-                c.setOnLongClickListener(v -> { startTileDrag(cell, idx); return true; });
+                c.setOnLongClickListener(v -> {
+                    if (tilesStrip) { v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); setEditTiles(true); }   // the grid opens; then drag
+                    else startTileDrag(cell, idx);
+                    return true;
+                });
                 chips.add(c);
                 cell.addView(c, new FrameLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT));
                 TextView x = ui.text("✕", 10, 0xFFFFFFFF, true);   // remove: a small round badge in the corner
@@ -1652,11 +1669,17 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 c.setContentDescription(L.t("Добавить приложение с ТВ"));
                 cellView = c;
             }
+            if (strip) {
+                LinearLayout.LayoutParams p = Ui.lp(stripW, -2);
+                p.setMargins(i == 0 ? 0 : ui.dp(6), 0, 0, 0);
+                r.addView(cellView, p);
+                continue;
+            }
             LinearLayout.LayoutParams p = Ui.lpW(1);
             p.setMargins(i % cols == 0 ? 0 : ui.dp(3), 0, i % cols == cols - 1 ? 0 : ui.dp(3), 0);
             r.addView(cellView, p);
         }
-        for (int k = n % cols; k != 0 && k < cols; k++) {       // keep the last row's tiles the same width
+        for (int k = strip ? 0 : n % cols; k != 0 && k < cols; k++) {       // keep the last row's tiles the same width
             LinearLayout.LayoutParams p = Ui.lpW(1);
             p.setMargins(ui.dp(3), 0, k == cols - 1 ? 0 : ui.dp(3), 0);
             r.addView(new View(this), p);
@@ -1681,8 +1704,12 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     }
 
     /** Badges and the bar appear / go without redrawing, so a long press can go straight into a drag. */
+    private boolean tilesStrip;                                     // the tiles are one scrolling row now
+
     private void setEditTiles(boolean on) {
+        boolean was = editTiles;
         editTiles = on;
+        if (was != on && (tilesStrip || !on)) { buildApps(); sync(); return; }   // row <-> grid
         for (View b : tileBadges) b.setVisibility(on ? View.VISIBLE : View.GONE);
         if (tileBar != null) tileBar.setVisibility(on && !editLayout ? View.VISIBLE : View.GONE);
     }
@@ -2069,11 +2096,17 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 });
                 return;
             }
-            if (Tailnet.connectMs(ip, 8009, 3000) < 0 && Tailnet.connectMs(ip, 6466, 3000) < 0) {
+            boolean tv = Tailnet.connectMs(ip, 8009, 3000) >= 0 || Tailnet.connectMs(ip, 6466, 3000) >= 0;
+            // only network debugging answers (a box with its remote service off, a Fire TV): LIVE and
+            // the ADB tools work with it, as with the ones the search finds. Not a proxy that answers
+            // on every port.
+            boolean adbOnly = !tv && Tailnet.connectMs(ip, 5555, 3000) >= 0 && Tailnet.connectMs(ip, 1, 600) < 0;
+            if (!tv && !adbOnly) {
                 main.post(() -> showError(L.f("По адресу %s нет ТВ, которым Flingport умеет управлять.", ip)));
                 return;
             }
-            try {   // the TV's own name from its DIAL device description
+            if (adbOnly) name = L.t("Устройство с ADB") + " " + ip;
+            if (tv) try {   // the TV's own name from its DIAL device description
                 java.net.HttpURLConnection c = (java.net.HttpURLConnection)
                         new java.net.URL("http://" + ip + ":8008/ssdp/device-desc.xml").openConnection();
                 c.setConnectTimeout(3000); c.setReadTimeout(3000);
@@ -2831,25 +2864,111 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private LinearLayout buildDpad(float kf) {
         analogBuilt = prefs.getBoolean("analog_pad", false);
         if (analogBuilt) return buildAnalog(kf);
+        // one ring for the thumb: arrows on its edge, OK in the middle. Back and Home are wide keys
+        // under it, away from the arrows; the volume is a rocker on the right when its block
+        // follows this one (volSide), else its own row of keys.
+        final boolean side = builtSide = volSide();
+        final int ring = ui.dp(208 * kf), arrow = ui.dp(54 * kf), ok = ui.dp(78 * kf), in = ui.dp(6 * kf);
+        final int rockW = ui.dp(58 * kf), gap = ui.dp(12 * kf), keyH = ui.dp(48 * kf);
         LinearLayout dp = ui.col();
         dp.setGravity(Gravity.CENTER_HORIZONTAL);
-        dp.setPadding(0, ui.dp(6), 0, ui.dp(6));
-        dp.addView(fast.hold(ui.key("up", null, 52 * kf, false, v -> tvKey(Atv.UP)), Atv.UP, () -> host));
-        LinearLayout mid = ui.row();
-        mid.setGravity(Gravity.CENTER);
-        mid.setPadding(0, ui.dp(8), 0, ui.dp(8));
-        mid.addView(fast.hold(ui.key("back", null, 46 * kf, false, v -> tvKey(Atv.BACK)), Atv.BACK, () -> host));
-        mid.addView(new View(this), Ui.lp(ui.dp(14 * kf), 1));
-        mid.addView(fast.hold(ui.key("left", null, 52 * kf, false, v -> tvKey(Atv.LEFT)), Atv.LEFT, () -> host));
-        mid.addView(new View(this), Ui.lp(ui.dp(10 * kf), 1));
-        mid.addView(fast.hold(ui.key(null, "OK", 70 * kf, true, v -> tvKey(Atv.OK)), Atv.OK, () -> host));
-        mid.addView(new View(this), Ui.lp(ui.dp(10 * kf), 1));
-        mid.addView(fast.hold(ui.key("right", null, 52 * kf, false, v -> tvKey(Atv.RIGHT)), Atv.RIGHT, () -> host));
-        mid.addView(new View(this), Ui.lp(ui.dp(14 * kf), 1));
-        mid.addView(fast.hold(ui.key("home", null, 46 * kf, false, v -> tvKey(Atv.HOME)), Atv.HOME, () -> host));
-        dp.addView(mid);
-        dp.addView(fast.hold(ui.key("down", null, 52 * kf, false, v -> tvKey(Atv.DOWN)), Atv.DOWN, () -> host));
+        dp.setPadding(0, ui.dp(8), 0, ui.dp(8));
+        LinearLayout top = ui.row();
+        top.setGravity(Gravity.CENTER);
+        FrameLayout r = new FrameLayout(this);
+        r.setBackground(ui.oval(ui.fgA(ui.dark ? 0.06f : 0.05f)));
+        String[] names = {"up", "left", "right", "down"};
+        int[] codes = {Atv.UP, Atv.LEFT, Atv.RIGHT, Atv.DOWN};
+        int[] grav = {Gravity.TOP | Gravity.CENTER_HORIZONTAL, Gravity.START | Gravity.CENTER_VERTICAL,
+                Gravity.END | Gravity.CENTER_VERTICAL, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL};
+        for (int i = 0; i < 4; i++) {
+            final int code = codes[i];
+            FrameLayout.LayoutParams kp = new FrameLayout.LayoutParams(arrow, arrow, grav[i]);
+            kp.setMargins(in, in, in, in);
+            r.addView(fast.hold(ui.key(names[i], null, 54 * kf, false, v -> tvKey(code)), code, () -> host), kp);
+        }
+        r.addView(fast.hold(ui.key(null, "OK", 78 * kf, true, v -> tvKey(Atv.OK)), Atv.OK, () -> host),
+                new FrameLayout.LayoutParams(ok, ok, Gravity.CENTER));
+        top.addView(r, Ui.lp(ring, ring));
+        if (side) {
+            LinearLayout rock = ui.col();
+            rock.setBackground(ui.round(ui.tonal, 29 * kf));
+            rock.setClipToOutline(true);
+            rock.addView(rockKey("spk_plus", "Громче", Atv.VOL_UP, kf), new LinearLayout.LayoutParams(-1, 0, 1));
+            View line = new View(this);
+            line.setBackgroundColor(ui.fgA(0.1f));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(rockW / 2, Math.max(1, ui.dp(1)));
+            lp.gravity = Gravity.CENTER_HORIZONTAL;
+            rock.addView(line, lp);
+            rock.addView(rockKey("spk_minus", "Тише", Atv.VOL_DOWN, kf), new LinearLayout.LayoutParams(-1, 0, 1));
+            LinearLayout.LayoutParams rp = Ui.lp(rockW, ring);
+            rp.setMargins(gap, 0, 0, 0);
+            top.addView(rock, rp);
+        }
+        dp.addView(top);
+        LinearLayout low = ui.row();
+        low.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(0, keyH, 1);
+        low.addView(wideKey("back", "Назад", Atv.BACK, kf), bp);
+        LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(0, keyH, 1);
+        hp.setMargins(ui.dp(8 * kf), 0, 0, 0);
+        low.addView(wideKey("home", "Домой", Atv.HOME, kf), hp);
+        if (side) {
+            View mute = ui.key("spk_slash", null, 48 * kf, false, v -> { v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP); tvKey(Atv.MUTE); });
+            mute.setContentDescription(L.t("Без звука"));
+            volHold(mute, Atv.MUTE);
+            FrameLayout box = new FrameLayout(this);                  // under the rocker, on its axis
+            box.addView(mute, new FrameLayout.LayoutParams(keyH, keyH, Gravity.CENTER));
+            LinearLayout.LayoutParams mp = Ui.lp(rockW, keyH);
+            mp.setMargins(gap, 0, 0, 0);
+            low.addView(box, mp);
+        }
+        dp.addView(low, ui.margins(Ui.lp(ring + (side ? gap + rockW : 0), -2), 0, 12, 0, 0));
         return dp;
+    }
+
+    private boolean builtSide;                                      // the d-pad was built with the rocker
+
+    /** The volume keys sit beside the d-pad when the volume block comes right after the pad block
+     *  and both are shown; moved elsewhere, the volume is a row of its own again. */
+    private boolean volSide() {
+        if (prefs.getBoolean("analog_pad", false) || lay.hides("pad") || lay.hides("volume")) return false;
+        return lay.order.indexOf("volume") == lay.order.indexOf("pad") + 1;
+    }
+
+    /** Half of the volume rocker. */
+    private View rockKey(String glyph, String name, int code, float kf) {
+        FrameLayout f = new FrameLayout(this);
+        f.setBackground(ui.rippleRound(0x00000000, 0));
+        ImageView i = new ImageView(this);
+        i.setImageDrawable(new Ui.Glyph(glyph, ui.onTonal, 1.3f));
+        int is = ui.dp(26 * kf);
+        f.addView(i, new FrameLayout.LayoutParams(is, is, Gravity.CENTER));
+        f.setClickable(true);
+        f.setContentDescription(L.t(name));
+        f.setOnClickListener(v -> { v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP); tvKey(code); });
+        volHold(f, code);
+        return f;
+    }
+
+    /** Back / Home: a wide key with its name, an easy target away from the arrows. */
+    private View wideKey(String glyph, String name, int code, float kf) {
+        LinearLayout k = ui.row();
+        k.setGravity(Gravity.CENTER);
+        k.setBackground(ui.rippleRound(ui.tonal, 24 * kf));
+        ImageView i = new ImageView(this);
+        i.setImageDrawable(new Ui.Glyph(glyph, ui.onTonal, glyph.equals("back") ? 2.0f : 1.3f));
+        int is = ui.dp(20 * kf);
+        k.addView(i, Ui.lp(is, is));
+        TextView t = ui.text(L.t(name), 14 * Math.min(1f, kf), ui.onTonal, true);
+        t.setSingleLine(true);
+        t.setPadding(ui.dp(7 * kf), 0, 0, 0);
+        k.addView(t);
+        k.setClickable(true);
+        k.setContentDescription(L.t(name));
+        k.setOnClickListener(v -> tvKey(code));
+        k.setHapticFeedbackEnabled(true);
+        return fast.hold(k, code, () -> host);
     }
 
     private LinearLayout buildVolKeys(float kf) {
@@ -2986,6 +3105,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     /** Puts the blocks and the link card where the layout says; the hidden ones go (dimmed while arranging). */
     private void applyLayout() {
         if (blocksBox == null) return;
+        if (dpadBox != null && !analogBuilt && builtSide != volSide()) rebuildKeys();
         blocksBox.removeAllViews();
         int n = lay.order.size();
         for (int i = 0; i < n; i++) {
@@ -3558,7 +3678,12 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         View more = ui.key("more", null, hk, false, v -> showTvInfo());
         more.setContentDescription(L.t("О телевизоре"));
         hdr.addView(more, ui.margins(Ui.lp(ui.dp(hk), ui.dp(hk)), 0, 0, 8, 0));
-        hdr.addView(ir.hold(ui.key("power", null, hk, false, v -> tvKey(Atv.POWER)), Atv.POWER, () -> host));
+        // power: a gap from the other keys and its own colour, so a thumb after "⋯" doesn't turn the TV off
+        FrameLayout power = (FrameLayout) ui.key("power", null, hk, false, v -> tvKey(Atv.POWER));
+        ((ImageView) power.getChildAt(0)).setImageDrawable(new Ui.Glyph("power", ui.red, 1.5f));
+        power.setBackground(ui.rippleOval(Ui.alpha(ui.red, ui.dark ? 0.16f : 0.1f)));
+        power.setContentDescription(L.t("Питание"));
+        hdr.addView(ir.hold(power, Atv.POWER, () -> host), ui.margins(Ui.lp(ui.dp(hk), ui.dp(hk)), narrow() ? 4 : 10, 0, 0, 0));
         irHide.add(more);
         adbOnly.add(more);
         ctlBox.addView(hdr);
@@ -4571,6 +4696,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             for (TextView c : chips) ui.setChipActive(c, c.getTag().equals(tvApp));
             int pm = lay.hides("modes") && !editLayout ? 0 : padMode;   // no mode switch on screen: the keys
             dpadBox.setVisibility(pm == 0 ? View.VISIBLE : View.GONE);
+            volKeysRow.setVisibility(builtSide && pm == 0 ? View.GONE : View.VISIBLE);   // the rocker beside the ring has them
             padBox.setVisibility(pm == 1 ? View.VISIBLE : View.GONE);
             mouseBox.setVisibility(pm == 2 ? View.VISIBLE : View.GONE);
             mouseBox.show(pm == 2 && resumed && !lay.hides("pad") && !demo, host, adbOk());
@@ -4631,6 +4757,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             v.setVisibility(View.GONE);
         ctlBox.setVisibility(View.VISIBLE);
         dpadBox.setVisibility(View.VISIBLE);
+        volKeysRow.setVisibility(builtSide ? View.GONE : View.VISIBLE);
         mouseBox.show(false, null, false);
         fast.show(false, null);
         tvNow.setText(L.t("ИК") + " · " + ir.label(host));

@@ -539,7 +539,25 @@ public class AppsActivity extends Activity {
         refreshPicks();
     }
 
+    private Object backCb;                                        // Android 13+: Back while apps are picked
+
+    /** Back clears the picks first. Since Android 16 a back gesture no longer calls onBackPressed,
+     *  so the same is registered with the system while something is picked. */
+    private void backClearsPicks(boolean on) {
+        if (android.os.Build.VERSION.SDK_INT < 33 || on == (backCb != null)) return;
+        android.window.OnBackInvokedDispatcher d = getOnBackInvokedDispatcher();
+        if (on) {
+            android.window.OnBackInvokedCallback cb = () -> { picked.clear(); refreshPicks(); };
+            backCb = cb;
+            d.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, cb);
+        } else {
+            d.unregisterOnBackInvokedCallback((android.window.OnBackInvokedCallback) backCb);
+            backCb = null;
+        }
+    }
+
     private void refreshPicks() {
+        backClearsPicks(!picked.isEmpty());
         pickBar.setVisibility(picked.isEmpty() ? View.GONE : View.VISIBLE);
         pickCount.setText(L.f("Выбрано: %d", picked.size()));
         adapter.notifyDataSetChanged();

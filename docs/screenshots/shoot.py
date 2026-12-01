@@ -25,7 +25,7 @@ DESKTOP = os.path.join(ROOT, "desktop")
 # By default only the shots that need no staging. panel / settings / tv-chooser / catalog in the
 # README are hand-staged (a tab playing, favourite apps, a paired remote): ask for them by name.
 SHOTS = ("settings-access", "tray")
-MORE = ("panel", "settings", "settings-remote", "tv-chooser", "catalog")
+MORE = ("panel", "settings", "settings-remote", "tv-chooser", "catalog", "connect")
 
 DEMO_TVS = [
     {"name": "Гостиная", "ip": "192.0.2.20", "model": "Mi TV Stick 4K", "kind": None},
@@ -62,6 +62,8 @@ def child(lang: str, shots: list[str]):
     from PyQt6.QtWidgets import QApplication
     import fling_app as A
     import fling_gateway as GW
+    import fling_platform as P
+    P.RemoteKeyHook.start = lambda self, *a, **k: None   # a picture never takes the real keyboard
 
     app = QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)
@@ -188,6 +190,13 @@ def child(lang: str, shots: list[str]):
                 if name == "settings-access":
                     win.resize(900, 940)
                 QTimer.singleShot(900, lambda: (save(win, name), win.hide(), step()))
+                return
+            if name == "connect":                  # Connect TV, opened from the open panel: its own window
+                panel.show_panel()
+                panel.open_setup()
+                w = panel._setup
+                print("connect: own window", w.isWindow() and panel._view is not w, w.size().width(), w.size().height(), flush=True)
+                QTimer.singleShot(1500, lambda: (save(w, name), w.hide(), panel.hide(), step()))
                 return
             if name == "tv-chooser":
                 import fling_devices as D
