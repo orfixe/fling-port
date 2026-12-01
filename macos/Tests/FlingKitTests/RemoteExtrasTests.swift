@@ -236,8 +236,12 @@ private struct NoProcesses: ProcessRunning {
         #expect(SceneStep.link("https://") == nil)
         #expect(SceneStep.link("https://example.com/a b") == nil)
         #expect(SceneStep.link("https://example.com/\u{0}") == nil)
-        let long = "https://example.com/" + String(repeating: "a", count: 3000)
-        #expect(SceneStep.link(long)?.count == SceneStep.maxLink)
+        let fits = "https://example.com/" + String(repeating: "a", count: SceneStep.maxLink - 20)
+        #expect(SceneStep.link(fits) == fits)
+        #expect(!SceneStep.linkTooLong(fits))
+        #expect(SceneStep.link(fits + "a") == nil, "a cut link doesn't open")
+        #expect(SceneStep.linkTooLong(fits + "a"))
+        #expect(!SceneStep.linkTooLong("  " + fits + "\n"))
         #expect(SceneStep.typed(String(repeating: "я", count: 900)).count == SceneStep.maxText)
     }
 

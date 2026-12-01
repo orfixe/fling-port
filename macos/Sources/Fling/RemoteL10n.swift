@@ -74,6 +74,7 @@ enum RemoteRU {
         "Cast: ": "Отправить: ", "Type: ": "Напечатать: ",
         "TV screenshot to Pictures": "Снимок экрана ТВ в «Изображения»",
         "The link must start with http:// or https://.": "Ссылка должна начинаться с http:// или https://.",
+        "The link is too long.": "Ссылка слишком длинная.",
     ]
 
     /// Scene keys whose English word means something else elsewhere ("Up" moves a step up).
@@ -97,5 +98,7 @@ enum RemoteRU {
          "ТВ «$1» не найден — сцена выполнена на текущем ТВ."),
         (#"^Scene “(.+)”: the link must start with http:// or https:// — step skipped\.$"#,
          "Сцена «$1»: ссылка должна начинаться с http:// или https:// — шаг пропущен."),
+        (#"^Scene “(.+)”: the link is too long — step skipped\.$"#,
+         "Сцена «$1»: ссылка слишком длинная — шаг пропущен."),
     ].map { (try! NSRegularExpression(pattern: $0.0, options: [.dotMatchesLineSeparators]), $0.1) }
 }

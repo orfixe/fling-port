@@ -263,7 +263,8 @@ public final class RemoteExtrasController: ObservableObject {
                 await castSettled()
             case .cast(let raw):
                 guard let url = SceneStep.link(raw) else {
-                    note(scene, "the link must start with http:// or https:// — step skipped.")
+                    note(scene, SceneStep.linkTooLong(raw) ? "the link is too long — step skipped."
+                                : "the link must start with http:// or https:// — step skipped.")
                     continue
                 }
                 if let cast = sceneActions.castLink { await cast(url) } else { await state.castLink(url) }

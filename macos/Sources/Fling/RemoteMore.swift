@@ -377,7 +377,8 @@ private struct SceneEditorView: View {
         case .link:
             guard !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { asking = nil; return }
             guard let url = SceneStep.link(input) else {
-                message = "The link must start with http:// or https://."
+                message = SceneStep.linkTooLong(input) ? "The link is too long."
+                          : "The link must start with http:// or https://."
                 return
             }
             insert(.cast(url: url))

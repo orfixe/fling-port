@@ -191,9 +191,16 @@ public enum SceneStep: Hashable, Sendable {
 
     public static func presses(_ n: Int) -> Int { min(maxPresses, max(1, n)) }
 
-    /// The link a "cast a link" step may hold: http:// or https:// with a host, no spaces; nil otherwise.
+    /// A cut link doesn't open, so a longer one is refused.
+    public static func linkTooLong(_ raw: String) -> Bool {
+        raw.trimmingCharacters(in: .whitespacesAndNewlines).count > maxLink
+    }
+
+    /// The link a "cast a link" step may hold: http:// or https:// with a host, no spaces, at most
+    /// `maxLink` characters; nil otherwise.
     public static func link(_ raw: String) -> String? {
-        let s = String(raw.trimmingCharacters(in: .whitespacesAndNewlines).prefix(maxLink))
+        let s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard s.count <= maxLink else { return nil }
         let bad = CharacterSet.whitespacesAndNewlines.union(.controlCharacters)
         guard s.unicodeScalars.allSatisfy({ !bad.contains($0) }),
               let c = URLComponents(string: s), let scheme = c.scheme?.lowercased(),
