@@ -174,42 +174,73 @@ private final class Typed: @unchecked Sendable {
 /// Fling Agent behind `adb forward`: says hello, then answers every request or stays silent
 /// (frozen: the socket is open and nothing comes back).
 private final class FakeAgent: @unchecked Sendable {
-    private let listener: NWListener
+    let port: Int
+    private let fd: Int32
     private let lock = NSLock()
-    private var connections: [NWConnection] = []
-    private let answers: Bool
+    private var stopped = false
 
     init(answers: Bool) throws {
-        self.answers = answers
-        listener = try NWListener(using: .tcp, on: .any)
-        listener.newConnectionHandler = { [weak self] c in
-            guard let self else { c.cancel(); return }
-            self.lock.lock(); self.connections.append(c); self.lock.unlock()
-            c.start(queue: .global())
-            let hello = #"{"ev":"hello","proto":1,"code":7,"features":["ping","launch"],"perm":{}}"# + "\n"
-            c.send(content: Data(hello.utf8), completion: .contentProcessed { _ in })
-            if self.answers { self.read(c) }
+        let s = socket(AF_INET, SOCK_STREAM, 0)
+        guard s >= 0 else { throw POSIXError(.EIO) }
+        var addr = sockaddr_in()
+        addr.sin_family = sa_family_t(AF_INET)
+        addr.sin_port = 0
+        addr.sin_addr.s_addr = inet_addr("127.0.0.1")
+        let size = socklen_t(MemoryLayout<sockaddr_in>.size)
+        let bound = withUnsafePointer(to: &addr) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(s, $0, size) == 0 }
         }
-        listener.start(queue: .global())
+        var len = size
+        let named = withUnsafeMutablePointer(to: &addr) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { getsockname(s, $0, &len) == 0 }
+        }
+        guard bound, named, listen(s, 4) == 0 else {
+            close(s)
+            throw POSIXError(.EADDRNOTAVAIL)
+        }
+        fd = s
+        port = Int(UInt16(bigEndian: addr.sin_port))
+        Thread { [self] in serve(answers: answers) }.start()
     }
 
-    var port: Int { Int(listener.port?.rawValue ?? 0) }
+    private var isStopped: Bool { lock.lock(); defer { lock.unlock() }; return stopped }
 
-    private func read(_ c: NWConnection) {
-        c.receive(minimumIncompleteLength: 1, maximumLength: 4096) { [weak self] data, _, done, error in
-            for line in String(decoding: data ?? Data(), as: UTF8.self).split(separator: "\n") {
-                guard let o = TVAgent.object(String(line)), let id = (o["id"] as? NSNumber)?.intValue else { continue }
-                c.send(content: Data("{\"id\":\(id),\"ok\":true}\n".utf8), completion: .contentProcessed { _ in })
+    func stop() { lock.lock(); stopped = true; lock.unlock() }
+
+    private func write(_ c: Int32, _ line: String) {
+        let bytes = Array(line.utf8)
+        _ = bytes.withUnsafeBytes { send(c, $0.baseAddress, $0.count, 0) }
+    }
+
+    private func serve(answers: Bool) {
+        defer { close(fd) }
+        var waiting = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
+        while !isStopped {
+            guard poll(&waiting, 1, 50) > 0 else { continue }
+            let c = accept(fd, nil, nil)
+            guard c >= 0 else { continue }
+            defer { close(c) }
+            var one: Int32 = 1
+            setsockopt(c, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size))
+            write(c, #"{"ev":"hello","proto":1,"code":7,"features":["ping","launch"],"perm":{}}"# + "\n")
+            var buffer = Data()
+            var readable = pollfd(fd: c, events: Int16(POLLIN), revents: 0)
+            while !isStopped {
+                guard poll(&readable, 1, 50) > 0 else { continue }
+                var chunk = [UInt8](repeating: 0, count: 4096)
+                let n = recv(c, &chunk, chunk.count, 0)
+                if n <= 0 { break }
+                guard answers else { continue }
+                buffer.append(contentsOf: chunk[0..<n])
+                while let nl = buffer.firstIndex(of: 0x0A) {
+                    let line = String(decoding: buffer[buffer.startIndex..<nl], as: UTF8.self)
+                    buffer.removeSubrange(buffer.startIndex...nl)
+                    if let o = TVAgent.object(line), let id = (o["id"] as? NSNumber)?.intValue {
+                        write(c, "{\"id\":\(id),\"ok\":true}\n")
+                    }
+                }
             }
-            if done || error != nil { return }
-            self?.read(c)
         }
-    }
-
-    func stop() {
-        listener.cancel()
-        lock.lock(); let all = connections; connections = []; lock.unlock()
-        all.forEach { $0.cancel() }
     }
 }
 
@@ -225,7 +256,6 @@ private final class FakeAgent: @unchecked Sendable {
     @Test func frozenAgentIsDroppedAfterAShortPing() async throws {
         let agent = try FakeAgent(answers: false)
         defer { agent.stop() }
-        #expect(await waitFor { agent.port != 0 })
         let (link, runner) = makeLink(to: agent)
         let r = await Task.detached { () -> (opened: Bool, answering: Bool, alive: Bool, took: TimeInterval) in
             let opened = link.open()
@@ -243,7 +273,6 @@ private final class FakeAgent: @unchecked Sendable {
     @Test func agentThatAnswersKeepsItsLink() async throws {
         let agent = try FakeAgent(answers: true)
         defer { agent.stop() }
-        #expect(await waitFor { agent.port != 0 })
         let (link, _) = makeLink(to: agent)
         let r = await Task.detached { () -> (opened: Bool, answering: Bool, alive: Bool, launch: String?) in
             let opened = link.open()
