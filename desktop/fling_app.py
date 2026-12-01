@@ -12,6 +12,7 @@ from __future__ import annotations
 import ast
 import asyncio
 import json
+import logging
 import math
 import os
 import re
@@ -637,6 +638,20 @@ class ATV(QObject):
         self._gen = 0
         self._retrying = None         # host whose connect is waiting between retries
         self._auth_fail = {}          # host -> monotonic time the TV last refused this PC
+        self._watch_refusals()
+
+    def _watch_refusals(self):
+        """A TV that won't open an app link (Google TV refuses market://launch?id=…) says so and
+        closes the session (it comes back by itself). The library only logs it, so a tile did
+        nothing and nothing said why: that log line becomes a line on the panel."""
+        atv = self
+
+        class Refusals(logging.Handler):
+            def emit(self, rec):
+                if str(rec.msg).startswith("Received an error from the device") \
+                        and "app_link" in str(rec.args[0] if rec.args else ""):
+                    atv.error.emit("ТВ не открывает это приложение через пульт. С ADB оно откроется: «Подключение ТВ…».")
+        logging.getLogger("androidtvremote2").addHandler(Refusals(logging.ERROR))
 
     def _dir(self, host):
         d = os.path.join(DATA, "atv", host)
@@ -866,6 +881,18 @@ class ATV(QObject):
 
     def key(self, host, code):
         self._send(host, lambda r: r.send_key_command(code))
+
+    def set_power(self, host, on: bool):
+        """Turn the TV on / off. Google TV takes only POWER over this protocol and ignores the
+        one-way WAKEUP / SLEEP keys; POWER toggles, so it goes only when the TV says it is in
+        the other state — asked once the session is up, not before. A TV that says nothing
+        about its state gets the one-way key."""
+        def send(r):
+            if r.is_on is None:
+                r.send_key_command(224 if on else 223)
+            elif bool(r.is_on) != on:
+                r.send_key_command(26)
+        self._send(host, send)
 
     def set_volume(self, host, target: int):
         """Walk the TV volume to `target` with VOLUME_UP / VOLUME_DOWN: the remote protocol has
@@ -3232,6 +3259,8 @@ EN_PHRASES += [   # the report for the developer (fling_report)
 ]
 EN_PHRASES += [   # plain-words errors
     ("Телевизор не выбран — нажмите «Выбрать» внизу панели.", "No TV selected — click “Select” at the bottom of the panel."),
+    ("ТВ не открывает это приложение через пульт. С ADB оно откроется: «Подключение ТВ…».",
+     "The TV doesn't open this app over the remote. With ADB it opens: “Connect TV…”."),
     ("Пульт не связан с телевизором. Нажмите «Связать с ТВ» и введите код с экрана ТВ.",
      "The remote isn't paired with the TV. Click “Pair with TV” and type the code from the TV screen."),
     ("ТВ забыл этот компьютер (после сброса или обновления ТВ). Нажмите «Связать с ТВ» и введите код с экрана ТВ.",

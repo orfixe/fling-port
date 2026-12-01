@@ -455,8 +455,7 @@ class Remote(QObject):
         if s.ip and s.online.get(s.ip) is False and not s.adb_ok():
             return self.wake_box()             # asleep with its network off: wake it over the LAN
         if s.tv_paired and s.ip:
-            if s.tv_on is not True:
-                s.atv.key(s.ip, K["power"] if s.tv_on is False else K["wakeup"])
+            s.atv.set_power(s.ip, True)            # by what the TV says once the session is up
         elif s.adb_ok():
             ip = s.ip
             s.bg(lambda: F.adb_cmd(ip, ["shell", "input", "keyevent", "KEYCODE_WAKEUP"], timeout=8))
@@ -472,8 +471,7 @@ class Remote(QObject):
                 return False
             return True
         if s.tv_paired and s.ip:
-            if s.tv_on is not False:
-                s.atv.key(s.ip, K["power"] if s.tv_on is True else K["sleep"])
+            s.atv.set_power(s.ip, False)
         elif s.adb_ok():
             ip = s.ip
             s.bg(lambda: F.adb_cmd(ip, ["shell", "input", "keyevent", "KEYCODE_SLEEP"], timeout=8))

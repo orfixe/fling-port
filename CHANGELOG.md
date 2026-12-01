@@ -10,6 +10,10 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Fixed
+- PC, Android TV and Google TV: "Turn off the TV", "Turn on the TV" and the sleep timer decide by what the TV says once the remote session is up. Before, with the session just reconnecting they sent SLEEP / WAKEUP, which Google TV ignores over the remote (seen on a Google TV 14 emulator): the timer fired and the TV stayed on.
+- PC: an app tile the TV refuses to open over the remote (Google TV refuses "market://launch" links) now says so on the panel and points to ADB; it did nothing, silently.
+
 ## [0.10.4] - 2026-12-01
 
 ### Changed
