@@ -1113,13 +1113,11 @@ EN_PHRASES = [
     ("Этот файл не похож на {name}: не удалось получить его версию.",
      "This file doesn't look like {name}: it didn't report its version."),
     ("ADB не найден на этом компьютере.", "ADB was not found on this computer."),
-    ("Установить автоматически", "Install automatically"),
     ("Flingport скачает Android platform-tools с сайта Google (~10 МБ) и проверит контрольную сумму.",
      "Flingport downloads Android platform-tools from Google (~10 MB) and verifies the checksum."),
-    ("Или установите platform-tools сами (", "Or install platform-tools yourself ("),
+    ("Вручную:", "By hand:"),
     ("zip для этой ОС", "zip for this OS"),
     ("страница Google", "Google's page"),
-    (") — Flingport найдёт их сам.", ") — Flingport finds them by itself."),
     ("Скачиваю scrcpy — ход загрузки в окне «Инструменты»…", "Downloading scrcpy — progress is in the “Tools” window…"),
     # errors raised above
     ("сервер перенаправил загрузку не на HTTPS — отменено", "the server redirected the download away from HTTPS — cancelled"),
@@ -1868,14 +1866,11 @@ def open_window(install: str | None = None, tab: str | None = None) -> ToolsWind
 
 
 def missing_adb_html() -> str:
-    """For the ADB badge when adb is missing: install automatically, or by hand."""
+    """For the ADB card when adb is missing (its button installs it): where to get it by hand."""
     col = _css(_F.T.accent)
-    return (f'{_tr("ADB не найден на этом компьютере.")} '
-            f'<a href="fling:tools-install-adb" style="color:{col}">{_tr("Установить автоматически")}</a>. '
-            f'{_tr("Или установите platform-tools сами (")}'
+    return (f'{_tr("ADB не найден на этом компьютере.")} {_tr("Вручную:")} '
             f'<a href="{P.platform_tools_zip_url()}" style="color:{col}">{_tr("zip для этой ОС")}</a> · '
-            f'<a href="{P.PLATFORM_TOOLS_PAGE}" style="color:{col}">{_tr("страница Google")}</a>'
-            f'{_tr(") — Flingport найдёт их сам.")}')
+            f'<a href="{P.PLATFORM_TOOLS_PAGE}" style="color:{col}">{_tr("страница Google")}</a>.')
 
 
 def link(href: str) -> bool:

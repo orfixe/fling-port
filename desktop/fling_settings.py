@@ -1437,8 +1437,7 @@ class SettingsWindow(QWidget):
             self.state.conf.get("kb_capture", True), self._set_kb))
         lay.addWidget(toggle_row(                     # fling_keepawake: the box stays on the network asleep
             "Не терять связь со спящим ТВ",
-            "Приставка не отключает сеть во сне (Android: Low Power Standby, сон Wi‑Fi, глубокий сон Xiaomi), "
-            "поэтому её можно включить с компьютера или телефона. Во сне она потребляет чуть больше.",
+            "Приставку можно включить с компьютера или телефона. Во сне она потребляет чуть больше.",
             self.state.conf.get("tv_keep_net", True), self._set_keep_net))
         v.addWidget(box)
         # an Android TV box plugged into a TV: the TV's own volume (fling_tvaudio)
