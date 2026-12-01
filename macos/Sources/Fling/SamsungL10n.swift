@@ -15,6 +15,7 @@ enum SamsungRU {
         "Samsung · the TV doesn't answer": "Samsung · ТВ не отвечает",
         "Samsung · not allowed on the TV": "Samsung · ТВ не разрешил подключение",
         "Turning the TV on…": "Включаю ТВ…",
+        "The TV hasn't sent its apps yet": "ТВ ещё не прислал свои приложения",
         "Mirror screen (AirPlay)…": "Зеркалировать экран (AirPlay)…",
         SamsungMirror.hint:
             "В «Мониторах» нажмите + и выберите ТВ в разделе AirPlay, или Пункт управления ▸ «Повтор экрана». Samsung с 2018 года принимает AirPlay; Miracast на macOS нет.",

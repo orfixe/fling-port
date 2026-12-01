@@ -64,6 +64,9 @@ public extension AppState {
     /// The Samsung status line for the panel, nil for other TVs.
     var samsungStatus: String? { isSamsungSelected ? samsung?.statusLine : nil }
 
+    /// The selected Samsung's own apps, as tiles to add.
+    var samsungApps: [FavoriteApp] { isSamsungSelected ? samsung?.tvApps() ?? [] : [] }
+
     func kind(of device: DeviceInfo) -> DeviceKind {
         if samsung?.tv(ip: device.ip) != nil { return .samsung }
         if let tv = netTV?.tv(ip: device.ip) { return DeviceKind.of(tv.kind) }
@@ -130,7 +133,7 @@ public extension AppState {
 
     internal func samsungKey(_ code: Int32) { samsung?.key(code) }
     internal func samsungText(_ text: String) { samsung?.text(text) }
-    internal func samsungLaunch(_ app: TVApp) { samsung?.launch(appNamed: app.name) }
+    internal func samsungLaunch(_ app: TVApp) { samsung?.launch(app) }
 
     internal func samsungCast(_ url: String, kind: CastKind) async {
         guard let samsung else { return }

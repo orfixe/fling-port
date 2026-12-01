@@ -216,6 +216,35 @@ public enum SamsungProtocol {
     }
 }
 
+/// A tile of one of the TV's own apps keeps its id in the link: `tizen:<appId>:<type>`.
+public struct TizenLink: Equatable, Sendable {
+    public static let prefix = "tizen:"
+    public let id: String
+    public let type: Int
+
+    public init(id: String, type: Int = 2) { self.id = id; self.type = type == 0 ? 2 : type }
+
+    public init?(_ link: String) {
+        guard link.hasPrefix(Self.prefix) else { return nil }
+        let rest = link.dropFirst(Self.prefix.count)
+        var id = String(rest), type = "2"
+        if let colon = rest.lastIndex(of: ":") {
+            id = String(rest[..<colon])
+            type = String(rest[rest.index(after: colon)...])
+        }
+        guard Self.isAppID(id) else { return nil }
+        let digits = !type.isEmpty && type.allSatisfy { $0.isASCII && $0.isNumber }
+        self.init(id: id, type: digits ? Int(type) ?? 2 : 2)
+    }
+
+    public var link: String { "\(Self.prefix)\(id):\(type)" }
+
+    public static func isAppID(_ id: String) -> Bool {
+        (1...120).contains(id.count)
+            && id.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || "._-".contains($0)) }
+    }
+}
+
 /// An app on a Samsung TV: its Tizen id and how to launch it.
 public struct SamsungApp: Equatable, Hashable, Sendable {
     public let name: String
