@@ -116,6 +116,8 @@ def child(ip: str) -> int:
     def linked():
         check("the TV's remote is connected, no new permission asked", state.sv.ready,
               f"{state.sv.samsung.state} · {state.sv.status_text()}")
+        apps = list(state.sv.apps)
+        check("the TV's own apps come", len(apps) > 0, f"{len(apps)}: " + ", ".join(a[0] for a in apps[:8]))
         v = level()
         v0.append(v)
         check("volume: the TV reports its level", isinstance(v[0], int), str(v))
