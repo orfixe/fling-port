@@ -103,8 +103,9 @@ public extension AppState {
     /// The ports the online dot knocks on for this address.
     internal func reachabilityPorts(_ host: String) -> [UInt16] {
         if let tv = netTV?.tv(ip: host) { return tv.kind.ports.compactMap { UInt16(exactly: $0) } }
-        if samsung?.tv(ip: host) != nil { return [8001, 8002] + TVReachability.ports }
-        return TVReachability.ports
+        let own = TVReachability.portsWith(adb: adbPorts.port(for: host))
+        if samsung?.tv(ip: host) != nil { return [8001, 8002] + own }
+        return own
     }
 
     private func netTVChanged() {

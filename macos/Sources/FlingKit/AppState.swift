@@ -51,6 +51,8 @@ public final class AppState: ObservableObject {
     @Published public private(set) var suggestedDevice: DeviceInfo?
     private var switchAdvisor = SwitchAdvisor()
     private var lastOnlineCheck: Date?
+    /// Port: the ADB port that last worked for a TV; the online check knocks on it too.
+    var adbPorts: ADBPortStore = UserDefaultsADBPortStore()
     private var checkingOnline = false
     /// Port: the TV search succeeded once this run; until then it is retried.
     private var scanned = false
@@ -483,7 +485,11 @@ public final class AppState: ObservableObject {
         if isNetTVSelected { netTV?.text(text); return }
         // No paired remote but ADB works: Flingport's keyboard on the TV (any alphabet)
         if !tvPaired, let adbTypeText, await adbTypeText(text) { return }
-        await sendATV { atv, host in try await atv.sendText(text, host: host) }
+        let failure = await sendATV { atv, host in try await atv.sendText(text, host: host) }
+        // Port: the remote session is down but ADB works — the text goes over ADB, no error shown.
+        if let failure, TVConnectionText.remoteIsDown(failure), let adbTypeText, await adbTypeText(text) {
+            lastError = nil
+        }
     }
 
     /// One press opens voice search on the TV and starts streaming the Mac
@@ -552,19 +558,23 @@ public final class AppState: ObservableObject {
 
     /// Counterpart of `send` for the remote session: resolves the host, starts
     /// consuming the event stream, and routes failures into `lastError`.
-    private func sendATV(_ body: (AndroidTVRemote, String) async throws -> Void) async {
-        guard let atv else { return }
-        guard let host = selectedDevice?.ip else { lastError = "No device selected"; return }
+    /// Port: returns the failure, nil when the command went out.
+    @discardableResult
+    private func sendATV(_ body: (AndroidTVRemote, String) async throws -> Void) async -> Error? {
+        guard let atv else { return nil }
+        guard let host = selectedDevice?.ip else { lastError = "No device selected"; return nil }
         watchATVEvents()
         do {
             try await body(atv, host)
             lastError = nil
             if !tvPaired { refreshTVPaired() }       // port: the TV still trusted us — mark restored
+            return nil
         } catch {
             lastError = Self.atvMessage(error)
             // Port: the TV forgot this Mac (mark dropped) → the panel shows "Pair with TV".
             if case ATVError.tlsHandshakeFailed = error { refreshTVPaired() }
             if case ATVError.notPaired = error { refreshTVPaired() }
+            return error
         }
     }
 
