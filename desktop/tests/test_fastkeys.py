@@ -198,7 +198,8 @@ class Session(unittest.TestCase):
         fk.start()
         self.assertTrue(wait(lambda: fk.ready))
         self.assertTrue(wait(lambda: not fk.ready, 4))
-        self.assertIn(["forward", "--remove", "tcp:51234"], adb.calls)
+        # the forward is removed a moment after the session stops being ready: wait for it
+        self.assertTrue(wait(lambda: ["forward", "--remove", "tcp:51234"] in adb.calls, 4), adb.calls)
 
     def test_dummy_byte_retry(self):
         """adb forward accepts before the server listens: EOF first, then the real server."""
