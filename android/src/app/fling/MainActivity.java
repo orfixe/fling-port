@@ -2096,11 +2096,17 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 });
                 return;
             }
-            if (Tailnet.connectMs(ip, 8009, 3000) < 0 && Tailnet.connectMs(ip, 6466, 3000) < 0) {
+            boolean tv = Tailnet.connectMs(ip, 8009, 3000) >= 0 || Tailnet.connectMs(ip, 6466, 3000) >= 0;
+            // only network debugging answers (a box with its remote service off, a Fire TV): LIVE and
+            // the ADB tools work with it, as with the ones the search finds. Not a proxy that answers
+            // on every port.
+            boolean adbOnly = !tv && Tailnet.connectMs(ip, 5555, 3000) >= 0 && Tailnet.connectMs(ip, 1, 600) < 0;
+            if (!tv && !adbOnly) {
                 main.post(() -> showError(L.f("По адресу %s нет ТВ, которым Flingport умеет управлять.", ip)));
                 return;
             }
-            try {   // the TV's own name from its DIAL device description
+            if (adbOnly) name = L.t("Устройство с ADB") + " " + ip;
+            if (tv) try {   // the TV's own name from its DIAL device description
                 java.net.HttpURLConnection c = (java.net.HttpURLConnection)
                         new java.net.URL("http://" + ip + ":8008/ssdp/device-desc.xml").openConnection();
                 c.setConnectTimeout(3000); c.setReadTimeout(3000);

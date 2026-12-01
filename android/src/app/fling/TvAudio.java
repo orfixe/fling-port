@@ -91,12 +91,21 @@ final class TvAudio {
     /** Over ADB, once per box (slow: off the main thread). Read-only: nothing on the box changes. */
     void probe(Adb adb, String box) {
         if (box == null || knowsVendor(box)) return;
+        // no TV on CEC, or the box didn't answer: asked again in 10 minutes, not on every 3 s tick
+        // (an `adb shell` each time, and a log line each time)
+        Long at = probedAt.get(box);
+        long now = SystemClock.elapsedRealtime();
+        if (at != null && now - at < PROBE_AGAIN_MS) return;
+        probedAt.put(box, now);
         try {
             Integer v = tvVendor(adb.shell(box, "dumpsys hdmi_control | grep -m4 logical_address"));
             Diag.log("tvaudio", "cec " + box + ": TV vendor " + v + " (" + (v == null ? null : TvAudioProto.kind(v)) + ")");
             if (v != null) prefs.edit().putInt("cec_" + box, v).apply();
-        } catch (Exception e) { Diag.log("tvaudio", "cec: " + e.getMessage()); }
+        } catch (Exception e) { Diag.log("tvaudio", "cec " + box + ": " + e); }
     }
+
+    private static final long PROBE_AGAIN_MS = 10 * 60_000;
+    private final Map<String, Long> probedAt = new java.util.concurrent.ConcurrentHashMap<>();
 
     /** The TV the box `box` is plugged into, or null (then the box's own volume is used). Quick:
      *  a maker other than Samsung is looked for by find(). */
