@@ -6,8 +6,9 @@ import FlingKit
 
 /// Port (Windows `fling_remote.AppGrid`): the app chips are the TV's favourites, kept per
 /// TV in UserDefaults. Right-click a chip to move, rename or remove it; "+" adds the app
-/// that is open on the TV, a catalog app or any package. Apps open over the remote
-/// protocol (app links; a bare package goes as `market://launch?id=…`).
+/// that is open on the TV, a catalog app or any package; on a Samsung, the apps the TV says
+/// it has. Apps open over the remote protocol (app links; a bare package goes as
+/// `market://launch?id=…`).
 struct FavoriteAppsGrid: View {
     @ObservedObject var state: AppState
     @ObservedObject var extras: RemoteExtrasController
@@ -76,7 +77,11 @@ struct FavoriteAppsGrid: View {
             guard !have.contains(pkg), !FavoriteApps.launchers.contains(pkg) else { return nil }
             return TVApp.catalog.first { $0.package == pkg }.map(FavoriteApp.init) ?? FavoriteApp(package: pkg)
         }
-        let catalog = TVApp.catalog.map(FavoriteApp.init).filter { !have.contains($0.id) }
+        let samsung = state.isSamsungSelected
+        let own = state.samsungApps
+        let names = Set(apps.map { $0.name.lowercased() })
+        let ownNew = own.filter { !names.contains($0.name.lowercased()) }
+        let catalog = own.isEmpty ? TVApp.catalog.map(FavoriteApp.init).filter { !have.contains($0.id) } : []
         return Menu {
             if full {
                 Text(tr("No more room — remove an app first."))
@@ -102,9 +107,11 @@ struct FavoriteAppsGrid: View {
                 }
                 Divider()
             }
-            ForEach(catalog) { app in
+            if !own.isEmpty, ownNew.isEmpty { Text(tr("Every app on the TV has a tile already")) }
+            ForEach(ownNew + catalog) { app in
                 Button(app.name) { extras.addFavorite(app) }.disabled(full)
             }
+            if samsung, own.isEmpty { Text(tr("The TV hasn't sent its apps yet")) }
             Button(tr("Enter a package…")) { startEdit(.package, text: "") }
                 .disabled(full)
             Divider()

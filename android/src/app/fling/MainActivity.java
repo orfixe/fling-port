@@ -1831,6 +1831,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private void pickTvApp(int idx) {
         final String h = host;
         if (h == null) { showError(L.t("Устройство не выбрано")); return; }
+        if (isSamsung()) { samsungChoices(idx, h); return; }
         TvLink k = own();
         List<String[]> mine = k == null ? null : k.apps(h);
         if (mine != null) {                                          // the TV lists its own apps (LG): no ADB
@@ -1868,6 +1869,16 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         });
     }
 
+    /** A Samsung: the apps it says it has that have no tile yet (by name); nothing from it yet: the usual ones. */
+    private void samsungChoices(int idx, String h) {
+        java.util.Set<String> names = new java.util.HashSet<>();
+        for (String[] a : apps()) names.add(a[0].toLowerCase(Locale.ROOT));
+        List<String[]> own = sam.tvApps(h), choices = new ArrayList<>();
+        for (String[] a : own) if (names.add(a[0].toLowerCase(Locale.ROOT))) choices.add(new String[]{a[0], a[1], ""});
+        if (own.isEmpty()) for (String[] a : TV_APPS) if (!names.contains(a[0].toLowerCase(Locale.ROOT))) choices.add(a.clone());
+        showChoices(idx, choices, own.isEmpty() ? L.t("ТВ ещё не прислал свои приложения") : null);
+    }
+
     /** The TV's apps not on a tile yet, to add (idx -1) or to put in place of tile idx. Main thread. */
     private void appChoices(int idx, List<String> found) {
         List<String[]> cur = apps();
@@ -1876,7 +1887,11 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         List<String[]> choices = new ArrayList<>();
         for (String p : found) if (!have.contains(p)) choices.add(new String[]{nz(TvIcons.label(this, p), labelFor(p)), "", p});
         choices.sort((a, b) -> a[0].compareToIgnoreCase(b[0]));
-        if (choices.isEmpty()) { say(L.t("Все приложения с ТВ уже на плитках.")); return; }
+        showChoices(idx, choices, null);
+    }
+
+    private void showChoices(int idx, List<String[]> choices, String note) {
+        if (choices.isEmpty()) { say(nz(note, L.t("Все приложения с ТВ уже на плитках."))); return; }
         LinearLayout col = ui.col();
         final android.app.Dialog[] dlg = new android.app.Dialog[1];
         for (String[] c : choices) {
@@ -1889,9 +1904,11 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             row.addView(ic, ui.margins(Ui.lp(ui.dp(36), ui.dp(36)), 0, 0, 12, 0));
             LinearLayout names = ui.col();
             names.addView(ui.text(c[0], 16, ui.fg, false));
-            TextView pk = ui.text(c[2], 12, ui.fgA(0.45f), false);
-            pk.setPadding(0, ui.dp(3), 0, 0);
-            names.addView(pk);
+            if (!c[2].isEmpty() && !isSamsung()) {
+                TextView pk = ui.text(c[2], 12, ui.fgA(0.45f), false);
+                pk.setPadding(0, ui.dp(3), 0, 0);
+                names.addView(pk);
+            }
             row.addView(names, Ui.lpW(1));
             row.setOnClickListener(v -> {
                 if (dlg[0] != null) dlg[0].dismiss();
@@ -1908,7 +1925,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             }
         };
         sv.addView(col);
-        dlg[0] = ui.ask(this, idx >= 0 ? L.t("Заменить на…") : L.t("Добавить приложение с ТВ"), null, sv,
+        dlg[0] = ui.ask(this, idx >= 0 ? L.t("Заменить на…") : L.t("Добавить приложение с ТВ"), note, sv,
                 new String[]{L.t("Отмена")}, new Runnable[]{null});
     }
 

@@ -136,6 +136,7 @@ final class Samsung {
 
     void forget(String h) {
         Tls.forget(h);
+        if (h != null) appsOf.remove(h);
         try {
             JSONArray a = new JSONArray(prefs.getString("tvs", "[]")), out = new JSONArray();
             for (int i = 0; i < a.length(); i++) if (!a.getJSONObject(i).optString("host").equals(h)) out.put(a.getJSONObject(i));
@@ -429,6 +430,7 @@ final class Samsung {
                     refused = false;
                     flushHeld();
                     l.onSamsung("ready", "");
+                    askApps(h);
                 });
             } else if (ev.equals("ms.channel.unauthorized")) {
                 io.execute(() -> { if (ws == w) { refused = true; closeNow(); } });
@@ -436,12 +438,43 @@ final class Samsung {
             } else if (ev.equals("ms.channel.timeOut")) {               // "Allow?" went unanswered: this link is dead
                 io.execute(() -> { if (ws == w) { refused = true; closeNow(); } });
                 l.onSamsung("error", L.t("ТВ не ответил на запрос разрешения."));
+            } else if (ev.equals(SamsungProto.APPS_EVENT)) {
+                List<String[]> got = SamsungProto.apps(text);
+                final String h = host;
+                if (got == null || got.isEmpty() || h == null || ws != w) return;
+                appsOf.put(h, got);
+                Diag.log("samsung", "apps: " + got.size());
             }
         } catch (Exception ignored) {}
     }
 
-    private void send(String h, JSONObject msg) {
-        final String text = msg.toString();
+    private final java.util.Map<String, List<String[]>> appsOf = new java.util.concurrent.ConcurrentHashMap<>();
+    private long appsAskedAt = -60_000;
+
+    /** On `io`, the link ready: the TV answers with its installed apps (onMessage). */
+    private void askApps(String h) {
+        Ws w = ws;
+        if (w == null || !ready || !h.equals(host)) return;
+        appsAskedAt = now();
+        try { w.send(SamsungProto.appsRequest()); } catch (Exception e) { w.close(); }
+    }
+
+    /** The apps the TV says it has, by name: {name, tile link}; empty until it answers. Any thread. */
+    List<String[]> tvApps(String h) {
+        List<String[]> out = new ArrayList<>();
+        List<String[]> got = h == null ? null : appsOf.get(h);
+        if (got == null) {                               // asked once at connect; some sets answer late
+            if (ready(h)) io.execute(() -> { if (now() - appsAskedAt > 3000) askApps(h); });
+            return out;
+        }
+        for (String[] a : got) out.add(new String[]{a[0], SamsungProto.link(a[1], Integer.parseInt(a[2]))});
+        out.sort((a, b) -> a[0].compareToIgnoreCase(b[0]));
+        return out;
+    }
+
+    private void send(String h, JSONObject msg) { send(h, msg.toString()); }
+
+    private void send(String h, final String text) {
         io.execute(() -> {
             usedAt = now();
             Ws w = ws;
@@ -543,17 +576,14 @@ final class Samsung {
     }
 
     void launchApp(String h, String appId, boolean nativeLaunch, String meta) {
-        try {
-            send(h, new JSONObject().put("method", "ms.channel.emit").put("params", new JSONObject()
-                    .put("event", "ed.apps.launch").put("to", "host").put("data", new JSONObject()
-                            .put("appId", appId).put("action_type", nativeLaunch ? "NATIVE_LAUNCH" : "DEEP_LINK")
-                            .put("metaTag", meta == null ? "" : meta))));
-        } catch (Exception ignored) {}
+        send(h, SamsungProto.launch(appId, nativeLaunch ? 4 : 2, meta));
     }
 
     /** What Atv.launch gets (an Android app link or package): the matching Tizen app, or the TV's browser for a web page. */
     void launch(String h, String link) {
         if (link == null) return;
+        String[] own = SamsungProto.parseLink(link);
+        if (own != null) { send(h, SamsungProto.launch(own[0], Integer.parseInt(own[1]), "")); return; }   // a tile of the TV's own app
         String s = link.toLowerCase(Locale.ROOT);
         Matcher yt = Pattern.compile("(?:v=|youtu\\.be/|shorts/|embed/)([A-Za-z0-9_-]{6,})").matcher(link);
         if (s.contains("youtube") || s.contains("youtu.be")) {

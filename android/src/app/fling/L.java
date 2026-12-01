@@ -167,6 +167,7 @@ final class L {
         e("Для списка приложений нужна отладка: Настройки → «Первые шаги».", "The app list needs debugging: Settings → First steps.");
         e("Не удалось получить список приложений с ТВ.", "Couldn't get the TV's app list.");
         e("Все приложения с ТВ уже на плитках.", "All the TV's apps are already on tiles.");
+        e("ТВ ещё не прислал свои приложения", "The TV hasn't sent its apps yet");
         e("%s не установлено на ТВ.", "%s isn't installed on the TV.");
         e("Чтобы открыть %s, нужна отладка: Настройки → «Первые шаги».", "Opening %s needs debugging: Settings → First steps.");
         e("Снимок сохранён в «Скриншоты»", "Saved to Screenshots");

@@ -115,7 +115,7 @@ PHRASES = [
     ("ТВ не поддерживает DLNA или он выключен.", "The TV doesn't support DLNA or it's off."),
     ("Пауза", "Pause"), ("Играть", "Play"), ("Стоп", "Stop"),
     ("Miracast · Wi‑Fi Direct — только зеркалирование экрана", "Miracast · Wi‑Fi Direct — screen mirroring only"),
-    ("Samsung · пульт по сети", "Samsung · network remote"), ("Подключаюсь к ТВ…", "Connecting to the TV…"),
+("Подключаюсь к ТВ…", "Connecting to the TV…"),
     ("Samsung · ТВ не отвечает", "Samsung · the TV doesn't answer"),
     (" · ТВ не отвечает", " · the TV doesn't answer"),
     ("Подтвердите на экране ТВ", "Confirm on the TV screen"),
@@ -939,6 +939,25 @@ ANDROID_KEYS = {
 WAKEUP = 224
 
 # Words in a Google TV app link / package → the Tizen app (by its name on the TV or a known id)
+TIZEN = "tizen:"            # a tile of one of the TV's own apps: tizen:<appId>:<type>
+
+
+def tizen_link(app_id, app_type=2) -> str:
+    return f"{TIZEN}{app_id}:{int(app_type or 2)}"
+
+
+def parse_tizen(link) -> tuple[str, int] | None:
+    """(appId, type) of a tile made from the TV's own app list, else None."""
+    if not isinstance(link, str) or not link.startswith(TIZEN):
+        return None
+    aid, sep, typ = link[len(TIZEN):].rpartition(":")
+    if not sep:
+        aid, typ = typ, "2"
+    if not re.fullmatch(r"[\w.\-]{1,120}", aid):
+        return None
+    return aid, int(typ) if typ.isdigit() else 2
+
+
 APP_WORDS = [
     ("youtube", "YouTube", "111299001912"), ("netflix", "Netflix", "3201907018807"),
     ("amazon", "Prime Video", "3201910019365"), ("primevideo", "Prime Video", "3201910019365"),
@@ -1039,7 +1058,7 @@ class Hub(QObject):
         r = self._net()
         if r is not None:
             return NT.status_text(d["kind"], r.state)
-        return {"ready": "Samsung · пульт по сети", "waiting": "Нажмите «Разрешить» на экране ТВ",
+        return {"ready": "Samsung", "waiting": "Нажмите «Разрешить» на экране ТВ",
                 "connecting": "Подключаюсь к ТВ…"}.get(self.samsung.state, "Samsung · ТВ не отвечает")
 
     # ---- discovery
@@ -1171,6 +1190,15 @@ class Hub(QObject):
         if s and not self.samsung.text(s):
             self._reconnect()
 
+    def tv_apps(self) -> list[tuple[str, str]]:
+        """(name, tile link) of the apps the Samsung says it has, by name; [] until it answers."""
+        d = self.device
+        if not d or d.get("kind") != "samsung":
+            return []
+        if not self.apps and self.samsung.state == "ready":
+            self.samsung.request_apps()             # asked once at connect; some sets answer late
+        return sorted(((n, tizen_link(aid, typ)) for n, aid, typ in self.apps), key=lambda x: x[0].lower())
+
     def _app_for(self, link: str):
         low = (link or "").lower()
         for word, name, app_id in APP_WORDS:
@@ -1187,6 +1215,10 @@ class Hub(QObject):
         if r is not None:
             if not r.launch(link):
                 self._reconnect()
+            return
+        own = parse_tizen(link)
+        if own:                                     # a tile of the TV's own app: its id, as the TV gave it
+            self.samsung.launch(*own)
             return
         aid, typ = self._app_for(link)
         if aid:

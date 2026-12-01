@@ -39,6 +39,8 @@ final class FakeSamsungRemoteServer: @unchecked Sendable {
     let port: UInt16
     let received = Locked<[String]>([])
     let connections = Locked<[NWConnection]>([])
+    /// What the TV answers to `ed.installedApp.get`; empty: it doesn't answer.
+    let apps = Locked<[[String: Any]]>([["appId": "3201504001965", "name": "Tubi", "app_type": 2]])
     private let listener: NWListener
     private let mode: Mode
 
@@ -95,9 +97,9 @@ final class FakeSamsungRemoteServer: @unchecked Sendable {
             if let data, !data.isEmpty {
                 let text = String(decoding: data, as: UTF8.self)
                 self.received.mutate { $0.append(text) }
-                if text.contains("ed.installedApp.get") {
-                    self.send(["event": "ed.installedApp.get", "data": ["data": [
-                        ["appId": "3201504001965", "name": "Tubi", "app_type": 2]]]], on: conn)
+                let apps = self.apps.get()
+                if text.contains("ed.installedApp.get"), !apps.isEmpty {
+                    self.send(["event": "ed.installedApp.get", "data": ["data": apps]], on: conn)
                 }
             }
             self.receive(conn)

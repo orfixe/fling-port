@@ -100,7 +100,7 @@ PHRASES = [
     ("Как пользоваться", "How to use"), ("Журнал Flingport", "Flingport log"), ("Папка настроек", "Settings folder"),
     # Remote
     ("ТВ не выбран", "No TV selected"),
-    ("пульт по сети связан", "network remote paired"), ("пульт по сети не связан", "network remote not paired"),
+    ("пульт связан", "remote paired"), ("пульт не связан", "remote not paired"),
     ("ADB подключён", "ADB connected"),
     ("Клавиатура управляет ТВ", "The keyboard controls the TV"),
     ("Fling Agent не установлен — разрешите «Помощник на ТВ»", "Fling Agent isn't installed: allow “Helper on the TV”"),
@@ -1470,7 +1470,7 @@ class SettingsWindow(QWidget):
         if dev:
             bits.append(dev.get("ip", ""))
             try:
-                bits.append(F.tr("пульт по сети связан" if s.tv_paired else "пульт по сети не связан"))
+                bits.append(F.tr("пульт связан" if s.tv_paired else "пульт не связан"))
                 if s.adb_ok():
                     bits.append(F.tr("ADB подключён"))
             except Exception:

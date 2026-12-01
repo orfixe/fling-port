@@ -24,6 +24,7 @@ public final class SamsungHub {
     private var dlnaControl: [String: URL] = [:]
     private var playing = false
     private var wakeTask: Task<Void, Never>?
+    private var askedApps: Date?
     static let knownKey = "samsungTVs"
 
     public init(remote: SamsungRemote? = nil, defaults: UserDefaults = .standard,
@@ -36,6 +37,7 @@ public final class SamsungHub {
         self.known = (defaults.data(forKey: Self.knownKey))
             .flatMap { try? JSONDecoder().decode([SamsungTV].self, from: $0) } ?? []
         self.remote.onState = { [weak self] st in self?.remoteChanged(st) }
+        self.remote.onApps = { [weak self] in self?.onChange?() }
     }
 
     // MARK: - the list
@@ -102,7 +104,7 @@ public final class SamsungHub {
 
     public var statusLine: String {
         switch remote.state {
-        case .ready: return "Samsung · network remote"
+        case .ready: return "Samsung"
         case .waiting: return SamsungText.pressAllow
         case .connecting: return "Connecting to the TV…"
         case .denied: return "Samsung · not allowed on the TV"
@@ -127,6 +129,24 @@ public final class SamsungHub {
     public func text(_ s: String) {
         guard !s.isEmpty else { return }
         if !remote.text(s) { reconnect() }
+    }
+
+    /// The apps the TV says it has, as tiles, by name; [] until it answers.
+    public func tvApps() -> [FavoriteApp] {
+        if remote.apps.isEmpty, ready, askedApps.map({ Date().timeIntervalSince($0) > 5 }) ?? true {
+            askedApps = Date()
+            remote.requestApps()            // asked once at connect; some sets answer late
+        }
+        return remote.apps
+            .filter { TizenLink.isAppID($0.id) }
+            .sorted { $0.name.lowercased() < $1.name.lowercased() }
+            .map { FavoriteApp(name: $0.name, link: TizenLink(id: $0.id, type: $0.type).link, package: "") }
+    }
+
+    /// A tile: one of the TV's own apps by its id, else by its name.
+    public func launch(_ app: TVApp) {
+        guard let own = TizenLink(app.link) else { launch(appNamed: app.name); return }
+        if !remote.launch(appId: own.id, type: own.type) { reconnect(); onMessage?(SamsungText.noAnswer) }
     }
 
     /// An app from the panel's grid, by its name.

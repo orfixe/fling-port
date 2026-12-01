@@ -72,7 +72,7 @@ SOCKET = "fling-panel"
 SEEK = 30
 GLOBAL_SHORTCUT = P.GLOBAL_SHORTCUT
 SHORTCUT_LABEL = P.SHORTCUT_LABEL
-VERSION = "0.10.1"
+VERSION = "0.10.2"
 P.UA = P.user_agent(VERSION)              # every request Flingport makes introduces itself this way
 
 # ---------------------------------------------------------------- config
@@ -3137,7 +3137,7 @@ EN_PHRASES += [   # Connect TV window, TV menu, screenshots
     ('✓ Подключено: ', '✓ Connected: '),
     ('Bluetooth-пульт · ', 'Bluetooth remote · '),
     ('Виден ТВ 3 минуты. На ТВ: Настройки → Пульты и аксессуары → Добавить → «Flingport Remote».', 'Visible to the TV for 3 minutes. On the TV: Settings → Remotes & Accessories → Pair → “Flingport Remote”.'),
-    ('Не нужен, если пульт по сети связан.', 'Not needed when the network remote is paired.'),
+    ('Не нужен, если пульт связан.', 'Not needed when the remote is paired.'),
     ('Снимок экрана: подтвердите на ТВ «Разрешить отладку».', 'Screenshot: confirm “Allow debugging” on the TV.'),
     ('Снимок экрана работает через ADB — включите его: «Подключение ТВ…» → ADB.', 'Screenshots work over ADB — turn it on: “Connect TV…” → ADB.'),
     ('Снимок экрана: ADB не подключён — откройте «Подключение ТВ…».', "Screenshot: ADB isn't connected — open “Connect TV…”."),
@@ -3330,7 +3330,7 @@ EN_PHRASES += [   # Connect TV: the steps, their states and the ADB commands
     ("Идёт…", "Working…"), ("Ждёт вас", "Needs you"), ("Не вышло", "Failed"),
     ("Не сделано", "Not done"), ("Не нужно", "Not needed"),
     ("Всё подключено", "All connected"), ("Готово {0} из {1}", "{0} of {1} done"),
-    ("1. Телевизор в сети", "1. TV on the network"), ("2. Пульт по сети", "2. Network remote"),
+    ("1. Телевизор в сети", "1. TV on the network"), ("2. Пульт", "2. Remote"),
     ("3. ADB: что играет, снимки, команды", "3. ADB: what's playing, screenshots, commands"),
     ("Ищу телевизоры в сети… (до 10 с)", "Looking for TVs on the network… (up to 10 s)"),
     ("Открыть список ТВ…", "Open the TV list…"), ("Найти и выбрать ТВ…", "Find and choose a TV…"),
@@ -3348,8 +3348,8 @@ EN_PHRASES += [   # Connect TV: the steps, their states and the ADB commands
     ("Сначала выберите телевизор.", "Choose a TV first."),
     ("Miracast — только повтор экрана, пульт и ADB здесь не нужны.",
      "Miracast is screen mirroring only: no remote or ADB needed."),
-    ("Samsung: пульт по сети работает — кнопки, стрелки, ввод текста.",
-     "Samsung: the network remote works — buttons, arrows, typing."),
+    ("Samsung: кнопки, стрелки и ввод текста работают.",
+     "Samsung: buttons, arrows and typing work."),
     ("Телевизор спрашивает, пустить ли Flingport.", "The TV is asking whether to let Flingport in."),
     ("Нажмите «Разрешить» на экране ТВ пультом от телевизора.", "Press “Allow” on the TV screen with the TV's own remote."),
     ("ТВ не разрешил подключение.", "The TV refused the connection."),
@@ -3363,8 +3363,8 @@ EN_PHRASES += [   # Connect TV: the steps, their states and the ADB commands
     ("Показать код заново", "Show the code again"),
     ("Телевизор включён и в той же сети, что и компьютер?", "Is the TV on, and on the same network as the computer?"),
     ("Нажмите «Попробовать снова» — на ТВ появится новый код.", "Press “Try again” — the TV shows a new code."),
-    ("Не связан. Пульт по сети — это стрелки, кнопки приложений и ввод текста с компьютера.",
-     "Not paired. The network remote gives you arrows, app buttons and typing from the computer."),
+    ("Не связан. Пульт — это стрелки, кнопки приложений и ввод текста с компьютера.",
+     "Not paired. The remote gives you arrows, app buttons and typing from the computer."),
     ("Нажмите «Связать» — на экране ТВ появится код, впишите его здесь.",
      "Press “Pair” — a code appears on the TV screen; type it here."),
     ("У Samsung нет ADB: пульт, приложения и повтор экрана работают по сети.",
@@ -9151,7 +9151,7 @@ class SetupWindow(QWidget):
         self._go_key = None
 
         self.find_card = StepCard("tv", "1. Телевизор в сети")
-        self.remote_card = StepCard("remote", "2. Пульт по сети")
+        self.remote_card = StepCard("remote", "2. Пульт")
         self.adb_card = StepCard("android", "3. ADB: что играет, снимки, команды")
         for c in (self.find_card, self.remote_card, self.adb_card):
             v.addWidget(c)
@@ -9394,7 +9394,7 @@ class SetupWindow(QWidget):
             again = ("Попробовать снова", lambda: s.sv.remote.connect_to(s.device), "refresh")
             st = s.sv.remote.state
             if st == "ready":
-                return dict(st="ok", info="Samsung: пульт по сети работает — кнопки, стрелки, ввод текста.")
+                return dict(st="ok", info="Samsung: кнопки, стрелки и ввод текста работают.")
             if st == "connecting":
                 return dict(st="run", info="Подключаюсь к ТВ…")
             if st == "waiting":
@@ -9425,7 +9425,7 @@ class SetupWindow(QWidget):
                         help_lines=("Телевизор включён и в той же сети, что и компьютер?",
                                     "Нажмите «Попробовать снова» — на ТВ появится новый код."),
                         primary=("Попробовать снова", s.start_pairing, "refresh"))
-        return dict(st="off", info="Не связан. Пульт по сети — это стрелки, кнопки приложений и ввод текста с компьютера.",
+        return dict(st="off", info="Не связан. Пульт — это стрелки, кнопки приложений и ввод текста с компьютера.",
                     help_lines=("Нажмите «Связать» — на экране ТВ появится код, впишите его здесь.",),
                     primary=("Связать", s.start_pairing, "chain"))
 

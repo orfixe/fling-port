@@ -11,11 +11,11 @@ enum SamsungRU {
         "Google TV / Android TV": "Google TV / Android TV",
         "Chromecast": "Chromecast",
         "Samsung": "Samsung",
-        "Samsung · network remote": "Samsung · пульт по сети",
         "Connecting to the TV…": "Подключаюсь к ТВ…",
         "Samsung · the TV doesn't answer": "Samsung · ТВ не отвечает",
         "Samsung · not allowed on the TV": "Samsung · ТВ не разрешил подключение",
         "Turning the TV on…": "Включаю ТВ…",
+        "The TV hasn't sent its apps yet": "ТВ ещё не прислал свои приложения",
         "Mirror screen (AirPlay)…": "Зеркалировать экран (AirPlay)…",
         SamsungMirror.hint:
             "В «Мониторах» нажмите + и выберите ТВ в разделе AirPlay, или Пункт управления ▸ «Повтор экрана». Samsung с 2018 года принимает AirPlay; Miracast на macOS нет.",
