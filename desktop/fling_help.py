@@ -25,7 +25,7 @@ HELP = {
    "(написано, что нажать на ТВ) или «Не вышло» (кнопка повторит).\n"
    "• 1. Телевизор в сети. Flingport сам ищет Android TV, Google TV, Chromecast, Samsung, LG, Roku и другие. "
    "Не нашёлся — «Выбрать» внизу панели → «Добавить ТВ по IP…» (адрес — в настройках сети ТВ).\n"
-   "• 2. Пульт по сети. ТВ покажет код из 6 знаков — наберите его. Samsung и LG вместо кода спрашивают "
+   "• 2. Пульт. ТВ покажет код из 6 знаков — наберите его. Samsung и LG вместо кода спрашивают "
    "разрешение на своём экране.\n"
    "• 3. Отладка (ADB) — для Android TV. Даёт настоящее «что играет», LIVE, снимки экрана, установку "
    "приложений и Fling Agent. На ТВ: Настройки → Система → Об устройстве → 7 раз нажмите «Сборка», "
@@ -92,7 +92,7 @@ HELP = {
   ],
   [
    "Bluetooth-пульт",
-   "• «Подключить как Bluetooth-пульт…» — когда пульт по сети не связать. На ТВ: Настройки → Пульты и "
+   "• «Подключить как Bluetooth-пульт…» — когда пульт не связать. На ТВ: Настройки → Пульты и "
    "аксессуары → Добавить аксессуар → «Flingport Remote».\n"
    "• Окно сопряжения открыто 3 минуты. По Bluetooth печатаются только латиница и цифры."
   ],
@@ -137,7 +137,7 @@ HELP = {
    "• 1. The TV on the network. Flingport finds Android TV, Google TV, Chromecast, Samsung, LG, Roku and "
    "others. Not found? “Select” at the bottom of the panel → “Add TV by IP…” (the address is in the "
    "TV's network settings).\n"
-   "• 2. The network remote. The TV shows a 6-character code — type it. Samsung and LG ask for "
+   "• 2. The remote. The TV shows a 6-character code — type it. Samsung and LG ask for "
    "permission on their own screen instead.\n"
    "• 3. Debugging (ADB), for Android TV. It brings the real “now playing”, LIVE, screenshots, app "
    "installs and Fling Agent. On the TV: Settings → System → About → press “Build” 7 times, then turn "
@@ -202,7 +202,7 @@ HELP = {
   ],
   [
    "Bluetooth remote",
-   "• “Connect as a Bluetooth remote…” — when the network remote can't be paired. On the TV: Settings → "
+   "• “Connect as a Bluetooth remote…” — when the remote can't be paired. On the TV: Settings → "
    "Remotes & accessories → Add accessory → “Flingport Remote”.\n"
    "• Pairing stays open 3 minutes. Over Bluetooth only Latin letters and digits type."
   ],

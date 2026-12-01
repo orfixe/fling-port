@@ -164,6 +164,7 @@ EN = [
     ("Добавьте хотя бы один шаг.", "Add at least one step."), ("Дайте сцене название.", "Give the scene a name."),
     ("Удалить сцену «", "Delete the scene “"), ("»?", "”?"),
     ("Домой", "Home"), ("Назад", "Back"), ("Без звука", "Mute"), ("Play Игры", "Play Games"),
+    ("ТВ ещё не прислал свои приложения", "The TV hasn't sent its apps yet"),
     # scenes for work: what is on the computer goes to the TV, what is on the TV comes back
     ("Готовые сцены", "Ready-made scenes"),
     ("Вкладка браузера на ТВ", "Browser tab to the TV"), ("Ссылка из буфера на ТВ", "Copied link to the TV"),
@@ -1418,6 +1419,8 @@ class AppGrid(QWidget):
             return
         if any(a.get("pkg") == app.get("pkg") for a in apps if app.get("pkg")):
             return
+        if not app.get("pkg") and any(a.get("link") == app.get("link") for a in apps if app.get("link")):
+            return
         set_fav_apps(self.s, apps + [app])
 
     def _add_package(self):
@@ -1489,9 +1492,17 @@ class AppGrid(QWidget):
             known = self._installed.get(s.ip)
             fill(known if known else rx.tv_apps(loaded))
         else:
-            for c in catalog():                               # no ADB (a Samsung, the remote alone): the usual ones
+            own = s.sv.tv_apps() if F.SV.is_sv(s.device) else []
+            names = {(a.get("name") or "").casefold() for a in apps}
+            for name, link in own:                            # a Samsung: the apps it says it has
+                if name.casefold() not in names:
+                    m.addAction(name, lambda n=name, l=link: self._add({"name": n, "link": l})).setEnabled(not full)
+            for c in ([] if own else catalog()):              # no list from the TV, no ADB: the usual ones
                 if c["pkg"] not in have:
                     m.addAction(c["name"], lambda c=c: self._add(c)).setEnabled(not full)
+            if (s.device or {}).get("kind") == "samsung" and not own:
+                m.addSeparator()
+                m.addAction(tr("ТВ ещё не прислал свои приложения")).setEnabled(False)
             if not F.SV.is_sv(s.device):
                 m.addSeparator()
                 m.addAction(tr("Нужен ADB — «Подключение ТВ…»")).setEnabled(False)
