@@ -222,8 +222,11 @@ def child(ip: str) -> int:
     step(scene_check, 24.0)
     def scene_done():
         check("scene: its app was opened", any(x.endswith(" settings") for x in trace), " ".join(trace))
-        check("scene: its screenshot is saved, not opened", len(shots() - before[0]) == 1 and not opened,
-              f"new files {len(shots() - before[0])}, opened {len(opened)}")
+        new = sorted(shots() - before[0])
+        path = os.path.join(os.environ["FLING_E2E_PICS"], "Fling", new[0]) if new else ""
+        png = bool(path) and os.path.getsize(path) > 5000 and open(path, "rb").read(4)[1:] == b"PNG"
+        check("scene: its screenshot is saved, not opened", len(new) == 1 and png and not opened and not state.last_error,
+              f"new files {len(new)}, a PNG {png}, opened {len(opened)}, error {state.last_error}")
         check("scene: finished", rx._run is None)
     step(scene_done)
 

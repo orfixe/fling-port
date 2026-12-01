@@ -1493,9 +1493,12 @@ class AppGrid(QWidget):
             fill(known if known else rx.tv_apps(loaded))
         else:
             own = s.sv.tv_apps() if F.SV.is_sv(s.device) else []
-            names = {(a.get("name") or "").casefold() for a in apps}
+            # by what a tile opens, not by its name (a tile can be renamed): the same link, or a
+            # well-known app's tile of that name (YouTube from the usual ones is the TV's YouTube)
+            linked = {a.get("link") for a in apps if a.get("link")}
+            usual = {label_for(a["pkg"]).casefold() for a in apps if a.get("pkg")}
             for name, link in own:                            # a Samsung: the apps it says it has
-                if name.casefold() not in names:
+                if link not in linked and name.casefold() not in usual:
                     m.addAction(name, lambda n=name, l=link: self._add({"name": n, "link": l})).setEnabled(not full)
             for c in ([] if own else catalog()):              # no list from the TV, no ADB: the usual ones
                 if c["pkg"] not in have:

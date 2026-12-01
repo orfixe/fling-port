@@ -113,6 +113,11 @@ def child(ip: str) -> int:
         state.sv.select(state.device)
     step(start, 8.0)
 
+    def wait_apps():                                 # the list comes a moment after the remote is ready
+        if state.sv.ready and not state.sv.apps:
+            state.sv.tv_apps()
+    step(wait_apps, 6.0)
+
     def linked():
         check("the TV's remote is connected, no new permission asked", state.sv.ready,
               f"{state.sv.samsung.state} · {state.sv.status_text()}")

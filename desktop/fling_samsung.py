@@ -994,6 +994,7 @@ class Hub(QObject):
         self.samsung.state_changed.connect(self._on_remote)
         self.samsung.apps_changed.connect(self._on_apps)
         self.apps: list[tuple] = []
+        self._apps_of = None                      # the TV `apps` came from
         self.dlna_loc: dict[str, str] = {}
         self.tv_dev = None               # the TV's display once mirroring is on (Windows)
         self.mira_seen: dict[str, float] = {}   # Miracast name → when the last search saw it
@@ -1112,6 +1113,8 @@ class Hub(QObject):
     # ---- selection and the remote
     def select(self, d):
         self._clear()
+        if (d or {}).get("ip") != self._apps_of:        # another TV: its apps are not the last one's
+            self.apps, self._apps_of = [], (d or {}).get("ip")
         self.server.stop()               # the file shared with the previous TV stops being served
         for r in self.net.values():
             r.close()

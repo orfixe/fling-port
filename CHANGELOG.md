@@ -10,6 +10,10 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Fixed
+- A Samsung TV's own apps: a renamed tile no longer hides another app in "+" (PC), and its own app is not offered again (macOS); another TV starts without the last one's list (PC); such a tile can be a custom button (Android).
+- Android: a Samsung link that failed while sending was not opened again (the ping, the held keys and the app-list request closed it without saying so).
+
 ## [0.10.2] - 2026-12-01
 
 ### Changed

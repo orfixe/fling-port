@@ -2587,7 +2587,10 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         if (host == null) { showError(L.t("Устройство не выбрано")); return; }
         switch (k.kind) {
             case "k": tvKey(Integer.parseInt(k.value)); break;
-            case "a": launchTile(new String[]{k.label, "", k.value}); break;
+            case "a":
+                if (SamsungProto.parseLink(k.value) != null) launchTile(new String[]{k.label, k.value, ""});
+                else launchTile(new String[]{k.label, "", k.value});
+                break;
             case "t": typeOnTv(k.value); break;
             case "v": {
                 int v = Integer.parseInt(k.value);
@@ -2678,10 +2681,11 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         LinearLayout col = ui.col();
         final android.app.Dialog[] dlg = new android.app.Dialog[1];
         for (String[] a : list) {
-            if (a[2].isEmpty()) continue;
+            final String what = !a[2].isEmpty() ? a[2] : SamsungProto.parseLink(a[1]) != null ? a[1] : null;
+            if (what == null) continue;
             col.addView(ui.row(a[0], "tv_play", null, false, v -> {
                 dlg[0].dismiss();
-                custom.add(new CustomKeys.Key("a", a[2], a[0], ""));
+                custom.add(new CustomKeys.Key("a", what, a[0], ""));
                 saveCustom();
             }));
         }
