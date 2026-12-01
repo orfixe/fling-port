@@ -7921,7 +7921,12 @@ class Panel(QWidget):
         if not hasattr(self, "_setup"):
             self._setup = SetupWindow(self.state)
             self.state._setup_ref = self._setup
-        present(self._setup)
+        # a window of its own, like Settings: it is taller than the panel can grow on a small
+        # screen, and in the panel's place its lower cards were cut off
+        w = self._setup
+        if self._view is w:
+            self.close_view(animate=False)
+        w.show(); w.raise_(); w.activateWindow()
 
     def _tv_menu(self):
         m = QMenu(self)
