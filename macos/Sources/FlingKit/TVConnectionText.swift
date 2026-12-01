@@ -60,11 +60,12 @@ public enum TVConnectionText {
         }
     }
 
-    /// The remote session can't be opened or broke (its service is down, the TV forgot this Mac):
-    /// what was sent didn't arrive.
+    /// The remote session isn't open and couldn't be opened (refused, closed, the TV forgot this
+    /// Mac): what was to be sent certainly didn't go. A timeout is not that: it may have arrived.
     public static func remoteIsDown(_ error: Error) -> Bool {
         switch error {
-        case ATVError.connectionFailed, ATVError.tlsHandshakeFailed, ATVError.connectionTimeout:
+        case ATVError.connectionFailed, ATVError.tlsHandshakeFailed, ATVError.connectionClosed,
+             ATVError.notConnected:
             return true
         default:
             return false

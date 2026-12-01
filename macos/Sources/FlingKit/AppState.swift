@@ -561,7 +561,7 @@ public final class AppState: ObservableObject {
         // No paired remote but ADB works: Flingport's keyboard on the TV (any alphabet)
         if !tvPaired, let adbTypeText, await adbTypeText(text) { return }
         let failure = await sendATV { atv, host in try await atv.sendText(text, host: host) }
-        // Port: the remote session is down but ADB works — the text goes over ADB, no error shown.
+        // Port: the text certainly didn't go over the remote and ADB works — it goes over ADB, no error shown.
         if let failure, TVConnectionText.remoteIsDown(failure), let adbTypeText, await adbTypeText(text) {
             lastError = nil
         }

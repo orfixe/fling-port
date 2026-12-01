@@ -70,28 +70,36 @@ private final class Typed: @unchecked Sendable {
     @Test func whichErrorsMeanTheRemoteIsDown() {
         #expect(TVConnectionText.remoteIsDown(ATVError.connectionFailed("refused")))
         #expect(TVConnectionText.remoteIsDown(ATVError.tlsHandshakeFailed("-9806")))
-        #expect(TVConnectionText.remoteIsDown(ATVError.connectionTimeout))
+        #expect(TVConnectionText.remoteIsDown(ATVError.connectionClosed))
+        #expect(TVConnectionText.remoteIsDown(ATVError.notConnected))
+        #expect(!TVConnectionText.remoteIsDown(ATVError.connectionTimeout), "the text may have arrived")
         #expect(!TVConnectionText.remoteIsDown(ATVError.commandDropped))
         #expect(!TVConnectionText.remoteIsDown(ATVError.notPaired))
         #expect(!TVConnectionText.remoteIsDown(ATVError.invalidText))
     }
 
-    @MainActor @Test func textGoesOverADBWhenTheRemoteDoesNotAnswer() async throws {
+    /// A paired TV at 10.9.9.9 whose remote session is whatever `transport` gives.
+    @MainActor private func pairedState(
+        _ transport: @escaping @Sendable () throws -> ATVTransporting
+    ) throws -> (AppState, URL) {
         let dir = FileManager.default.temporaryDirectory
             .appendingPathComponent("fling-port-fixes-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: dir) }
         try Data().write(to: dir.appendingPathComponent("atv-identity.p12"))
         try Data().write(to: dir.appendingPathComponent("atv-client-cert.der"))
         let store = ATVCertificateStore(directory: dir)
         store.recordPairedHost("10.9.9.9")
-        let remote = ATVRemoteClient(store: store, transportFactory: { _, _ in
-            throw ATVError.connectionFailed("Connection refused")
-        })
+        let remote = ATVRemoteClient(store: store, transportFactory: { _, _ in try transport() })
         let atv = AndroidTVRemote(store: store, remote: remote, retryWaits: [], refusalMemory: 60)
         let state = AppState(catt: nil, browsers: BrowserReader(runner: Quiet()), atv: atv)
         state.selectedDevice = DeviceInfo(ip: "10.9.9.9", name: "Box", model: "")
         state.applyTVRemote(paired: true, isOn: nil, currentApp: nil)
+        return (state, dir)
+    }
+
+    @MainActor @Test func textGoesOverADBWhenTheRemoteIsRefused() async throws {
+        let (state, dir) = try pairedState { throw ATVError.connectionFailed("Connection refused") }
+        defer { try? FileManager.default.removeItem(at: dir) }
 
         // ADB isn't connected: the remote's error stays
         state.adbTypeText = { _ in false }
@@ -103,6 +111,16 @@ private final class Typed: @unchecked Sendable {
         await state.sendTVText("hello")
         #expect(typed.all == ["hello"])
         #expect(state.lastError == nil)
+    }
+
+    @MainActor @Test func textIsNotTypedTwiceWhenTheRemoteTimesOut() async throws {
+        let (state, dir) = try pairedState { throw ATVError.connectionTimeout }
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let typed = Typed()
+        state.adbTypeText = { text in typed.add(text); return true }
+        await state.sendTVText("hello")
+        #expect(typed.all.isEmpty, "the TV may have got the text over the remote")
+        #expect(state.lastError == TVConnectionText.timeout)
     }
 }
 
