@@ -180,8 +180,8 @@ def child(ip: str) -> int:
         if v and v == vol0[0] and v[0] == v[1]:
             # a real box on HDMI-CEC: its own level stays at the top, its keys moved the TV instead
             fixed.append(True)
-            check("fixed volume (HDMI-CEC): noticed, the box's slider is hidden",
-                  ip in state.tva._box_fixed and state.tva.box_volume() is None, f"level stays {v}")
+            check("the box forwards its volume keys (HDMI-CEC): read from the box, its slider is hidden",
+                  state.tva.cec_on() and state.tva.box_volume() is None, f"level stays {v}")
             code = "24" if vol0[1] < vol0[0][0] else "25"      # the TV's volume back: the keys the walk sent, reversed
             sh("input", "keyevent", *[code] * 9)
             return

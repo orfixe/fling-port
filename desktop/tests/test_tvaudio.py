@@ -170,16 +170,50 @@ class WalkTest(unittest.TestCase):
 
 
 class CecTest(unittest.TestCase):
-    def test_may_enable(self):
-        self.assertTrue(TA.may_enable_cec(0x00E091, False, None, None))
-        self.assertFalse(TA.may_enable_cec(240, False, None, None))            # never on a Samsung
-        self.assertFalse(TA.may_enable_cec(None, False, None, None))           # maker not known
-        self.assertFalse(TA.may_enable_cec(0x00E091, True, None, None))        # a network way
-        self.assertFalse(TA.may_enable_cec(0x00E091, False, "off", None))
-        self.assertFalse(TA.may_enable_cec(0x00E091, False, None, "on"))       # once
-        self.assertFalse(TA.may_enable_cec(0x00E091, False, None, "failed"))
+    def test_offered(self):
+        for vendor in (0x00E091, 0x080046, 0x00903E, 0x008045, 0x123456, None):   # LG, Sony, Philips, Panasonic, any, unnamed
+            self.assertTrue(TA.cec_offered(vendor), vendor)
+        self.assertFalse(TA.cec_offered(240))                # a Samsung alone ignores CEC volume
+        self.assertTrue(TA.cec_offered(240, audio_system=True))   # with a receiver the keys go to the receiver
         with mock.patch.object(NT, "vendor_kind", lambda v: "samsung", create=True):
-            self.assertFalse(TA.may_enable_cec(0x00E091, False, None, None))
+            self.assertFalse(TA.cec_offered(0x00E091))
+
+    def test_the_bus_as_the_box_sees_it(self):
+        tv = "    CEC: logical_address: 0x00 device_type: 0 cec_version: 5 vendor_id: 57489 display_name: LG TV power_status: 0 physical_address: 0x0000 port_id: -1\n"
+        box = "    CEC: logical_address: 0x04 device_type: 4 cec_version: 5 vendor_id: 1877008 display_name: Box power_status: 0 physical_address: 0x1000 port_id: 0\n"
+        avr = "    CEC: logical_address: 0x05 device_type: 5 cec_version: 5 vendor_id: 0x0009B0 display_name: AV Receiver power_status: 0 physical_address: 0x1000 port_id: 1\n"
+        self.assertIsNone(TA.cec_audio_system(tv + box))
+        self.assertIsNone(TA.cec_audio_system(""))
+        self.assertEqual(TA.cec_audio_system(tv + box + avr + "  mSystemAudioActivated: true\n"),
+                         {"name": "AV Receiver", "vendor": 0x0009B0, "active": True})
+        self.assertEqual(TA.cec_audio_system("  mSystemAudioActivated: false\n" + avr)["active"], False)
+        self.assertEqual(TA.cec_tv_vendor(tv + box + avr), 57489)          # the TV is still read next to it
+        self.assertEqual(TA.cec_tv_name(tv + box + avr), "LG TV")
+
+    def test_forwarding_is_what_the_box_says(self):
+        def box(setting, legacy=""):
+            def adb(args):
+                out = setting if "cec_setting" in args else legacy
+                return subprocess.CompletedProcess(args, 0, out, "")
+            return adb
+        self.assertIs(TA.cec_forwarding(box("volume_control_enabled = 1\n")), True)
+        self.assertIs(TA.cec_forwarding(box("volume_control_enabled = 0\n")), False)
+        self.assertIs(TA.cec_forwarding(box("Unknown command", "1\n")), True)      # Android 11 and older
+        self.assertIs(TA.cec_forwarding(box("Unknown command", "0\n")), False)
+        self.assertIsNone(TA.cec_forwarding(box("", "null\n")))
+
+        def cec_off(args):                                   # forwarding "1" kept while HDMI-CEC itself is off
+            out = "hdmi_cec_enabled = 0\n" if "hdmi_cec_enabled" in args else "volume_control_enabled = 1\n"
+            return subprocess.CompletedProcess(args, 0, out, "")
+        self.assertIs(TA.cec_forwarding(cec_off), False)
+
+    def test_a_receivers_name_is_plain_text(self):
+        avr = '    CEC: logical_address: 0x05 device_type: 5 vendor_id: 1 display_name: <b>Bar</b>&amp;"x" power_status: 0\n'
+        self.assertEqual(TA.cec_audio_system(avr)["name"], "bBarbampx")
+
+        def broken(args):
+            raise OSError("adb is gone")
+        self.assertIsNone(TA.cec_forwarding(broken))
 
     def test_enable_commands(self):
         calls = []
@@ -207,6 +241,7 @@ class TvAudioTest(unittest.TestCase):
         tva.bridge.run = lambda work, cb: cb(SV._safe(work))
         tva._serial = lambda work, cb: cb(SV._safe(work))
         tva._cec[BOX["ip"]] = vendor                        # no `dumpsys` on a box
+        tva._cec_at[BOX["ip"]] = time.monotonic()
         tva._box_at = time.monotonic()                      # no box volume read over ADB
         # keep it until the test ends: a test that makes two would let the first be collected,
         # and Qt deletes its timers with it before this cleanup runs
@@ -234,13 +269,77 @@ class TvAudioTest(unittest.TestCase):
         self.assertEqual(tva.mode(), "net")
         # no known Samsung: never the LG, and never CEC forwarding
         tva, s = self.make([LG], 240)
-        tva._lone_since[BOX["ip"]] = time.monotonic() - 999
         with mock.patch.object(tva, "_discover"):
             for _ in range(3):
                 tva._tick()
         self.assertIsNone(tva.tv())
         self.assertFalse(any("hdmi_control" in " ".join(a) or "settings" in a for _ip, a in self.F.cmds))
         self.assertNotEqual(tva.mode(), "cec")
+        tva._discover = lambda: None                         # no search of the real network from a test
+        tva.set_pref("cec")                                  # even when asked for: not behind a Samsung alone
+        self.assertFalse(any("volume_control_enabled" in a for _ip, a in self.F.cmds))
+        self.assertFalse(tva.cec_on())
+        self.assertFalse(tva.cec_offered())
+        tva._avr[BOX["ip"]] = {"name": "Soundbar", "vendor": None, "active": True}
+        self.assertTrue(tva.cec_offered())                   # a soundbar on the bus: the keys go to it
+        tva.set_pref("cec")
+        self.assertTrue(any(a[-2:] == ["volume_control_enabled", "1"] for _ip, a in self.F.cmds))
+        self.assertTrue(tva.cec_on())
+
+    def test_the_probe_reads_any_box(self):
+        self.backends()
+        tva, s = self.make([], None)
+        del tva._cec[BOX["ip"]]                              # as on a box never asked
+        del tva._cec_at[BOX["ip"]]
+        self.F.answers["dumpsys hdmi_control | grep -E -m16 'logical_address|mSystemAudioActivated'"] = (
+            "  mSystemAudioActivated: true\n"
+            "    CEC: logical_address: 0x00 device_type: 0 cec_version: 5 vendor_id: 524358 display_name: BRAVIA power_status: 0\n"
+            "    CEC: logical_address: 0x05 device_type: 5 cec_version: 5 vendor_id: 2480 display_name: Receiver power_status: 0\n")
+        self.F.answers["cmd"] = "volume_control_enabled = 1\n"
+        tva._probe_cec(BOX["ip"])
+        self.assertEqual(tva._vendor(), 524358)              # Sony
+        self.assertEqual(tva.audio_system(), {"name": "Receiver", "vendor": 2480, "active": True})
+        self.assertTrue(tva.cec_on())                        # the box already forwards: no slider, the keys
+        self.assertEqual(tva.mode(), "cec")
+        self.assertEqual([a for _ip, a in self.F.cmds if "set" in a], [])      # read only: nothing was changed
+        # a minute later the box says something else (forwarding switched off in its own Settings)
+        self.F.answers["cmd"] = "volume_control_enabled = 0\n"
+        tva._probe_cec(BOX["ip"])
+        self.assertTrue(tva.cec_on())                        # not asked again within the minute
+        tva._cec_at[BOX["ip"]] -= 61
+        tva._probe_cec(BOX["ip"])
+        self.assertFalse(tva.cec_on())
+        self.assertIsNotNone(tva.box_volume())               # its slider is back
+
+    def test_a_probe_that_started_before_the_choice_doesnt_undo_it(self):
+        self.backends()
+        tva, s = self.make([], 0x00E091)
+        waiting = []
+        run = tva.bridge.run
+        tva.bridge.run = lambda work, cb: waiting.append((work, cb))
+        tva._cec_at[BOX["ip"]] = -1e9
+        tva._probe_cec(BOX["ip"])                            # reads "off"…
+        tva.bridge.run = run
+        tva.set_pref("cec")                                  # …the person turns it on meanwhile
+        self.assertTrue(tva.cec_on())
+        work, cb = waiting[0]
+        self.F.answers["cmd"] = "volume_control_enabled = 0\n"
+        cb(TA.SV._safe(lambda: ("    CEC: logical_address: 0x00 vendor_id: 57489 display_name: LG\n", False)))
+        self.assertTrue(tva.cec_on())                        # the older read doesn't win
+
+    def test_another_choice_made_while_cec_is_switching_on(self):
+        self.backends()
+        tva, s = self.make([], 0x00E091)
+        waiting = []
+        run = tva.bridge.run
+        tva.bridge.run = lambda work, cb: waiting.append((work, cb))
+        tva.set_pref("cec")
+        tva.bridge.run = run
+        tva.set_pref("off")                                  # before the box answered
+        work, cb = waiting[0]
+        cb(TA.SV._safe(work))                                # the enable lands now
+        self.assertIn(["volume_control_enabled", "0"], [a[-2:] for a in self.cec_cmds()])
+        self.assertFalse(tva.cec_on())
 
     def test_samsung_without_nettv_backends(self):
         with mock.patch.object(NT, "volume_backend", None, create=True):
@@ -274,26 +373,64 @@ class TvAudioTest(unittest.TestCase):
             self.assertTrue(tva.key(code))
         self.assertEqual(fakes["roku"].keys, [24, 164, 25])
 
-    def test_cec_fallback_once(self):
+    def cec_cmds(self):
+        return [a for _ip, a in self.F.cmds if ("set" in a or "put" in a)
+                and ("volume_control_enabled" in a or "hdmi_control_volume_control_enabled" in a)]
+
+    def test_cec_is_never_turned_on_by_itself(self):
         self.backends()                                      # no LG known, nothing on the network
         tva, s = self.make([SAMSUNG], 0x00E091)
-        tva._tick()
-        self.assertEqual(self.F.cmds, [])                    # a TV gets half a minute to turn up
-        tva._lone_since[BOX["ip"]] = time.monotonic() - 60
-        tva._tick()
-        tva._tick()
-        cec = [a for _ip, a in self.F.cmds if "hdmi_control" in a or "settings" in a]
-        self.assertEqual(len(cec), 1)
-        self.assertEqual(cec[0][-2:], ["volume_control_enabled", "1"])
+        for _ in range(5):
+            tva._tick()
+        self.assertEqual(self.cec_cmds(), [])                # however long no TV turns up
+        self.assertFalse(tva.cec_on())
+        self.assertIsNone(tva.mode())                        # the box's own volume
+        self.assertIsNotNone(tva.box_volume())
+
+    def test_cec_when_the_person_chooses_it(self):
+        self.backends()
+        tva, s = self.make([SAMSUNG], 0x00E091)
+        tva.set_pref("cec")
+        self.assertEqual([a[-2:] for a in self.cec_cmds()], [["volume_control_enabled", "1"]])
         self.assertTrue(tva.cec_on())
         self.assertEqual(tva.mode(), "cec")
         self.assertTrue(tva.keys_only())
+        self.assertIsNone(tva.tv())
         self.assertFalse(tva.key(24))                        # the box gets the key, forwards it
-        self.assertIsNone(tva.box_volume())                  # its keys move the TV now
-        tva2, _s = self.make([SAMSUNG], 0x00E091, conf=s.conf)   # Flingport restarted: still once
-        tva2._lone_since[BOX["ip"]] = time.monotonic() - 60
+        self.assertIsNone(tva.box_volume())                  # its keys move the TV now: no slider
+        tva2, _s = self.make([SAMSUNG], 0x00E091, conf=s.conf)   # Flingport restarted: the choice stands, nothing is sent
         tva2._tick()
-        self.assertEqual(self.F.cmds, [])
+        self.assertEqual(self.cec_cmds(), [])
+        self.assertEqual(tva2.mode(), "cec")
+        self.F.cmds.clear()
+        tva2.set_pref(None)                                  # Auto again: what Flingport turned on goes off
+        self.assertEqual(self.cec_cmds()[0][-2:], ["volume_control_enabled", "0"])
+        self.assertFalse(tva2.cec_on())
+        self.assertIsNotNone(tva2.box_volume())
+
+    def test_a_box_that_forwards_by_its_own_setting_has_no_slider(self):
+        self.backends()
+        tva, s = self.make([SAMSUNG], 0x00E091)
+        tva._fwd[BOX["ip"]] = True                           # read from the box, not set by Flingport
+        self.assertTrue(tva.cec_on())
+        self.assertEqual(tva.mode(), "cec")
+        self.assertIsNone(tva.box_volume())
+        tva.set_pref(None)                                   # Auto doesn't undo a setting that isn't Flingport's
+        self.assertEqual(self.cec_cmds(), [])
+        tva.set_pref("off")                                  # "the box's own volume" does
+        self.assertEqual(self.cec_cmds()[0][-2:], ["volume_control_enabled", "0"])
+        self.assertFalse(tva.cec_on())
+
+    def test_a_level_that_doesnt_move_asks_the_box_again(self):
+        self.backends()
+        tva, s = self.make([SAMSUNG], 0x00E091)
+        self.F.answers["cmd"] = "volume is 15 in range [0..15]"          # keys go out, the level stays
+        tva.box_level, tva.box_max = 15, 15
+        with mock.patch.object(TA.time, "sleep", lambda _s: None):
+            tva.box_want = 9
+            tva._send_box()
+        self.assertNotIn(BOX["ip"], tva._cec)                # the next tick reads the box's CEC setting
+        self.assertIsNotNone(tva.box_volume())               # and nothing is hidden on a guess
 
     def test_sony_renderer(self):
         fakes = self.backends(upnp=FakeBackend("upnp", level=12))

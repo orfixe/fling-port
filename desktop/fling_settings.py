@@ -1499,13 +1499,21 @@ class SettingsWindow(QWidget):
         elif mode == "cec":
             self.tva_note.setText(F.tr("По HDMI-CEC: − / + уходят на приставку, а она передаёт их телевизору. Уровня громкости "
                                        "по CEC не видно, поэтому ползунка нет."))
+        elif pref == "cec":
+            self.tva_note.setText(F.tr("HDMI-CEC на приставке не включился: нужен ADB («Подключение ТВ…»)."))
         else:
             text = F.tr("Телевизор не найден: один раз подключите его в «Подключение ТВ…», чтобы управлять его "
                         "громкостью по сети.")
-            if tva._vendor() != TA.SAMSUNG_CEC_VENDOR:      # a Samsung ignores CEC volume
-                text += " " + F.tr("Если у телевизора нет управления по сети, громкость пойдёт по HDMI-CEC.")
+            if tva.cec_offered():                            # not behind a Samsung alone: it ignores CEC volume
+                text += " " + F.tr("Если у телевизора нет управления по сети, выберите HDMI-CEC.")
             self.tva_note.setText(text)
-        self.tva_btn.setText(F.tr("Авто") if pref is None else F.tr("Выкл.") if pref == "off"
+        avr = tva.audio_system()
+        if avr and tva._box() and mode != "cec":             # the sound's volume is the receiver's, not the TV's
+            self.tva_note.setText(self.tva_note.text() + " " + (
+                F.tr("Звук идёт через ресивер или саундбар «%s»: его громкость — по HDMI-CEC.") if avr.get("active")
+                else F.tr("К приставке по HDMI подключён ресивер или саундбар «%s»: его громкость — по HDMI-CEC."))
+                % (avr.get("name") or "HDMI"))
+        self.tva_btn.setText(F.tr("Авто") if pref is None else F.tr("Выкл.") if pref == "off" else "HDMI-CEC" if pref == "cec"
                              else TA.clean_name((t or {}).get("name", pref))[:22])
         self.tva_btn.setEnabled(bool(tva._box()))
 
@@ -1520,6 +1528,9 @@ class SettingsWindow(QWidget):
             a = m.addAction(TA.clean_name(c.get("name") or c["ip"]), lambda c=c: (tva.set_pref(c["ip"]), self._sync_remote()))
             a.setCheckable(True); a.setChecked(pref in (c.get("ip"), c.get("mac")))
         m.addSeparator()
+        if tva.cec_offered() or pref == "cec":
+            a = m.addAction(F.tr("HDMI-CEC — − / + передаёт приставка"), lambda: (tva.set_pref("cec"), self._sync_remote()))
+            a.setCheckable(True); a.setChecked(pref == "cec")
         a = m.addAction(F.tr("Выкл. — громкость приставки"), lambda: (tva.set_pref("off"), self._sync_remote()))
         a.setCheckable(True); a.setChecked(pref == "off")
         m.exec(self.tva_btn.mapToGlobal(self.tva_btn.rect().bottomLeft()))
