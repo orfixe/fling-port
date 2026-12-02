@@ -338,7 +338,7 @@ def cec_audio_system(dumpsys: str) -> dict | None:
             name = re.search(r"display_name: (.*?)(?:\s+\w+: |$)", line)
             vendor = re.search(r"vendor_id: (0x[0-9a-fA-F]+|\d+)", line)
             v = vendor.group(1) if vendor else ""
-            found = {"name": name.group(1).strip() if name else "",
+            found = {"name": re.sub(r"[^\w .+()\-]", "", name.group(1)).strip()[:40] if name else "",
                      "vendor": (int(v, 16) if v.lower().startswith("0x") else int(v)) if v else None}
     if found is None:
         return None
@@ -364,9 +364,17 @@ def cec_forwarding(adb) -> bool | None:
         r = adb(["shell", "cmd", "hdmi_control", "cec_setting", "get", "volume_control_enabled"])
         m = re.search(r"volume_control_enabled\s*=\s*(\d)", r.stdout or "")
         if m:
-            return m.group(1) == "1"
+            if m.group(1) != "1":
+                return False
+            # the setting stays "1" with HDMI-CEC itself switched off: nothing is forwarded then
+            on = re.search(r"hdmi_cec_enabled\s*=\s*(\d)",
+                           adb(["shell", "cmd", "hdmi_control", "cec_setting", "get", "hdmi_cec_enabled"]).stdout or "")
+            return not (on and on.group(1) == "0")
         v = (adb(["shell", "settings", "get", "global", "hdmi_control_volume_control_enabled"]).stdout or "").strip()
-        return v == "1" if v in ("0", "1") else None
+        if v not in ("0", "1"):
+            return None
+        master = (adb(["shell", "settings", "get", "global", "hdmi_control_enabled"]).stdout or "").strip()
+        return v == "1" and master != "0"
     except Exception:
         return None
 
@@ -481,6 +489,8 @@ class TvAudio(QObject):
         self._cec_name: dict[str, str] = {}   # box ip → the TV's CEC name
         self._fwd: dict[str, bool | None] = {}    # box ip → it forwards its volume keys over CEC (as the box says)
         self._avr: dict[str, dict | None] = {}    # box ip → the AV receiver / soundbar on its CEC bus
+        self._cec_at: dict[str, float] = {}       # box ip → when its CEC was last read (again every minute)
+        self._fwd_gen: dict[str, int] = {}        # box ip → bumped by every change Flingport makes to its forwarding
         self._net_busy = False
         self._q: queue.Queue | None = None    # one worker: a TV's keys go out in order
         # the box's own volume (its 15 or so steps), shown under the TV's
@@ -828,10 +838,13 @@ class TvAudio(QObject):
         self.bridge.run(work, done)
 
     def _probe_cec(self, ip):
-        if not ip or ip in self._cec or ip in self._cec_busy:
+        # the maker is read once; the forwarding setting and the receiver can change on the box
+        # (its own Settings, a soundbar switched on): read again every minute
+        if not ip or ip in self._cec_busy or (ip in self._cec and time.monotonic() - self._cec_at.get(ip, -1e9) < 60):
             return
         self._cec_busy.add(ip)
         F = self._F()
+        gen = self._fwd_gen.get(ip, 0)
 
         def work():
             r = F.adb_cmd(ip, ["shell", "dumpsys hdmi_control | grep -E -m16 'logical_address|mSystemAudioActivated'"],
@@ -841,14 +854,20 @@ class TvAudio(QObject):
         def done(res):
             self._cec_busy.discard(ip)
             text, fwd = res if isinstance(res, tuple) else ("", None)
+            self._cec_at[ip] = time.monotonic()
+            first = ip not in self._cec
+            if not text and not first:
+                return                            # the box didn't answer this time: keep what is known
             avr = cec_audio_system(text)
+            if gen != self._fwd_gen.get(ip, 0):
+                fwd = self._fwd.get(ip)           # Flingport changed the forwarding meanwhile: this read is older
             if fwd != self._fwd.get(ip) or avr != self._avr.get(ip):
                 self._fwd[ip], self._avr[ip] = fwd, avr
                 self.s.changed.emit()
             v = cec_tv_vendor(text)
             self._cec_name[ip] = cec_tv_name(text)
             self._cec[ip] = v if isinstance(v, int) else None
-            if isinstance(v, int) and v != SAMSUNG_CEC_VENDOR and not self._pref():
+            if first and isinstance(v, int) and v != SAMSUNG_CEC_VENDOR and not self._pref():
                 self._reset()
                 self.s.changed.emit()
         self.bridge.run(work, done)
@@ -927,11 +946,16 @@ class TvAudio(QObject):
             mine["cec_volume"] = "failed" if on else "off"
             return
         F = self._F()
+        self._fwd_gen[ip] = self._fwd_gen.get(ip, 0) + 1
 
         def done(ok):
             mine["cec_volume"] = ("on" if ok is True else "failed") if on else "off"
             if ok is True:
                 self._fwd[ip] = on
+                self._fwd_gen[ip] = self._fwd_gen.get(ip, 0) + 1
+            if on and ok is True and mine.get("audio_tv") != "cec":
+                self._cec_set(False)              # another choice was made while it was being switched on
+                return
             F.save_conf(self.s.conf)
             print(f"tv audio: HDMI-CEC volume forwarding on the box: {mine['cec_volume']}", flush=True)
             self.s.changed.emit()

@@ -12,6 +12,9 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [0.10.6] - 2026-12-02
 
+### Fixed
+- macOS: the app said it was version 0.3.2 (in its log, to the browser extension and in its requests) whatever the release; it carries the release's version now.
+
 ### Changed
 - PC, a box plugged into a TV: volume over HDMI-CEC is a choice in Settings → Remote ("HDMI-CEC"), not something Flingport turns on by itself. Before, a box whose TV had no network volume got its HDMI-CEC volume forwarding switched on after half a minute, and its own slider disappeared.
 - PC: what the box's HDMI-CEC says is read, not guessed: the TV's maker (any maker), an AV receiver or soundbar on the bus and whether the sound goes through it, and whether the box already passes its volume keys on. A box that forwards them shows the − / + keys and no slider; the guess from "the level didn't move" is gone.
