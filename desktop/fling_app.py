@@ -73,7 +73,7 @@ SOCKET = "fling-panel"
 SEEK = 30
 GLOBAL_SHORTCUT = P.GLOBAL_SHORTCUT
 SHORTCUT_LABEL = P.SHORTCUT_LABEL
-VERSION = "0.10.5"
+VERSION = "0.10.6"
 P.UA = P.user_agent(VERSION)              # every request Flingport makes introduces itself this way
 
 # ---------------------------------------------------------------- config
@@ -3287,8 +3287,15 @@ EN_PHRASES += [   # the TV behind a box (fling_tvaudio), keys and permissions
     ('Телевизор не найден: один раз подключите его в «Подключение ТВ…», чтобы управлять его '
      'громкостью по сети.',
      'No TV found: connect it once in “Connect TV…” to control its volume over the network.'),
-    ('Если у телевизора нет управления по сети, громкость пойдёт по HDMI-CEC.',
-     'If the TV has no network control, the volume goes over HDMI-CEC.'),
+    ('Если у телевизора нет управления по сети, выберите HDMI-CEC.',
+     'If the TV has no network control, choose HDMI-CEC.'),
+    ('HDMI-CEC на приставке не включился: нужен ADB («Подключение ТВ…»).',
+     "HDMI-CEC didn't turn on on the box: it needs ADB (“Connect TV…”)."),
+    ('HDMI-CEC — − / + передаёт приставка', 'HDMI-CEC — the box passes − / + on'),
+    ('Звук идёт через ресивер или саундбар «%s»: его громкость — по HDMI-CEC.',
+     'The sound goes through the receiver or soundbar “%s”: its volume is set over HDMI-CEC.'),
+    ('К приставке по HDMI подключён ресивер или саундбар «%s»: его громкость — по HDMI-CEC.',
+     'A receiver or soundbar “%s” is on the box\'s HDMI: its volume is set over HDMI-CEC.'),
 ]
 EN_PHRASES += [   # guard
     ("Защита Flingport (fling-guard.exe) не найдена или не запускается, поэтому Flingport не запущен. "

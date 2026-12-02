@@ -18,9 +18,12 @@ Viera, Sony and other UPnP renderers…). Then, by kind:
            that reads gives the TV slider; one that sets moves it directly, else keys with
            read-back; one that can't read (Roku) leaves only − / mute / + for the TV and the
            box's own slider.
-  CEC      no network way to a non-Samsung TV: the box's HDMI-CEC volume forwarding is turned on
-           once (remembered per box) and − / + go to the box, which passes them to the TV. No
-           level over CEC, so no TV slider. Never on a Samsung (it breaks the box's own volume).
+  CEC      the last resort, and only when the person picks it in Settings ("HDMI-CEC"): the
+           box's HDMI-CEC volume forwarding is turned on and − / + go to the box, which passes
+           them to the TV. No level over CEC, so no slider at all. Never offered behind a Samsung
+           (it ignores CEC volume, and the forwarding breaks the box's own volume). Flingport never
+           turns it on by itself, and whether a box forwards is read from the box, not guessed
+           from a level that doesn't move.
 
 Which TV: chosen in Settings → Remote ("The TV behind the box"), or automatically — the TVs
 Flingport knows of the CEC's kind (plus, for UPnP / unknown makers, the media renderers in the
@@ -325,12 +328,47 @@ def walk(be, tv: dict, conf: dict, want, sleep=time.sleep) -> tuple[int | None, 
     return (r[0] if r else None), w
 
 
-def may_enable_cec(vendor: int | None, has_tv: bool, pref, done) -> bool:
-    """Turn the box's CEC volume forwarding on? Only for a known maker that is not Samsung (a
-    Samsung ignores CEC volume and the forwarding breaks the box's own volume), with no network
-    way to the TV, not chosen off or a TV in Settings, and once per box."""
-    return (vendor is not None and int(vendor) != SAMSUNG_CEC_VENDOR and vendor_kind(vendor) != "samsung"
-            and not has_tv and pref is None and done is None)
+def cec_audio_system(dumpsys: str) -> dict | None:
+    """The AV receiver or soundbar on the box's HDMI-CEC bus (logical address 5), as the box
+    sees it: {"name", "vendor", "active"} — active: the sound goes through it (CEC "system
+    audio"), so the volume that counts is its own. None: there is none."""
+    found = None
+    for line in (dumpsys or "").splitlines():
+        if "logical_address: 0x05" in line:
+            name = re.search(r"display_name: (.*?)(?:\s+\w+: |$)", line)
+            vendor = re.search(r"vendor_id: (0x[0-9a-fA-F]+|\d+)", line)
+            v = vendor.group(1) if vendor else ""
+            found = {"name": name.group(1).strip() if name else "",
+                     "vendor": (int(v, 16) if v.lower().startswith("0x") else int(v)) if v else None}
+    if found is None:
+        return None
+    m = re.search(r"mSystemAudioActivated: (\w+)", dumpsys or "")
+    found["active"] = bool(m and m.group(1).lower() == "true")
+    return found
+
+
+def cec_offered(vendor: int | None, audio_system: bool = False) -> bool:
+    """"HDMI-CEC" can be chosen for this box's volume. With an AV receiver or soundbar on the bus
+    always: over CEC the volume keys go to it, whatever the TV. Otherwise for any TV but a
+    Samsung (it acknowledges CEC volume and does nothing, and the forwarding breaks the box's
+    own volume); a maker the box couldn't name is not held against the TV."""
+    if audio_system:
+        return True
+    return vendor is None or (int(vendor) != SAMSUNG_CEC_VENDOR and vendor_kind(vendor) != "samsung")
+
+
+def cec_forwarding(adb) -> bool | None:
+    """Does the box pass its volume keys to the TV over HDMI-CEC right now? The box's own
+    setting (Android 12+: `cec_setting`, older: the global setting); None when it doesn't say."""
+    try:
+        r = adb(["shell", "cmd", "hdmi_control", "cec_setting", "get", "volume_control_enabled"])
+        m = re.search(r"volume_control_enabled\s*=\s*(\d)", r.stdout or "")
+        if m:
+            return m.group(1) == "1"
+        v = (adb(["shell", "settings", "get", "global", "hdmi_control_volume_control_enabled"]).stdout or "").strip()
+        return v == "1" if v in ("0", "1") else None
+    except Exception:
+        return None
 
 
 def enable_cec_volume(adb) -> bool:
@@ -441,8 +479,8 @@ class TvAudio(QObject):
         self._scan_busy = False
         self._scanned: set[str] = set()       # box ips whose neighbourhood was looked at
         self._cec_name: dict[str, str] = {}   # box ip → the TV's CEC name
-        self._lone_since: dict[str, float] = {}   # box ip → since when no network way to its TV
-        self._cec_setting = False
+        self._fwd: dict[str, bool | None] = {}    # box ip → it forwards its volume keys over CEC (as the box says)
+        self._avr: dict[str, dict | None] = {}    # box ip → the AV receiver / soundbar on its CEC bus
         self._net_busy = False
         self._q: queue.Queue | None = None    # one worker: a TV's keys go out in order
         # the box's own volume (its 15 or so steps), shown under the TV's
@@ -452,7 +490,6 @@ class TvAudio(QObject):
         self._box_at = 0.0
         self._box_busy = False
         self._box_sending = False
-        self._box_fixed: set = set()              # boxes whose own level never leaves the top
         self._box_timer = QTimer(self)
         self._box_timer.setSingleShot(True)
         self._box_timer.setInterval(200)          # wait until the slider stops moving
@@ -478,6 +515,13 @@ class TvAudio(QObject):
     def _vendor(self) -> int | None:
         return self._cec.get((self._box() or {}).get("ip") or "")
 
+    def audio_system(self) -> dict | None:
+        """The AV receiver / soundbar the box sees on HDMI-CEC ({"name", "vendor", "active"}), or None."""
+        return self._avr.get((self._box() or {}).get("ip") or "")
+
+    def cec_offered(self) -> bool:
+        return bool(self._box()) and cec_offered(self._vendor(), bool(self.audio_system()))
+
     def _fitting(self) -> list[dict]:
         """The candidates of the kind the box's CEC names, with a volume backend to use."""
         v = self._vendor()
@@ -493,8 +537,13 @@ class TvAudio(QObject):
         return (self.s.conf.get("tv_prefs") or {}).get(R.tv_id(self.s)) or {}
 
     def cec_on(self) -> bool:
-        """Flingport turned on this box's HDMI-CEC volume forwarding (its − / + go to the TV)."""
-        return bool(self._box()) and self._mine().get("cec_volume") == "on"
+        """This box passes its − / + to the TV over HDMI-CEC: what the box itself says; until it
+        has been asked, what Flingport last set."""
+        box = self._box()
+        if not box:
+            return False
+        fwd = self._fwd.get(box.get("ip") or "")
+        return fwd if fwd is not None else self._mine().get("cec_volume") == "on"
 
     def mode(self) -> str | None:
         """How − / + reach the TV behind the box: "net" (a level: the TV slider), "keys" (over
@@ -523,17 +572,21 @@ class TvAudio(QObject):
         return ((self.s.conf.get("tv_prefs") or {}).get(R.tv_id(self.s)) or {}).get("audio_tv") if box else None
 
     def set_pref(self, value: str | None):
-        """None = automatic, "off" = the box's own volume, else the TV's ip."""
+        """None = automatic (the TV over the network, else the box's own volume), "off" = the
+        box's own volume, "cec" = the box passes − / + to the TV over HDMI-CEC, else the TV's ip."""
         import fling_remote as R
         mine = self.s.conf.setdefault("tv_prefs", {}).setdefault(R.tv_id(self.s), {})
+        ours = mine.get("cec_volume") == "on"     # forwarding Flingport turned on itself
         if value is None:
             mine.pop("audio_tv", None)
-            if mine.get("cec_volume") == "off":
-                mine.pop("cec_volume")            # Auto again: CEC forwarding may be tried once more
         else:
             mine["audio_tv"] = value
-        if value == "off" and mine.get("cec_volume") == "on":
-            self._cec_off()                       # the box's − / + its own again
+        if value == "cec":
+            self._cec_set(True)
+        elif ours or (value == "off" and self.cec_on()):
+            self._cec_set(False)                  # the box's − / + its own again
+        else:
+            mine.pop("cec_volume", None)
         self._F().save_conf(self.s.conf)
         self._reset()
         self._tick()
@@ -545,7 +598,7 @@ class TvAudio(QObject):
         if not box:
             return None
         pref = self._pref()
-        if pref == "off":
+        if pref in ("off", "cec"):
             return None
         if pref:
             return next((c for c in self.candidates() if pref in (c.get("ip"), c.get("mac"))
@@ -575,15 +628,12 @@ class TvAudio(QObject):
             self._probe_cec(box.get("ip") or "")
         self._probe_reach()
         t = self.tv()
-        if not t and box and self._cec.get(box.get("ip") or "") == SAMSUNG_CEC_VENDOR and self._pref() != "off":
+        if not t and box and self._cec.get(box.get("ip") or "") == SAMSUNG_CEC_VENDOR and self._pref() not in ("off", "cec"):
             self._discover()          # the box sits on a Samsung Flingport has no address for (yet)
         if not t and box and self._pref() is None:
             vendor = self._cec.get(box.get("ip") or "")
             if vendor is not None and vendor_kind(vendor) in (None, "upnp"):
                 self._scan(box.get("ip") or "")   # a Sony & co: a UPnP renderer next to the box?
-            self._maybe_cec(box)
-        elif box:
-            self._lone_since.pop(box.get("ip") or "", None)
         if not t:
             if self._tv is not None:
                 self._reset()
@@ -624,8 +674,6 @@ class TvAudio(QObject):
         over CEC: its keys move the TV then, not the box."""
         if self.cec_on():
             return None
-        if (self._box() or {}).get("ip") in self._box_fixed:   # fixed volume: there is no level to show
-            return None
         if self.box_level is not None and self.box_max and time.monotonic() - self._box_at < _SHOWN:
             return {"level": self.box_level, "max": self.box_max}
         v = self.s.tv_volume if self.s.tv_paired else None
@@ -646,10 +694,6 @@ class TvAudio(QObject):
 
         def done(res):
             self._box_busy = False
-            if isinstance(res, tuple) and res[0] < res[1] and ip in self._box_fixed:
-                self._box_fixed.discard(ip)                  # the level moves after all: a slider again
-                print(f"tv audio: {ip}: the box's level moves ({res[0]} of {res[1]}), slider back", flush=True)
-                self.s.changed.emit()
             if isinstance(res, tuple) and self.box_want is None:
                 changed = res != (self.box_level, self.box_max)
                 self.box_level, self.box_max = res
@@ -700,11 +744,10 @@ class TvAudio(QObject):
                 if self.box_want is not None and self.box_want != want:
                     self._box_timer.start()               # the slider moved meanwhile: its last value
                     return
-                # the keys went out and the level stayed at the top: HDMI-CEC "fixed volume" — the
-                # box's keys move the TV, and a slider of the box would jump back after every drag
-                if isinstance(cur, int) and cur == first == (self.box_max or -1) and want < cur:
-                    self._box_fixed.add(ip)
-                    print(f"tv audio: {ip}: fixed volume (HDMI-CEC), the box's slider is hidden", flush=True)
+                if isinstance(cur, int) and cur == first and want != cur:
+                    # the keys went out and the level didn't move: the box forwards them after
+                    # all (the setting changed on the box). Ask the box, don't guess.
+                    self._cec.pop(ip, None)
                 if self.box_want == want:
                     got = cur if isinstance(cur, int) else want
                     self.box_level, self.box_want, self._box_at = got, None, time.monotonic()
@@ -751,7 +794,7 @@ class TvAudio(QObject):
 
     def _probe_reach(self):
         """Which known Samsung TVs answer right now (another room / network: no)."""
-        if (self._reach_busy or not self._box() or self._pref() == "off"
+        if (self._reach_busy or not self._box() or self._pref() in ("off", "cec")
                 or time.monotonic() - self._reach_at < (60 if self._reach else 10)):
             return
         cands = [c for c in self._fitting() if backend(c["kind"]).can_read]
@@ -791,12 +834,17 @@ class TvAudio(QObject):
         F = self._F()
 
         def work():
-            r = F.adb_cmd(ip, ["shell", "dumpsys hdmi_control | grep -m4 logical_address"], timeout=8)
-            return (r.stdout or "") if r.returncode == 0 else ""
+            r = F.adb_cmd(ip, ["shell", "dumpsys hdmi_control | grep -E -m16 'logical_address|mSystemAudioActivated'"],
+                          timeout=8)
+            return (r.stdout or "") if r.returncode == 0 else "", cec_forwarding(lambda a: F.adb_cmd(ip, a, timeout=8))
 
-        def done(text):
+        def done(res):
             self._cec_busy.discard(ip)
-            text = text if isinstance(text, str) else ""
+            text, fwd = res if isinstance(res, tuple) else ("", None)
+            avr = cec_audio_system(text)
+            if fwd != self._fwd.get(ip) or avr != self._avr.get(ip):
+                self._fwd[ip], self._avr[ip] = fwd, avr
+                self.s.changed.emit()
             v = cec_tv_vendor(text)
             self._cec_name[ip] = cec_tv_name(text)
             self._cec[ip] = v if isinstance(v, int) else None
@@ -866,39 +914,29 @@ class TvAudio(QObject):
             self._tick()
         self.bridge.run(lambda: find_renderers(near, skip, extra), done)
 
-    def _maybe_cec(self, box):
-        """No network way to a non-Samsung TV: the box forwards its volume keys over HDMI-CEC
-        (turned on once per box, after a TV had half a minute to turn up)."""
-        ip = box.get("ip") or ""
-        vendor = self._cec.get(ip)
-        if self._cec_setting or not self.s.adb_ok() or \
-                not may_enable_cec(vendor, False, self._pref(), self._mine().get("cec_volume")):
+    def _cec_set(self, on: bool):
+        """Turn the box's HDMI-CEC volume forwarding on (the person chose "HDMI-CEC") or off.
+        Never behind a Samsung; without ADB nothing can be set and the choice is marked failed."""
+        box = self._box()
+        ip = (box or {}).get("ip") or ""
+        mine = self._mine(create=True)
+        if on and not cec_offered(self._cec.get(ip), bool(self._avr.get(ip))):
+            mine["cec_volume"] = "failed"
             return
-        if vendor_kind(vendor) in (None, "upnp") and ip not in self._scanned:
-            return                                # the renderers next to the box first
-        first = self._lone_since.setdefault(ip, time.monotonic())
-        if time.monotonic() - first < 30:
+        if not ip or not self.s.adb_ok():
+            mine["cec_volume"] = "failed" if on else "off"
             return
-        self._cec_setting = True
         F = self._F()
-        name = (self.s.device or {}).get("name")
 
         def done(ok):
-            self._cec_setting = False
-            if (self.s.device or {}).get("name") != name:
-                return
-            self._mine(create=True)["cec_volume"] = "on" if ok is True else "failed"
+            mine["cec_volume"] = ("on" if ok is True else "failed") if on else "off"
+            if ok is True:
+                self._fwd[ip] = on
             F.save_conf(self.s.conf)
-            print(f"tv audio: HDMI-CEC volume forwarding on the box: {'on' if ok is True else 'failed'}", flush=True)
+            print(f"tv audio: HDMI-CEC volume forwarding on the box: {mine['cec_volume']}", flush=True)
             self.s.changed.emit()
-        self.bridge.run(lambda: enable_cec_volume(lambda a: F.adb_cmd(ip, a, timeout=8)), done)
-
-    def _cec_off(self):
-        box = self._box()
-        self._mine(create=True)["cec_volume"] = "off"
-        if box and self.s.adb_ok():
-            F, ip = self._F(), box.get("ip") or ""
-            self.bridge.run(lambda: disable_cec_volume(lambda a: F.adb_cmd(ip, a, timeout=8)), lambda _r: None)
+        fn = enable_cec_volume if on else disable_cec_volume
+        self.bridge.run(lambda: fn(lambda a: F.adb_cmd(ip, a, timeout=8)), done)
 
     def _serial(self, work, cb):
         """Run `work` on the one worker (in order), `cb(result)` on the UI thread."""
