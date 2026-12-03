@@ -1952,6 +1952,11 @@ class State(QObject):
 
     def _on_pairing(self, st, msg):
         self.tv_pairing, self.tv_pairing_msg = st, msg
+        # paired after all: a "Not needed" said earlier for this TV no longer applies
+        ips = self.conf.get("pair_not_needed") or []
+        if st == "idle" and self.ip in ips and self.tv_paired:
+            self.conf["pair_not_needed"] = [i for i in ips if i != self.ip]
+            save_conf(self.conf)
         self.changed.emit()
 
     def bg(self, fn, done=None):
@@ -8409,8 +8414,10 @@ class Panel(QWidget):
         # screen (the error says to press it), without the first-time hint around it.
         forgot = bool(ready and not s.tv_paired and not sv and s.atv.forgotten(s.ip))
         declined = s.ip in (s.conf.get("pair_not_needed") or [])
+        # "Not needed" hides the offer, but not after the TV forgot this PC: the error says to pair
         self.r_setup.setVisible(show_remote and idle_like and (not ready or forgot) and not s.bt_setup and not sv
-                                and not declined)
+                                and (forgot or not declined))
+        self.r_setup_no.setVisible(not forgot)
         self.r_setup_hint.setVisible(not ready)
         self.r_setup_wake.setVisible(not ready)
         self.r_bt.setVisible(show_remote and idle_like and not s.tv_paired and s.bt_setup)
