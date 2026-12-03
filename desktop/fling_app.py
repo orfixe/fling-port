@@ -3111,6 +3111,9 @@ EN_PHRASES += [   # rows that had no English text yet
     ("Компактный вид", "Compact view"), ("Пауза / Играть", "Play / Pause"), ("Полный вид", "Full view"),
     ("Уведомления включены", "Notifications on"), ("Уведомления выключены", "Notifications off"),
     ("Запускать при входе", "Start at login"), ("Связать с ТВ", "Pair with TV"),
+    ("Не нужно", "Not needed"),
+    ("Пульт уже работает — не предлагать. Связать можно позже: «Подключение ТВ…»",
+     "The remote already works — don't offer this. You can pair later: “Connect TV…”"),
     ("Отправить скопированную ссылку", "Cast copied link"), ("Ищу ТВ…", "Looking for TVs…"), ("Телевизор", "TV"), ("ТВ…", "TV…"),
     ("Пульт", "Remote"),
 ]
@@ -7069,8 +7072,12 @@ def _install_extension_by_hand(parent, d):
 
 class Panel(QWidget):
     def __init__(self, state: State):
-        # Windows: a tool window that hides on a click into another program (_watch); elsewhere a popup.
-        kind = Qt.WindowType.Tool | Qt.WindowType.WindowStaysOnTopHint if P.IS_WIN else Qt.WindowType.Popup
+        # Windows: a tool window that hides on a click into another program (_watch). Linux: the
+        # same kind of window, hidden once another program is active (changeEvent) — a popup there
+        # is an X grab that KWin knows nothing of: it stayed open and took the keys typed elsewhere.
+        # macOS: a popup.
+        kind = (Qt.WindowType.Tool | Qt.WindowType.WindowStaysOnTopHint if P.IS_WIN or P.IS_LINUX
+                else Qt.WindowType.Popup)
         super().__init__(None, kind | Qt.WindowType.FramelessWindowHint | Qt.WindowType.NoDropShadowWindowHint)
         self._view = None                  # a Flingport window shown in place of the panel (present)
         self._view_box = None
@@ -7371,7 +7378,13 @@ class Panel(QWidget):
         sl.addWidget(self.r_setup_wake)
         pair = MenuRow("Связать с ТВ", icon="tv_plus", accented=True, on=state.start_pairing)
         pair.set_icon_color(T.green)
-        sl.addWidget(pair)
+        prow = QHBoxLayout(); prow.setContentsMargins(0, 0, 14, 0); prow.setSpacing(4)
+        prow.addWidget(pair, 1)
+        # the remote already works (ADB): the user may say pairing isn't wanted for this TV
+        self.r_setup_no = small_button("Не нужно", self._pair_not_needed)
+        self.r_setup_no.setToolTip("Пульт уже работает — не предлагать. Связать можно позже: «Подключение ТВ…»")
+        prow.addWidget(self.r_setup_no)
+        sl.addLayout(prow)
         if BT_SUPPORTED:
             sl.addWidget(MenuRow("Подключить как Bluetooth-пульт…", icon="bt", on=state.bt_pair))
         v.addWidget(self.r_setup)
@@ -7810,6 +7823,8 @@ class Panel(QWidget):
         return True
 
     def _grab_keys(self):
+        if P.IS_LINUX:                       # the active window gets the keys anyway; a grab would
+            return                           # keep them after the user moved to another program
         if self.isVisible() and self._view is None and not self._editing() and self._kb_capture():
             try:
                 self.grabKeyboard()
@@ -8393,7 +8408,9 @@ class Panel(QWidget):
         # fine, but apps' names, the TV's volume and voice are gone — keep "Pair with TV" on
         # screen (the error says to press it), without the first-time hint around it.
         forgot = bool(ready and not s.tv_paired and not sv and s.atv.forgotten(s.ip))
-        self.r_setup.setVisible(show_remote and idle_like and (not ready or forgot) and not s.bt_setup and not sv)
+        declined = s.ip in (s.conf.get("pair_not_needed") or [])
+        self.r_setup.setVisible(show_remote and idle_like and (not ready or forgot) and not s.bt_setup and not sv
+                                and not declined)
         self.r_setup_hint.setVisible(not ready)
         self.r_setup_wake.setVisible(not ready)
         self.r_bt.setVisible(show_remote and idle_like and not s.tv_paired and s.bt_setup)
@@ -8681,10 +8698,31 @@ class Panel(QWidget):
             other = QApplication.activeWindow()
             if other is not None and other is not self and not isinstance(other, QMenu):
                 self._ungrab_keys()              # another Flingport window has the keyboard
+            elif P.IS_LINUX and other is None:
+                QTimer.singleShot(150, self._hide_if_away)   # another program is active
             else:
                 self._grab_keys()
             self._update_keyhook()
         super().changeEvent(e)
+
+    def _pair_not_needed(self):
+        """"Not needed" beside "Pair with TV": this TV's pairing offer stays off the panel."""
+        s = self.state
+        if not s.ip:
+            return
+        ips = [i for i in (s.conf.get("pair_not_needed") or []) if isinstance(i, str)]
+        if s.ip not in ips:
+            ips.append(s.ip)
+        s.conf["pair_not_needed"] = ips
+        save_conf(s.conf)
+        print(f"remote: pairing offer hidden for {s.ip}", flush=True)
+        s.changed.emit()
+
+    def _hide_if_away(self):
+        """Linux: the panel closes once another program is the active window, as a popup would."""
+        if self.isVisible() and QApplication.activeWindow() is None:
+            print("panel: another program is active, hiding", flush=True)
+            self.hide()
 
     def hideEvent(self, e):
         self._watch.stop()
