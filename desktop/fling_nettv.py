@@ -456,6 +456,9 @@ def identify(ip: str, hints: str = "", location: str = "") -> dict | None:
                 except Exception:
                     pass
             return {"ip": ip, "name": name, "model": model, "kind": "webos"}
+        k = kodi_identify(ip)
+        if k and not android_tv():
+            return k
         if _open(ip, 1925) and not android_tv():
             for path in ("system", "1/system"):
                 try:
@@ -470,6 +473,8 @@ def identify(ip: str, hints: str = "", location: str = "") -> dict | None:
                     except Exception:
                         pass
                     return dict(i, ip=ip, kind="philips")
+        if not android_tv() and _not_cast(ip):
+            return dlna_identify(ip, location)
     except Exception:
         pass
     return None
@@ -544,7 +549,8 @@ def ssdp_search(sts, timeout: float = 3.0, mx: int = 2) -> list[tuple[str, str]]
 
 
 def discover(timeout: float = 3.0, skip=()) -> list[dict]:
-    """LG, Roku, Philips and Panasonic TVs on the network (SSDP, then each address says what it is)."""
+    """LG, Roku, Philips, Panasonic, Kodi and plain DLNA renderers on the network (SSDP, then each
+    address says what it is)."""
     seen: dict[str, list[str]] = {}
     for text, ip in ssdp_search(_SSDP_ST, timeout):
         if ip not in seen and len(seen) >= 64:
@@ -1280,6 +1286,259 @@ def volume_backend(kind: str) -> VolumeBackend | None:
     return _BACKENDS.get(kind)
 
 
+# ---------------------------------------------------------------- Kodi and plain DLNA renderers
+#
+#   kodi   Kodi (LibreELEC, OSMC, a PC): JSON-RPC over HTTP, port 8080 by default; the web
+#          server's login and password, when it asks for them, are kept in conf["kodi_auth"].
+#   dlna   any other UPnP MediaRenderer (Hisense, TCL, Sharp, Sonos, a receiver): files and links
+#          over AVTransport, volume over RenderingControl, play / pause / stop. Taken only when
+#          nothing else answers at the address.
+
+KINDS.update({"kodi": "Kodi", "dlna": "DLNA"})
+PORTS.update({"kodi": (8080,), "dlna": (9197, 52323, 49152, 49153, 1400, 7676, 8200)})
+LABEL.update({"kodi": "Kodi · JSON-RPC", "dlna": "DLNA · MediaRenderer"})
+PHRASES = [
+    ("Логин и пароль веб-сервера Kodi (логин:пароль)", "Kodi web server login and password (login:password)"),
+    ("Kodi просит пароль веб-сервера", "Kodi asks for its web server password"),
+    ("Этот ТВ не меняет громкость по сети", "This TV doesn't change its volume over the network"),
+]
+
+KODI_PORTS = (8080,)
+KODI_YOUTUBE = "plugin://plugin.video.youtube/play/?video_id="
+_KODI_ACTIONS = {67: "backspace", 86: "stop", 89: "rewind", 90: "fastforward", 87: "skipnext", 88: "skipprevious",
+                 166: "channelup", 167: "channeldown", 175: "showsubtitles", **{k: "number" + v for k, v in _DIGITS.items()}}
+KODI_KEYS = {19: ("Input.Up", {}), 20: ("Input.Down", {}), 21: ("Input.Left", {}), 22: ("Input.Right", {}),
+             23: ("Input.Select", {}), 66: ("Input.Select", {}), 4: ("Input.Back", {}), 111: ("Input.Back", {}),
+             3: ("Input.Home", {}), 82: ("Input.ContextMenu", {}), 176: ("Input.ContextMenu", {}),
+             165: ("Input.Info", {}), 24: ("Application.SetVolume", {"volume": "increment"}),
+             25: ("Application.SetVolume", {"volume": "decrement"}), 164: ("Application.SetMute", {"mute": "toggle"}),
+             **{k: ("Input.ExecuteAction", {"action": a}) for k, a in _KODI_ACTIONS.items()}}
+KODI_PLAY = {85: "toggle", 126: True, 127: False}
+
+
+class KodiError(Exception):
+    """Kodi answered with a JSON-RPC error."""
+
+
+def kodi_request(method: str, params: dict | None = None) -> str:
+    return json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}})
+
+
+def kodi_headers(auth) -> dict:
+    if not auth or not any(auth):
+        return {}
+    import base64
+    return {"Authorization": "Basic " + base64.b64encode(f"{auth[0]}:{auth[1]}".encode()).decode()}
+
+
+def kodi_result(text: str):
+    try:
+        m = json.loads(text)
+    except ValueError:
+        raise KodiError("not JSON-RPC") from None
+    if not isinstance(m, dict) or ("result" not in m and m.get("error") is None):
+        raise KodiError("not JSON-RPC")
+    if m.get("error") is not None:
+        e = m["error"]
+        raise KodiError(str(e.get("message") if isinstance(e, dict) else e))
+    return m["result"]
+
+
+def kodi_call(ip: str, port: int, method: str, params: dict | None = None, auth=None, timeout: float = _T):
+    """One JSON-RPC call: its result. Raises Refused (HTTP 401: login), KodiError, OSError."""
+    raw = http("POST", f"http://{ip}:{int(port)}/jsonrpc", kodi_request(method, params), "application/json",
+               kodi_headers(auth), timeout=timeout)
+    return kodi_result(raw.decode("utf-8", "replace"))
+
+
+def kodi_probe(ip: str, port: int, auth=None, timeout: float = 2.0) -> str | None:
+    """JSONRPC.Ping: "pong", "auth" (Kodi wants a login) or None (not Kodi)."""
+    req = urllib.request.Request(f"http://{ip}:{int(port)}/jsonrpc", data=kodi_request("JSONRPC.Ping").encode(),
+                                 method="POST", headers={"Content-Type": "application/json", **kodi_headers(auth)})
+    try:
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=timeout) as r:
+            return "pong" if kodi_result(r.read(65536).decode("utf-8", "replace")) == "pong" else None
+    except urllib.error.HTTPError as e:
+        realm = str(e.headers.get("WWW-Authenticate") or "").lower()
+        e.close()
+        return "auth" if e.code == 401 and ("kodi" in realm or "xbmc" in realm) else None
+    except Exception:
+        return None
+
+
+def kodi_names(ip: str, port: int, auth=None) -> dict:
+    """{name, model} as Kodi says them."""
+    out = {}
+    try:
+        p = kodi_call(ip, port, "Application.GetProperties", {"properties": ["name", "version"]}, auth)
+        v = p.get("version") or {}
+        out["model"] = f"{p.get('name') or 'Kodi'} {v.get('major', '')}.{v.get('minor', '')}".strip(" .")
+    except Exception:
+        pass
+    try:
+        n = kodi_call(ip, port, "XBMC.GetInfoLabels", {"labels": ["System.FriendlyName"]}, auth)
+        if str(n.get("System.FriendlyName") or "").strip():
+            out["name"] = str(n["System.FriendlyName"]).strip()
+    except Exception:
+        pass
+    return out
+
+
+def kodi_open(link: str) -> tuple[str, dict] | None:
+    """A link → (method, params): YouTube through Kodi's YouTube add-on, a stream or a file in
+    Kodi's player, an add-on id; None for anything else."""
+    link = (link or "").strip()
+    s = link.lower()
+    yt = _YT.search(link) if ("youtube" in s or "youtu.be" in s) else None
+    if yt:
+        return "Player.Open", {"item": {"file": KODI_YOUTUBE + yt[1]}}
+    if re.fullmatch(r"(?:https?|plugin|smb|nfs|rtsp|rtmp)://\S+", link, re.I):
+        return "Player.Open", {"item": {"file": link}}
+    if re.fullmatch(r"(?:plugin|script|service)\.[\w.\-]{1,120}", link):
+        return "Addons.ExecuteAddon", {"addonid": link}
+    return None
+
+
+def _kodi_auth(conf: dict, ip: str):
+    for c in (conf or {}, (conf or {}).get("samsung") or {}):
+        a = (c.get("kodi_auth") or {}).get(ip) if isinstance(c, dict) else None
+        if isinstance(a, (list, tuple)) and len(a) == 2:
+            return str(a[0]), str(a[1])
+    return None
+
+
+def _not_cast(ip: str) -> bool:
+    """No Android TV remote and no Cast at the address: Flingport's usual ways don't drive it."""
+    return not any(_open(ip, p, 0.4) for p in (6466, 8009))
+
+
+def kodi_identify(ip: str, auth=None, ports=None) -> dict | None:
+    for port in ports or KODI_PORTS:
+        if not _open(ip, port):
+            continue
+        got = kodi_probe(ip, port, auth)
+        if got:
+            d = {"ip": ip, "name": "Kodi", "model": "Kodi", "kind": "kodi", "port": port}
+            if got == "pong":
+                d.update(kodi_names(ip, port, auth))
+            return d
+    return None
+
+
+def upnp_av_description(xml: str, url: str) -> dict | None:
+    """{name, model, maker, avt, avt_service, rc, web} of a MediaRenderer description that has an
+    AVTransport; None otherwise."""
+    base = _tag(xml, "URLBase") or url
+    avt = None
+    for block in re.findall(r"<service>(.*?)</service>", xml or "", re.S):
+        st = _tag(block, "serviceType")
+        if re.fullmatch(r"urn:schemas-upnp-org:service:AVTransport:\d+", st) and _tag(block, "controlURL"):
+            avt = (urllib.parse.urljoin(base, _tag(block, "controlURL")), st)
+            break
+    if not avt:
+        return None
+    rc = upnp_parse_description(xml, url)
+    maker, model = _tag(xml, "manufacturer"), _tag(xml, "modelName") or _tag(xml, "modelNumber")
+    return {"name": _tag(xml, "friendlyName") or "DLNA", "model": " ".join(x for x in (maker, model) if x) or "DLNA",
+            "maker": maker, "avt": avt[0], "avt_service": avt[1], "web": _tag(xml, "presentationURL"),
+            "rc": {"control": rc["control"], "service": rc["service"], "min": 0, "max": 100} if rc else None}
+
+
+def _dlna_at(ip: str, url: str, deadline: float) -> dict | None:
+    u = urllib.parse.urlparse(url or "")
+    if u.scheme != "http" or u.hostname != ip:           # only this address's own description
+        return None
+    try:
+        xml = http("GET", url, timeout=max(0.1, min(_T, deadline - time.monotonic()))).decode("utf-8", "replace")
+    except Exception:
+        return None
+    i = upnp_av_description(xml, url)
+    if not i or urllib.parse.urlparse(i["avt"]).hostname != ip:
+        return None
+    if i["rc"] and i["rc"]["control"] and urllib.parse.urlparse(i["rc"]["control"]).hostname != ip:
+        i["rc"] = None
+    return dict(i, location=url, port=u.port or 80)
+
+
+def dlna_renderer(ip: str, location: str = "", timeout: float = 3.0) -> dict | None:
+    """The MediaRenderer at this address, with its control URLs: at `location`, at the usual
+    places, else where its SSDP answer says."""
+    deadline = time.monotonic() + timeout
+    urls = [location] if location else []
+    urls += [f"http://{ip}:{p}{path}" for p, path in _KNOWN_DESCRIPTIONS if _open(ip, p, 0.3)]
+    for url in urls:
+        got = _dlna_at(ip, url, deadline)
+        if got:
+            return got
+    if time.monotonic() < deadline:
+        for url in _ssdp_locations(ip, min(deadline, time.monotonic() + 1.5)):
+            got = _dlna_at(ip, url, deadline + 0.5)
+            if got:
+                return got
+    return None
+
+
+def dlna_identify(ip: str, location: str = "") -> dict | None:
+    """A plain MediaRenderer as a TV of its own ("dlna"); a Kodi's renderer becomes "kodi" when its
+    JSON-RPC answers. Never this computer itself (Windows Media Player's renderer)."""
+    if ip in local_ipv4():
+        return None
+    r = dlna_renderer(ip, location)
+    if not r:
+        return None
+    if re.search(r"kodi|xbmc", f"{r['maker']} {r['model']}", re.I):
+        web = urllib.parse.urlparse(r.get("web") or "")
+        k = kodi_identify(ip, ports=tuple(dict.fromkeys((*((web.port,) if web.port else ()), *KODI_PORTS))))
+        if k:
+            return k
+    return {"ip": ip, "name": r["name"], "model": r["model"], "kind": "dlna", "location": r["location"], "port": r["port"]}
+
+
+def dlna_set_uri(service: str, url: str, title: str, mime: str) -> tuple[str, str]:
+    head, body = av_set_uri(url, title, mime)
+    return (head, body) if service == UPNP_AVT else (head.replace(UPNP_AVT, service), body.replace(UPNP_AVT, service))
+
+
+class _DlnaVolume(_UpnpVolume):
+    kind = "dlna"
+
+
+class _KodiVolume(VolumeBackend):
+    """Kodi's own volume (0..100) and mute: Application.GetProperties / SetVolume / SetMute."""
+    kind, can_read, can_set = "kodi", True, True
+
+    def _call(self, tv, conf, method, params=None):
+        return kodi_call(tv["ip"], int(tv.get("port") or KODI_PORTS[0]), method, params, _kodi_auth(conf, tv["ip"]))
+
+    def read(self, tv, conf):
+        try:
+            p = self._call(tv, conf, "Application.GetProperties", {"properties": ["volume", "muted"]})
+            v = _int(p.get("volume"))
+            return None if v is None else (max(0, min(100, v)), bool(p.get("muted")))
+        except Exception:
+            return None
+
+    def set(self, tv, conf, level):
+        try:
+            self._call(tv, conf, "Application.SetVolume", {"volume": max(0, min(100, int(level)))})
+            return True
+        except Exception:
+            return False
+
+    def key(self, tv, conf, code):
+        try:
+            k = KODI_KEYS.get(int(code)) if int(code) in (VOLUME_UP, VOLUME_DOWN, VOLUME_MUTE) else None
+            if not k:
+                return False
+            self._call(tv, conf, *k)
+            return True
+        except Exception:
+            return False
+
+
+_BACKENDS.update({b.kind: b for b in (_KodiVolume(), _DlnaVolume())})
+
+
 # ---------------------------------------------------------------- the remotes (Qt)
 
 def make_remotes(conf: dict, save) -> dict:
@@ -1667,4 +1926,181 @@ def make_remotes(conf: dict, save) -> dict:
             if not self._request(URI_MEDIA, webos_media(url, title, mime)):
                 raise RuntimeError("Нет соединения с ТВ")
 
-    return {r.kind: r for r in (WebOs(), Roku(), Philips(), Viera())}
+    return {r.kind: r for r in (WebOs(), Roku(), Philips(), Viera(), *_more_remotes(Remote, HttpRemote, conf, save))}
+
+
+def _more_remotes(Remote, HttpRemote, conf: dict, save) -> list:
+    """Kodi and the plain DLNA renderer, on make_remotes' base classes."""
+    from PyQt6.QtCore import QTimer, pyqtSignal
+
+    class Dlna(HttpRemote):
+        kind = "dlna"
+
+        def __init__(self):
+            super().__init__()
+            self._r: dict | None = None
+            self._playing = False
+
+        def connect_to(self, tv: dict):
+            self._r, self._playing = None, False
+            super().connect_to(tv)
+
+        def _find(self, tv) -> dict:
+            r = dlna_renderer(tv["ip"], tv.get("location") or "")
+            if not r and tv.get("location"):
+                r = dlna_renderer(tv["ip"])              # many renderers take a new port on every start
+            if not r:
+                raise OSError("no MediaRenderer")
+            tv["location"], tv["port"] = r["location"], r["port"]
+            return r
+
+        def _hello(self, tv):
+            self._r = self._find(tv)
+
+        def _soap(self, r, action: str, **args) -> str:
+            head, body = soap(r["avt_service"], action, InstanceID=0, **args)
+            return http("POST", r["avt"], body, 'text/xml; charset="utf-8"', {"SOAPACTION": head}).decode("utf-8", "replace")
+
+        def key(self, code: int) -> bool:
+            code, tv = int(code), self.tv
+            if not tv:
+                return False
+            if code in (VOLUME_UP, VOLUME_DOWN, VOLUME_MUTE):
+                def vol():
+                    r = self._r or self._find(tv)
+                    if not r.get("rc"):
+                        self._result.emit(self._gen, ("say", "Этот ТВ не меняет громкость по сети"))
+                    elif not _DlnaVolume().key(dict(tv, rc=r["rc"]), conf, code):
+                        raise Refused("RenderingControl")
+                return self._do(vol)
+            act = {85: "", 126: "Play", 127: "Pause", 86: "Stop", 87: "Next", 88: "Previous"}.get(code)
+            if act is None:
+                return True
+
+            def send():
+                r = self._r or self._find(tv)
+                a = act
+                if not a:                               # one play / pause button: the renderer says which
+                    try:
+                        st = (_soap_value(self._soap(r, "GetTransportInfo"), "CurrentTransportState") or "").upper()
+                    except Refused:
+                        st = ""
+                    a = "Pause" if st == "PLAYING" or (not st and self._playing) else "Play"
+                self._soap(r, a, **({"Speed": 1} if a == "Play" else {}))
+                self._playing = a == "Play" or (self._playing and a in ("Next", "Previous"))
+            return self._do(send)
+
+        def play(self, url: str, title: str, mime: str):
+            tv = self.tv
+            if not tv:
+                raise RuntimeError("Нет соединения с ТВ")
+            r = self._r or self._find(tv)
+            try:
+                self._soap(r, "Stop")
+            except Exception:
+                pass
+            head, body = dlna_set_uri(r["avt_service"], url, title, mime)
+            http("POST", r["avt"], body, 'text/xml; charset="utf-8"', {"SOAPACTION": head})
+            self._soap(r, "Play", Speed=1)
+            self._playing = True
+
+    class Kodi(HttpRemote):
+        kind = "kodi"
+        _login = pyqtSignal(object, object)              # (generation, tv): Kodi wants a login
+        ask = None                                        # (tv) → (login, password) | None; None: a dialog
+
+        def __init__(self):
+            super().__init__()
+            self._login.connect(self._on_login)
+
+        def _auth(self, tv):
+            return _kodi_auth(conf, tv.get("ip") or "")
+
+        def connect_to(self, tv: dict):
+            self._gen += 1
+            self.tv = tv
+            self.apps = []
+            self._set("connecting")
+            gen = self._gen
+            self._do(lambda: self._hello(tv, gen), ok=False, keep=True)
+
+        def _hello(self, tv, gen=None):
+            got = kodi_probe(tv["ip"], int(tv.get("port") or KODI_PORTS[0]), self._auth(tv))
+            if got == "auth":
+                self._login.emit(gen, tv)
+            elif got == "pong":
+                self._result.emit(gen, "ready")
+            else:
+                raise OSError("no Kodi")
+
+        def _on_login(self, gen, tv):
+            if gen != self._gen:
+                return
+            self._set("denied")
+            self.said.emit("Kodi просит пароль веб-сервера")
+            QTimer.singleShot(0, lambda: self._ask(gen, tv))
+
+        def _ask(self, gen, tv):
+            if gen != self._gen:
+                return
+            got = (self.ask or _kodi_dialog)(tv)
+            if got and gen == self._gen:
+                conf.setdefault("kodi_auth", {})[tv["ip"]] = [str(got[0]), str(got[1])]
+                save()
+                self.connect_to(tv)
+
+        def _call(self, tv, method: str, params: dict | None = None):
+            try:
+                return kodi_call(tv["ip"], int(tv.get("port") or KODI_PORTS[0]), method, params, self._auth(tv))
+            except KodiError as e:
+                raise Refused(str(e)) from None
+
+        def key(self, code: int) -> bool:
+            code, tv = int(code), self.tv
+            if not tv:
+                return False
+            if code in KODI_PLAY:
+                def pp():
+                    for p in self._call(tv, "Player.GetActivePlayers") or []:
+                        if isinstance(p, dict) and isinstance(p.get("playerid"), int):
+                            self._call(tv, "Player.PlayPause", {"playerid": p["playerid"], "play": KODI_PLAY[code]})
+                return self._do(pp)
+            k = KODI_KEYS.get(code)
+            return self._do(lambda: self._call(tv, *k)) if k else True
+
+        def text(self, s: str) -> bool:
+            tv = self.tv
+            return self._do(lambda: self._call(tv, "Input.SendText", {"text": s, "done": False})) if tv else False
+
+        def launch(self, link: str) -> bool:
+            r, tv = kodi_open(link), self.tv
+            if r is None:
+                self.said.emit("Этого приложения нет на ТВ.")
+                return True
+            return self._do(lambda: self._call(tv, *r)) if tv else False
+
+        def play(self, url: str, title: str, mime: str):
+            tv = self.tv
+            if not tv:
+                raise RuntimeError("Нет соединения с ТВ")
+            try:
+                self._call(tv, "Player.Open", {"item": {"file": url}})
+            except Refused as e:
+                raise RuntimeError(str(e)) from None
+
+    return [Kodi(), Dlna()]
+
+
+def _kodi_dialog(tv: dict):
+    """Asks for Kodi's web server login: (login, password) or None."""
+    from PyQt6.QtWidgets import QApplication, QInputDialog, QLineEdit
+    if not isinstance(QApplication.instance(), QApplication):
+        return None
+    import fling_samsung as SV
+    tr = SV.F.tr if SV.F else (lambda s: s)
+    text, ok = QInputDialog.getText(None, f"Kodi · {tv.get('name') or tv.get('ip')}",
+                                    tr("Логин и пароль веб-сервера Kodi (логин:пароль)"), QLineEdit.EchoMode.Normal, "kodi:")
+    if not ok or not text.strip():
+        return None
+    login, sep, password = text.strip().partition(":")
+    return (login, password) if sep else ("kodi", login)

@@ -2182,6 +2182,8 @@ class State(QObject):
             return (True if seen and time.monotonic() - seen < 300 else None), ()
         import select, socket as _s
         ports = State._PROBE_PORTS.get(d.get("kind"), State._PROBE_PORTS[None])
+        if d.get("kind") in ("kodi", "dlna") and isinstance(d.get("port"), int):
+            ports = (d["port"], *ports)                # a renderer's own port, as its description said
         socks, port_of, open_ = [], {}, set()
         try:                                         # all ports at once: about 1 s for a TV that's gone
             for port in ports:
