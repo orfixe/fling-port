@@ -1542,6 +1542,7 @@ class IconButton(QPushButton):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setToolTip(tip)
         self.clicked.connect(on)
+        F.Wash(self, F.T.acc_a(0.22), 6)                 # hover fades in; deeper while pressed
         self.set_state(name, False)
 
     def set_state(self, name, active):
@@ -1549,10 +1550,7 @@ class IconButton(QPushButton):
         T = F.T
         self.setIcon(_icon(name, 14, T.accent if active else T.fg_a(0.75)))
         bg = T.acc_a(0.18) if active else QColor(0, 0, 0, 0)
-        self.setStyleSheet(
-            f"QPushButton{{border:none;border-radius:6px;background:{F.Theme.css(bg)}}}"
-            f"QPushButton:hover{{background:{F.Theme.css(T.acc_a(0.22))}}}"
-            f"QPushButton:pressed{{background:{F.Theme.css(T.acc_a(0.35))}}}")
+        self.setStyleSheet(f"QPushButton{{border:none;border-radius:6px;background:{F.Theme.css(bg)}}}")
 
 
 class ElidedLabel(QLabel):

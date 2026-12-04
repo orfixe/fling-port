@@ -34,7 +34,7 @@ from PyQt6.QtCore import (QObject, Qt, QTimer, QRect, QRectF, QPoint, QPointF, Q
                           QEvent, QPropertyAnimation, QEasingCurve, QVariantAnimation,
                           QSequentialAnimationGroup,
                           pyqtSignal)
-from PyQt6.QtGui import (QAction, QColor, QFont, QIcon, QLinearGradient, QPainter,
+from PyQt6.QtGui import (QAction, QColor, QFont, QIcon, QLinearGradient, QPainter, QPalette,
                          QPainterPath, QPen, QPixmap, QKeySequence, QShortcut,
                          QCursor, QGuiApplication, QKeyEvent)
 from PyQt6.QtNetwork import (QLocalServer, QLocalSocket, QNetworkAccessManager,
@@ -42,7 +42,7 @@ from PyQt6.QtNetwork import (QLocalServer, QLocalSocket, QNetworkAccessManager,
 from PyQt6.QtWidgets import (QApplication, QGraphicsOpacityEffect, QGridLayout, QHBoxLayout, QLabel,
                              QLineEdit, QMenu, QPushButton, QSizePolicy,
                              QSystemTrayIcon, QVBoxLayout, QWidget, QFrame,
-                             QSlider, QToolButton, QScrollArea)
+                             QSlider, QToolButton, QScrollArea, QStyle, QStyleOptionButton)
 import fling_media as M                      # formats, queues, slideshows, resume, recent casts
 M.F = sys.modules[__name__]
 
@@ -3381,12 +3381,12 @@ EN_PHRASES += [   # the TV list by kind, and the switch suggestion
 ]
 
 EN_PHRASES += [   # keyboard capture modes and the key guide
-    ("⌨  Клавиатура у ТВ · Esc — закрыть · F1 — подсказка", "⌨  Keyboard drives the TV · Esc closes · F1 help"),
-    ("⌨  Клавиши пульта у ТВ, остальные — у компьютера", "⌨  Remote keys drive the TV, the rest stay with the PC"),
+    ("⌨  Клавиатура у ТВ · Esc — выход · F1 — справка", "⌨  Keyboard drives the TV · Esc closes · F1 help"),
+    ("⌨  Клавиши пульта — у ТВ, прочие — у ПК", "⌨  Remote keys go to the TV, the rest to the PC"),
     ("Вся клавиатура у ТВ", "Whole keyboard to the TV"), ("Только клавиши пульта", "Only the remote's keys"),
     ("Не захватывать клавиатуру", "Don't capture the keyboard"), ("Не захватывать", "Don't capture"),
     ("Какие клавиши что делают", "Which key does what"), ("Захват", "Capture"),
-    ("«%s» не управляет ТВ · F1 — подсказка · Esc — закрыть", "“%s” does nothing on the TV · F1 help · Esc closes"),
+    ("«%s» не управляет ТВ · F1 — справка", "“%s” does nothing on the TV · F1 help"),
     ("Пока открыта панель, клавиатура управляет ТВ", "While the panel is open, the keyboard drives the TV"),
     ("Стрелки или W A S D — навигация · Enter — OK · Backspace — назад · H — домой · Пробел — пауза · + / − — громкость · M — без звука · < > — перемотка · цифровой блок 8 2 4 6 5 — тоже стрелки и OK.",
      "Arrows or W A S D — move · Enter — OK · Backspace — back · H — home · Space — pause · + / − — volume · M — mute · < > — seek · numpad 8 2 4 6 5 — arrows and OK too."),
@@ -3917,6 +3917,86 @@ class Tint(QObject):
         return bg, fg
 
 
+class Wash(Tint):
+    """Eased hover and press for a flat, see-through button that a style sheet (or its own
+    paintEvent) draws: the wash is painted under it, at the start of the button's own paint
+    event. The style sheet keeps the geometry and the text colour, and loses its `:hover`
+    background — that one switched in a single frame beside keys that fade."""
+    def __init__(self, w, color, radius, inset=0, when=None):
+        super().__init__(w)
+        self.color, self.radius, self.inset, self.when = color, radius, inset, when
+
+    def eventFilter(self, o, e):
+        if e.type() == QEvent.Type.Paint and (self.hov > 0 or self.prs > 0) and o.isEnabled() \
+                and (self.when is None or self.when()):
+            c = QColor(self.color() if callable(self.color) else self.color)
+            c.setAlphaF(min(1.0, c.alphaF() * (self.hov + 0.6 * self.prs)))
+            p = QPainter(o)
+            p.setRenderHint(QPainter.RenderHint.Antialiasing)
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(c)
+            p.drawRoundedRect(QRectF(o.rect()).adjusted(self.inset, 0, -self.inset, 0), self.radius, self.radius)
+            p.end()
+        return super().eventFilter(o, e)
+
+
+class TonalButton(QPushButton):
+    """A tonal key with a word on it (pills, chips, the small buttons): the accent's soft tone,
+    the accent itself while pressed — the look of `tonal_css`, but drawn here so that hover and
+    press are eased like the round keys'. The style sheet only gives the geometry (padding).
+    With animations off, or once a caller sets a style sheet of its own, the style sheet draws."""
+    def __init__(self, radius=6, pad="", accent=False):
+        super().__init__()
+        self._r, self._pad, self.accent = radius, pad, accent
+        self._tint = Tint(self) if motion() else None
+        self._own = False
+        self._css()
+
+    def _css(self):
+        if self._tint is not None:
+            QPushButton.setStyleSheet(
+                self, f"QPushButton{{border:none;border-radius:{self._r}px;{self._pad}background:transparent}}")
+        else:
+            QPushButton.setStyleSheet(self, tonal_css(self._r, self._pad, accent=self.accent))
+        self._own = True
+
+    def setStyleSheet(self, css):
+        self._own = False                          # a look of the caller's own (the red microphone)
+        super().setStyleSheet(css)
+
+    def set_accent(self, a: bool):
+        if a != self.accent or not self._own:
+            self.accent = a
+            self._css()
+            self.update()
+
+    def paintEvent(self, e):
+        if self._tint is None or not self._own:
+            return super().paintEvent(e)
+        if self.isDown():
+            bg, fg = T.primary, T.on_primary
+        else:
+            bg, fg = (T.primary_container, T.on_primary_container) if self.accent else (T.tonal, T.on_tonal)
+            bg, fg = self._tint.colors(bg, fg, Theme.mix(bg, fg, 0.10) if self.accent else T.tonal_hover,
+                                       self.isEnabled())
+        if not self.isEnabled():
+            fg = QColor(fg); fg.setAlphaF(0.4)
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(bg)
+        p.drawRoundedRect(QRectF(self.rect()), self._r, self._r)
+        opt = QStyleOptionButton()
+        self.initStyleOption(opt)
+        opt.palette.setColor(QPalette.ColorRole.ButtonText, fg)
+        self.style().drawControl(QStyle.ControlElement.CE_PushButton, opt, p, self)
+        if self.hasFocus() and opt.state & QStyle.StateFlag.State_KeyboardFocusChange:
+            # reached with Tab: say where the keyboard is (the style sheet drew no focus mark at all)
+            p.setPen(QPen(T.accent, 1.5)); p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawRoundedRect(QRectF(self.rect()).adjusted(1, 1, -1, -1), self._r, self._r)
+        p.end()
+
+
 class SlidePill(QWidget):
     """The selected segment's background; it slides to the next selected one."""
     def __init__(self, box, color, radius):
@@ -4044,6 +4124,36 @@ def label(text="", px=12.5, color=None, weight=QFont.Weight.Normal, wrap=False):
     l.setStyleSheet(f"color:{Theme.css(color or T.fg)};background:transparent")
     l.setWordWrap(wrap)
     return l
+
+class OneLine(QLabel):
+    """A label that stays on one line whatever the language: what doesn't fit ends in … and the
+    whole text is in the tooltip (a line that wraps makes the panel a row taller)."""
+    def __init__(self, px=12.5, color=None, weight=QFont.Weight.Normal):
+        super().__init__()
+        self._full = ""
+        self.setFont(font(px, weight))
+        self.setStyleSheet(f"color:{Theme.css(color or T.fg)};background:transparent")
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+
+    def text(self):
+        return self._full
+
+    def setText(self, s):
+        s = tr(s or "")
+        if s != self._full:
+            self._full = s
+            self._elide()
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self._elide()
+
+    def _elide(self):
+        fm = self.fontMetrics()
+        w = max(10, self.contentsRect().width())
+        QLabel.setText(self, fm.elidedText(self._full, Qt.TextElideMode.ElideRight, w))
+        QLabel.setToolTip(self, self._full if fm.horizontalAdvance(self._full) > w else "")
+
 
 def fit_window(w, width, height, min_w=0, min_h=0, frac=0.86):
     """Size a window for the screen it opens on (the one under the mouse), whatever the
@@ -4383,8 +4493,7 @@ class CornerBar(QWidget):
         self.compact.setIconSize(QSize(14, 14))
         self.compact.setCursor(Qt.CursorShape.PointingHandCursor)
         self.compact.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.compact.setStyleSheet(f"QToolButton{{border:none;border-radius:4px;padding:2px}}"
-                                   f"QToolButton:hover{{background:{Theme.css(T.acc_a(0.2))}}}")
+        self.compact.setStyleSheet("QToolButton{border:none;border-radius:4px;padding:2px}")
         self.compact.clicked.connect(panel.toggle_compact)
         self.help = QToolButton()                       # "How to use" guide
         self.help.setIcon(glyph("help", 15, T.fg_a(0.6))); self.help.setIconSize(QSize(15, 15))
@@ -4401,9 +4510,9 @@ class CornerBar(QWidget):
         self.gear.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.gear.setStyleSheet(self.compact.styleSheet())
         self.gear.clicked.connect(lambda: open_settings(panel))
-        lay.addWidget(self.help)
-        lay.addWidget(self.gear)
-        lay.addWidget(self.compact)
+        for b in (self.help, self.gear, self.compact):
+            Wash(b, T.acc_a(0.2), 4)                    # hover fades in, as on the keys below
+            lay.addWidget(b)
 
     def sync(self, compact):
         self.compact.setIcon(glyph("expand" if compact else "compact", 14, T.fg_a(0.6)))
@@ -4478,11 +4587,14 @@ class MiniSeg(QWidget):
             b.setCursor(Qt.CursorShape.PointingHandCursor)
             b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             b.clicked.connect(lambda _=False, i=i: (self._select(i), on(i)))
+            Wash(b, T.tonal, 6, when=lambda i=i: i != self._idx)   # not under the selected one's pill
             lay.addWidget(b); self._b.append(b)
+        self._idx = -1
         self._pill = SlidePill(self, T.primary_container, 6)
         self._select(selected)
 
     def _select(self, idx):
+        self._idx = idx
         if 0 <= idx < len(self._b):
             self._pill.go(self._b[idx])
         for i, b in enumerate(self._b):
@@ -4491,8 +4603,7 @@ class MiniSeg(QWidget):
                 "QPushButton{border:none;border-radius:6px;padding:3px 9px;font-size:11.5px;"
                 + (f"background:transparent;color:{Theme.css(T.on_primary_container)};"
                    "font-weight:600}" if on
-                   else f"background:transparent;color:{Theme.css(T.fg_a(0.7))}}}"
-                        f"QPushButton:hover{{background:{Theme.css(T.tonal)}}}"))
+                   else f"background:transparent;color:{Theme.css(T.fg_a(0.7))}}}"))
 
 
 class Separator(QWidget):
@@ -4514,7 +4625,9 @@ class MenuRow(QPushButton):
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._icon_name = icon
         lay = QHBoxLayout(self)
-        lay.setContentsMargins(8, 3, 8, 3)
+        # the icon and the shortcut on the panel's 14 px gutters, like the titles and the sliders
+        # (at 8 px they stuck out past the separators and sat 2 px from the highlight's edge)
+        lay.setContentsMargins(14, 3, 14, 3)
         lay.setSpacing(8)
         self.ic = QLabel()
         self.ic.setFixedWidth(15)
@@ -4527,9 +4640,8 @@ class MenuRow(QPushButton):
         self.k.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         lay.addWidget(self.ic); lay.addWidget(self.t); lay.addStretch(1); lay.addWidget(self.k)
         self.setFixedHeight(25)
-        self.setStyleSheet(
-            "QPushButton{border:none;border-radius:5px;background:transparent;margin:0 6px}"
-            f"QPushButton:hover:enabled{{background:{Theme.css(T.acc_a(0.2))}}}")
+        self.setStyleSheet("QPushButton{border:none;background:transparent}")
+        Wash(self, T.acc_a(0.2), 5, inset=6)         # the highlight fades in; darker while pressed
         self.set_accented(accented)
         if on:
             self.clicked.connect(on)
@@ -4567,12 +4679,29 @@ class SlimSlider(QSlider):
         self.setFixedHeight(13)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
+        # A level that comes from outside (the TV reports its volume, the − / + keys) moves the
+        # knob in a glide; under the pointer it stays glued to the pointer.
+        self._drag, self._last, self._tw = False, 0.0, None
+        self.valueChanged.connect(lambda _: self._follow())
+        self.rangeChanged.connect(lambda *_: self._follow(now=True))
+
+    def _frac(self) -> float:
+        return (self.value() - self.minimum()) / max(1, self.maximum() - self.minimum())
+
+    def _follow(self, now=False):
+        f = self._frac()
+        now = now or self._drag or not self.isVisible()
+        if self._tw is None and not now:
+            self._tw = Tween(self, lambda _: self.update(), self._last)
+        if self._tw is not None:
+            self._tw.to(f, now=now)
+        self._last = f
 
     def paintEvent(self, e):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         w, h, k = self.width(), self.height(), 11
-        f = (self.value() - self.minimum()) / max(1, self.maximum() - self.minimum())
+        f = self._tw.v if self._tw is not None else self._frac()
         y = h / 2
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(T.tonal); p.drawRoundedRect(QRectF(0, y - 2, w, 4), 2, 2)
@@ -4606,12 +4735,15 @@ class SlimSlider(QSlider):
         b.show(); b.raise_()
 
     def mousePressEvent(self, e):
+        self._drag = True
         self._set_from(e.position().x())
+        self._follow(now=True)                            # also when the click changed nothing
 
     def mouseMoveEvent(self, e):
         self._set_from(e.position().x())
 
     def mouseReleaseEvent(self, e):
+        self._drag = False
         if SlimSlider._bubble is not None:
             SlimSlider._bubble.hide()
         super().mouseReleaseEvent(e)
@@ -5010,15 +5142,10 @@ class PowerKey(KeyButton):
     def colors(self):
         if self.isDown():
             return self.RED, QColor("white")
+        t = self._tint                                   # eased, like its neighbours
         bg = QColor(self.RED)
-        bg.setAlphaF(0.26 if self.underMouse() else 0.16)
-        return bg, self.RED
-
-    def enterEvent(self, e):
-        self.update(); super().enterEvent(e)
-
-    def leaveEvent(self, e):
-        self.update(); super().leaveEvent(e)
+        bg.setAlphaF(0.16 + 0.10 * t.hov + (1 - 0.16 - 0.10 * t.hov) * t.prs)
+        return bg, Theme.mix(self.RED, QColor("white"), t.prs)
 
 
 class WideKey(KeyButton):
@@ -5170,9 +5297,9 @@ def key_bar(*keys):
     return w
 
 
-class Pill(QPushButton):
+class Pill(TonalButton):
     def __init__(self, glyph_name, text, on, repeat=False):
-        super().__init__()
+        super().__init__(8)
         self.setText(text)
         icons = glyph(glyph_name, 14, T.on_tonal), glyph(glyph_name, 14, T.on_primary)
         self.setIcon(icons[0])
@@ -5183,7 +5310,6 @@ class Pill(QPushButton):
         self.setFixedHeight(25)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setStyleSheet(tonal_css(8))
         if repeat:
             self.setAutoRepeat(True)
             self.setAutoRepeatDelay(350)
@@ -5200,9 +5326,9 @@ class Pill(QPushButton):
         super().hideEvent(e)
 
 
-class Chip(QPushButton):
+class Chip(TonalButton):
     def __init__(self, text, on):
-        super().__init__()
+        super().__init__(6)
         self.setText(text)
         self.setFixedHeight(24)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -5213,7 +5339,7 @@ class Chip(QPushButton):
 
     def set_active(self, a):
         self.setFont(font(10.5, QFont.Weight.DemiBold if a else QFont.Weight.Normal))
-        self.setStyleSheet(tonal_css(6, accent=a))
+        self.set_accent(a)
 
 
 def field(placeholder, mono=False):
@@ -5230,12 +5356,11 @@ def small_button_css() -> str:
 
 
 def small_button(text, on):
-    b = QPushButton()
+    b = TonalButton(6, "padding:0 10px;")
     b.setText(text)
     b.setFont(font(11.5))
     b.setFixedHeight(24)
     b.setCursor(Qt.CursorShape.PointingHandCursor)
-    b.setStyleSheet(small_button_css())
     b.clicked.connect(on)
     return b
 
@@ -5847,8 +5972,9 @@ class SectionSwitch(QWidget):
             b.setStyleSheet(
                 f"QToolButton{{border:none;border-radius:7px;padding:0 10px;color:{Theme.css(col)};"
                 f"background:{Theme.css(T.bg) if on else 'transparent'}}}"
-                f"QToolButton:hover{{color:{Theme.css(T.fg)};background:{Theme.css(T.bg) if on else Theme.css(T.fg_a(0.08))}}}")
+                f"QToolButton:hover{{color:{Theme.css(T.fg)}}}")
             if not on:
+                Wash(b, T.fg_a(0.08), 7)
                 b.clicked.connect(fn)
             lay.addWidget(b)
 
@@ -7236,7 +7362,9 @@ class Panel(QWidget):
         self.kb_row.setObjectName("kbrow")
         self.kb_row.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         kr = QHBoxLayout(self.kb_row); kr.setContentsMargins(8, 3, 4, 3); kr.setSpacing(6)
-        self.kb_strip = label("", 10.5, T.accent, QFont.Weight.DemiBold, wrap=True)
+        # one line in every language: a strip that wrapped made the panel a row taller, and the
+        # "that key does nothing" hint (longer) made it jump for three seconds
+        self.kb_strip = OneLine(10.5, T.accent, QFont.Weight.DemiBold)
         kr.addWidget(self.kb_strip, 1)
         self.kb_toggle = QPushButton()
         self.kb_toggle.setFont(font(10.5, QFont.Weight.DemiBold))
@@ -7264,13 +7392,11 @@ class Panel(QWidget):
                            "Пробел — пауза · + / − — громкость · M — без звука · < > — перемотка · "
                            "цифровой блок 8 2 4 6 5 — тоже стрелки и OK.", 10.5, T.fg_a(0.75), wrap=True))
         hl.addWidget(label("Чтобы печатать в другой программе, нажмите Esc: панель закроется и клавиатура вернётся. Или выберите, как захватывать:", 10.5, T.fg_a(0.75), wrap=True))
-        bss = tonal_css(6, "padding:4px 10px;")
-
         def hbtn(text, fn, bold=False):
-            b = QPushButton(_tr(text))
+            b = TonalButton(6, "padding:4px 10px;")
+            b.setText(text)
             b.setFont(font(10.5, QFont.Weight.DemiBold if bold else QFont.Weight.Normal))
             b.setCursor(Qt.CursorShape.PointingHandCursor); b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-            b.setStyleSheet(bss)
             b.clicked.connect(fn)
             return b
         r1 = QHBoxLayout(); r1.setSpacing(6)
@@ -7397,9 +7523,8 @@ class Panel(QWidget):
         self.i_tabs_x.setCursor(Qt.CursorShape.PointingHandCursor)
         self.i_tabs_x.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.i_tabs_x.setFixedSize(20, 20)
-        self.i_tabs_x.setStyleSheet(f"QToolButton{{border:none;border-radius:10px;color:{Theme.css(T.fg_a(0.4))};"
-                                    f"background:transparent}}QToolButton:hover{{color:{Theme.css(T.fg)};"
-                                    f"background:{Theme.css(T.fg_a(0.1))}}}")
+        self.i_tabs_x.setStyleSheet("QToolButton{border:none;border-radius:10px;background:transparent}")
+        Wash(self.i_tabs_x, T.fg_a(0.1), 10)
         self.i_tabs_x.setToolTip("Убрать отправку вкладок из панели — вернуть можно в Настройках")
         self.i_tabs_x.clicked.connect(self._hide_tabs)
         th.addWidget(self.i_tabs_x, 0, Qt.AlignmentFlag.AlignTop)
@@ -7654,8 +7779,8 @@ class Panel(QWidget):
         self.tools_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.tools_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.tools_btn.setToolTip("Каталог приложений и инструменты")
-        self.tools_btn.setStyleSheet(f"QToolButton{{border:none;border-radius:6px;background:transparent}}"
-                                     f"QToolButton:hover{{background:{Theme.css(T.fg_a(0.09))}}}")
+        self.tools_btn.setStyleSheet("QToolButton{border:none;border-radius:6px;background:transparent}")
+        Wash(self.tools_btn, T.fg_a(0.09), 6)
         self.tools_btn.clicked.connect(lambda: fling_tools.open_window(tab="catalog"))
         ft.addWidget(self.tools_btn, 0, Qt.AlignmentFlag.AlignVCenter)
         ft.addWidget(self.switch)
@@ -7667,8 +7792,8 @@ class Panel(QWidget):
         self.suggest_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.suggest_btn.setStyleSheet(
             f"QPushButton{{border:none;border-radius:6px;padding:6px 10px;text-align:left;"
-            f"color:{Theme.css(T.accent)};background:{Theme.css(T.acc_a(0.10))}}}"
-            f"QPushButton:hover{{background:{Theme.css(T.acc_a(0.18))}}}")
+            f"color:{Theme.css(T.accent)};background:{Theme.css(T.acc_a(0.10))}}}")
+        Wash(self.suggest_btn, T.acc_a(0.09), 6)     # 10 % at rest, about 18 % under the pointer
         self.suggest_btn.clicked.connect(lambda: self.state.suggest and self.state.select_device(self.state.suggest))
         self.suggest_btn.hide()
         v.addWidget(padded(self.suggest_btn, 10, 2, 10, 0))
@@ -7815,8 +7940,9 @@ class Panel(QWidget):
         m.addAction(tr("Какие клавиши что делают"), lambda: self._kb_help(True))
         m.exec(self.kb_toggle.mapToGlobal(self.kb_toggle.rect().bottomLeft()))
 
-    _KB_TEXT = {"all": "⌨  Клавиатура у ТВ · Esc — закрыть · F1 — подсказка",
-                "remote": "⌨  Клавиши пульта у ТВ, остальные — у компьютера",
+    # short enough for one line of the 340 px panel beside the "Capture" button, in both languages
+    _KB_TEXT = {"all": "⌨  Клавиатура у ТВ · Esc — выход · F1 — справка",
+                "remote": "⌨  Клавиши пульта — у ТВ, прочие — у ПК",
                 "off": "⌨  Клавиатура свободна"}
 
     def _show_kb_strip(self, on: bool, mode="all"):
@@ -7841,8 +7967,9 @@ class Panel(QWidget):
             self.kb_toggle.setText(tr("Захват") + " ▾")
             self.kb_toggle.setStyleSheet(
                 f"QPushButton{{border:none;border-radius:5px;padding:0 8px;color:{Theme.css(col)};"
-                f"background:{Theme.css(T.fg_a(0.07))}}}"
-                f"QPushButton:hover{{background:{Theme.css(T.acc_a(0.22))}}}")
+                f"background:{Theme.css(T.fg_a(0.07))}}}")
+            if getattr(self, "_kb_wash", None) is None:
+                self._kb_wash = Wash(self.kb_toggle, T.acc_a(0.22), 5)
         if box.isVisibleTo(self) != on:
             box.setVisible(on)
             QTimer.singleShot(0, self.place)  # the panel grows / shrinks by one line
@@ -7860,7 +7987,7 @@ class Panel(QWidget):
             self._kb_help(True)
             return
         self._kb_hint_until = now + 3.5
-        self.kb_strip.setText(tr("«%s» не управляет ТВ · F1 — подсказка · Esc — закрыть") % P.key_name(vk))
+        self.kb_strip.setText(tr("«%s» не управляет ТВ · F1 — справка") % P.key_name(vk))
         QTimer.singleShot(3600, lambda: (setattr(self, "_kb_hint_until", 0), self._update_keyhook()))
 
     def _kb_help(self, show: bool):
@@ -8075,14 +8202,14 @@ class Panel(QWidget):
         self.type_edit.setFocus(Qt.FocusReason.ShortcutFocusReason)
         self._ungrab_keys()
         self._update_keyhook()
-        self.kb_btn.setStyleSheet(tonal_css(8, accent=True))
+        self.kb_btn.set_accent(True)
         QTimer.singleShot(0, self.place)
 
     def _hide_type(self):
         self.type_edit.clear()
         self.type_edit.clearFocus()
         self.type_edit.hide()
-        self.kb_btn.setStyleSheet(tonal_css(8))
+        self.kb_btn.set_accent(False)
         self.setFocus(Qt.FocusReason.OtherFocusReason)
         self._grab_keys()
         self._update_keyhook()
@@ -8591,8 +8718,11 @@ class Panel(QWidget):
             if getattr(self, "_mic_on", None) is not on:  # a new style sheet re-styles the button: only on a change
                 self._mic_on = on
                 bg = QColor(T.red); bg.setAlphaF(0.15)
-                self.mic.setStyleSheet(f"QPushButton{{border:none;border-radius:8px;color:{Theme.css(T.red)};"
-                                       f"background:{Theme.css(bg)}}}" if on else tonal_css(8))
+                if on:
+                    self.mic.setStyleSheet(f"QPushButton{{border:none;border-radius:8px;color:{Theme.css(T.red)};"
+                                           f"background:{Theme.css(bg)}}}")
+                else:
+                    self.mic.set_accent(False)           # back to the painted tonal pill
             self.mic.setToolTip("Остановить голосовой поиск" if on else "Голосовой поиск")
             self.listening.setVisible(on)
         else:                                      # no voice search without the network remote
