@@ -142,6 +142,7 @@ PHRASES = [
     ("Медиа (*.mp4 *.mkv *.mov *.avi *.webm *.m4v *.ts *.mp3 *.m4a *.flac *.wav *.ogg *.aac *.jpg *.jpeg *.png *.gif *.bmp *.webp);;Все файлы (*)",
      "Media (*.mp4 *.mkv *.mov *.avi *.webm *.m4v *.ts *.mp3 *.m4a *.flac *.wav *.ogg *.aac *.jpg *.jpeg *.png *.gif *.bmp *.webp);;All files (*)"),
 ]
+PHRASES += NT.PHRASES                     # Kodi, DLNA
 
 
 def _t(ru: str, **kw) -> str:
