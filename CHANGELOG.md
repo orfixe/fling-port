@@ -12,6 +12,11 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ### Fixed (desktop)
 - LG, Roku, Philips, Panasonic over the network, checked against protocol emulators (still no real set): LG registers with the signed app manifest real clients send; a Roku TV on Wi-Fi and a Philips with both adapters are woken by the MAC of the adapter in use; Play on 2011–2015 Philips (JointSpace API 1) is PlayPause, the key those sets know.
+### Fixed
+- PC: the cover of what plays on the TV sometimes never appeared (an empty card with a triangle) when the network dropped the first request; it is asked for again now, and a cover seen once shows at once the next time.
+
+### Changed
+- PC: the card of what plays on the TV shows the whole 16:9 cover instead of a narrow strip of it; a new cover fades in over the previous one, the progress bar glides, and "Link YouTube" stands under the keys instead of between the title and the bar.
 
 ## [0.10.6] - 2026-12-02
 

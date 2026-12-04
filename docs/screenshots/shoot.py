@@ -97,6 +97,7 @@ def child(lang: str, shots: list[str]):
     state = A.State()
     state.devices = [d for d in state.devices if not d["ip"].startswith("wfd:")]
     state.check_online = lambda *a, **k: None
+    state.scan = lambda *a, **k: None               # never the real network: its TVs must not get into a picture
     for d in state.devices:
         state.online[d["ip"]] = True
     if os.environ.get("FLING_SHOT_STAGE") == "1":   # the README panel: a tab, a paired remote, a box in a TV
@@ -120,8 +121,10 @@ def child(lang: str, shots: list[str]):
         tva.box_volume = lambda: {"level": 15, "max": 15, "muted": False}
     if os.environ.get("FLING_SHOT_CASTING") == "1":  # a video plays on the TV (YouTube)
         type(state).panel = property(lambda self: "casting")
-        state.status = {"state": "PLAYING", "app": "YouTube", "title": "Big Buck Bunny 60fps 4K",
-                        "subtitle": "Blender · YouTube", "current_time": 754, "duration": 634 * 1.0 + 300}
+        state.refresh = lambda *a, **k: None       # the demo TV answers nothing: keep the staged video
+        state.status = {"state": "PLAYING", "app": "YouTube", "title": os.environ.get("FLING_SHOT_TITLE") or "Big Buck Bunny 60fps 4K",
+                        "subtitle": "Blender · YouTube", "elapsed": 154.0, "duration": 634.0,
+                        "content_id": os.environ.get("FLING_SHOT_VID", "aqz-KE-bpKQ")}
     panel = A.Panel(state)
     state._panel_ref = panel
     state.panel_visible = panel.isVisible
@@ -177,6 +180,8 @@ def child(lang: str, shots: list[str]):
             if name == "panel":
                 panel.show_panel()
                 wait = 3500 if os.environ.get("FLING_SHOT_STAGE") == "1" else 900   # past the "Connected" flash
+                if os.environ.get("FLING_SHOT_CASTING") == "1":
+                    wait = 7000                            # and the cover has come
                 QTimer.singleShot(wait, lambda: (save(panel, "panel"), panel.hide(), step()))
                 return
             if name.startswith("settings"):
