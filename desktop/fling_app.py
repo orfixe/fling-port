@@ -3742,6 +3742,15 @@ def tr(text):
     return text
 
 
+_LABEL_SET = QLabel.setText          # the setter as Qt has it: someone else's text is not translated
+
+
+def set_verbatim(lbl, text):
+    """A page's or a video's title on a label: as it is, never through tr() (in English a Russian
+    title lost words to the interface's phrases: "Название" became "Name" inside it)."""
+    _LABEL_SET(lbl, text)
+
+
 def install_translation():
     """Route every user-visible Qt string setter through tr()."""
     if LANG != "en":
@@ -8767,9 +8776,12 @@ class Panel(QWidget):
             self.i_art.set_url(f"https://img.youtube.com/vi/{yid}/hqdefault.jpg" if yid else None)
             no_ext = tabs_on and not s.tab and not s.conf.get("ext_seen") and not P.IS_MAC
             self.i_tabbox.setVisible(tabs_on)
-            self.i_title.setText((s.tab or {}).get("title") or (
-                "Нужно расширение Flingport в браузере" if no_ext else
-                "Нет открытой страницы" if not s.tab else url))
+            page = (s.tab or {}).get("title")
+            if page:
+                set_verbatim(self.i_title, page)
+            else:
+                self.i_title.setText("Нужно расширение Flingport в браузере" if no_ext else
+                                     "Нет открытой страницы" if not s.tab else url)
             self.i_host.setText(host_of(url))
             kind, reason = classify(url)
             self.i_host_row.setVisible(bool(s.tab))     # no "— · No page open" under the same title
@@ -8814,8 +8826,9 @@ class Panel(QWidget):
         forgot = bool(ready and not s.tv_paired and not sv and s.atv.forgotten(s.ip))
         declined = s.ip in (s.conf.get("pair_not_needed") or [])
         # "Not needed" hides the offer, but not after the TV forgot this PC: the error says to pair
-        self.r_setup.setVisible(show_remote and idle_like and (not ready or forgot) and not s.bt_setup and not sv
-                                and (forgot or not declined))
+        # no TV chosen: nothing to pair with or to turn on (the footer's "Select" is the way)
+        self.r_setup.setVisible(show_remote and bool(s.device) and idle_like and (not ready or forgot)
+                                and not s.bt_setup and not sv and (forgot or not declined))
         self.r_setup_no.setVisible(not forgot)
         self.r_setup_hint.setVisible(not ready)
         self.r_setup_wake.setVisible(not ready)
