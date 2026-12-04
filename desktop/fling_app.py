@@ -8558,7 +8558,7 @@ class Panel(QWidget):
         else:
             self.open_setup()
 
-    # --- the panel layout (fling_layout): block order, hidden blocks, tiles per row, key size
+    # --- the panel layout (fling_layout): block order, hidden blocks, tiles per row, key size, pad
     def apply_layout(self, lay, sync=True):
         lay = self.layout_now = LY.normalize(lay)
         order = tuple(lay["order"])
@@ -8578,13 +8578,14 @@ class Panel(QWidget):
             st.removeWidget(self.sep_remote); cl.removeWidget(self.sep_remote)
             (st if at == 0 else cl).insertWidget(0, self.sep_remote)
         k = LY.key_scale(lay)
-        if k != self._scale:
-            self._scale = k
+        if (k, lay["pad"]) != self._scale:
+            self._scale = (k, lay["pad"])
             for b in self.modes.findChildren(KeyButton):
                 if not isinstance(b.parent(), DPadRing):
                     b.set_scale(k)
             for ring in self.modes.findChildren(DPadRing):
-                ring.set_scale(k)
+                ring.set_scale(LY.ring_scale(lay))
+        self.modes.pin(lay["pad"])
         self.grid_box.set_layout(lay["tiles"], {"s": 22, "m": 24, "l": 30}[lay["keys"]])
         self.b_quick.setVisible("quick" not in lay["hidden"])
         if sync:

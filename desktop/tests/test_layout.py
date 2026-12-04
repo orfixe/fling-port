@@ -75,12 +75,45 @@ class LayoutTest(unittest.TestCase):
         self.assertEqual(LY.load(c)["preset"], "big")
         self.assertEqual(LY.key_scale(LY.load(c)), LY.KEYS["l"])
 
+    def test_pad(self):
+        self.assertIsNone(LY.normalize(None)["pad"])
+        for bad in ("mouse", "num", "", 1, True, ["dpad"]):
+            self.assertIsNone(LY.normalize({"pad": bad})["pad"])
+        n = LY.normalize({"pad": "media"})
+        self.assertEqual(n["pad"], "media")
+        self.assertIsNone(n["preset"])
+        self.assertEqual(LY.toggle(n, "apps")["pad"], "media")      # an edit keeps the pad
+        self.assertEqual(LY.move(n, "apps", -1)["pad"], "media")
+        self.assertFalse(LY.same(n, LY.normalize(None)))
+        # fling.json from before "pad": still the preset it was
+        self.assertEqual(LY.normalize({"preset": "big", "order": LY.PRESETS["big"]["order"], "hidden": [],
+                                       "tiles": 3, "keys": "l"})["preset"], "big")
+
+    def test_dpad_and_media_presets(self):
+        d = LY.preset("dpad")
+        self.assertEqual(d["pad"], "dpad")
+        self.assertEqual(set(LY.MOVABLE) - set(d["hidden"]), {"tv", "modes", "volume"})   # tv: the power key
+        self.assertGreater(LY.ring_scale(d), LY.key_scale(d))
+        self.assertLessEqual(round(140 * LY.ring_scale(d)), 340 - 24)   # the ring fits the panel
+        m = LY.preset("media")
+        self.assertEqual(m["pad"], "media")
+        self.assertIn("apps", m["hidden"]); self.assertIn("keyboard", m["hidden"])
+        for b in ("cast", "modes", "volume"):
+            self.assertNotIn(b, m["hidden"])
+        self.assertEqual(LY.ring_scale(m), LY.key_scale(m))
+        c = {}
+        LY.store(c, m)
+        self.assertEqual(LY.load(c)["preset"], "media")
+        self.assertIsNone(LY.normalize({**m, "pad": None, "preset": "media"})["preset"])
+
     def test_texts_have_english(self):
         ru = {r for r, _ in LY.PHRASES}
         for r, e in LY.PHRASES:
             self.assertTrue(r and e and r != e or r == e == "")
         for block in (*LY.BLOCKS, *LY.FIXED):
             self.assertIn((LY.BLOCKS.get(block) or LY.FIXED[block])[0], ru)
+        for r in (*(v[0] for v in LY.PRESET_NAMES.values()), *LY.PAD_NAMES):
+            self.assertIn(r, ru)
 
 
 if __name__ == "__main__":

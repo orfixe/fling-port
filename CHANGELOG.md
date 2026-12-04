@@ -19,6 +19,8 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - PC: the card of what plays on the TV shows the whole 16:9 cover instead of a narrow strip of it; a new cover fades in over the previous one, the progress bar glides, and "Link YouTube" stands under the keys instead of between the title and the bar.
 ### Fixed
 - Browser extension and PC: a YouTube video sent from a tab where another audio track (a dub) is picked now plays with that track on the TV; it always started with the video's original one. The extension reads the track from the page's player and Flingport asks the TV's YouTube app for it once the video starts (Chromecast / Google TV).
+### Added (desktop)
+- Settings → Panel layout: presets «Крестик» (D-pad) and «Медиа» (Media). «Крестик»: the TV row with power, a bigger ring, Back, Home and volume. «Медиа»: now playing, play / pause, previous / next, seek and volume; no apps or keyboard. "Remote" picks the tabs or one page (D-pad, Media) without tabs.
 
 ## [0.10.6] - 2026-12-02
 
