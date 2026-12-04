@@ -74,7 +74,7 @@ SOCKET = "fling-panel"
 SEEK = 30
 GLOBAL_SHORTCUT = P.GLOBAL_SHORTCUT
 SHORTCUT_LABEL = P.SHORTCUT_LABEL
-VERSION = "0.10.6"
+VERSION = "0.10.7"
 P.UA = P.user_agent(VERSION)              # every request Flingport makes introduces itself this way
 
 # ---------------------------------------------------------------- config
@@ -7877,7 +7877,7 @@ class Panel(QWidget):
         # ---- casting
         self.casting = QWidget()
         cl = QVBoxLayout(self.casting); cl.setContentsMargins(0, 0, 0, 0); cl.setSpacing(0)
-        self.c_art = Artwork(178, on_refresh=self._refresh_now, on_click=self._open_screen)
+        self.c_art = Artwork(self.ART_H, on_refresh=self._refresh_now, on_click=self._open_screen)
         self.c_art.click_ok = state.adb_ok
         cl.addWidget(padded(self.c_art, 12, 10, 12, 0))
         self.c_title = ClampLabel(12.5, weight=QFont.Weight.DemiBold, lines=2)
@@ -8527,9 +8527,10 @@ class Panel(QWidget):
                 QTimer.singleShot(0, self._refit)
             return False
         if (et == QEvent.Type.Wheel and getattr(self, "scroll", None) is not None
-                and obj is self.scroll.viewport() and self.state.tv_paired):
+                and obj is self.scroll.viewport() and self.state.tv_paired
+                and self.scroll.verticalScrollBar().maximum() == 0):
             self.wheelEvent(e)                             # paired: the wheel moves the TV's menus
-            return True
+            return True                                    # (a panel taller than the screen: it scrolls)
         # Let QLineEdit own the keyboard while typing on the TV / PIN / YouTube code
         if et == QEvent.Type.FocusIn and isinstance(obj, QLineEdit) and self.isAncestorOf(obj):
             self._ungrab_keys()
@@ -9291,25 +9292,42 @@ class Panel(QWidget):
         if self.isVisible() and self._view is None:
             self.place()
 
+    ART_H, ART_LOW = 178, 84           # the cover of what plays: 16:9, and the strip of a low screen
+
     def _fit(self, av, q=1, top=False) -> QSize:
         """The body and its scroll area at their size, and the panel's own: the body's, but never
         taller than the screen (then it scrolls). `q`: the height is kept a multiple of q pixels
         (see _glide_step) by up to q − 1 empty pixels at the edge away from the taskbar — there,
         so that the rows by the taskbar never shift by them."""
         lay = self.body.layout()
-        lay.activate()
+        cap = av.height() - 2 * 8 - 2
+        if os.environ.get("FLING_PANEL_NO_CAP"):          # README shots: the whole panel
+            cap = 100000
+        if os.environ.get("FLING_PANEL_CAP", "").isdigit():  # shots of a low screen
+            cap = int(os.environ["FLING_PANEL_CAP"])
+
+        def measure():
+            lay.activate()
+            m = lay.contentsMargins()
+            h = lay.heightForWidth(340) if lay.hasHeightForWidth() else lay.sizeHint().height()
+            return max(h, lay.minimumSize().height()) - m.top() - m.bottom()
+        # The whole 16:9 cover while the panel fits the screen; on a low screen (1366×768, or
+        # 1080p at 150 %) the card would end below the edge with its keys out of sight, so the
+        # cover becomes a strip there and the title, the bar and the keys move up into view.
+        art = getattr(self, "c_art", None)
+        if art is not None:
+            if art.height() != self.ART_H:
+                art.setFixedHeight(self.ART_H)
+            if measure() > cap and not self.casting.isHidden():
+                art.setFixedHeight(self.ART_LOW)
         m = lay.contentsMargins()
-        bh = lay.heightForWidth(340) if lay.hasHeightForWidth() else lay.sizeHint().height()
-        bh = max(bh, lay.minimumSize().height()) - m.top() - m.bottom()
+        bh = measure()
         pad = self._pad = -bh % q
         if (m.top(), m.bottom()) != ((0, pad) if top else (pad, 0)):
             lay.setContentsMargins(0, 0 if top else pad, 0, pad if top else 0)
             lay.activate()
         bh += pad
         self.body.setFixedHeight(bh)
-        cap = av.height() - 2 * 8 - 2
-        if os.environ.get("FLING_PANEL_NO_CAP"):          # README shots: the whole panel
-            cap = 100000
         h = min(bh, cap)
         sb = self.scroll.verticalScrollBar().sizeHint().width() if bh > cap else 0
         self.scroll.setFixedSize(340 + sb, h)

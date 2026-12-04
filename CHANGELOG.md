@@ -10,24 +10,19 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
-### Fixed (desktop)
-- LG, Roku, Philips, Panasonic over the network, checked against protocol emulators (still no real set): LG registers with the signed app manifest real clients send; a Roku TV on Wi-Fi and a Philips with both adapters are woken by the MAC of the adapter in use; Play on 2011–2015 Philips (JointSpace API 1) is PlayPause, the key those sets know.
-### Fixed
-- PC: the cover of what plays on the TV sometimes never appeared (an empty card with a triangle) when the network dropped the first request; it is asked for again now, and a cover seen once shows at once the next time.
+## [0.10.7] - 2026-12-04
 
-### Changed
-- PC: the card of what plays on the TV shows the whole 16:9 cover instead of a narrow strip of it; a new cover fades in over the previous one, the progress bar glides, and "Link YouTube" stands under the keys instead of between the title and the bar.
-### Fixed
-- Browser extension and PC: a YouTube video sent from a tab where another audio track (a dub) is picked now plays with that track on the TV; it always started with the video's original one. The extension reads the track from the page's player and Flingport asks the TV's YouTube app for it once the video starts (Chromecast / Google TV).
-### Added (desktop)
-- Settings → Panel layout: presets «Крестик» (D-pad) and «Медиа» (Media). «Крестик»: the TV row with power, a bigger ring, Back, Home and volume. «Медиа»: now playing, play / pause, previous / next, seek and volume; no apps or keyboard. "Remote" picks the tabs or one page (D-pad, Media) without tabs.
-### Added (desktop)
+### Added
+- PC: Settings → Panel layout: presets «Крестик» (D-pad) and «Медиа» (Media). «Крестик»: the TV row with power, a bigger ring, Back, Home and volume. «Медиа»: now playing, play / pause, previous / next, seek and volume; no apps or keyboard. "Remote" picks the tabs or one page (D-pad, Media) without tabs.
 - PC: Settings → Panel layout → "Keys" (Tonal, Filled, Outline, No fill) and "Shape" (Round, Rounded, Square) for the remote's keys; a pressed key shrinks a little when Windows animations are on.
-### Added (desktop)
 - PC: Kodi as a TV of its own: JSON-RPC over HTTP (port 8080). Keys, typing, volume, play / pause, links and files in Kodi's player, YouTube through Kodi's YouTube add-on. When Kodi's web server asks for a login, Flingport asks once and keeps it.
 - PC: any other DLNA MediaRenderer (Hisense, TCL, Sharp, a receiver) as a TV of its own, when nothing else answers at its address (players on a PC, phone or NAS are not listed): files and links over AVTransport, volume and mute over RenderingControl, play / pause / stop.
 - PC: an Amazon Fire TV over ADB is shown as "Fire TV"; YouTube and Prime Video open under Amazon's packages. The ADB step names Fire TV's "ADB debugging" switch.
+- PC: "Not needed" beside "Pair with TV" hides the pairing offer for this TV when the remote already works. Pairing stays in "Connect TV…"; a TV that forgot this PC shows the offer again.
+
 ### Changed
+- PC: the card of what plays on the TV shows the whole 16:9 cover instead of a narrow strip of it; a new cover fades in over the previous one, the progress bar glides, and "Link YouTube" stands under the keys and only while the video or its time is not known. On a low screen (1366×768, 1080p at 150 %) the cover is a strip, so the title, the bar and the keys stay in view, and the mouse wheel scrolls a panel taller than the screen instead of going to the TV.
+- PC: a long title on that card takes two lines and ends in "…" (it was cut at the top and bottom); a square or upright cover (an album, a poster) is shown whole; the empty card follows the theme; the times under the bar are easier to read.
 - PC panel: a height change glides instead of jumping (an error line, the F1 help, the typing field, the compact view): the edge away from the taskbar travels and the rows by the taskbar stay where they are. Windows only, with a see-through panel and with Windows' "Animation effects" on; it lands on whole pixels at 100–200 % scaling. Opening a view, LIVE, a scrolled or screen-high panel still change at once.
 - PC panel: every key eases its hover and press in the same way (the corner buttons, the tabs, menu rows, app tiles, chips, the power key, the small text keys, the media keys); before, most of them switched colour at once and a few faded.
 - PC panel: the volume knob glides to a level that came from the TV or from a key, and follows the finger at once while dragged.
@@ -35,8 +30,14 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - PC panel: menu rows start at the same gutter as the rest of the panel.
 
 ### Fixed
+- Browser extension and PC: a YouTube video sent from a tab where another audio track (a dub) is picked now plays with that track on the TV; it always started with the video's original one. The extension reads the track from the page's player and Flingport asks the TV's YouTube app for it once the video starts (Chromecast / Google TV). Not tried on a real TV yet.
+- PC: the cover of what plays on the TV sometimes never appeared (an empty card with a triangle) when the network dropped the first request; it is asked for again now, and a cover seen once shows at once the next time.
+- PC, English: a video's or a page's title and a channel's name are shown as they are; Russian words in them were replaced by the interface's own phrases.
+- PC: with no TV chosen the panel no longer offers "Pair with TV" and "Turn TV on".
+- PC (Linux): the panel no longer takes keys typed in other programs. It stayed open over other windows and what was typed elsewhere went to the TV; it now gets keys only while it is the active window and hides once another program is active.
+- PC: LG, Roku, Philips, Panasonic over the network, checked against protocol emulators (still no real set): LG registers with the signed app manifest real clients send; a Roku TV on Wi-Fi and a Philips with both adapters are woken by the MAC of the adapter in use; Play on 2011–2015 Philips (JointSpace API 1) is PlayPause, the key those sets know.
 - PC panel, Russian: the "keyboard drives the TV" strip wrapped onto a second line; it is shorter and always one line (cut with "…" if a font is wider).
-- Screenshots (docs/screenshots/shoot.py): the windows were filled with the system's window colour, not the theme's.
+- Screenshots (docs/screenshots/shoot.py): the windows were filled with the system's window colour, not the theme's; the script no longer looks for TVs on the real network.
 
 ## [0.10.6] - 2026-12-02
 

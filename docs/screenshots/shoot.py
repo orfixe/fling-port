@@ -281,7 +281,8 @@ def main():
                         shutil.copy(os.path.join(icons, p + ".png"), data)
                     with open(os.path.join(data, "names.json"), "w", encoding="utf-8") as f:
                         json.dump({p: ICON_APPS[p] for p in have}, f)
-            env = dict(os.environ, FLING_PANEL_NO_CAP="1", APPDATA=roam, LOCALAPPDATA=local, HOME=tmp, XDG_CONFIG_HOME=tmp)
+            cap = os.environ.get("FLING_SHOT_CAP")       # a low screen: the panel no taller than this
+            env = dict(os.environ, **({"FLING_PANEL_CAP": cap} if cap else {"FLING_PANEL_NO_CAP": "1"}), APPDATA=roam, LOCALAPPDATA=local, HOME=tmp, XDG_CONFIG_HOME=tmp)
             subprocess.run([sys.executable, os.path.abspath(__file__), "--child", lang, *shots],
                            env=env, cwd=DESKTOP, timeout=180)
 
