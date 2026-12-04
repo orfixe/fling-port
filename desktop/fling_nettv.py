@@ -14,8 +14,10 @@ fling_samsung.Hub hands the panel's keys, typing, apps, links and files to the r
 selected TV's kind, so the panel works on these TVs like on a Samsung. A TV where the Android
 TV remote answers (port 6466) is never taken as one of these.
 
-The first part of the file is the text of the protocols with no Qt in it
-(desktop/tests/test_nettv.py checks it); none of it has run against a real TV of these makers.
+The first part of the file is the text of the protocols with no Qt in it. desktop/tests/test_nettv.py
+runs all of it against protocol emulators (written from Roku's ECP page, aiowebostv, pylips and
+panasonic_viera); none of it has run against a real TV of these makers. Not done at all: Philips
+Android TV pairing (HTTPS 1926, digest auth) and the encrypted command of 2019+ Panasonic sets.
 """
 from __future__ import annotations
 
