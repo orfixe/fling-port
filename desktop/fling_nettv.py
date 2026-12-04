@@ -293,6 +293,9 @@ PHILIPS_KEYS = {19: "CursorUp", 20: "CursorDown", 21: "CursorLeft", 22: "CursorR
                 184: "GreenColour", 185: "YellowColour", 186: "BlueColour", **{k: "Digit" + v for k, v in _DIGITS.items()}}
 
 
+PHILIPS_SYSTEM = ("system", "6/system", "1/system")   # where sets of each API answer "who are you"
+
+
 def philips_system(text: str) -> dict | None:
     """{name, model, api} from GET /system; None when it isn't a JointSpace answer."""
     try:
@@ -318,8 +321,19 @@ def philips_macs(text: str) -> list[str]:
     for d in devs if isinstance(devs, list) else []:
         mac = str((d or {}).get("mac") or "") if isinstance(d, dict) else ""
         if len(re.sub(r"[^0-9a-fA-F]", "", mac)) == 12:
-            (wired if "eth" in str(d.get("type") or "").lower() else other).append(mac.lower())
+            how = f"{d.get('type') or ''} {d.get('id') or ''}".lower()      # "Wired"/"Ethernet", id "eth0"
+            (wired if ("eth" in how or "wired" in how) and "wireless" not in how else other).append(mac.lower())
     return wired + other
+
+
+def philips_power(text: str) -> bool | None:
+    """GET /<api>/powerstate: True on, False standby or off, None unknown."""
+    try:
+        m = json.loads(text)
+    except ValueError:
+        return None
+    st = str(m.get("powerstate") or "").strip().lower() if isinstance(m, dict) else ""
+    return True if st == "on" else False if st in ("standby", "off", "standbykeep") else None
 
 
 # ---------------------------------------------------------------- Panasonic Viera
@@ -477,7 +491,7 @@ def identify(ip: str, hints: str = "", location: str = "") -> dict | None:
                     pass
             return {"ip": ip, "name": name, "model": model, "kind": "webos"}
         if _open(ip, 1925) and not android_tv():
-            for path in ("system", "1/system"):
+            for path in PHILIPS_SYSTEM:
                 try:
                     i = philips_system(http("GET", f"http://{ip}:1925/{path}", timeout=2.5).decode("utf-8", "replace"))
                 except Refused:
@@ -1439,7 +1453,7 @@ def make_remotes(conf: dict, save) -> dict:
             return f"http://{tv['ip']}:1925/{tv.get('api') or 1}/"
 
         def _hello(self, tv):
-            for path in ("system", "1/system"):
+            for path in PHILIPS_SYSTEM:
                 try:
                     i = philips_system(http("GET", f"http://{tv['ip']}:1925/{path}", timeout=2.5).decode("utf-8", "replace"))
                 except Refused:
@@ -1454,11 +1468,13 @@ def make_remotes(conf: dict, save) -> dict:
             if not k:
                 return True
             tv, base = self.tv, self._base() if self.tv else ""
+            if k == "Play" and tv and (tv.get("api") or 1) == 1:
+                k = "PlayPause"                         # API 1 has no Play key
 
             def send():
                 if int(code) == 223:                    # the sleep timer: never turn a sleeping TV on
                     try:
-                        if b"standby" in http("GET", base + "powerstate", timeout=2.5).lower():
+                        if philips_power(http("GET", base + "powerstate", timeout=2.5).decode("utf-8", "replace")) is False:
                             return
                     except Refused:
                         pass
