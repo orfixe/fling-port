@@ -62,6 +62,11 @@ _HIDDEN = {"com.google.android.tvlauncher", "com.google.android.apps.tv.launcher
            "com.google.android.apps.tv.launcher", "com.google.android.leanbacklauncher",
            "com.android.tv.settings", "com.mitv.tvhome.atv",          # as the phone app: no tiles for these
            "app.fling.keyboard", "app.fling.padtest"}
+# Fire TV: the same apps under Amazon's own packages, tried before the Google TV ones
+FIRETV_PKGS = {"com.google.android.youtube.tv": ("com.amazon.firetv.youtube",),
+               "com.amazon.amazonvideo.livingroom": ("com.amazon.avod",)}
+KNOWN_APPS.update({"com.amazon.firetv.youtube": "YouTube", "com.amazon.avod": "Prime Video"})
+_HIDDEN.add("com.amazon.tv.launcher")
 
 EN = [
     # modes
@@ -284,6 +289,11 @@ def adb_launch_args(app: dict) -> list[list[str]]:
     return out
 
 
+def firetv_apps(app: dict) -> list[dict]:
+    """The app as a Fire TV has it: Amazon's package first, then the usual one."""
+    return [dict(app, pkg=p) for p in FIRETV_PKGS.get(app.get("pkg") or "", ())] + [app]
+
+
 def agent_launch(ip: str, app: dict) -> str | None:
     """Opens the app through Fling Agent 6+: None (opened), "missing", or why not (then ADB's ways)."""
     pkg, link = app.get("pkg") or "", app.get("link") or ""
@@ -354,10 +364,14 @@ class Remote(QObject):
         own_link = "://" in link and not link.startswith(("http://", "https://", "market://"))
         name = app.get("name") or label_for(app.get("pkg") or "")
         if s.adb_ok():
-            ip, ways = s.ip, adb_launch_args(app)
+            tries = firetv_apps(app) if (s.device or {}).get("firetv") else [app]
+            ip, ways = s.ip, [w for a in tries for w in adb_launch_args(a)]
 
             def work():
-                err = agent_launch(ip, app)
+                for a in tries:
+                    err = agent_launch(ip, a)
+                    if err != "missing":
+                        break
                 if err in (None, "missing"):
                     return err
                 for args in ways:

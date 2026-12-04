@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
-"""fling_nettv's Kodi (JSON-RPC) and plain DLNA renderer kinds, against stand-ins on 127.0.0.1 (ports the system picks). No TV is
+"""fling_nettv's Kodi (JSON-RPC) and plain DLNA renderer kinds, and the Fire TV bits of
+fling_app / fling_remote, against stand-ins on 127.0.0.1 (ports the system picks). No TV is
 contacted; what a real Kodi or renderer does is not checked here.
 
     python -m unittest discover -s desktop/tests
@@ -382,6 +383,34 @@ class Remotes(_Case):
         with unittest.mock.patch.object(NT, "_ssdp_locations", lambda ip, deadline: []):
             r.connect_to({"ip": IP, "kind": "dlna", "name": "x", "location": f"http://{IP}:9/desc.xml"})
             self.assertTrue(self.pump(lambda: r.state == "error", 8), self.states)
+
+
+class FireTv(unittest.TestCase):
+    def test_apps(self):
+        import fling_remote as R
+        yt = {"name": "YouTube", "pkg": "com.google.android.youtube.tv", "link": "vnd.youtube.launch://"}
+        self.assertEqual([a["pkg"] for a in R.firetv_apps(yt)], ["com.amazon.firetv.youtube", "com.google.android.youtube.tv"])
+        self.assertEqual([a["pkg"] for a in R.firetv_apps({"pkg": "com.amazon.amazonvideo.livingroom"})],
+                         ["com.amazon.avod", "com.amazon.amazonvideo.livingroom"])
+        self.assertEqual(R.firetv_apps({"pkg": "com.netflix.ninja"}), [{"pkg": "com.netflix.ninja"}])
+        self.assertIn("com.amazon.tv.launcher", R._HIDDEN)
+
+    def test_detect(self):
+        import fling_app as F
+        self.assertTrue(F.is_firetv("Amazon", "AFTMM"))
+        self.assertTrue(F.is_firetv("", "AFTKA"))
+        self.assertFalse(F.is_firetv("Xiaomi", "MiTV-AFKR0"))
+        self.assertFalse(F.is_firetv("", ""))
+
+        class R:
+            def __init__(self, out, code=0):
+                self.stdout, self.returncode = out, code
+        with unittest.mock.patch.object(F, "adb_cmd", lambda ip, args, timeout=0: R("Amazon/AFTSSS\n")):
+            self.assertEqual(F.adb_firetv("192.0.2.5"), "AFTSSS")
+        with unittest.mock.patch.object(F, "adb_cmd", lambda ip, args, timeout=0: R("Google/Chromecast\n")):
+            self.assertIsNone(F.adb_firetv("192.0.2.5"))
+        with unittest.mock.patch.object(F, "adb_cmd", lambda ip, args, timeout=0: R("", 1)):
+            self.assertIsNone(F.adb_firetv("192.0.2.5"))
 
 
 if __name__ == "__main__":

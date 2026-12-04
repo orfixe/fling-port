@@ -1312,6 +1312,17 @@ def adb_wake_probe(ip: str) -> bool:
     return False
 
 
+def is_firetv(maker: str, model: str) -> bool:
+    return (maker or "").strip().lower() == "amazon" or (model or "").strip().upper().startswith("AFT")
+
+
+def adb_firetv(ip: str) -> str | None:
+    """The model (AFT…) when the box is an Amazon Fire TV, else None."""
+    r = adb_cmd(ip, ["shell", "echo $(getprop ro.product.manufacturer)/$(getprop ro.product.model)"], timeout=8)
+    maker, _, model = (r.stdout or "").strip().partition("/")
+    return (model.strip() or "Fire TV") if r.returncode == 0 and is_firetv(maker, model) else None
+
+
 def adb_tv_info(ip: str) -> dict:
     """The TV's maker, model, Android version and API level, screen size and free storage."""
     r = adb_cmd(ip, ["shell", _TV_INFO_CMD], timeout=12)
@@ -1728,6 +1739,12 @@ class State(QObject):
         """A TV's ADB just came up (a worker thread): learn its MAC and the TV-behind's, and
         switch off what turns its network off in standby, unless that is switched off."""
         try:
+            fire = adb_firetv(ip)
+            if fire:
+                self.bridge.call.emit(lambda: self._mark_firetv(ip, fire))
+        except Exception as e:
+            print("firetv:", e, flush=True)
+        try:
             KA.learn(self.conf, ip)
             tv = self.tva.tv() if self.ip == ip else None
             if tv and tv.get("ip"):
@@ -1742,6 +1759,17 @@ class State(QObject):
             self._agent_check(ip, install=True)
         except Exception as e:
             print("keepawake:", e, flush=True)
+
+    def _mark_firetv(self, ip: str, model: str):
+        """A box ADB reports as Amazon: shown as Fire TV, apps open under Amazon's packages."""
+        ds = [d for d in self.devices if d.get("ip") == ip and not d.get("firetv")]
+        for d in ds:
+            d["firetv"] = model
+            if not d.get("model"):
+                d["model"] = f"Fire TV · {model}"
+        if ds:
+            save_conf(self.conf)
+            self.changed.emit()
 
     def _agent_check(self, ip: str, install: bool = False):
         """Fling Agent (worker thread): install / start it where the TV helper is allowed, read
@@ -2296,6 +2324,8 @@ class State(QObject):
         marks = []
         if sum(1 for x in self.devices if x["name"] == d["name"]) > 1:
             marks.append(d["ip"])          # identical names: tell them apart by address
+        if d.get("firetv"):
+            marks.append("Fire TV")
         if self.atv.paired(d["ip"]):               # network remote already paired with this TV
             marks.append("пульт ✓")
         if TS.is_tailscale(d):                     # reached over the tailnet
@@ -3493,6 +3523,8 @@ EN_PHRASES += [   # Connect TV: the steps, their states and the ADB commands
      "Settings → System → Developer options → turn on “USB debugging” (or “Network debugging”)."),
     ("Android 11+: «Беспроводная отладка» → «Подключить по коду» — Flingport увидит код на ТВ и попросит его ввести.",
      "Android 11+: “Wireless debugging” → “Pair device with pairing code” — Flingport sees it and asks for the code."),
+    ("Fire TV: «My Fire TV» → «About» → 7 раз нажмите на имя устройства, затем «Developer options» → «ADB debugging».",
+     "Fire TV: “My Fire TV” → “About” → press the device name 7 times, then “Developer options” → “ADB debugging”."),
     ("Открыть настройки на ТВ", "Open settings on the TV"),
     ("Связь по ADB пропала. Flingport переподключится, или нажмите «Подключить».",
      "The ADB link dropped — Flingport reconnects by itself, or press “Connect”."),
@@ -9567,7 +9599,9 @@ class SetupWindow(QWidget):
                                     "Настройки → Система → Для разработчиков → включите «Отладка по USB» "
                                     "(или «Отладка по сети»).",
                                     "Android 11+: «Беспроводная отладка» → «Подключить по коду» — Flingport увидит "
-                                    "код на ТВ и попросит его ввести."),
+                                    "код на ТВ и попросит его ввести.",
+                                    "Fire TV: «My Fire TV» → «About» → 7 раз нажмите на имя устройства, "
+                                    "затем «Developer options» → «ADB debugging»."),
                         primary=connect, extras=(on_tv, manual))
         if ph == "fail":
             return dict(st="fail", info=msg or "ТВ пока не пускает по ADB.",
