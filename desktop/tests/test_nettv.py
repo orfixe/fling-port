@@ -23,6 +23,60 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 
 import fling_nettv as NT  # noqa: E402
 
+# The stand-ins listen on free ports the system gives; a connection from this process to a TV's
+# own port on 127.0.0.1 is led to the stand-in that plays it. A TV port with no stand-in refuses
+# at once: other programs here may hold 6466 or 3000, and other copies of these tests run at the
+# same time (Windows lets a second server bind a port that is taken, and then either answers).
+TV_PORTS = (1925, 1926, 3000, 3001, 6466, 8060, 55000)
+LAN: dict = {}                                         # TV port → the stand-in's port
+_connect = socket.create_connection
+
+
+def _to_stand_in(address, *a, **k):
+    host, port = address[0], address[1]
+    if host == "127.0.0.1" and port in TV_PORTS:
+        if port not in LAN:
+            raise ConnectionRefusedError(f"no stand-in on {port}")
+        address = (host, LAN[port])
+    return _connect(address, *a, **k)
+
+
+def setUpModule():
+    socket.create_connection = _to_stand_in
+
+
+def tearDownModule():
+    socket.create_connection = _connect
+
+
+def _fresh():
+    LAN.clear()
+    NT._philips_base.clear()
+    NT._rc_cache.clear()
+    NT._webos_port.clear()
+
+
+class _Closer:
+    """Takes a connection and closes it: a port where TLS never starts."""
+
+    def __init__(self):
+        self.srv = socket.socket()
+        self.srv.bind(("127.0.0.1", 0))
+        self.srv.listen(8)
+        self.port = self.srv.getsockname()[1]
+        threading.Thread(target=self._run, daemon=True).start()
+
+    def _run(self):
+        while True:
+            try:
+                c, _ = self.srv.accept()
+            except OSError:
+                return
+            c.close()
+
+    def close(self):
+        self.srv.close()
+
 ROKU_INFO = ('<?xml version="1.0" encoding="UTF-8" ?><device-info><vendor-name>TCL</vendor-name><model-name>55S425</model-name>'
              '<friendly-model-name>TCL 55S425</friendly-model-name><user-device-name>Living &amp; Room</user-device-name>'
              '<wifi-mac>aa:bb:cc:dd:ee:ff</wifi-mac><ethernet-mac>11:22:33:44:55:66</ethernet-mac>'
@@ -157,10 +211,9 @@ class _Tv(BaseHTTPRequestHandler):
 
 def _serve(port, pages, refuse=()):
     handler = type("Tv", (_Tv,), {"pages": dict(pages), "refuse": set(refuse), "seen": []})
-    try:
-        srv = ThreadingHTTPServer(("127.0.0.1", port), handler)
-    except OSError as e:
-        raise unittest.SkipTest(f"port {port} is taken on this computer: {e}")
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    srv.daemon_threads = True
+    LAN[port] = srv.server_address[1]
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv, handler
 
@@ -181,6 +234,9 @@ class Remotes(unittest.TestCase):
         cls.app = QCoreApplication.instance() or QCoreApplication([])
 
     def setUp(self):
+        _fresh()
+        old = NT.PORTS["webos"]
+        self.addCleanup(NT.PORTS.__setitem__, "webos", old)
         self.conf, self.saves, self.said, self.states = {}, [], [], []
         self.remotes = NT.make_remotes(self.conf, lambda: self.saves.append(1))
         for r in self.remotes.values():
@@ -277,8 +333,11 @@ class Remotes(unittest.TestCase):
 
     def _webos_tv(self, deny=False, known_key=None):
         srv = QWebSocketServer("tv", QWebSocketServer.SslMode.NonSecureMode)
-        if not srv.listen(QHostAddress("127.0.0.1"), 3000):
-            self.skipTest("port 3000 is taken on this computer")
+        self.assertTrue(srv.listen(QHostAddress("127.0.0.1"), 0))
+        port, tls = srv.serverPort(), _Closer()
+        self.addCleanup(tls.close)
+        NT.PORTS["webos"] = (tls.port, port)            # the Qt sockets: a TLS port that closes, the open one
+        LAN[3001], LAN[3000] = tls.port, port
         log = {"main": [], "ptr": [], "socks": []}
 
         def incoming():
@@ -301,7 +360,7 @@ class Remotes(unittest.TestCase):
                         ws.sendTextMessage(json.dumps({"type": "response", "id": m["id"], "payload": {"pairingType": "PROMPT", "returnValue": True}}))
                     ws.sendTextMessage(json.dumps({"type": "registered", "id": m["id"], "payload": {"client-key": "KEY1"}}))
                 elif m.get("uri") == NT.URI_POINTER:
-                    ws.sendTextMessage(json.dumps({"type": "response", "id": m["id"], "payload": {"socketPath": "ws://192.168.1.77:3000/ptr/sock", "returnValue": True}}))
+                    ws.sendTextMessage(json.dumps({"type": "response", "id": m["id"], "payload": {"socketPath": f"ws://192.0.2.77:{port}/ptr/sock", "returnValue": True}}))
                 elif m.get("uri") == NT.URI_APPS:
                     ws.sendTextMessage(json.dumps({"type": "response", "id": m["id"], "payload": {"launchPoints": [{"id": "netflix", "title": "Netflix"}]}}))
                 elif m.get("uri") == NT.URI_NET:
@@ -356,6 +415,10 @@ class Remotes(unittest.TestCase):
         self.assertEqual(box["d"]["kind"], "webos")
 
     def test_nobody_home(self):
+        a, b = _Closer(), _Closer()
+        self.addCleanup(a.close)
+        self.addCleanup(b.close)
+        NT.PORTS["webos"] = (a.port, b.port)
         r = self.remotes["webos"]
         r.connect_to({"ip": "127.0.0.1", "kind": "webos", "name": "LG"})
         self.assertTrue(self.pump(lambda: r.state == "error", 12), self.states)
@@ -392,10 +455,9 @@ class _VolHttp(BaseHTTPRequestHandler):
 
 def _vol_serve(port, answer):
     handler = type("VolTv", (_VolHttp,), {"answer": staticmethod(answer), "seen": []})
-    try:
-        srv = ThreadingHTTPServer(("127.0.0.1", port), handler)
-    except OSError as e:
-        raise unittest.SkipTest(f"port {port} is taken on this computer: {e}")
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    if port:
+        LAN[port] = srv.server_address[1]
     srv.daemon_threads = True
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv, handler
@@ -446,7 +508,7 @@ class _Renderer:
 
 
 class _WsTv:
-    """A tiny webOS stand-in on ws://127.0.0.1:3000 (no TLS; nothing on 3001): RFC 6455 framing
+    """A tiny webOS stand-in on ws://…:3000 (no TLS; nothing on 3001): RFC 6455 framing
     by hand, the TV's registration (only the key `known` is let in — any other gets the
     on-screen question and then nothing) and the audio service."""
 
@@ -454,13 +516,8 @@ class _WsTv:
         self.known, self.new_format, self.vol, self.mute, self.silent = known, new_format, vol, mute, silent
         self.got, self.conns = [], 0
         self.srv = socket.socket()
-        self.srv.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE if hasattr(socket, "SO_EXCLUSIVEADDRUSE")
-                            else socket.SO_REUSEADDR, 1)
-        try:
-            self.srv.bind(("127.0.0.1", 3000))
-        except OSError as e:
-            self.srv.close()
-            raise unittest.SkipTest(f"port 3000 is taken on this computer: {e}")
+        self.srv.bind(("127.0.0.1", 0))
+        LAN[3000] = self.srv.getsockname()[1]
         self.srv.listen(4)
         threading.Thread(target=self._accept, daemon=True).start()
 
@@ -543,9 +600,7 @@ class Volume(unittest.TestCase):
     TV = {"ip": "127.0.0.1"}
 
     def setUp(self):
-        NT._philips_base.clear()
-        NT._rc_cache.clear()
-        NT._webos_port.clear()
+        _fresh()
 
     def serve(self, port, answer):
         srv, handler = _vol_serve(port, answer)

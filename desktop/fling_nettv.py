@@ -1514,7 +1514,8 @@ def make_remotes(conf: dict, save) -> dict:
             self.tv, self._plain = tv, plain
             self.apps = []
             self._set("connecting")
-            url = f"ws://{tv['ip']}:3000/" if plain else f"wss://{tv['ip']}:3001/"
+            tls_port, plain_port = PORTS["webos"]
+            url = f"ws://{tv['ip']}:{plain_port}/" if plain else f"wss://{tv['ip']}:{tls_port}/"
             ws = self._socket(url, self._on_message, self._on_closed, self._on_error)
             ws.connected.connect(lambda w=ws: w is self.ws and w.sendTextMessage(
                 webos_register(self._keys().get(tv["ip"]) or self._keys().get(tv.get("mac") or ""))))
