@@ -10,6 +10,9 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Added (desktop)
+- Settings → Panel layout: presets «Крестик» (D-pad) and «Медиа» (Media). «Крестик»: a bigger ring, Back, Home and volume, nothing else. «Медиа»: now playing, play / pause, previous / next, seek and volume; no apps or keyboard. "Remote" picks the tabs or one page (Arrows, Media) without tabs.
+
 ## [0.10.6] - 2026-12-02
 
 ### Fixed

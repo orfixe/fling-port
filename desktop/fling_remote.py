@@ -1771,14 +1771,45 @@ class ModeStack(QWidget):
         for m, _ in MODES:
             self.stack.addWidget(self.pages[m])
         self.mode = None
+        self.pinned = None                # the panel layout's one page ("pad"), no tabs
+        self._fitted = None
         # conf "remote_pad"; until 0.8.5 it shared "remote_mode" with Remote access (off / gateway /
         # direct), so a tab click overwrote that setting: an old tab name there still counts here
-        old = state.conf.get("remote_mode")
-        self.set_mode(state.conf.get("remote_pad") or (old if old in self.pages else "dpad"), save=False)
+        self.set_mode(self._chosen(), save=False)
+
+    def _chosen(self):
+        old = self.s.conf.get("remote_mode")
+        return self.s.conf.get("remote_pad") or (old if old in self.pages else "dpad")
+
+    def pin(self, mode):
+        """Only this page, without the tabs (fling_layout "pad"); None: the tabs again."""
+        mode = mode if mode in self.pages else None
+        if mode == self.pinned:
+            return
+        self.pinned = mode
+        self.set_mode(mode or self._chosen(), save=False)
+        self._fit(mode)
+        self.tabs_box.setVisible(mode is None)
+
+    def _fit(self, only):
+        """Pages of the same height, or the height of `only` alone."""
+        if only == self._fitted:
+            return
+        self._fitted = only
+        P = QSizePolicy.Policy
+        for m, page in self.pages.items():
+            page.setSizePolicy(*((P.Ignored, P.Ignored) if only and m != only else (P.Preferred, P.Preferred)))
+        self.stack.layout().invalidate()     # hidden pages don't tell the stack themselves
+        self.stack.updateGeometry()
 
     def set_mode(self, mode, save=True):
         if mode not in self.pages:
             mode = "dpad"
+        if self.pinned and mode != self.pinned:
+            if save:                         # `fling mouse` with one page pinned: kept for the tabs
+                self.s.conf["remote_pad"] = mode
+                F.save_conf(self.s.conf)
+            return
         if mode == self.mode:
             return
         self.mode = mode
@@ -1803,7 +1834,9 @@ class ModeStack(QWidget):
 
     def sync(self, bt_only=False):
         """Bluetooth-only remote: just the arrows (it knows only the basic keys)."""
-        self.tabs_box.setVisible(not bt_only)
+        self.tabs_box.setVisible(not bt_only and not self.pinned)
+        if self.pinned:
+            self._fit("dpad" if bt_only else self.pinned)
         if bt_only and self.mode != "dpad":
             self.stack.setCurrentWidget(self.pages["dpad"])
         elif not bt_only:

@@ -2,14 +2,15 @@
 # Copyright (c) 2026 orfixe and the Fling port contributors
 # Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 """The panel's layout, chosen by the person: the order of the blocks, which ones show,
-tiles per row and the size of the keys, with three presets.
+tiles per row, the size of the keys and the remote's page, with presets.
 
 fling.json:
     "layout": {"preset": "classic" | "compact" | "big" | null,
                "order":  ["tv", "modes", "volume", "apps", "keyboard", "cast"],
                "hidden": ["quick", ...],
                "tiles":  0 (as Flingport picks) | 2..5,
-               "keys":   "s" | "m" | "l"}
+               "keys":   "s" | "m" | "l",
+               "pad":    null (the tabs) | "dpad" | "media"}
 
 Only the blocks below can move or hide. The panel's header (LIVE, Help, Settings), the
 connection and permission rows, warnings, the menu (Connect TV, Quit), the TV chooser,
@@ -45,23 +46,31 @@ LOCKED = ("header", "connect", "warnings", "menu", "chooser", "version", "credit
 
 TILES = (0, 2, 3, 4, 5)          # 0: Flingport picks (3 with icons, 4 without)
 KEYS = {"s": 0.85, "m": 1.0, "l": 1.25}
+PADS = (None, "dpad", "media")   # None: the tabs; else only that page, no tabs
+RING_BIG = 1.2                   # the ring on its own ("pad": "dpad"): this much bigger
 
 PRESETS = {
-    "classic": {"order": list(MOVABLE), "hidden": [], "tiles": 0, "keys": "m"},
+    "classic": {"order": list(MOVABLE), "hidden": [], "tiles": 0, "keys": "m", "pad": None},
     "compact": {"order": ["cast", "tv", "modes", "volume", "apps", "keyboard"],
-                "hidden": ["quick"], "tiles": 5, "keys": "s"},
+                "hidden": ["quick"], "tiles": 5, "keys": "s", "pad": None},
     "big": {"order": ["tv", "modes", "volume", "apps", "keyboard", "cast"],
-            "hidden": [], "tiles": 3, "keys": "l"},
+            "hidden": [], "tiles": 3, "keys": "l", "pad": None},
+    "dpad": {"order": list(MOVABLE), "hidden": ["tv", "apps", "keyboard", "cast", "quick"],
+             "tiles": 0, "keys": "l", "pad": "dpad"},
+    "media": {"order": ["cast", "tv", "modes", "volume", "apps", "keyboard"],
+              "hidden": ["apps", "keyboard"], "tiles": 0, "keys": "l", "pad": "media"},
 }
 PRESET_NAMES = {"classic": ("Классический", "Classic"), "compact": ("Компактный", "Compact"),
-                "big": ("Крупные кнопки", "Big keys")}
+                "big": ("Крупные кнопки", "Big keys"), "dpad": ("Крестик", "D-pad"),
+                "media": ("Медиа", "Media")}
+PAD_NAMES = ("Вкладки", "Стрелки", "Медиа")
 DEFAULT = "classic"
 
 
 def preset(pid: str) -> dict:
     p = PRESETS.get(pid) or PRESETS[DEFAULT]
     return {"preset": pid if pid in PRESETS else DEFAULT, "order": list(p["order"]),
-            "hidden": list(p["hidden"]), "tiles": p["tiles"], "keys": p["keys"]}
+            "hidden": list(p["hidden"]), "tiles": p["tiles"], "keys": p["keys"], "pad": p["pad"]}
 
 
 def normalize(raw) -> dict:
@@ -85,13 +94,15 @@ def normalize(raw) -> dict:
     out["tiles"] = t if isinstance(t, int) and not isinstance(t, bool) and t in TILES else 0
     k = raw.get("keys")
     out["keys"] = k if isinstance(k, str) and k in KEYS else "m"
+    d = raw.get("pad")
+    out["pad"] = d if isinstance(d, str) and d in PADS else None
     p = raw.get("preset")
     out["preset"] = p if isinstance(p, str) and p in PRESETS and same(out, preset(p)) else None
     return out
 
 
 def same(a: dict, b: dict) -> bool:
-    return all(a.get(k) == b.get(k) for k in ("order", "tiles", "keys")) and \
+    return all(a.get(k) == b.get(k) for k in ("order", "tiles", "keys", "pad")) and \
         set(a.get("hidden", ())) == set(b.get("hidden", ()))
 
 
@@ -130,11 +141,16 @@ def key_scale(lay: dict) -> float:
     return KEYS.get(lay.get("keys"), 1.0)
 
 
+def ring_scale(lay: dict) -> float:
+    return key_scale(lay) * (RING_BIG if lay.get("pad") == "dpad" else 1.0)
+
+
 # ---------------------------------------------------------------- texts
 
 PHRASES = [(ru, en) for ru, en in (*BLOCKS.values(), *FIXED.values(), *PRESET_NAMES.values())] + [
     ("Вид панели", "Panel layout"), ("Шаблон", "Preset"), ("Блоки", "Blocks"),
     ("Плиток в ряд", "Tiles per row"), ("Размер кнопок", "Key size"), ("Авто", "Auto"),
+    ("Пульт", "Remote"), ("Вкладки", "Tabs"), ("Стрелки", "Arrows"),
     ("Порядок плиток — правый клик по плитке в панели.", "Tile order: right-click a tile in the panel."),
     ("Шаг назад", "Undo"), ("Вернуть как было", "Revert"), ("По умолчанию", "Default"),
     ("Выше", "Up"), ("Ниже", "Down"), ("Показать", "Show"), ("Скрыть", "Hide"),
@@ -226,6 +242,10 @@ class PanelShot(QWidget):
         if p is None:
             return
         scr = QGuiApplication.screenAt(p.pos()) or QGuiApplication.primaryScreen()
+        # a hidden panel ignores its layout requests: settle the nested layouts, innermost first
+        for w in reversed(p.body.findChildren(QWidget)):
+            if w.layout() is not None:
+                w.layout().activate()
         if p.isVisible():
             p.place()
         else:
@@ -273,17 +293,17 @@ class LayoutPage(QWidget):
         left = QVBoxLayout(); left.setSpacing(8)
 
         left.addWidget(section("Шаблон"))
-        pr = QHBoxLayout(); pr.setSpacing(6)
+        pr = QGridLayout(); pr.setHorizontalSpacing(6); pr.setVerticalSpacing(6)
         self.presets = {}
-        for pid in PRESETS:
+        for i, pid in enumerate(PRESETS):
             b = QPushButton(preset_name(pid))
             b.setFont(F.font(12))
             b.setFixedHeight(F.BTN_H)
             b.setCursor(Qt.CursorShape.PointingHandCursor)
             b.clicked.connect(lambda _=False, p=pid: self._set(preset(p)))
             self.presets[pid] = b
-            pr.addWidget(b)
-        pr.addStretch(1)
+            pr.addWidget(b, i // 3, i % 3)
+        pr.setColumnStretch(3, 1)
         left.addLayout(pr)
 
         left.addWidget(section("Блоки"))
@@ -303,6 +323,10 @@ class LayoutPage(QWidget):
         self.keys = F.MiniSeg(["S", "M", "L"], 1,
                               lambda i: self._set({**self.lay, "keys": "sml"[i], "preset": None}))
         g.addWidget(self.keys, 1, 1, Qt.AlignmentFlag.AlignLeft)
+        g.addWidget(F.label("Пульт", 12, T.fg_a(0.75)), 2, 0)
+        self.pad = F.MiniSeg([F.tr(t) for t in PAD_NAMES], 0,
+                             lambda i: self._set({**self.lay, "pad": PADS[i], "preset": None}))
+        g.addWidget(self.pad, 2, 1, Qt.AlignmentFlag.AlignLeft)
         g.setColumnStretch(2, 1)
         left.addLayout(g)
         left.addWidget(note("Порядок плиток — правый клик по плитке в панели."))
@@ -440,6 +464,7 @@ class LayoutPage(QWidget):
                 r["down"].setVisible(i < len(lay["order"]) - 1)
         self.tiles._select(TILES.index(lay["tiles"]))
         self.keys._select("sml".index(lay["keys"]))
+        self.pad._select(PADS.index(lay["pad"]))
         self.b_undo.setEnabled(bool(self.history))
         self.b_revert.setEnabled(not same(lay, self.start))
         self.b_default.setEnabled(not same(lay, preset(DEFAULT)))
