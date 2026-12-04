@@ -365,6 +365,13 @@ class Remotes(unittest.TestCase):
                     ws.sendTextMessage(json.dumps({"type": "response", "id": m["id"], "payload": {"launchPoints": [{"id": "netflix", "title": "Netflix"}]}}))
                 elif m.get("uri") == NT.URI_NET:
                     ws.sendTextMessage(json.dumps({"type": "response", "id": m["id"], "payload": {"wiredInfo": {"macAddress": "AA:BB:CC:00:11:22"}}}))
+                elif m.get("uri") == NT.URI_SW:                  # only a signed manifest grants READ_UPDATE_INFO
+                    reg = next(x for x in log["main"] if x["type"] == "register")["payload"]["manifest"]
+                    log["sw"] = "READ_UPDATE_INFO" in (reg.get("signed") or {}).get("permissions", []) and bool(reg.get("signatures"))
+                    if log["sw"]:
+                        ws.sendTextMessage(json.dumps({"type": "response", "id": m["id"], "payload": {"returnValue": True, "device_id": "aa:bb:cc:00:11:33"}}))
+                    else:
+                        ws.sendTextMessage(json.dumps({"type": "error", "id": m["id"], "error": "401 insufficient permissions", "payload": {}}))
             ws.textMessageReceived.connect(on_text)
         srv.newConnection.connect(incoming)
         self.addCleanup(srv.close)
@@ -379,6 +386,8 @@ class Remotes(unittest.TestCase):
         self.assertIn(("webos", "waiting"), self.states)          # the TV asked on its screen
         self.assertEqual(self.conf["webos_keys"], {"127.0.0.1": "KEY1"})
         self.assertTrue(self.pump(lambda: tv.get("mac") == "aa:bb:cc:00:11:22" and r.apps == [("Netflix", "netflix")]))
+        self.assertTrue(self.pump(lambda: "sw" in log))
+        self.assertTrue(log["sw"])                                # the signed manifest got READ_UPDATE_INFO
         self.assertTrue(self.saves)
         r.key(19); r.key(85); r.key(85)                  # up, then play/pause twice: two different buttons
         self.assertTrue(self.pump(lambda: log["ptr"] == ["type:button\nname:UP\n\n", "type:button\nname:PAUSE\n\n", "type:button\nname:PLAY\n\n"]), log["ptr"])

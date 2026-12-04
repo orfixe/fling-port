@@ -49,6 +49,10 @@ from the protocol as AOSP's adb (`pairing_connection`, `pairing_auth`; Apache-2.
 BoringSSL's SPAKE2 (`spake25519`; ISC) define it — no code copied; the M and N points are
 derived from BoringSSL's published seeds.
 
+**LG webOS registration** (`desktop/fling_nettv.py`, `WEBOS_SIGNED`) sends the signed app manifest
+of LG's Connect SDK (Apache-2.0) as [aiowebostv](https://github.com/home-assistant-libs/aiowebostv)
+(Apache-2.0) publishes it; the TV checks its signature.
+
 ## Libraries and tools
 
 | Project | Used for | License |
