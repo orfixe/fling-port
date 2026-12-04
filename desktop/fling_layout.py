@@ -346,7 +346,7 @@ class LayoutPage(QWidget):
         acts = QHBoxLayout(); acts.setSpacing(8); acts.setContentsMargins(0, 8, 0, 0)
         self.b_undo = self._button("Шаг назад", self.undo)
         self.b_revert = self._button("Вернуть как было", self.revert)
-        self.b_default = self._button("По умолчанию", lambda: self._set(preset(DEFAULT)))
+        self.b_default = self._button("По умолчанию", self.default)
         for b in (self.b_undo, self.b_revert, self.b_default):
             acts.addWidget(b)
         acts.addStretch(1)
@@ -456,10 +456,18 @@ class LayoutPage(QWidget):
         store_look(c, lk)
         F.save_conf(c)
         F.T.key_style, F.T.key_shape = lk["keys_style"], lk["keys_shape"]
+        self.b_default.setEnabled(not same(self.lay, preset(DEFAULT)) or look(c) != look({}))
         for w in QApplication.allWidgets():
             if isinstance(w, (F.KeyButton, F.DPadRing)):
                 w.update()
         QTimer.singleShot(0, self.shot.refresh)
+
+    def default(self):
+        self._set(preset(DEFAULT))
+        if look(self.state.conf) != look({}):
+            for k, v in look({}).items():
+                self._look(k, v)
+            self.style._select(0); self.shape._select(0)
 
     def undo(self):
         if self.history:
@@ -489,4 +497,4 @@ class LayoutPage(QWidget):
         self.keys._select("sml".index(lay["keys"]))
         self.b_undo.setEnabled(bool(self.history))
         self.b_revert.setEnabled(not same(lay, self.start))
-        self.b_default.setEnabled(not same(lay, preset(DEFAULT)))
+        self.b_default.setEnabled(not same(lay, preset(DEFAULT)) or look(self.state.conf) != look({}))

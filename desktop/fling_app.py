@@ -4848,16 +4848,16 @@ def key_path(r: QRectF) -> QPainterPath:
     return path
 
 
-def paint_key(p: QPainter, w: QWidget, bg: QColor, line: QColor | None, prs: float = 0.0):
+def paint_key(p: QPainter, w: QWidget, bg: QColor, line: QColor | None, prs: float = 0.0, lw: float = 1.5):
     """A key's body in T.key_shape; `prs` (0..1) shrinks it a little while pressed."""
     r = QRectF(w.rect())
     if prs > 0 and motion():
         k = 1 - 0.06 * prs
         p.translate(r.center()); p.scale(k, k); p.translate(-r.center())
     if line is not None and line.alpha() > 0:
-        r = r.adjusted(.75, .75, -.75, -.75)
+        r = r.adjusted(lw / 2, lw / 2, -lw / 2, -lw / 2)
     path = key_path(r)
-    p.setPen(QPen(line, 1.5) if line is not None and line.alpha() > 0 else Qt.PenStyle.NoPen)
+    p.setPen(QPen(line, lw) if line is not None and line.alpha() > 0 else Qt.PenStyle.NoPen)
     p.setBrush(bg if bg.alpha() > 0 else Qt.BrushStyle.NoBrush)
     p.drawPath(path)
 
@@ -4911,12 +4911,14 @@ class KeyButton(QPushButton):
         st, acc = T.key_style, self.accented
         clear = QColor(0, 0, 0, 0)
         line = None
-        if st == "filled":
+        if st == "filled" and (acc or not isinstance(self.parent(), DPadRing)):   # arrows: tonal, OK stands out
             bg, fg = T.primary, T.on_primary
             hv, down = Theme.mix(bg, fg, 0.12), Theme.mix(bg, fg, 0.28)
+        elif st == "ghost" and acc:
+            bg, fg, hv, down = T.tonal, T.primary, T.tonal_hover, T.primary
         elif st in ("outline", "ghost"):
             bg, fg = clear, (T.primary if acc else T.fg)
-            hv, down = T.fg_a(0.08), T.primary
+            hv, down = (T.fg_a(0.08) if st == "outline" else T.tonal), T.primary
             if st == "outline":
                 line = T.primary if acc else T.outline
         else:
@@ -4944,7 +4946,7 @@ class KeyButton(QPushButton):
         if not self.isEnabled():
             p.setOpacity(0.45)
         bg, fg, line = self.colors()
-        paint_key(p, self, bg, line, self._tint.prs)
+        paint_key(p, self, bg, line, self._tint.prs, 2.5 if self.accented else 1.5)
         ic = self.icon()
         if not ic.isNull():
             sz = self.iconSize()
