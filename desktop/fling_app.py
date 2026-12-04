@@ -35,14 +35,15 @@ from PyQt6.QtCore import (QObject, Qt, QTimer, QRect, QRectF, QPoint, QPointF, Q
                           QSequentialAnimationGroup,
                           pyqtSignal)
 from PyQt6.QtGui import (QAction, QColor, QFont, QIcon, QLinearGradient, QPainter, QPalette,
-                         QPainterPath, QPen, QPixmap, QKeySequence, QShortcut,
+                         QPainterPath, QPen, QPixmap, QKeySequence, QShortcut, QRegion,
                          QCursor, QGuiApplication, QKeyEvent)
 from PyQt6.QtNetwork import (QLocalServer, QLocalSocket, QNetworkAccessManager,
                              QNetworkRequest)
 from PyQt6.QtWidgets import (QApplication, QGraphicsOpacityEffect, QGridLayout, QHBoxLayout, QLabel,
                              QLineEdit, QMenu, QPushButton, QSizePolicy,
                              QSystemTrayIcon, QVBoxLayout, QWidget, QFrame,
-                             QSlider, QToolButton, QScrollArea, QStyle, QStyleOptionButton)
+                             QSlider, QToolButton, QScrollArea, QStyle, QStyleOptionButton,
+                             QAbstractButton, QAbstractScrollArea)
 import fling_media as M                      # formats, queues, slideshows, resume, recent casts
 M.F = sys.modules[__name__]
 
@@ -7305,6 +7306,139 @@ def _install_extension_by_hand(parent, d):
     box.exec()
 
 
+class PanelGlide(QWidget):
+    """The panel's height change as a glide: a see-through window over the panel that shows its
+    picture while the edge away from the taskbar travels, like Morph.
+
+    The panel itself cannot be animated: a frameless see-through window that is moved shows its
+    old picture at the new place until it is repainted (the move and the repaint are two steps
+    for Windows), and a screen grab caught exactly that, one frame in a hundred — the whole panel
+    hopping by the height of the new row. So the panel turns invisible (still there for the
+    mouse), takes its final box at once, and this window — which covers both boxes and never
+    moves — draws it: the rows between the moving edge and the first changed row (the "cover")
+    ride with the edge, the rest stands where it will stay (the panel is pinned by its taskbar
+    edge, so those rows never move on the screen). A row that went away leaves a bare gap that
+    the cover closes; a row that came is uncovered. The picture is rendered from the real
+    widgets every frame, so a hover, a tab's pill or a block fading in keep going.
+
+    Everything lands on whole device pixels and is rendered at the widgets' own offset in the
+    panel, so at 125 / 150 % the last frame is the real panel to the pixel and the hand-over
+    back (the panel visible again, then this picture gone) cannot be seen.
+
+    The window is up, empty, for as long as the panel is open: shown only when a glide starts,
+    its very first frame came a moment after the panel had already gone invisible — a blink."""
+
+    def __init__(self, panel):
+        super().__init__(None, Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint |
+                         Qt.WindowType.NoDropShadowWindowHint | Qt.WindowType.WindowStaysOnTopHint |
+                         Qt.WindowType.WindowTransparentForInput)
+        # the mouse goes through it to the panel, also while it shows the picture: a click on it
+        # would be a click outside the panel, which closes it
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+        self.panel, self.box, self.top, self.c, self.pm = panel, None, False, 0, None
+        self.on = False                                  # a glide is being shown (otherwise: nothing at all)
+        self.tw = Tween(self, self._step)
+        self.tw.finished.connect(panel._glide_end)
+        self._bye = QTimer(self, singleShot=True, interval=60)   # the panel is back: a few more frames, then go
+        self._bye.timeout.connect(self._off)
+
+    def start(self, old: QRect, box: QRect, top: bool, c: int):
+        """From the panel at `old` to the panel at `box`; `c`: the cover's rows, the frame's 1 px with them."""
+        self._bye.stop()
+        self.box, self.top, self.c, self.on = box, top, c, True
+        self.setGeometry(old.united(box))                # nothing on it yet: a move that cannot be seen
+        dpr = self.panel.devicePixelRatioF() or 1.0
+        size = QSize(math.ceil(box.width() * dpr), math.ceil(box.height() * dpr))
+        if self.pm is None or self.pm.size() != size or self.pm.devicePixelRatio() != dpr:
+            self.pm = QPixmap(size)
+            self.pm.setDevicePixelRatio(dpr)
+        # how far the moving edge is from its place: the top edge of a panel on a bottom taskbar
+        # (below its place while the panel grows), the bottom edge of a panel under a top taskbar
+        d0 = (old.height() - box.height()) if top else (box.height() - old.height())
+        self.tw.stop()
+        self.tw.v = float(d0)
+        self._shoot()
+        self.repaint()                                   # the panel as it looks now, on the screen before it lets go
+        self.tw.to(0.0, ms=min(260, ANIM_MS + abs(d0) // 5))
+
+    def stop(self, now=False):
+        self.tw.stop()
+        if now:
+            self._bye.stop()
+            self._off()
+        else:
+            self._bye.start()
+
+    def _off(self):
+        if self.on:
+            self.on = False
+            if self.isVisible():
+                self.repaint()
+
+    def _shoot(self):
+        """The panel as it is now, at its final size."""
+        self.pm.fill(Qt.GlobalColor.transparent)
+        # the panel's background first, as in the window: text drawn on see-through pixels loses
+        # ClearType, and the letters would change their look when the glide starts and ends
+        p = QPainter(self.pm)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        self.panel._frame(p, QRectF(0, 0, self.box.width(), self.box.height()))
+        p.end()
+        try:
+            # the body, not its scroll area (whose scroll bar shows for a moment while the sizes
+            # change); a glide never starts on a scrolled panel, so the body sits 1 px in
+            self.panel.body.render(self.pm, QPoint(1, 1), QRegion(), QWidget.RenderFlag.DrawChildren)
+        except RuntimeError:
+            pass
+
+    def _step(self, v):
+        if self.on and self.isVisible():
+            self._shoot()
+            self.update()
+
+    def paintEvent(self, ev):
+        p = QPainter(self)
+        p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source)
+        p.fillRect(self.rect(), Qt.GlobalColor.transparent)
+        if not self.on or self.pm is None:
+            return
+        p.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        # In device pixels from here: whole numbers, and the picture is copied, not transformed
+        # (drawn through the scaling it came out a 1/255 off in flat colours).
+        k = self.pm.devicePixelRatio()
+        d = round(self.tw.v * k)
+        w, h, c, hb = self.pm.width(), self.height(), self.c, self.box.height()
+        if self.top:                                     # the bottom edge moves; this window's top is the panel's
+            y0 = 0
+            cut = round((hb - c) * k)                    # where the cover meets the rows that stand still
+            still = QRect(0, 0, w, cut)
+            gap = QRect(0, cut, w, d)                    # while the panel shrinks (d > 0)
+            cover = QRect(0, cut + d, w, self.pm.height() - cut + 1)
+            frame = QRectF(0, -40, self.width(), hb + d / k + 40)
+        else:                                            # the top edge moves; this window's bottom is the panel's
+            y0 = round((h - hb) * k)
+            cut = y0 + round(c * k)
+            still = QRect(0, cut, w, self.pm.height())
+            gap = QRect(0, cut + d, w, -d)               # while the panel shrinks (d < 0)
+            cover = QRect(0, y0 + d, w, cut - y0)
+            frame = QRectF(0, (y0 + d) / k, self.width(), h + 40)
+        if gap.height() > 0:                             # a row went away: bare panel until the cover closes it
+            p.save()
+            p.setClipRect(QRectF(0, gap.y() / k, self.width(), gap.height() / k))
+            self.panel._frame(p, frame)
+            p.restore()
+        p.scale(1 / k, 1 / k)
+        self.pm.setDevicePixelRatio(1.0)
+        p.setClipRect(still)                             # the rows that never move
+        p.drawPixmap(QPoint(0, y0), self.pm)
+        p.setClipRect(cover)                             # the rows that ride with the edge
+        p.drawPixmap(QPoint(0, y0 + d), self.pm)
+        p.end()
+        self.pm.setDevicePixelRatio(k)
+
+
 class Panel(QWidget):
     def __init__(self, state: State):
         # Windows: a tool window that hides on a click into another program (_watch). Linux: the
@@ -7316,6 +7450,10 @@ class Panel(QWidget):
         super().__init__(None, kind | Qt.WindowType.FramelessWindowHint | Qt.WindowType.NoDropShadowWindowHint)
         self._view = None                  # a Flingport window shown in place of the panel (present)
         self._view_box = None
+        self._glide = None                 # the height change under way: (box, top) it heads for
+        self._glider = None                # the window that shows it (PanelGlide), made on first use
+        self._shown = None                 # (rows, body height, pad) of the layout the window was last fitted to
+        self._pad = 0
         self._watch = QTimer(self, interval=120)
         self._watch.timeout.connect(self._watch_tick)
         self._fg0 = 0
@@ -7645,7 +7783,7 @@ class Panel(QWidget):
         self.r_now = label("", 12.5, weight=QFont.Weight.DemiBold)
         hv.addWidget(self.r_now)
         hdr.addLayout(hv, 1)
-        self.r_clip = KeyButton("clip", size=32, on=lambda: PIN.pin(self))
+        self.r_clip = KeyButton("clip", size=32, on=lambda: (self._glide_end(now=True), PIN.pin(self)))
         self.r_clip.setToolTip("Закрепить пульт")
         hdr.addWidget(self.r_clip)
         self.r_more = R.more_button(self)     # ⋯: scenes, sleep timer, turn on / off
@@ -8261,6 +8399,7 @@ class Panel(QWidget):
         """The LIVE section: on Windows the panel grows into the LIVE window; elsewhere
         scrcpy's own window opens."""
         s = self.state
+        self._glide_end(now=True)                  # the morph starts from the panel's real box
         if not P.IS_WIN:
             self.hide()
             if not s.screen.running("screen"):
@@ -8396,6 +8535,7 @@ class Panel(QWidget):
         from PyQt6.QtCore import QPropertyAnimation, QEasingCurve, QParallelAnimationGroup, QRect, QPoint
         if self._view is w:
             return
+        self._glide_end(now=True)
         size = getattr(w, "_view_size", None)
         if w.isWindow():
             hint = w.sizeHint()
@@ -8811,14 +8951,18 @@ class Panel(QWidget):
     def paintEvent(self, e):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        p.setPen(QPen(T.fg_a(0.16), 1))
-        bg = QColor(T.bg); bg.setAlphaF(0.86 if P.IS_LINUX else 1.0)   # no blur behind on Windows: opaque
         if not self.translucent:                         # square, solid panel (RDP, VMs, old drivers)
-            bg.setAlphaF(1.0)
+            bg = QColor(T.bg); bg.setAlphaF(1.0)
             p.fillRect(self.rect(), bg)
+        self._frame(p, QRectF(self.rect()))
+
+    def _frame(self, p, rect: QRectF):
+        """The panel's background and outline in `rect` (the whole window, or what PanelGlide shows of it)."""
+        p.setPen(QPen(T.fg_a(0.16), 1))
+        bg = QColor(T.bg)
+        bg.setAlphaF(0.86 if P.IS_LINUX and self.translucent else 1.0)   # no blur behind on Windows: opaque
         p.setBrush(bg)
-        p.drawRoundedRect(r, 10, 10)
+        p.drawRoundedRect(rect.adjusted(0.5, 0.5, -0.5, -0.5), 10, 10)
 
     def _reveal(self, fade=True):
         if self.isVisible():
@@ -8841,12 +8985,21 @@ class Panel(QWidget):
         if self.isVisible() and self._view is None:
             self.place()
 
-    def _fit(self, av):
-        """The panel's size: the body's, but never taller than the screen (then it scrolls)."""
+    def _fit(self, av, q=1, top=False) -> QSize:
+        """The body and its scroll area at their size, and the panel's own: the body's, but never
+        taller than the screen (then it scrolls). `q`: the height is kept a multiple of q pixels
+        (see _glide_step) by up to q − 1 empty pixels at the edge away from the taskbar — there,
+        so that the rows by the taskbar never shift by them."""
         lay = self.body.layout()
         lay.activate()
+        m = lay.contentsMargins()
         bh = lay.heightForWidth(340) if lay.hasHeightForWidth() else lay.sizeHint().height()
-        bh = max(bh, lay.minimumSize().height())
+        bh = max(bh, lay.minimumSize().height()) - m.top() - m.bottom()
+        pad = self._pad = -bh % q
+        if (m.top(), m.bottom()) != ((0, pad) if top else (pad, 0)):
+            lay.setContentsMargins(0, 0 if top else pad, 0, pad if top else 0)
+            lay.activate()
+        bh += pad
         self.body.setFixedHeight(bh)
         cap = av.height() - 2 * 8 - 2
         if os.environ.get("FLING_PANEL_NO_CAP"):          # README shots: the whole panel
@@ -8854,23 +9007,110 @@ class Panel(QWidget):
         h = min(bh, cap)
         sb = self.scroll.verticalScrollBar().sizeHint().width() if bh > cap else 0
         self.scroll.setFixedSize(340 + sb, h)
-        self.setFixedSize(340 + sb + 2, h + 2)
+        return QSize(340 + sb + 2, h + 2)
 
     def place(self):
         scr = QGuiApplication.screenAt(QCursor.pos()) or QGuiApplication.primaryScreen()
         full, av = scr.geometry(), scr.availableGeometry()
-        self._fit(av)
+        q = self._glide_step(scr.devicePixelRatio())
+        top = av.top() > full.top()
+        size = self._fit(av, q or 1, top)
         m = 8
-        x = av.right() - self.width() - m
-        if av.top() > full.top():                       # panel at top
+        x = av.right() - size.width() - m
+        if top:                                         # panel at top
             y = av.top() + m
         else:                                           # bottom (default) or side
-            y = av.bottom() - self.height() - m
+            y = av.bottom() - size.height() - m
         if av.left() > full.left():
             x = av.left() + m
-        self.move(max(av.left(), x), max(av.top(), y))
+        box = QRect(QPoint(max(av.left(), x), max(av.top(), y)), size)
+        now = (self._rows(), self.body.height(), self._pad)
+        if not (q and self._glide_to(box, top, now, q)):
+            self._glide_end(now=True)
+            self.setFixedSize(size)
+            self.move(box.topLeft())
+        self._shown = now
         if os.environ.get("FLING_DEBUG"):
             print("place", full, av, self.geometry(), scr.devicePixelRatio(), flush=True)
+
+    # --- the height changes in a glide (PanelGlide)
+    def _glide_step(self, dpr: float) -> int:
+        """0: no glide here. Otherwise the step, in pixels, that the panel's height keeps to, so
+        that a change of height is a whole number of device pixels at this scaling (1 at 100 and
+        200 %, 2 at 150 %, 4 at 125 and 175 %) and the glide's picture is the panel to the pixel."""
+        # Windows only: seen and measured there. KWin blurs behind a whole window; macOS has its own popup.
+        if not (P.IS_WIN and self.translucent and motion()):
+            return 0
+        return next((q for q in (1, 2, 4) if abs(q * dpr - round(q * dpr)) < 1e-6), 0)
+
+    def _rows(self) -> dict:
+        """Where each visible row of the body stands: {widget: (top, height)}, in body pixels.
+        Rows are the leaves of the layout tree (a button, a label, a slider, the d-pad)."""
+        out = {}
+
+        def walk(w, y, depth):
+            for ch in w.children():
+                if not ch.isWidgetType() or ch.isHidden():
+                    continue
+                cy = y + ch.y()
+                if depth < 7 and ch.layout() is not None and not isinstance(ch, (QAbstractButton, QAbstractScrollArea)):
+                    walk(ch, cy, depth + 1)
+                else:
+                    out[ch] = (cy, ch.height())
+        walk(self.body, 0, 0)
+        return out
+
+    def _glide_to(self, box: QRect, top: bool, now, q: int) -> bool:
+        """Start (or keep) the glide to `box`; False when the size is to be set at once."""
+        g = self._glide
+        if g is not None:
+            if g == (box, top):
+                return True                              # already on its way there
+            self._glide_end(now=True)
+        old, was = self.geometry(), self._shown
+        if (was is None or not self._settled() or self._view is not None
+                or old.height() == box.height() or old.x() != box.x()
+                or not old.width() == box.width() == self.body.width() + 2     # no scroll bar before or after
+                or (old.top() != box.top() if top else old.bottom() != box.bottom())):
+            return False
+        # the rows that stand as before, counted from the edge that moves (past the few pixels
+        # of padding there): they ride with it
+        (rows0, h0, p0), (rows1, h1, p1) = was, now
+        same = min(h0 - p0, h1 - p1)
+        for w in rows0.keys() | rows1.keys():
+            a, b = rows0.get(w), rows1.get(w)
+            if top:                                      # measured from the bottom
+                a, b = a and (h0 - p0 - a[0] - a[1], a[1]), b and (h1 - p1 - b[0] - b[1], b[1])
+            else:
+                a, b = a and (a[0] - p0, a[1]), b and (b[0] - p1, b[1])
+            if a != b:
+                same = min(same, a[0] if a else same, b[0] if b else same)
+        # the cover: those rows with the frame's 1 px, cut where it meets the rest on a whole device pixel
+        c = 1 + p1 + same
+        c -= (c - box.height()) % q if top else c % q
+        if c < 12:                                       # the rounded corners themselves would change
+            return False
+        if self._glider is None or not self._glider.isVisible():
+            return False                                 # not opened by show_panel: no picture window
+        self._glide = (box, top)
+        self._glider.start(old, box, top, c)             # its first frame is the panel as it looks now
+        # 1/255: nothing to see, and still the window under the mouse (at 0 a click would fall
+        # through to the program behind, and the panel would close as on a click outside)
+        self.setWindowOpacity(0.004)
+        self.setFixedSize(box.size())
+        self.move(box.topLeft())
+        return True
+
+    def _glide_end(self, now=False):
+        """The glide is over, or cut short: the panel shows itself again, at its final box.
+        `now`: the picture goes at once (the panel is hiding, or the next glide starts)."""
+        if self._glide is None:
+            return
+        self._glide = None
+        if self.isVisible():
+            self.repaint()                               # its last state, before it is seen again
+        self.setWindowOpacity(1.0)
+        self._glider.stop(now)
 
     def toggle(self):
         if self.isVisible():
@@ -8905,6 +9145,11 @@ class Panel(QWidget):
             self._fade.stop()
         self.setWindowOpacity(0.0)
         self.show()
+        if self._glide_step(self.devicePixelRatioF()):   # the glide's window: up and empty while the panel is open
+            if self._glider is None:
+                self._glider = PanelGlide(self)
+            self._glider.setGeometry(self.geometry())
+            self._glider.show()
         n = self._opens = getattr(self, "_opens", 0) + 1       # opened twice: only the last reveal counts
         QTimer.singleShot(80, lambda: n == self._opens and self._reveal(fade))
         self._blur()
@@ -8968,6 +9213,9 @@ class Panel(QWidget):
 
     def hideEvent(self, e):
         self._watch.stop()
+        self._glide_end(now=True)
+        if self._glider is not None:
+            self._glider.hide()
         if self._view is not None:
             self.close_view(animate=False)
         if getattr(self, "_fade", None) is not None:
