@@ -21,7 +21,7 @@ from __future__ import annotations
 
 from PyQt6.QtCore import QEvent, QPointF, QRectF, QSize, Qt, QTimer
 from PyQt6.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath, QPen, QPixmap, QGuiApplication
-from PyQt6.QtWidgets import (QFrame, QGridLayout, QHBoxLayout, QPushButton, QToolButton, QVBoxLayout,
+from PyQt6.QtWidgets import (QApplication, QFrame, QGridLayout, QHBoxLayout, QPushButton, QToolButton, QVBoxLayout,
                              QWidget)
 
 F = None          # the fling_app module (bind)
@@ -145,9 +145,36 @@ def ring_scale(lay: dict) -> float:
     return key_scale(lay) * (RING_BIG if lay.get("pad") == "dpad" else 1.0)
 
 
+# the keys' look: fling.json "keys_style", "keys_shape" (the first value is the default)
+STYLES = {"tonal": ("Тональные", "Tonal"), "filled": ("Залитые", "Filled"),
+          "outline": ("Контур", "Outline"), "ghost": ("Без фона", "No fill")}
+SHAPES = {"round": ("Круг", "Round"), "squircle": ("Скруглённые", "Rounded"),
+          "square": ("Квадрат", "Square")}
+
+
+def look(conf) -> dict:
+    """{"keys_style", "keys_shape"} from fling.json; unknown values → the default."""
+    conf = conf if isinstance(conf, dict) else {}
+    out = {}
+    for k, names in (("keys_style", STYLES), ("keys_shape", SHAPES)):
+        v = conf.get(k)
+        out[k] = v if isinstance(v, str) and v in names else next(iter(names))
+    return out
+
+
+def store_look(conf: dict, lk: dict) -> None:
+    for k, v in look(lk).items():
+        if v == next(iter(STYLES if k == "keys_style" else SHAPES)):
+            conf.pop(k, None)
+        else:
+            conf[k] = v
+
+
 # ---------------------------------------------------------------- texts
 
-PHRASES = [(ru, en) for ru, en in (*BLOCKS.values(), *FIXED.values(), *PRESET_NAMES.values())] + [
+PHRASES = [(ru, en) for ru, en in (*BLOCKS.values(), *FIXED.values(), *PRESET_NAMES.values(),
+                                    *STYLES.values(), *SHAPES.values())] + [
+    ("Кнопки", "Keys"), ("Форма", "Shape"),
     ("Вид панели", "Panel layout"), ("Шаблон", "Preset"), ("Блоки", "Blocks"),
     ("Плиток в ряд", "Tiles per row"), ("Размер кнопок", "Key size"), ("Авто", "Auto"),
     ("Пульт", "Remote"), ("Вкладки", "Tabs"),
@@ -327,6 +354,15 @@ class LayoutPage(QWidget):
         self.pad = F.MiniSeg([F.tr(t) for t in PAD_NAMES], 0,
                              lambda i: self._set({**self.lay, "pad": PADS[i], "preset": None}))
         g.addWidget(self.pad, 2, 1, Qt.AlignmentFlag.AlignLeft)
+        lk = look(state.conf)
+        g.addWidget(F.label("Кнопки", 12, T.fg_a(0.75)), 3, 0)
+        self.style = F.MiniSeg([F.tr(ru) for ru, _ in STYLES.values()], list(STYLES).index(lk["keys_style"]),
+                               lambda i: self._look("keys_style", list(STYLES)[i]))
+        g.addWidget(self.style, 3, 1, Qt.AlignmentFlag.AlignLeft)
+        g.addWidget(F.label("Форма", 12, T.fg_a(0.75)), 4, 0)
+        self.shape = F.MiniSeg([F.tr(ru) for ru, _ in SHAPES.values()], list(SHAPES).index(lk["keys_shape"]),
+                               lambda i: self._look("keys_shape", list(SHAPES)[i]))
+        g.addWidget(self.shape, 4, 1, Qt.AlignmentFlag.AlignLeft)
         g.setColumnStretch(2, 1)
         left.addLayout(g)
         left.addWidget(note("Порядок плиток — правый клик по плитке в панели."))
@@ -334,7 +370,7 @@ class LayoutPage(QWidget):
         acts = QHBoxLayout(); acts.setSpacing(8); acts.setContentsMargins(0, 8, 0, 0)
         self.b_undo = self._button("Шаг назад", self.undo)
         self.b_revert = self._button("Вернуть как было", self.revert)
-        self.b_default = self._button("По умолчанию", lambda: self._set(preset(DEFAULT)))
+        self.b_default = self._button("По умолчанию", self.default)
         for b in (self.b_undo, self.b_revert, self.b_default):
             acts.addWidget(b)
         acts.addStretch(1)
@@ -438,6 +474,25 @@ class LayoutPage(QWidget):
         self._paint()
         QTimer.singleShot(0, self.shot.refresh)
 
+    def _look(self, key, value):
+        c = self.state.conf
+        lk = {**look(c), key: value}
+        store_look(c, lk)
+        F.save_conf(c)
+        F.T.key_style, F.T.key_shape = lk["keys_style"], lk["keys_shape"]
+        self.b_default.setEnabled(not same(self.lay, preset(DEFAULT)) or look(c) != look({}))
+        for w in QApplication.allWidgets():
+            if isinstance(w, (F.KeyButton, F.DPadRing)):
+                w.update()
+        QTimer.singleShot(0, self.shot.refresh)
+
+    def default(self):
+        self._set(preset(DEFAULT))
+        if look(self.state.conf) != look({}):
+            for k, v in look({}).items():
+                self._look(k, v)
+            self.style._select(0); self.shape._select(0)
+
     def undo(self):
         if self.history:
             self._set(self.history.pop(), record=False)
@@ -467,4 +522,4 @@ class LayoutPage(QWidget):
         self.pad._select(PADS.index(lay["pad"]))
         self.b_undo.setEnabled(bool(self.history))
         self.b_revert.setEnabled(not same(lay, self.start))
-        self.b_default.setEnabled(not same(lay, preset(DEFAULT)))
+        self.b_default.setEnabled(not same(lay, preset(DEFAULT)) or look(self.state.conf) != look({}))
