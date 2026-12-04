@@ -10,6 +10,9 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Fixed (desktop)
+- LG, Roku, Philips, Panasonic over the network, checked against protocol emulators (still no real set): LG registers with the signed app manifest real clients send; a Roku TV on Wi-Fi and a Philips with both adapters are woken by the MAC of the adapter in use; Play on 2011–2015 Philips (JointSpace API 1) is PlayPause, the key those sets know.
+
 ## [0.10.6] - 2026-12-02
 
 ### Fixed

@@ -14,11 +14,14 @@ fling_samsung.Hub hands the panel's keys, typing, apps, links and files to the r
 selected TV's kind, so the panel works on these TVs like on a Samsung. A TV where the Android
 TV remote answers (port 6466) is never taken as one of these.
 
-The first part of the file is the text of the protocols with no Qt in it
-(desktop/tests/test_nettv.py checks it); none of it has run against a real TV of these makers.
+The first part of the file is the text of the protocols with no Qt in it. desktop/tests/test_nettv.py
+runs all of it against protocol emulators (written from Roku's ECP page, aiowebostv, pylips and
+panasonic_viera); none of it has run against a real TV of these makers. Not done at all: Philips
+Android TV pairing (HTTPS 1926, digest auth) and the encrypted command of 2019+ Panasonic sets.
 """
 from __future__ import annotations
 
+import html
 import json
 import queue
 import re
@@ -48,10 +51,7 @@ def status_text(kind: str, state: str) -> str:
 
 def _tag(xml: str, name: str) -> str:
     m = re.search(rf"<{re.escape(name)}(?:\s[^>]*)?>([^<]*)</{re.escape(name)}>", xml or "")
-    if not m:
-        return ""
-    return (m[1].strip().replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", '"')
-            .replace("&apos;", "'").replace("&amp;", "&"))
+    return html.unescape(m[1].strip()) if m else ""
 
 
 def _esc(s: str) -> str:
@@ -81,11 +81,29 @@ URI_SW = "ssap://com.webos.service.update/getCurrentSWInformation"
 WEBOS_ST = "urn:lge-com:service:webos-second-screen:1"
 WEBOS_YOUTUBE = "youtube.leanback.v4"
 WEBOS_PERMISSIONS = [
-    "LAUNCH", "LAUNCH_WEBAPP", "APP_TO_APP", "CONTROL_AUDIO", "CONTROL_DISPLAY", "CONTROL_POWER",
-    "CONTROL_INPUT_JOYSTICK", "CONTROL_INPUT_MEDIA_PLAYBACK", "CONTROL_INPUT_MEDIA_RECORDING",
-    "CONTROL_INPUT_TEXT", "CONTROL_INPUT_TV", "CONTROL_MOUSE_AND_KEYBOARD", "READ_CURRENT_CHANNEL",
-    "READ_INPUT_DEVICE_LIST", "READ_INSTALLED_APPS", "READ_NETWORK_STATE", "READ_RUNNING_APPS",
-    "READ_TV_CHANNEL_LIST", "WRITE_NOTIFICATION_TOAST"]
+    "LAUNCH", "LAUNCH_WEBAPP", "APP_TO_APP", "CLOSE", "TEST_OPEN", "TEST_PROTECTED", "CONTROL_AUDIO",
+    "CONTROL_DISPLAY", "CONTROL_INPUT_JOYSTICK", "CONTROL_INPUT_MEDIA_RECORDING", "CONTROL_INPUT_MEDIA_PLAYBACK",
+    "CONTROL_INPUT_TV", "CONTROL_POWER", "CONTROL_TV_SCREEN", "READ_APP_STATUS", "READ_CURRENT_CHANNEL",
+    "READ_INPUT_DEVICE_LIST", "READ_NETWORK_STATE", "READ_RUNNING_APPS", "READ_TV_CHANNEL_LIST",
+    "WRITE_NOTIFICATION_TOAST", "READ_POWER_STATE", "READ_COUNTRY_INFO", "CONTROL_INPUT_TEXT",
+    "CONTROL_MOUSE_AND_KEYBOARD", "READ_INSTALLED_APPS", "READ_SETTINGS"]
+# LG Connect SDK's signed manifest, as aiowebostv and pywebostv send it: newer sets grant
+# only what a signed manifest lists (getCurrentSWInformation wants READ_UPDATE_INFO)
+WEBOS_SIGNED = {
+    "appId": "com.lge.test", "created": "20140509",
+    "localizedAppNames": {"": "LG Remote App", "ko-KR": "리모컨 앱", "zxx-XX": "ЛГ Rэмotэ AПП"},
+    "localizedVendorNames": {"": "LG Electronics"},
+    "permissions": ["TEST_SECURE", "CONTROL_INPUT_TEXT", "CONTROL_MOUSE_AND_KEYBOARD", "READ_INSTALLED_APPS",
+                    "READ_LGE_SDX", "READ_NOTIFICATIONS", "SEARCH", "WRITE_SETTINGS", "WRITE_NOTIFICATION_ALERT",
+                    "CONTROL_POWER", "READ_CURRENT_CHANNEL", "READ_RUNNING_APPS", "READ_UPDATE_INFO",
+                    "UPDATE_FROM_REMOTE_APP", "READ_LGE_TV_INPUT_EVENTS", "READ_TV_CURRENT_TIME"],
+    "serial": "2f930e2d2cfe083771f68e4fe7bb07", "vendorId": "com.lge"}
+WEBOS_SIGNATURE = (
+    "eyJhbGdvcml0aG0iOiJSU0EtU0hBMjU2Iiwia2V5SWQiOiJ0ZXN0LXNpZ25pbmctY2VydCIsInNpZ25hdHVyZVZlcnNpb24iOjF9."
+    "hrVRgjCwXVvE2OOSpDZ58hR+59aFNwYDyjQgKk3auukd7pcegmE2CzPCa0bJ0ZsRAcKkCTJrWo5iDzNhMBWRyaMOv5zWSrthlf7G128q"
+    "vIlpMT0YNY+n/FaOHE73uLrS/g7swl3/qH/BGFG2Hu4RlL48eb3lLKqTt2xKHdCs6Cd4RMfJPYnzgvI4BNrFUKsjkcu+WD4OO2A27Pq1n"
+    "50cMchmcaXadJhGrOqH5YmHdOCj5NSHzJYrsW0HPlpuAx/ECMeIZYDh6RMqaFM2DXzdKX9NmmyqzJ3o/0lkk/N97gfVRLW5hA29yeAwa"
+    "CViZNCP8iC9aO0q9fQojoa7NQnAtw==")
 WEBOS_KEYS = {
     19: "UP", 20: "DOWN", 21: "LEFT", 22: "RIGHT", 23: "ENTER", 4: "BACK", 111: "EXIT", 3: "HOME",
     82: "MENU", 176: "MENU", 24: "VOLUMEUP", 25: "VOLUMEDOWN", 164: "MUTE", 166: "CHANNELUP",
@@ -99,7 +117,8 @@ _WEBOS_APPS = (("netflix", "netflix", "netflix"), ("primevideo", "amazon", "amaz
 
 def webos_register(client_key: str | None) -> str:
     p = {"forcePairing": False, "pairingType": "PROMPT",
-         "manifest": {"manifestVersion": 1, "permissions": WEBOS_PERMISSIONS}}
+         "manifest": {"appVersion": "1.1", "manifestVersion": 1, "permissions": WEBOS_PERMISSIONS, "signed": WEBOS_SIGNED,
+                      "signatures": [{"signature": WEBOS_SIGNATURE, "signatureVersion": 1}]}}
     if client_key:
         p["client-key"] = client_key
     return json.dumps({"type": "register", "id": "reg", "payload": p})
@@ -210,8 +229,11 @@ def roku_info(xml: str) -> dict | None:
         return None
     name = _tag(xml, "user-device-name") or _tag(xml, "friendly-device-name") or _tag(xml, "default-device-name") or "Roku"
     model = _tag(xml, "friendly-model-name") or f"{_tag(xml, 'vendor-name')} {_tag(xml, 'model-name')}".strip()
-    mac = _tag(xml, "ethernet-mac") if _tag(xml, "supports-ethernet") == "true" else ""
-    return {"name": name, "model": f"Roku {model}".strip(), "mac": (mac or _tag(xml, "wifi-mac")).lower()}
+    net = _tag(xml, "network-type").lower()             # the adapter in use wakes, not the other one
+    wired = net == "ethernet" or (not net and _tag(xml, "supports-ethernet") == "true")
+    mac = _tag(xml, "ethernet-mac") if wired else _tag(xml, "wifi-mac")
+    return {"name": name, "model": f"Roku {model}".strip(),
+            "mac": (mac or _tag(xml, "wifi-mac") or _tag(xml, "ethernet-mac")).lower()}
 
 
 def roku_apps(xml: str) -> list[tuple[str, str]]:
@@ -273,6 +295,9 @@ PHILIPS_KEYS = {19: "CursorUp", 20: "CursorDown", 21: "CursorLeft", 22: "CursorR
                 184: "GreenColour", 185: "YellowColour", 186: "BlueColour", **{k: "Digit" + v for k, v in _DIGITS.items()}}
 
 
+PHILIPS_SYSTEM = ("system", "6/system", "1/system")   # where sets of each API answer "who are you"
+
+
 def philips_system(text: str) -> dict | None:
     """{name, model, api} from GET /system; None when it isn't a JointSpace answer."""
     try:
@@ -298,8 +323,19 @@ def philips_macs(text: str) -> list[str]:
     for d in devs if isinstance(devs, list) else []:
         mac = str((d or {}).get("mac") or "") if isinstance(d, dict) else ""
         if len(re.sub(r"[^0-9a-fA-F]", "", mac)) == 12:
-            (wired if "eth" in str(d.get("type") or "").lower() else other).append(mac.lower())
+            how = f"{d.get('type') or ''} {d.get('id') or ''}".lower()      # "Wired"/"Ethernet", id "eth0"
+            (wired if ("eth" in how or "wired" in how) and "wireless" not in how else other).append(mac.lower())
     return wired + other
+
+
+def philips_power(text: str) -> bool | None:
+    """GET /<api>/powerstate: True on, False standby or off, None unknown."""
+    try:
+        m = json.loads(text)
+    except ValueError:
+        return None
+    st = str(m.get("powerstate") or "").strip().lower() if isinstance(m, dict) else ""
+    return True if st == "on" else False if st in ("standby", "off", "standbykeep") else None
 
 
 # ---------------------------------------------------------------- Panasonic Viera
@@ -457,7 +493,7 @@ def identify(ip: str, hints: str = "", location: str = "") -> dict | None:
                     pass
             return {"ip": ip, "name": name, "model": model, "kind": "webos"}
         if _open(ip, 1925) and not android_tv():
-            for path in ("system", "1/system"):
+            for path in PHILIPS_SYSTEM:
                 try:
                     i = philips_system(http("GET", f"http://{ip}:1925/{path}", timeout=2.5).decode("utf-8", "replace"))
                 except Refused:
@@ -1419,7 +1455,7 @@ def make_remotes(conf: dict, save) -> dict:
             return f"http://{tv['ip']}:1925/{tv.get('api') or 1}/"
 
         def _hello(self, tv):
-            for path in ("system", "1/system"):
+            for path in PHILIPS_SYSTEM:
                 try:
                     i = philips_system(http("GET", f"http://{tv['ip']}:1925/{path}", timeout=2.5).decode("utf-8", "replace"))
                 except Refused:
@@ -1434,11 +1470,13 @@ def make_remotes(conf: dict, save) -> dict:
             if not k:
                 return True
             tv, base = self.tv, self._base() if self.tv else ""
+            if k == "Play" and tv and (tv.get("api") or 1) == 1:
+                k = "PlayPause"                         # API 1 has no Play key
 
             def send():
                 if int(code) == 223:                    # the sleep timer: never turn a sleeping TV on
                     try:
-                        if b"standby" in http("GET", base + "powerstate", timeout=2.5).lower():
+                        if philips_power(http("GET", base + "powerstate", timeout=2.5).decode("utf-8", "replace")) is False:
                             return
                     except Refused:
                         pass
@@ -1514,7 +1552,8 @@ def make_remotes(conf: dict, save) -> dict:
             self.tv, self._plain = tv, plain
             self.apps = []
             self._set("connecting")
-            url = f"ws://{tv['ip']}:3000/" if plain else f"wss://{tv['ip']}:3001/"
+            tls_port, plain_port = PORTS["webos"]
+            url = f"ws://{tv['ip']}:{plain_port}/" if plain else f"wss://{tv['ip']}:{tls_port}/"
             ws = self._socket(url, self._on_message, self._on_closed, self._on_error)
             ws.connected.connect(lambda w=ws: w is self.ws and w.sendTextMessage(
                 webos_register(self._keys().get(tv["ip"]) or self._keys().get(tv.get("mac") or ""))))

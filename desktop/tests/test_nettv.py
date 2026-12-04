@@ -17,11 +17,66 @@ import sys
 import threading
 import time
 import unittest
+import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
 import fling_nettv as NT  # noqa: E402
+
+# The stand-ins listen on free ports the system gives; a connection from this process to a TV's
+# own port on 127.0.0.1 is led to the stand-in that plays it. A TV port with no stand-in refuses
+# at once: other programs here may hold 6466 or 3000, and other copies of these tests run at the
+# same time (Windows lets a second server bind a port that is taken, and then either answers).
+TV_PORTS = (1925, 1926, 3000, 3001, 6466, 8060, 55000)
+LAN: dict = {}                                         # TV port → the stand-in's port
+_connect = socket.create_connection
+
+
+def _to_stand_in(address, *a, **k):
+    host, port = address[0], address[1]
+    if host == "127.0.0.1" and port in TV_PORTS:
+        if port not in LAN:
+            raise ConnectionRefusedError(f"no stand-in on {port}")
+        address = (host, LAN[port])
+    return _connect(address, *a, **k)
+
+
+def setUpModule():
+    socket.create_connection = _to_stand_in
+
+
+def tearDownModule():
+    socket.create_connection = _connect
+
+
+def _fresh():
+    LAN.clear()
+    NT._philips_base.clear()
+    NT._rc_cache.clear()
+    NT._webos_port.clear()
+
+
+class _Closer:
+    """Takes a connection and closes it: a port where TLS never starts."""
+
+    def __init__(self):
+        self.srv = socket.socket()
+        self.srv.bind(("127.0.0.1", 0))
+        self.srv.listen(8)
+        self.port = self.srv.getsockname()[1]
+        threading.Thread(target=self._run, daemon=True).start()
+
+    def _run(self):
+        while True:
+            try:
+                c, _ = self.srv.accept()
+            except OSError:
+                return
+            c.close()
+
+    def close(self):
+        self.srv.close()
 
 ROKU_INFO = ('<?xml version="1.0" encoding="UTF-8" ?><device-info><vendor-name>TCL</vendor-name><model-name>55S425</model-name>'
              '<friendly-model-name>TCL 55S425</friendly-model-name><user-device-name>Living &amp; Room</user-device-name>'
@@ -157,10 +212,9 @@ class _Tv(BaseHTTPRequestHandler):
 
 def _serve(port, pages, refuse=()):
     handler = type("Tv", (_Tv,), {"pages": dict(pages), "refuse": set(refuse), "seen": []})
-    try:
-        srv = ThreadingHTTPServer(("127.0.0.1", port), handler)
-    except OSError as e:
-        raise unittest.SkipTest(f"port {port} is taken on this computer: {e}")
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    srv.daemon_threads = True
+    LAN[port] = srv.server_address[1]
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv, handler
 
@@ -174,13 +228,15 @@ except Exception:                                      # the protocol tests abov
     HAVE_QT = False
 
 
-@unittest.skipUnless(HAVE_QT, "PyQt6 with QtWebSockets is not installed")
-class Remotes(unittest.TestCase):
+class _QtCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.app = QCoreApplication.instance() or QCoreApplication([])
 
     def setUp(self):
+        _fresh()
+        old = NT.PORTS["webos"]
+        self.addCleanup(NT.PORTS.__setitem__, "webos", old)
         self.conf, self.saves, self.said, self.states = {}, [], [], []
         self.remotes = NT.make_remotes(self.conf, lambda: self.saves.append(1))
         for r in self.remotes.values():
@@ -208,6 +264,10 @@ class Remotes(unittest.TestCase):
         srv, handler = _serve(port, pages, refuse)
         self.servers.append(srv)
         return handler
+
+
+@unittest.skipUnless(HAVE_QT, "PyQt6 with QtWebSockets is not installed")
+class Remotes(_QtCase):
 
     def test_roku(self):
         h = self.tv(8060, {"/query/device-info": ROKU_INFO, "/query/apps": ROKU_APPS})
@@ -277,8 +337,11 @@ class Remotes(unittest.TestCase):
 
     def _webos_tv(self, deny=False, known_key=None):
         srv = QWebSocketServer("tv", QWebSocketServer.SslMode.NonSecureMode)
-        if not srv.listen(QHostAddress("127.0.0.1"), 3000):
-            self.skipTest("port 3000 is taken on this computer")
+        self.assertTrue(srv.listen(QHostAddress("127.0.0.1"), 0))
+        port, tls = srv.serverPort(), _Closer()
+        self.addCleanup(tls.close)
+        NT.PORTS["webos"] = (tls.port, port)            # the Qt sockets: a TLS port that closes, the open one
+        LAN[3001], LAN[3000] = tls.port, port
         log = {"main": [], "ptr": [], "socks": []}
 
         def incoming():
@@ -301,11 +364,18 @@ class Remotes(unittest.TestCase):
                         ws.sendTextMessage(json.dumps({"type": "response", "id": m["id"], "payload": {"pairingType": "PROMPT", "returnValue": True}}))
                     ws.sendTextMessage(json.dumps({"type": "registered", "id": m["id"], "payload": {"client-key": "KEY1"}}))
                 elif m.get("uri") == NT.URI_POINTER:
-                    ws.sendTextMessage(json.dumps({"type": "response", "id": m["id"], "payload": {"socketPath": "ws://192.168.1.77:3000/ptr/sock", "returnValue": True}}))
+                    ws.sendTextMessage(json.dumps({"type": "response", "id": m["id"], "payload": {"socketPath": f"ws://192.0.2.77:{port}/ptr/sock", "returnValue": True}}))
                 elif m.get("uri") == NT.URI_APPS:
                     ws.sendTextMessage(json.dumps({"type": "response", "id": m["id"], "payload": {"launchPoints": [{"id": "netflix", "title": "Netflix"}]}}))
                 elif m.get("uri") == NT.URI_NET:
                     ws.sendTextMessage(json.dumps({"type": "response", "id": m["id"], "payload": {"wiredInfo": {"macAddress": "AA:BB:CC:00:11:22"}}}))
+                elif m.get("uri") == NT.URI_SW:                  # only a signed manifest grants READ_UPDATE_INFO
+                    reg = next(x for x in log["main"] if x["type"] == "register")["payload"]["manifest"]
+                    log["sw"] = "READ_UPDATE_INFO" in (reg.get("signed") or {}).get("permissions", []) and bool(reg.get("signatures"))
+                    if log["sw"]:
+                        ws.sendTextMessage(json.dumps({"type": "response", "id": m["id"], "payload": {"returnValue": True, "device_id": "aa:bb:cc:00:11:33"}}))
+                    else:
+                        ws.sendTextMessage(json.dumps({"type": "error", "id": m["id"], "error": "401 insufficient permissions", "payload": {}}))
             ws.textMessageReceived.connect(on_text)
         srv.newConnection.connect(incoming)
         self.addCleanup(srv.close)
@@ -320,6 +390,8 @@ class Remotes(unittest.TestCase):
         self.assertIn(("webos", "waiting"), self.states)          # the TV asked on its screen
         self.assertEqual(self.conf["webos_keys"], {"127.0.0.1": "KEY1"})
         self.assertTrue(self.pump(lambda: tv.get("mac") == "aa:bb:cc:00:11:22" and r.apps == [("Netflix", "netflix")]))
+        self.assertTrue(self.pump(lambda: "sw" in log))
+        self.assertTrue(log["sw"])                                # the signed manifest got READ_UPDATE_INFO
         self.assertTrue(self.saves)
         r.key(19); r.key(85); r.key(85)                  # up, then play/pause twice: two different buttons
         self.assertTrue(self.pump(lambda: log["ptr"] == ["type:button\nname:UP\n\n", "type:button\nname:PAUSE\n\n", "type:button\nname:PLAY\n\n"]), log["ptr"])
@@ -356,6 +428,10 @@ class Remotes(unittest.TestCase):
         self.assertEqual(box["d"]["kind"], "webos")
 
     def test_nobody_home(self):
+        a, b = _Closer(), _Closer()
+        self.addCleanup(a.close)
+        self.addCleanup(b.close)
+        NT.PORTS["webos"] = (a.port, b.port)
         r = self.remotes["webos"]
         r.connect_to({"ip": "127.0.0.1", "kind": "webos", "name": "LG"})
         self.assertTrue(self.pump(lambda: r.state == "error", 12), self.states)
@@ -392,10 +468,9 @@ class _VolHttp(BaseHTTPRequestHandler):
 
 def _vol_serve(port, answer):
     handler = type("VolTv", (_VolHttp,), {"answer": staticmethod(answer), "seen": []})
-    try:
-        srv = ThreadingHTTPServer(("127.0.0.1", port), handler)
-    except OSError as e:
-        raise unittest.SkipTest(f"port {port} is taken on this computer: {e}")
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    if port:
+        LAN[port] = srv.server_address[1]
     srv.daemon_threads = True
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv, handler
@@ -446,7 +521,7 @@ class _Renderer:
 
 
 class _WsTv:
-    """A tiny webOS stand-in on ws://127.0.0.1:3000 (no TLS; nothing on 3001): RFC 6455 framing
+    """A tiny webOS stand-in on ws://…:3000 (no TLS; nothing on 3001): RFC 6455 framing
     by hand, the TV's registration (only the key `known` is let in — any other gets the
     on-screen question and then nothing) and the audio service."""
 
@@ -454,13 +529,8 @@ class _WsTv:
         self.known, self.new_format, self.vol, self.mute, self.silent = known, new_format, vol, mute, silent
         self.got, self.conns = [], 0
         self.srv = socket.socket()
-        self.srv.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE if hasattr(socket, "SO_EXCLUSIVEADDRUSE")
-                            else socket.SO_REUSEADDR, 1)
-        try:
-            self.srv.bind(("127.0.0.1", 3000))
-        except OSError as e:
-            self.srv.close()
-            raise unittest.SkipTest(f"port 3000 is taken on this computer: {e}")
+        self.srv.bind(("127.0.0.1", 0))
+        LAN[3000] = self.srv.getsockname()[1]
         self.srv.listen(4)
         threading.Thread(target=self._accept, daemon=True).start()
 
@@ -543,9 +613,7 @@ class Volume(unittest.TestCase):
     TV = {"ip": "127.0.0.1"}
 
     def setUp(self):
-        NT._philips_base.clear()
-        NT._rc_cache.clear()
-        NT._webos_port.clear()
+        _fresh()
 
     def serve(self, port, answer):
         srv, handler = _vol_serve(port, answer)
@@ -853,6 +921,426 @@ class Volume(unittest.TestCase):
             self.assertTrue(b.key(self.TV, {}, code))
         self.assertFalse(b.key(self.TV, {}, 3))
         self.assertEqual([p for m, p, *_ in h.seen], ["/keypress/VolumeUp", "/keypress/VolumeDown", "/keypress/VolumeMute"])
+
+
+# ---------------------------------------------------------------- protocol emulators
+#
+# Each stand-in below answers the way the protocol's public description (and the libraries that
+# drive real sets: Roku's ECP page, aiowebostv, pylips, panasonic_viera) says a TV answers, and
+# refuses what such a TV refuses. Still no real TV.
+
+ROKU_DEVICE_INFO = """<?xml version="1.0" encoding="UTF-8" ?>
+<device-info>
+  <udn>29380000-0000-1000-8000-000000000000</udn>
+  <serial-number>X00000000000</serial-number>
+  <device-id>S00000000000</device-id>
+  <vendor-name>TCL</vendor-name>
+  <model-name>7105X</model-name>
+  <model-number>7105X</model-number>
+  <friendly-model-name>TCL&#8226;Roku TV</friendly-model-name>
+  <supports-ethernet>true</supports-ethernet>
+  <wifi-mac>02:00:00:00:00:0a</wifi-mac>
+  <ethernet-mac>02:00:00:00:00:0b</ethernet-mac>
+  <network-type>wifi</network-type>
+  <user-device-name>Kitchen TV</user-device-name>
+  <default-device-name>TCL&#8226;Roku TV - X00000000000</default-device-name>
+  <is-tv>true</is-tv>
+  <power-mode>PowerOn</power-mode>
+  <ecp-setting-mode>{mode}</ecp-setting-mode>
+</device-info>
+"""
+ROKU_QUERY_APPS = """<?xml version="1.0" encoding="UTF-8" ?>
+<apps>
+  <app id="tvinput.hdmi1" type="tvin" version="1.0.0">HDMI 1</app>
+  <app id="12" subtype="ndka" type="appl" version="5.1.120079027">Netflix</app>
+  <app id="837" subtype="ndka" type="appl" version="2.21.100100071">YouTube</app>
+  <app id="291097" subtype="rsga" type="appl" version="1.38.2024012500">Disney Plus</app>
+</apps>
+"""
+
+
+class _Roku(BaseHTTPRequestHandler):
+    """ECP on 8060: queries are GET, commands POST with no body (any other method: 405); with
+    "Control by mobile apps" not Enabled (Roku OS 14.1+) keypresses get 403."""
+    mode, seen = "enabled", []
+
+    def log_message(self, *a):
+        pass
+
+    def _out(self, code, text="", ctype="text/xml; charset=utf-8"):
+        data = text.encode()
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        type(self).seen.append(("GET", self.path))
+        if self.path == "/query/device-info":
+            return self._out(200, ROKU_DEVICE_INFO.format(mode=type(self).mode))
+        if self.path == "/query/apps":
+            return self._out(200, ROKU_QUERY_APPS)
+        if self.path.startswith(("/keypress/", "/launch/", "/input/")):
+            return self._out(405)
+        self._out(404)
+
+    def do_POST(self):
+        n = int(self.headers.get("Content-Length") or 0)
+        type(self).seen.append(("POST", self.path))
+        if n:
+            self.rfile.read(n)
+        p = self.path
+        if p.startswith("/keypress/"):
+            key = urllib.parse.unquote(p[10:])
+            if type(self).mode != "enabled":
+                return self._out(403)
+            ok = key in ROKU_ECP_KEYS or (key.startswith("Lit_") and len(key) == 5)
+            return self._out(200 if ok else 400)
+        if p.startswith("/launch/"):
+            app = p[8:].split("?")[0]
+            return self._out(200 if app in ("12", "837", "291097", "tvinput.hdmi1") else 404)
+        if p.startswith("/input/15985?"):
+            q = urllib.parse.parse_qs(p.split("?", 1)[1])
+            return self._out(200 if q.get("t") and q.get("u") else 400)
+        self._out(404)
+
+
+ROKU_ECP_KEYS = {"Home", "Rev", "Fwd", "Play", "Select", "Left", "Right", "Down", "Up", "Back", "InstantReplay", "Info",
+                 "Backspace", "Search", "Enter", "FindRemote", "VolumeDown", "VolumeMute", "VolumeUp", "PowerOff", "PowerOn",
+                 "Power", "ChannelUp", "ChannelDown", "InputTuner", "InputHDMI1", "InputHDMI2", "InputHDMI3", "InputHDMI4",
+                 "InputAV1"}
+
+PHILIPS_V6_KEYS = {"Standby", "Back", "Find", "RedColour", "GreenColour", "YellowColour", "BlueColour", "Home", "VolumeUp",
+                   "VolumeDown", "Mute", "Options", "Dot", *(f"Digit{i}" for i in range(10)), "Info", "CursorUp",
+                   "CursorDown", "CursorLeft", "CursorRight", "Confirm", "Next", "Previous", "Adjust", "WatchTV",
+                   "Viewmode", "Teletext", "Subtitle", "ChannelStepUp", "ChannelStepDown", "Source", "AmbilightOnOff",
+                   "PlayPause", "Play", "Pause", "FastForward", "Stop", "Rewind", "Record", "Online"}
+PHILIPS_V1_KEYS = PHILIPS_V6_KEYS - {"Play"}
+
+
+class _Philips(BaseHTTPRequestHandler):
+    """JointSpace on 1925 without auth: API 1 (2011–2015) answers only under /1/; API 6 (Saphi,
+    non-Android 2016+) answers /system and /6/…; unknown keys get 400."""
+    api, power, seen = 6, "On", []
+    volume = {"muted": False, "current": 12, "min": 0, "max": 60}
+
+    def log_message(self, *a):
+        pass
+
+    def _out(self, code, obj=None):
+        data = b"" if obj is None else json.dumps(obj).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _route(self):
+        api, p = type(self).api, self.path
+        if api == 1:
+            return p[3:] if p.startswith("/1/") else None
+        if p == "/system":
+            return "system"
+        return p[3:] if p.startswith(f"/{api}/") else None
+
+    def do_GET(self):
+        type(self).seen.append(("GET", self.path, None))
+        r, c = self._route(), type(self)
+        if r == "system":
+            if c.api == 1:
+                return self._out(200, {"menulanguage": "English", "name": "Living room", "country": "Germany",
+                                       "serialnumber": "ZZ0000000000", "softwareversion": "QF1EU-0.150.102.0",
+                                       "model": "42PFL6008K/12"})
+            return self._out(200, {"menulanguage": "English", "name": "Living room", "country": "Germany",
+                                   "serialnumber_encrypted": "x=\n", "softwareversion_encrypted": "y=\n",
+                                   "model_encrypted": "z=\n", "deviceid_encrypted": "w=\n", "nettvversion": "6.0.2",
+                                   "epgsource": "one", "api_version": {"Major": 6, "Minor": 2, "Patch": 0},
+                                   "featuring": {"systemfeatures": {"tvtype": "consumer", "pairing_type": "none",
+                                                                    "secured_transport": "false"}}})
+        if r == "audio/volume":
+            return self._out(200, c.volume)
+        if r == "powerstate" and c.api >= 5:
+            return self._out(200, {"powerstate": c.power})
+        if r == "network/devices" and c.api >= 5:
+            return self._out(200, [{"id": "wlan0", "type": "Wireless", "mac": "02:00:00:00:01:0a", "ip": "",
+                                    "wake-on-lan": "Disabled"},
+                                   {"id": "eth0", "type": "Wired", "mac": "02:00:00:00:01:0b", "ip": "192.0.2.20",
+                                    "wake-on-lan": "Enabled"}])
+        self._out(404)
+
+    def do_POST(self):
+        body = self.rfile.read(int(self.headers.get("Content-Length") or 0)).decode()
+        type(self).seen.append(("POST", self.path, body))
+        r, c = self._route(), type(self)
+        try:
+            m = json.loads(body)
+        except ValueError:
+            return self._out(400)
+        if r == "input/key":
+            return self._out(200 if m.get("key") in (PHILIPS_V1_KEYS if c.api == 1 else PHILIPS_V6_KEYS) else 400)
+        if r == "audio/volume" and isinstance(m.get("current"), int):
+            c.volume = dict(c.volume, current=max(c.volume["min"], min(c.volume["max"], m["current"])),
+                            muted=bool(m.get("muted")))
+            return self._out(200)
+        self._out(404)
+
+
+VIERA_DDD = """<?xml version="1.0"?>
+<root xmlns="urn:schemas-upnp-org:device-1-0">
+<specVersion><major>1</major><minor>0</minor></specVersion>
+<device>
+<deviceType>urn:panasonic-com:device:p00RemoteController:1</deviceType>
+<friendlyName>55GZ950</friendlyName>
+<manufacturer>Panasonic</manufacturer>
+<modelName>Panasonic VIErA</modelName>
+<modelNumber>TX-55GZ950B</modelNumber>
+<UDN>uuid:4d454930-0200-1000-8001-000000000000</UDN>
+<serviceList><service>
+<serviceType>urn:panasonic-com:service:p00NetworkControl:1</serviceType>
+<serviceId>urn:upnp-org:serviceId:p00NetworkControl</serviceId>
+<SCPDURL>/nrc/sdd_0.xml</SCPDURL><controlURL>/nrc/control_0</controlURL><eventSubURL>/nrc/event_0</eventSubURL>
+</service></serviceList>
+</device>
+</root>
+"""
+VIERA_DMR = """<?xml version="1.0"?>
+<root xmlns="urn:schemas-upnp-org:device-1-0"><device>
+<deviceType>urn:schemas-upnp-org:device:MediaRenderer:1</deviceType><friendlyName>55GZ950</friendlyName>
+<manufacturer>Panasonic</manufacturer><serviceList>
+<service><serviceType>urn:schemas-upnp-org:service:RenderingControl:1</serviceType>
+<serviceId>urn:upnp-org:serviceId:RenderingControl</serviceId><SCPDURL>/dmr/RenderingControl.xml</SCPDURL>
+<controlURL>/dmr/control_0</controlURL><eventSubURL>/dmr/event_0</eventSubURL></service>
+<service><serviceType>urn:schemas-upnp-org:service:AVTransport:1</serviceType>
+<serviceId>urn:upnp-org:serviceId:AVTransport</serviceId><SCPDURL>/dmr/AVTransport.xml</SCPDURL>
+<controlURL>/dmr/control_0</controlURL><eventSubURL>/dmr/event_2</eventSubURL></service>
+</serviceList></device></root>
+"""
+VIERA_FAULT = ('<?xml version="1.0" encoding="utf-8"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" '
+               's:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body><s:Fault><faultcode>s:Client</faultcode>'
+               '<faultstring>UPnPError</faultstring><detail><UPnPError xmlns="urn:schemas-upnp-org:control-1-0">'
+               '<errorCode>{code}</errorCode><errorDescription>{text}</errorDescription></UPnPError></detail></s:Fault>'
+               '</s:Body></s:Envelope>')
+
+
+class _Viera(BaseHTTPRequestHandler):
+    """Viera on 55000: NRC and DMR SOAP. A SOAP call must carry the envelope, Content-Type
+    text/xml and a SOAPACTION naming the same service and action as the body, or it gets a 500
+    fault. `encrypted` (2019+ sets): plain X_SendKey gets the fault panasonic_viera reads as
+    "pair first"; the DMR side (volume, playback) still answers."""
+    encrypted, seen = False, []
+    vol, muted = 20, False
+
+    def log_message(self, *a):
+        pass
+
+    def _out(self, code, text=""):
+        data = text.encode()
+        self.send_response(code)
+        self.send_header("Content-Type", 'text/xml; charset="utf-8"')
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        type(self).seen.append(("GET", self.path, None, None))
+        if self.path == "/nrc/ddd.xml":
+            return self._out(200, VIERA_DDD)
+        if self.path == "/dmr/ddd.xml":
+            return self._out(200, VIERA_DMR)
+        self._out(404)
+
+    def do_POST(self):
+        body = self.rfile.read(int(self.headers.get("Content-Length") or 0)).decode()
+        action = self.headers.get("SOAPACTION") or ""
+        c = type(self)
+        c.seen.append(("POST", self.path, body, action))
+        m = re.fullmatch(r'"urn:([\w:.-]+)#(\w+)"', action)
+        inner = re.search(r'<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"[^>]*><s:Body>'
+                          r'<u:(\w+) xmlns:u="urn:([\w:.-]+)">(.*)</u:\1></s:Body></s:Envelope>', body, re.S)
+        if (not m or not inner or (m[1], m[2]) != (inner[2], inner[1])
+                or not (self.headers.get("Content-Type") or "").startswith("text/xml")):
+            return self._out(500, VIERA_FAULT.format(code=401, text="Invalid Action"))
+        service, name, args = m[1], m[2], dict(re.findall(r"<(\w+)>([^<]*)</\1>", inner[3]))
+        ok = lambda out="": self._out(200, f'<?xml version="1.0" encoding="utf-8"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" '
+                                           f's:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body><u:{name}Response '
+                                           f'xmlns:u="urn:{service}">{out}</u:{name}Response></s:Body></s:Envelope>')
+        if self.path == "/nrc/control_0" and service == "panasonic-com:service:p00NetworkControl:1":
+            if name == "X_SendKey":
+                if c.encrypted:
+                    return self._out(500, VIERA_FAULT.format(code=401, text="Unauthorized"))
+                if re.fullmatch(r"NRC_[A-Z0-9_]+-ONOFF", args.get("X_KeyEvent", "")):
+                    return ok()
+            return self._out(500, VIERA_FAULT.format(code=401, text="Invalid Action"))
+        if self.path == "/dmr/control_0" and service == "schemas-upnp-org:service:RenderingControl:1":
+            if args.get("InstanceID") != "0" or args.get("Channel") != "Master":
+                return self._out(500, VIERA_FAULT.format(code=402, text="Invalid Args"))
+            if name == "GetVolume":
+                return ok(f"<CurrentVolume>{c.vol}</CurrentVolume>")
+            if name == "SetVolume":
+                c.vol = int(args["DesiredVolume"])
+                return ok()
+            if name == "GetMute":
+                return ok(f"<CurrentMute>{int(c.muted)}</CurrentMute>")
+            if name == "SetMute":
+                c.muted = args["DesiredMute"] in ("1", "true")
+                return ok()
+        if self.path == "/dmr/control_0" and service == "schemas-upnp-org:service:AVTransport:1":
+            if name == "SetAVTransportURI" and args.get("CurrentURI") and "&lt;DIDL-Lite" in inner[3]:
+                return ok()
+            if name == "Play" and args.get("Speed") == "1":
+                return ok()
+        self._out(500, VIERA_FAULT.format(code=401, text="Invalid Action"))
+
+
+def _emulate(port, handler, **state):
+    h = type(handler.__name__, (handler,), dict(state, seen=[]))
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), h)
+    srv.daemon_threads = True
+    LAN[port] = srv.server_address[1]
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv, h
+
+
+@unittest.skipUnless(HAVE_QT, "PyQt6 with QtWebSockets is not installed")
+class Emulators(_QtCase):
+    """The real remotes, identify() and volume backends against the emulators above."""
+
+    def emulate(self, port, handler, **state):
+        srv, h = _emulate(port, handler, **state)
+        self.servers.append(srv)
+        return h
+
+    def posts(self, h):
+        return [p for m, p, *_ in h.seen if m == "POST"]
+
+    # ---- Roku
+
+    def test_roku(self):
+        h = self.emulate(8060, _Roku)
+        d = NT.identify("127.0.0.1")
+        self.assertEqual((d["kind"], d["name"], d["model"]), ("roku", "Kitchen TV", "Roku TCL•Roku TV"))
+        self.assertEqual(d["mac"], "02:00:00:00:00:0a")                  # on Wi-Fi: the Wi-Fi MAC wakes it
+        r = self.remotes["roku"]
+        r.connect_to(d)
+        self.assertTrue(self.pump(lambda: r.state == "ready"), self.states)
+        self.assertEqual([i for _, i in r.apps], ["tvinput.hdmi1", "12", "837", "291097"])
+        for code in (19, 20, 21, 22, 23, 4, 3, 24, 25, 164, 85, 89, 90, 165, 166, 167, 26, 224, 223, 66, 67):
+            r.key(code)
+        r.text("a €")
+        r.launch("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
+        r.launch("disney+")
+        n = 21 + 3 + 2
+        self.assertTrue(self.pump(lambda: len(self.posts(h)) == n, 8), h.seen)
+        self.assertEqual(self.said, [])
+        self.assertEqual(r.state, "ready")
+        sent = self.posts(h)
+        self.assertEqual(sent[21:24], ["/keypress/Lit_a", "/keypress/Lit_%20", "/keypress/Lit_%E2%82%AC"])
+        self.assertEqual(sent[24], "/launch/837?contentId=dQw4w9WgXcQ&mediaType=live")
+        self.assertEqual(sent[25], "/launch/291097")
+        r.play("http://192.0.2.5:8080/a.mp4", "A", "video/mp4")
+        r.play("http://192.0.2.5:8080/b.mp3", "B", "audio/mpeg")
+        r.play("http://192.0.2.5:8080/c.jpg", "C", "image/jpeg")
+        self.assertEqual(len(self.posts(h)), n + 3)
+        b = NT.volume_backend("roku")
+        self.assertTrue(all(b.key({"ip": "127.0.0.1"}, {}, k) for k in (24, 25, 164)))
+
+    def test_roku_mobile_control_limited(self):
+        h = self.emulate(8060, _Roku, mode="limited")
+        r = self.remotes["roku"]
+        r.connect_to(NT.identify("127.0.0.1"))
+        self.assertTrue(self.pump(lambda: r.state == "ready"), self.states)
+        r.key(19)
+        self.assertTrue(self.pump(lambda: self.said == ["ТВ отклонил команду"]), self.said)
+        self.assertEqual(r.state, "ready")
+        self.assertFalse(NT.volume_backend("roku").key({"ip": "127.0.0.1"}, {}, 24))
+        self.assertEqual(self.posts(h), ["/keypress/Up", "/keypress/VolumeUp"])
+
+    # ---- Philips
+
+    def test_philips_api6(self):
+        h = self.emulate(1925, _Philips, api=6)
+        d = NT.identify("127.0.0.1")
+        self.assertEqual((d["kind"], d["name"], d["model"], d["api"]), ("philips", "Living room", "Philips", 6))
+        self.assertEqual(d["mac"], "02:00:00:00:01:0b")                  # the wired one, listed second
+        r = self.remotes["philips"]
+        r.connect_to(d)
+        self.assertTrue(self.pump(lambda: r.state == "ready"), self.states)
+        codes = (19, 20, 21, 22, 23, 4, 3, 24, 25, 164, 85, 126, 127, 86, 89, 90, 87, 88, 165, 166, 167, 175, 178,
+                 82, 84, 183, 184, 185, 186, 7, 16, 26)
+        for code in codes:
+            r.key(code)
+        self.assertTrue(self.pump(lambda: len(self.posts(h)) == len(codes), 8), h.seen)
+        self.assertEqual(r.state, "ready")
+        self.assertEqual(self.said, [])                                  # every key name is one the TV knows
+        h.power = "Standby"
+        r.key(223)                                                       # the sleep timer on a TV in standby
+        r.key(3)
+        self.assertTrue(self.pump(lambda: len(self.posts(h)) == len(codes) + 1), h.seen)
+        self.assertEqual(json.loads(h.seen[-1][2]), {"key": "Home"})
+        b, tv = NT.volume_backend("philips"), {"ip": "127.0.0.1", "api": 6}
+        self.assertEqual(b.read(tv, {}), (20, False))                    # 12 of 0..60
+        self.assertTrue(b.set(tv, {}, 50))
+        self.assertEqual(h.volume["current"], 30)
+        self.assertTrue(b.key(tv, {}, 164))
+
+    def test_philips_api1(self):
+        h = self.emulate(1925, _Philips, api=1)
+        d = NT.identify("127.0.0.1")
+        self.assertEqual((d["kind"], d["model"], d["api"]), ("philips", "Philips 42PFL6008K/12", 1))
+        r = self.remotes["philips"]
+        r.connect_to(d)
+        self.assertTrue(self.pump(lambda: r.state == "ready"), self.states)
+        for code in (126, 85, 127, 19, 26):
+            r.key(code)
+        self.assertTrue(self.pump(lambda: len(self.posts(h)) == 5), h.seen)
+        self.assertEqual([json.loads(b)["key"] for m, _p, b in h.seen if m == "POST"],
+                         ["PlayPause", "PlayPause", "Pause", "CursorUp", "Standby"])
+        self.assertEqual(self.said, [])
+        self.assertEqual(NT.volume_backend("philips").read({"ip": "127.0.0.1", "api": 1}, {}), (20, False))
+
+    def test_philips_android_is_not_taken(self):
+        self.emulate(1925, _Philips, api=6)
+        atv = _Closer()                                                  # the Android TV remote's port answers
+        self.addCleanup(atv.close)
+        LAN[6466] = atv.port
+        self.assertIsNone(NT.identify("127.0.0.1"))
+
+    # ---- Panasonic
+
+    def test_viera(self):
+        h = self.emulate(55000, _Viera)
+        d = NT.identify("127.0.0.1")
+        self.assertEqual((d["kind"], d["name"], d["model"]), ("viera", "55GZ950", "Panasonic TX-55GZ950B"))
+        r = self.remotes["viera"]
+        r.connect_to(d)
+        self.assertTrue(self.pump(lambda: r.state == "ready"), self.states)
+        codes = (19, 20, 21, 22, 23, 4, 3, 24, 25, 164, 26, 85, 85, 86, 89, 90, 87, 88, 165, 166, 167, 172, 175, 178,
+                 82, 111, 183, 7, 16)
+        for code in codes:
+            r.key(code)
+        self.assertTrue(self.pump(lambda: len(self.posts(h)) == len(codes), 8), h.seen)
+        self.assertEqual(self.said, [])
+        keys = [re.search(r"<X_KeyEvent>(.*?)<", b)[1] for m, p, b, _a in h.seen if m == "POST"]
+        self.assertEqual(keys[11:13], ["NRC_PAUSE-ONOFF", "NRC_PLAY-ONOFF"])
+        r.play("http://192.0.2.5:8080/a.mp4?x=1&y=2", "A & B", "video/mp4")
+        b, tv = NT.volume_backend("viera"), {"ip": "127.0.0.1"}
+        self.assertEqual(b.read(tv, {}), (20, False))
+        self.assertTrue(b.set(tv, {}, 35))
+        self.assertEqual(h.vol, 35)
+        self.assertTrue(b.key(tv, {}, 24))
+
+    def test_viera_encrypted(self):
+        h = self.emulate(55000, _Viera, encrypted=True)
+        r = self.remotes["viera"]
+        r.connect_to(NT.identify("127.0.0.1"))
+        self.assertTrue(self.pump(lambda: r.state == "ready"), self.states)
+        r.key(19)
+        self.assertTrue(self.pump(lambda: self.said == ["ТВ отклонил команду"]), self.said)
+        b, tv = NT.volume_backend("viera"), {"ip": "127.0.0.1"}
+        self.assertTrue(b.key(tv, {}, 24))                               # the key is refused: one step by read + set
+        self.assertEqual(h.vol, 21)
+        r.play("http://192.0.2.5:8080/a.mp4", "A", "video/mp4")          # playback is not behind the code
 
 
 if __name__ == "__main__":
