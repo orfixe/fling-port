@@ -1298,7 +1298,7 @@ KINDS.update({"kodi": "Kodi", "dlna": "DLNA"})
 PORTS.update({"kodi": (8080,), "dlna": (9197, 52323, 49152, 49153, 1400, 7676, 8200)})
 LABEL.update({"kodi": "Kodi · JSON-RPC", "dlna": "DLNA · MediaRenderer"})
 PHRASES = [
-    ("Логин и пароль веб-сервера Kodi (логин:пароль)", "Kodi web server login and password (login:password)"),
+    ("Логин", "Login"), ("Пароль", "Password"),
     ("Kodi просит пароль веб-сервера", "Kodi asks for its web server password"),
     ("Этот ТВ не меняет громкость по сети", "This TV doesn't change its volume over the network"),
 ]
@@ -1478,6 +1478,16 @@ def dlna_renderer(ip: str, location: str = "", timeout: float = 3.0) -> dict | N
     return None
 
 
+# Renderers that are a program on a PC, phone or NAS, not a TV, a box or a receiver: by maker / model
+_SOFT_RENDERER = re.compile(r"microsoft|windows media|bubbleupnp|videolan|vlc|foobar|mediamonkey|jriver|"
+                            r"gmediarender|gmrender|rygel|upmpdcli|mpd|plex|jellyfin|emby|synology|qnap|asustor", re.I)
+
+
+def soft_renderer(maker: str, model: str) -> bool:
+    s = f"{maker} {model}"
+    return bool(_SOFT_RENDERER.search(s)) and "xbox" not in s.lower()
+
+
 def dlna_identify(ip: str, location: str = "") -> dict | None:
     """A plain MediaRenderer as a TV of its own ("dlna"); a Kodi's renderer becomes "kodi" when its
     JSON-RPC answers. Never this computer itself (Windows Media Player's renderer)."""
@@ -1491,6 +1501,8 @@ def dlna_identify(ip: str, location: str = "") -> dict | None:
         k = kodi_identify(ip, ports=tuple(dict.fromkeys((*((web.port,) if web.port else ()), *KODI_PORTS))))
         if k:
             return k
+    if soft_renderer(r["maker"], r["model"]):
+        return None
     return {"ip": ip, "name": r["name"], "model": r["model"], "kind": "dlna", "location": r["location"], "port": r["port"]}
 
 
@@ -2093,14 +2105,23 @@ def _more_remotes(Remote, HttpRemote, conf: dict, save) -> list:
 
 def _kodi_dialog(tv: dict):
     """Asks for Kodi's web server login: (login, password) or None."""
-    from PyQt6.QtWidgets import QApplication, QInputDialog, QLineEdit
+    from PyQt6.QtWidgets import QApplication, QDialog, QDialogButtonBox, QFormLayout, QLineEdit
     if not isinstance(QApplication.instance(), QApplication):
         return None
     import fling_samsung as SV
     tr = SV.F.tr if SV.F else (lambda s: s)
-    text, ok = QInputDialog.getText(None, f"Kodi · {tv.get('name') or tv.get('ip')}",
-                                    tr("Логин и пароль веб-сервера Kodi (логин:пароль)"), QLineEdit.EchoMode.Normal, "kodi:")
-    if not ok or not text.strip():
+    dlg = QDialog()
+    dlg.setWindowTitle(f"Kodi · {tv.get('name') or tv.get('ip')}")
+    form = QFormLayout(dlg)
+    login, password = QLineEdit("kodi"), QLineEdit()
+    password.setEchoMode(QLineEdit.EchoMode.Password)
+    form.addRow(tr("Логин"), login)
+    form.addRow(tr("Пароль"), password)
+    bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+    bb.accepted.connect(dlg.accept)
+    bb.rejected.connect(dlg.reject)
+    form.addRow(bb)
+    password.setFocus()
+    if dlg.exec() != QDialog.DialogCode.Accepted or not (login.text().strip() or password.text()):
         return None
-    login, sep, password = text.strip().partition(":")
-    return (login, password) if sep else ("kodi", login)
+    return login.text().strip(), password.text()

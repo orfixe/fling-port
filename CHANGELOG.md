@@ -12,7 +12,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ### Added (desktop)
 - PC: Kodi as a TV of its own: JSON-RPC over HTTP (port 8080). Keys, typing, volume, play / pause, links and files in Kodi's player, YouTube through Kodi's YouTube add-on. When Kodi's web server asks for a login, Flingport asks once and keeps it.
-- PC: any other DLNA MediaRenderer (Hisense, TCL, Sharp, a receiver) as a TV of its own, when nothing else answers at its address: files and links over AVTransport, volume and mute over RenderingControl, play / pause / stop.
+- PC: any other DLNA MediaRenderer (Hisense, TCL, Sharp, a receiver) as a TV of its own, when nothing else answers at its address (players on a PC, phone or NAS are not listed): files and links over AVTransport, volume and mute over RenderingControl, play / pause / stop.
 - PC: an Amazon Fire TV over ADB is shown as "Fire TV"; YouTube and Prime Video open under Amazon's packages. The ADB step names Fire TV's "ADB debugging" switch.
 
 ## [0.10.6] - 2026-12-02

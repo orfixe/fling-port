@@ -234,6 +234,19 @@ class Dlna(_Case):
         _h.desc = _desc(port, rc=False).replace("AVTransport", "ContentDirectory")
         self.assertIsNone(NT.dlna_renderer(IP, loc, timeout=0.5))
 
+    def test_soft_renderers(self):
+        """PCs, phones and NAS players are not listed; TVs, boxes, receivers and an Xbox are."""
+        for maker, model in (("Microsoft Corporation", "Windows Media Player"), ("Bubblesoft", "BubbleUPnP Renderer"),
+                             ("VideoLAN", "VLC"), ("Synology Inc", "DS918+"), ("Plex, Inc.", "Plex Media Player"),
+                             ("", "gmediarender")):
+            self.assertTrue(NT.soft_renderer(maker, model), (maker, model))
+        for maker, model in (("Hisense", "55A6"), ("TCL", "C735"), ("Denon", "AVR-X2700H"), ("Sony", "STR-DN1080"),
+                             ("Microsoft Corporation", "Xbox One"), ("Sharp", "4T-C50")):
+            self.assertFalse(NT.soft_renderer(maker, model), (maker, model))
+        h, port = self.serve(_Renderer, st={})
+        h.desc = _desc(port).replace("Hisense", "Microsoft Corporation").replace("55A6", "Windows Media Player")
+        self.assertIsNone(NT.dlna_identify(IP, f"http://{IP}:{port}/desc.xml"))
+
     def test_kodi_renderer(self):
         _k, kport = self.serve(_Kodi, players=[], state={})
         h, port = self.serve(_Renderer, st={})
