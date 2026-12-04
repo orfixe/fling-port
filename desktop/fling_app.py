@@ -4626,22 +4626,45 @@ class SlimSlider(QSlider):
 
 
 class SlimProgress(QWidget):
+    H = 4
+
     def __init__(self):
         super().__init__()
         self.value = 0.0
-        self.setFixedHeight(3)
+        self._tw = None
+        self.setFixedHeight(self.H)
+
+    def _step(self, v):
+        self.value = v
+        self.update()
+
+    def set_value(self, v):
+        """The bar glides to the new position; a hidden bar just takes it."""
+        v = max(0.0, min(1.0, float(v)))
+        if not self.isVisible():
+            if self._tw is not None:
+                self._tw.stop(); self._tw.v = v
+            self._step(v)
+            return
+        if self._tw is None:
+            self._tw = Tween(self, self._step, self.value, ms=320)
+        self._tw.v = self.value
+        self._tw.to(v)
 
     def paintEvent(self, e):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setPen(Qt.PenStyle.NoPen)
-        w = self.width()
-        p.setBrush(T.tonal); p.drawRoundedRect(QRectF(0, 0, w, 3), 1.5, 1.5)
-        p.setBrush(T.primary); p.drawRoundedRect(QRectF(0, 0, w * self.value, 3), 1.5, 1.5)
+        w, h = self.width(), self.H
+        p.setBrush(T.tonal); p.drawRoundedRect(QRectF(0, 0, w, h), h / 2, h / 2)
+        if self.value > 0:
+            p.setBrush(T.primary); p.drawRoundedRect(QRectF(0, 0, max(h, w * self.value), h), h / 2, h / 2)
 
 
 class Artwork(QWidget):
     nam = None
+    cache = {}                         # url -> QPixmap: a cover seen once shows at once next time
+    CACHE_MAX = 24
 
     BTN = 28
 
@@ -4650,6 +4673,9 @@ class Artwork(QWidget):
         self.setFixedHeight(height)
         self.pix = None
         self.url = None
+        self._old = None               # the cover shown before: stays until the next one has loaded
+        self._mix = None               # Tween 0→1: the new cover fades in over the old one
+        self._loading = False
         self.on_refresh = on_refresh
         self.on_click = on_click      # a click on the picture (not the refresh button)
         self.click_ok = lambda: False  # () -> bool: is that click possible right now
@@ -4753,22 +4779,95 @@ class Artwork(QWidget):
 
     def set_url(self, url):
         if url == self.url:
+            if url and self.pix is None and not self._loading:
+                self._fetch(url, 0)        # it never came (the network dropped it): ask again
             return
+        # the cover on screen stays until the next one has loaded: no flash of the empty card
+        # between two videos. No cover at all (url None) empties it at once.
+        if self.pix is not None:
+            self._old = self.pix
         self.url, self.pix = url, None
-        self.update()
         # artwork comes from TV metadata that any sender on the LAN sets; file:// would let
         # it point Windows at an SMB share (NTLM hash leak), so fetch http(s) only
         if not url or QUrl(url).scheme() not in ("http", "https"):
+            self._old = None
+            self.update()
             return
-        reply = Artwork.nam.get(QNetworkRequest(QUrl(url)))
+        hit = Artwork.cache.get(url)
+        if hit is not None:
+            self._show(hit)
+            return
+        self.update()
+        self._fetch(url, 0)
+
+    RETRY_MS = (400, 1500, 4000)       # a dropped connection is common behind VPNs and proxies
+
+    def _fetch(self, url, attempt):
+        self._loading = True
+        req = QNetworkRequest(QUrl(url))
+        req.setTransferTimeout(8000)
+        reply = Artwork.nam.get(req)
+
         def done():
-            if self.url == url:
-                pm = QPixmap()
-                if pm.loadFromData(bytes(reply.readAll())):
-                    self.pix = pm
-                    self.update()
+            pm = QPixmap()
+            ok = pm.loadFromData(bytes(reply.readAll()))
             reply.deleteLater()
+            if ok:
+                while len(Artwork.cache) >= Artwork.CACHE_MAX:
+                    Artwork.cache.pop(next(iter(Artwork.cache)))
+                Artwork.cache[url] = pm
+                if self.url == url:
+                    self._loading = False
+                    self._show(pm)
+                return
+            if self.url != url:
+                return                     # another cover is wanted by now: its own fetch runs
+            if attempt < len(self.RETRY_MS):
+                QTimer.singleShot(self.RETRY_MS[attempt],
+                                  lambda: self.url == url and self.pix is None and self._fetch(url, attempt + 1))
+                return
+            self._loading = False
+            self._old = None               # nothing came: the empty card, not the last video's cover
+            self.update()                  # (set_url with the same address asks again on the next refresh)
         reply.finished.connect(done)
+
+    def _show(self, pm):
+        self.pix = pm
+        self._scaled = None
+        if self._mix is None:
+            self._mix = Tween(self, lambda _: self.update(), 1.0, ms=220)
+            self._mix.finished.connect(self._mixed)
+        self._mix.v = 0.0
+        self._mix.to(1.0, now=not self.isVisible())
+        if self._mix.v >= 1.0:
+            self._mixed()
+        self.update()
+
+    def _mixed(self):
+        self._old = None
+        self.update()
+
+    def _fitted(self, pm):
+        """The picture scaled to fill the card (centre crop), kept until the size or picture changes."""
+        key = (pm.cacheKey(), self.width(), self.height(), self.devicePixelRatioF())
+        c = getattr(self, "_scaled", None)
+        if c is None:
+            c = self._scaled = {}
+        if key not in c:
+            if len(c) > 2:
+                c.clear()
+            k = self.devicePixelRatioF()
+            out = pm.scaled(self.size() * k, Qt.AspectRatioMode.KeepAspectRatioByExpanding,
+                            Qt.TransformationMode.SmoothTransformation)
+            out.setDevicePixelRatio(k)
+            c[key] = out
+        return c[key]
+
+    def _draw(self, p, pm, r):
+        pm = self._fitted(pm)
+        sx = (pm.width() / pm.devicePixelRatio() - r.width()) / 2
+        sy = (pm.height() / pm.devicePixelRatio() - r.height()) / 2
+        p.drawPixmap(QPointF(-sx, -sy), pm)
 
     def paintEvent(self, e):
         p = QPainter(self)
@@ -4777,15 +4876,16 @@ class Artwork(QWidget):
         r = QRectF(self.rect())
         clip = QPainterPath(); clip.addRoundedRect(r, 8, 8)
         p.setClipPath(clip)
-        if self.pix:
-            pm = self.pix.scaled(self.size() * self.devicePixelRatioF(),
-                                 Qt.AspectRatioMode.KeepAspectRatioByExpanding,
-                                 Qt.TransformationMode.SmoothTransformation)
-            pm.setDevicePixelRatio(self.devicePixelRatioF())
-            sx = (pm.width() / pm.devicePixelRatio() - r.width()) / 2
-            sy = (pm.height() / pm.devicePixelRatio() - r.height()) / 2
-            p.drawPixmap(QPoint(int(-sx), int(-sy)), pm)
-        else:
+        mix = self._mix.v if self._mix is not None else 1.0
+        back = self._old if (self._old is not None and (self.pix is None or mix < 1.0)) else None
+        if back is not None:
+            self._draw(p, back, r)
+        if self.pix is not None and (mix >= 1.0 or back is not None):
+            if mix < 1.0:
+                p.setOpacity(mix)
+            self._draw(p, self.pix, r)
+            p.setOpacity(1.0)
+        elif back is None:
             g = QLinearGradient(r.topLeft(), r.bottomRight())
             g.setColorAt(0, QColor.fromRgbF(0.18, 0.23, 0.32)); g.setColorAt(1, QColor.fromRgbF(0.29, 0.20, 0.32))
             p.fillRect(r, g)
@@ -4793,6 +4893,10 @@ class Artwork(QWidget):
             p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor(255, 255, 255, 90))
             tri = QPainterPath(); tri.moveTo(c.x() - s*.6, c.y() - s); tri.lineTo(c.x() - s*.6, c.y() + s)
             tri.lineTo(c.x() + s, c.y()); tri.closeSubpath(); p.drawPath(tri)
+            if self.pix is not None:                     # the first cover fades in over the empty card
+                p.setOpacity(mix)
+                self._draw(p, self.pix, r)
+                p.setOpacity(1.0)
         if getattr(self, "dim", False) and self.pix:
             p.fillRect(r, QColor(0, 0, 0, 110))
         if self.on_click is not None and self.click_ok():
@@ -7206,7 +7310,7 @@ class Panel(QWidget):
         # ---- casting
         self.casting = QWidget()
         cl = QVBoxLayout(self.casting); cl.setContentsMargins(0, 0, 0, 0); cl.setSpacing(0)
-        self.c_art = Artwork(120, on_refresh=self._refresh_now, on_click=self._open_screen)
+        self.c_art = Artwork(178, on_refresh=self._refresh_now, on_click=self._open_screen)
         self.c_art.click_ok = state.adb_ok
         cl.addWidget(padded(self.c_art, 12, 10, 12, 0))
         self.c_title = plain(label("", 12.5, weight=QFont.Weight.DemiBold, wrap=True))
@@ -7214,10 +7318,10 @@ class Panel(QWidget):
         box = QWidget(); bl = QVBoxLayout(box); bl.setContentsMargins(14, 10, 14, 0); bl.setSpacing(3)
         bl.addWidget(self.c_title); bl.addWidget(self.c_host)
         cl.addWidget(box)
-        # YouTube-on-TV link: the only source of what native YouTube really plays
+        # YouTube-on-TV link: the only source of what native YouTube really plays. The offer
+        # stands under the keys (yt_row, added below); the code entry opens here, by the title.
         self.yt_row = MenuRow("Связать с YouTube, чтобы видеть, что играет", icon="tv", accented=True,
                               on=self._yt_entry)
-        cl.addWidget(padded(self.yt_row, 0, 6, 0, 0))
         self.yt_box = QWidget()
         yl = QVBoxLayout(self.yt_box); yl.setContentsMargins(14, 4, 14, 4); yl.setSpacing(6)
         yl.addWidget(label("На ТВ: YouTube → Настройки → «Подключить телефон / Связать с ТВ по коду». "
@@ -7261,6 +7365,7 @@ class Panel(QWidget):
         self.c_next = MenuRow("Следующее видео", on=state.yt_next)
         cr.addWidget(self.c_prev); cr.addWidget(self.c_next)
         cl.addWidget(self.c_rows)
+        cl.addWidget(self.yt_row)
         self.c_vol = VolumeRow(state)
         cl.addWidget(self.c_vol)
         self.c_tail = QWidget()
@@ -8350,7 +8455,7 @@ class Panel(QWidget):
             else:
                 self.c_host.setText(st.get("subtitle") or st.get("app") or "")
             self.c_art.dim = False
-            self.c_prog.value = s.progress; self.c_prog.update()
+            self.c_prog.set_value(s.progress)
             self.c_el.setText(s.elapsed_label); self.c_rem.setText(s.remaining_label)
             self.c_play.setText("Пауза / Играть" if s.cast_stuck else ("Пауза" if s.is_playing else "Играть"))
             self.c_vol.sync()
