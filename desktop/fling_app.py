@@ -4066,6 +4066,82 @@ def plain(l):
     l.setTextFormat(Qt.TextFormat.PlainText)
     return l
 
+class ClampLabel(QWidget):
+    """Someone else's text (a video's title, its channel) in at most `lines` lines; what doesn't
+    fit ends in "…" and the whole text is the tooltip. Drawn as plain text and never translated:
+    a title is not the interface's wording (a QLabel's text goes through tr() in English)."""
+    def __init__(self, px=12.5, color=None, weight=QFont.Weight.Normal, lines=1):
+        super().__init__()
+        self._text, self._lines, self._color = "", lines, color
+        self.setFont(font(px, weight))
+        sp = QSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        sp.setHeightForWidth(True)
+        self.setSizePolicy(sp)
+
+    def text(self):
+        return self._text
+
+    def setText(self, text, lines=None):
+        text = " ".join(str(text or "").split())
+        if lines is not None and lines != self._lines:
+            self._lines = lines
+        elif text == self._text:
+            return
+        self._text = text
+        self.updateGeometry()
+        self.update()
+
+    def _break(self, w):
+        """[(start, length)] of the text's lines at this width."""
+        from PyQt6.QtGui import QTextLayout, QTextOption
+        tl = QTextLayout(self._text, self.font())
+        opt = QTextOption(); opt.setWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
+        tl.setTextOption(opt)
+        out = []
+        tl.beginLayout()
+        while True:
+            ln = tl.createLine()
+            if not ln.isValid():
+                break
+            ln.setLineWidth(max(1, w))
+            out.append((ln.textStart(), ln.textLength()))
+        tl.endLayout()
+        return out
+
+
+    def hasHeightForWidth(self):
+        return True
+
+    def heightForWidth(self, w):
+        n = min(self._lines, len(self._break(w))) if self._text else 0
+        return n * self.fontMetrics().lineSpacing()
+
+    def sizeHint(self):
+        return QSize(40, self.fontMetrics().lineSpacing() if self._text else 0)
+
+    def minimumSizeHint(self):
+        return QSize(0, 0)
+
+
+    def paintEvent(self, e):
+        if not self._text:
+            return
+        p = QPainter(self)
+        p.setPen(self._color or T.fg)
+        fm = self.fontMetrics()
+        w, lh = self.width(), fm.lineSpacing()
+        rows = self._break(w)
+        cut = len(rows) > self._lines
+        for i, (a, n) in enumerate(rows[:self._lines]):
+            last = cut and i == self._lines - 1
+            t = fm.elidedText(self._text[a:], Qt.TextElideMode.ElideRight, w) if last else self._text[a:a + n]
+            p.drawText(QRectF(0, i * lh, w, lh), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, t)
+        tip = self._text if cut else ""
+        if tip != getattr(self, "_tip", None):
+            self._tip = tip
+            QWidget.setToolTip(self, tip)          # the title itself: not through tr()
+
+
 def padded(w, l=14, t=0, r=14, b=0):
     box = QWidget()
     lay = QVBoxLayout(box)
@@ -4847,27 +4923,36 @@ class Artwork(QWidget):
         self._old = None
         self.update()
 
-    def _fitted(self, pm):
-        """The picture scaled to fill the card (centre crop), kept until the size or picture changes."""
-        key = (pm.cacheKey(), self.width(), self.height(), self.devicePixelRatioF())
+    def _fitted(self, pm, whole=False):
+        """The picture scaled to fill the card (centre crop) or, `whole`, to fit inside it; kept
+        until the size or picture changes."""
+        key = (pm.cacheKey(), self.width(), self.height(), self.devicePixelRatioF(), whole)
         c = getattr(self, "_scaled", None)
         if c is None:
             c = self._scaled = {}
         if key not in c:
-            if len(c) > 2:
+            if len(c) > 4:
                 c.clear()
             k = self.devicePixelRatioF()
-            out = pm.scaled(self.size() * k, Qt.AspectRatioMode.KeepAspectRatioByExpanding,
+            out = pm.scaled(self.size() * k, Qt.AspectRatioMode.KeepAspectRatio if whole
+                            else Qt.AspectRatioMode.KeepAspectRatioByExpanding,
                             Qt.TransformationMode.SmoothTransformation)
             out.setDevicePixelRatio(k)
             c[key] = out
         return c[key]
 
-    def _draw(self, p, pm, r):
-        pm = self._fitted(pm)
+    def _draw(self, p, src, r):
+        pm = self._fitted(src)
         sx = (pm.width() / pm.devicePixelRatio() - r.width()) / 2
         sy = (pm.height() / pm.devicePixelRatio() - r.height()) / 2
         p.drawPixmap(QPointF(-sx, -sy), pm)
+        # a square or upright cover (an album, a film's poster) would lose its top and bottom to
+        # the crop: it is shown whole, over a darkened copy of itself that fills the card
+        if src.height() > 0 and src.width() / src.height() < 1.3 and r.width() / max(1.0, r.height()) > 1.3:
+            p.fillRect(r, QColor(0, 0, 0, 150))
+            pm = self._fitted(src, whole=True)
+            w, h = pm.width() / pm.devicePixelRatio(), pm.height() / pm.devicePixelRatio()
+            p.drawPixmap(QPointF((r.width() - w) / 2, (r.height() - h) / 2), pm)
 
     def paintEvent(self, e):
         p = QPainter(self)
@@ -4887,10 +4972,11 @@ class Artwork(QWidget):
             p.setOpacity(1.0)
         elif back is None:
             g = QLinearGradient(r.topLeft(), r.bottomRight())
-            g.setColorAt(0, QColor.fromRgbF(0.18, 0.23, 0.32)); g.setColorAt(1, QColor.fromRgbF(0.29, 0.20, 0.32))
+            # the empty card in the theme's own tones (it was one dark gradient, heavy on a light panel)
+            g.setColorAt(0, Theme.mix(T.bg, T.fg, 0.09)); g.setColorAt(1, Theme.mix(T.bg, T.primary, 0.20))
             p.fillRect(r, g)
             c = r.center(); s = 11
-            p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor(255, 255, 255, 90))
+            p.setPen(Qt.PenStyle.NoPen); p.setBrush(T.fg_a(0.35))
             tri = QPainterPath(); tri.moveTo(c.x() - s*.6, c.y() - s); tri.lineTo(c.x() - s*.6, c.y() + s)
             tri.lineTo(c.x() + s, c.y()); tri.closeSubpath(); p.drawPath(tri)
             if self.pix is not None:                     # the first cover fades in over the empty card
@@ -7319,8 +7405,8 @@ class Panel(QWidget):
         self.c_art = Artwork(178, on_refresh=self._refresh_now, on_click=self._open_screen)
         self.c_art.click_ok = state.adb_ok
         cl.addWidget(padded(self.c_art, 12, 10, 12, 0))
-        self.c_title = plain(label("", 12.5, weight=QFont.Weight.DemiBold, wrap=True))
-        self.c_host = plain(label("", 11, T.fg_a(0.55)))
+        self.c_title = ClampLabel(12.5, weight=QFont.Weight.DemiBold, lines=2)
+        self.c_host = ClampLabel(11, T.fg_a(0.6), lines=1)
         box = QWidget(); bl = QVBoxLayout(box); bl.setContentsMargins(14, 10, 14, 0); bl.setSpacing(3)
         bl.addWidget(self.c_title); bl.addWidget(self.c_host)
         cl.addWidget(box)
@@ -7342,9 +7428,9 @@ class Panel(QWidget):
         yl.addLayout(yr)
         cl.addWidget(self.yt_box)
         self.c_prog = SlimProgress()
-        self.c_el = label("", 10.5, T.fg_a(0.3)); self.c_el.setFont(font(10.5, mono=True))
-        self.c_rem = label("", 10.5, T.fg_a(0.3)); self.c_rem.setFont(font(10.5, mono=True))
-        pw = QWidget(); pl = QVBoxLayout(pw); pl.setContentsMargins(14, 8, 14, 5); pl.setSpacing(5)
+        self.c_el = label("", 10.5, T.fg_a(0.55)); self.c_el.setFont(font(10.5, mono=True))
+        self.c_rem = label("", 10.5, T.fg_a(0.55)); self.c_rem.setFont(font(10.5, mono=True))
+        self.c_prog_box = pw = QWidget(); pl = QVBoxLayout(pw); pl.setContentsMargins(14, 8, 14, 5); pl.setSpacing(5)
         pl.addWidget(self.c_prog)
         tl = QHBoxLayout(); tl.addWidget(self.c_el); tl.addStretch(1); tl.addWidget(self.c_rem)
         pl.addLayout(tl)
@@ -8449,24 +8535,22 @@ class Panel(QWidget):
             if s.cast_stuck:
                 # stale Cast session: its cover/title are from long ago — don't show them
                 self.c_art.set_url(None)
-                self.c_title.setText(f"{app_name(s.tv_app) or st.get('app') or 'YouTube'} на ТВ")
-                self.c_host.setText("ТВ не сообщает, что сейчас играет. Свяжите с YouTube ниже — "
-                                    "и тут появятся настоящие обложка, название и время.")
-                self.c_host.setWordWrap(True)
+                self.c_title.setText(tr(f"{app_name(s.tv_app) or st.get('app') or 'YouTube'} на ТВ"))
+                self.c_host.setText(tr("ТВ не сообщает, что сейчас играет. Свяжите с YouTube ниже — "
+                                       "и тут появятся настоящие обложка, название и время."), lines=4)
             else:
                 self.c_art.set_url(art)
-                self.c_title.setText(st.get("title") or "Воспроизводится")
-            if s.cast_stuck:
-                pass
-            else:
-                self.c_host.setText(st.get("subtitle") or st.get("app") or "")
+                self.c_title.setText(st.get("title") or tr("Воспроизводится"))
+                self.c_host.setText(st.get("subtitle") or st.get("app") or "", lines=1)
+            self.c_prog_box.setVisible(not s.cast_stuck)     # no time is known then: no dead 0:00 bar
             self.c_art.dim = False
             self.c_prog.set_value(s.progress)
             self.c_el.setText(s.elapsed_label); self.c_rem.setText(s.remaining_label)
             self.c_play.setText("Пауза / Играть" if s.cast_stuck else ("Пауза" if s.is_playing else "Играть"))
             self.c_vol.sync()
             linked = s.lounge.is_linked
-            self.yt_row.setVisible(not linked and s.yt_pairing == "idle" and s.status.get("app") == "YouTube")
+            self.yt_row.setVisible(not linked and s.yt_pairing == "idle" and s.status.get("app") == "YouTube"
+                                   and (s.cast_stuck or not st.get("title") or not st.get("duration")))
             self.yt_box.setVisible(not linked and s.yt_pairing in ("entry", "linking"))
             busy = s.yt_pairing == "linking"
             self.yt_ok.setVisible(not busy); self.yt_cancel.setVisible(not busy); self.yt_wait.setVisible(busy)
