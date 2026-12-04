@@ -10,6 +10,17 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Changed
+- PC panel: a height change glides instead of jumping (an error line, the F1 help, the typing field, the compact view): the edge away from the taskbar travels and the rows by the taskbar stay where they are. Windows only, with a see-through panel and with Windows' "Animation effects" on; it lands on whole pixels at 100–200 % scaling. Opening a view, LIVE, a scrolled or screen-high panel still change at once.
+- PC panel: every key eases its hover and press in the same way (the corner buttons, the tabs, menu rows, app tiles, chips, the power key, the small text keys, the media keys); before, most of them switched colour at once and a few faded.
+- PC panel: the volume knob glides to a level that came from the TV or from a key, and follows the finger at once while dragged.
+- PC panel: switching Arrows / Mouse / Numbers / Media fades the new keys in.
+- PC panel: menu rows start at the same gutter as the rest of the panel.
+
+### Fixed
+- PC panel, Russian: the "keyboard drives the TV" strip wrapped onto a second line; it is shorter and always one line (cut with "…" if a font is wider).
+- Screenshots (docs/screenshots/shoot.py): the windows were filled with the system's window colour, not the theme's.
+
 ## [0.10.6] - 2026-12-02
 
 ### Fixed
