@@ -55,7 +55,7 @@ PRESETS = {
                 "hidden": ["quick"], "tiles": 5, "keys": "s", "pad": None},
     "big": {"order": ["tv", "modes", "volume", "apps", "keyboard", "cast"],
             "hidden": [], "tiles": 3, "keys": "l", "pad": None},
-    "dpad": {"order": list(MOVABLE), "hidden": ["tv", "apps", "keyboard", "cast", "quick"],
+    "dpad": {"order": list(MOVABLE), "hidden": ["apps", "keyboard", "cast", "quick"],
              "tiles": 0, "keys": "l", "pad": "dpad"},
     "media": {"order": ["cast", "tv", "modes", "volume", "apps", "keyboard"],
               "hidden": ["apps", "keyboard"], "tiles": 0, "keys": "l", "pad": "media"},
@@ -63,7 +63,7 @@ PRESETS = {
 PRESET_NAMES = {"classic": ("Классический", "Classic"), "compact": ("Компактный", "Compact"),
                 "big": ("Крупные кнопки", "Big keys"), "dpad": ("Крестик", "D-pad"),
                 "media": ("Медиа", "Media")}
-PAD_NAMES = ("Вкладки", "Стрелки", "Медиа")
+PAD_NAMES = ("Вкладки", "Крестик", "Медиа")
 DEFAULT = "classic"
 
 
@@ -150,7 +150,7 @@ def ring_scale(lay: dict) -> float:
 PHRASES = [(ru, en) for ru, en in (*BLOCKS.values(), *FIXED.values(), *PRESET_NAMES.values())] + [
     ("Вид панели", "Panel layout"), ("Шаблон", "Preset"), ("Блоки", "Blocks"),
     ("Плиток в ряд", "Tiles per row"), ("Размер кнопок", "Key size"), ("Авто", "Auto"),
-    ("Пульт", "Remote"), ("Вкладки", "Tabs"), ("Стрелки", "Arrows"),
+    ("Пульт", "Remote"), ("Вкладки", "Tabs"),
     ("Порядок плиток — правый клик по плитке в панели.", "Tile order: right-click a tile in the panel."),
     ("Шаг назад", "Undo"), ("Вернуть как было", "Revert"), ("По умолчанию", "Default"),
     ("Выше", "Up"), ("Ниже", "Down"), ("Показать", "Show"), ("Скрыть", "Hide"),

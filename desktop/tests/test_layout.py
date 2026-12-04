@@ -92,7 +92,7 @@ class LayoutTest(unittest.TestCase):
     def test_dpad_and_media_presets(self):
         d = LY.preset("dpad")
         self.assertEqual(d["pad"], "dpad")
-        self.assertEqual(set(LY.MOVABLE) - set(d["hidden"]), {"modes", "volume"})
+        self.assertEqual(set(LY.MOVABLE) - set(d["hidden"]), {"tv", "modes", "volume"})   # tv: the power key
         self.assertGreater(LY.ring_scale(d), LY.key_scale(d))
         self.assertLessEqual(round(140 * LY.ring_scale(d)), 340 - 24)   # the ring fits the panel
         m = LY.preset("media")
