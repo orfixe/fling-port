@@ -27,6 +27,16 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - PC: Kodi as a TV of its own: JSON-RPC over HTTP (port 8080). Keys, typing, volume, play / pause, links and files in Kodi's player, YouTube through Kodi's YouTube add-on. When Kodi's web server asks for a login, Flingport asks once and keeps it.
 - PC: any other DLNA MediaRenderer (Hisense, TCL, Sharp, a receiver) as a TV of its own, when nothing else answers at its address (players on a PC, phone or NAS are not listed): files and links over AVTransport, volume and mute over RenderingControl, play / pause / stop.
 - PC: an Amazon Fire TV over ADB is shown as "Fire TV"; YouTube and Prime Video open under Amazon's packages. The ADB step names Fire TV's "ADB debugging" switch.
+### Changed
+- PC panel: a height change glides instead of jumping (an error line, the F1 help, the typing field, the compact view): the edge away from the taskbar travels and the rows by the taskbar stay where they are. Windows only, with a see-through panel and with Windows' "Animation effects" on; it lands on whole pixels at 100–200 % scaling. Opening a view, LIVE, a scrolled or screen-high panel still change at once.
+- PC panel: every key eases its hover and press in the same way (the corner buttons, the tabs, menu rows, app tiles, chips, the power key, the small text keys, the media keys); before, most of them switched colour at once and a few faded.
+- PC panel: the volume knob glides to a level that came from the TV or from a key, and follows the finger at once while dragged.
+- PC panel: switching Arrows / Mouse / Numbers / Media fades the new keys in.
+- PC panel: menu rows start at the same gutter as the rest of the panel.
+
+### Fixed
+- PC panel, Russian: the "keyboard drives the TV" strip wrapped onto a second line; it is shorter and always one line (cut with "…" if a font is wider).
+- Screenshots (docs/screenshots/shoot.py): the windows were filled with the system's window colour, not the theme's.
 
 ## [0.10.6] - 2026-12-02
 

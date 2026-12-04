@@ -948,8 +948,8 @@ class SleepRow(QWidget):
         cancel.setFixedHeight(22)
         cancel.setStyleSheet(
             f"QPushButton{{border:none;border-radius:5px;padding:0 8px;color:{F.Theme.css(F.T.accent)};"
-            f"background:{F.Theme.css(F.T.fg_a(0.07))}}}"
-            f"QPushButton:hover{{background:{F.Theme.css(F.T.acc_a(0.22))}}}")
+            f"background:{F.Theme.css(F.T.fg_a(0.07))}}}")
+        F.Wash(cancel, F.T.acc_a(0.22), 5)               # eased hover, as on the keys
         cancel.clicked.connect(lambda: controller(state).set_sleep(None))
         h.addWidget(moon, 0, Qt.AlignmentFlag.AlignVCenter); h.addWidget(self.text, 1); h.addWidget(cancel)
         v = QVBoxLayout(self); v.setContentsMargins(10, 0, 10, 6); v.addWidget(self.row)
@@ -1546,7 +1546,7 @@ class AppGrid(QWidget):
 
 def _text_key(text, tip, on, w=None, h=26):
     """A rounded key with a word on it (the Pill look without an icon)."""
-    b = QPushButton()
+    b = F.TonalButton(6, "padding:0 8px;")              # painted: eased hover and press
     b.setText(text)
     b.setToolTip(tip or "")
     b.setFont(F.font(11))
@@ -1555,7 +1555,6 @@ def _text_key(text, tip, on, w=None, h=26):
         b.setFixedWidth(w)
     b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
     b.setCursor(Qt.CursorShape.PointingHandCursor)
-    b.setStyleSheet(F.tonal_css(6, "padding:0 8px;"))
     b.clicked.connect(on)
     return b
 
@@ -1773,6 +1772,7 @@ class ModeStack(QWidget):
             c.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             c.setCursor(Qt.CursorShape.PointingHandCursor)
             c.clicked.connect(lambda _=False, m=mode: self.set_mode(m))
+            F.Wash(c, F.T.tonal, 5, when=lambda m=mode: m != self.mode)   # not over the selected one's pill
             self.tabs[mode] = c
             tl.addWidget(c, 1)
         self._pill = F.SlidePill(seg, F.T.primary_container, 5)
@@ -1826,8 +1826,14 @@ class ModeStack(QWidget):
             return
         if mode == self.mode:
             return
+        old = self.pages.get(self.mode)
         self.mode = mode
         self.stack.setCurrentWidget(self.pages[mode])
+        if old is not None and getattr(old, "_fade_end", None):
+            old._fade_end()                       # switched away mid-fade: nothing left half-shown
+        page = self.pages[mode]
+        if save and self.isVisible() and not any(a.graphicsEffect() is not None for a in F._ancestors(page)):
+            F.fade_in(page, 140)                  # the pages are one height: the new one fades in in place
         self._pill.go(self.tabs[mode])
         T, css = F.T, F.Theme.css
         for m, c in self.tabs.items():
@@ -1836,8 +1842,7 @@ class ModeStack(QWidget):
             c.setStyleSheet(
                 f"QPushButton{{border:none;border-radius:5px;padding:0 6px;"
                 f"background:{css(QColor(0, 0, 0, 0))};"
-                f"color:{css(T.on_primary_container if on else T.fg_a(0.75))}}}"
-                + ("" if on else f"QPushButton:hover{{background:{css(T.tonal)}}}"))
+                f"color:{css(T.on_primary_container if on else T.fg_a(0.75))}}}")
         if save and self.s.conf.get("remote_pad") != mode:
             self.s.conf["remote_pad"] = mode
             if self.s.conf.get("remote_mode") in self.pages:   # the old shared key: a tab, not access

@@ -70,7 +70,8 @@ def child(lang: str, shots: list[str]):
     conf = A.load_conf()
     A.apply_color_scheme(app, conf)
     A.T = A.Theme(app, conf)
-    A.install_translation()
+    app.setStyleSheet(A.app_css())                  # as main() does: without it the panel's body is
+    A.install_translation()                         # filled with the system's window colour, not the theme's
 
     # a demo tailnet: nothing is asked of the real Tailscale
     import fling_tailscale as TS
