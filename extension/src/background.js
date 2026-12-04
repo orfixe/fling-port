@@ -154,10 +154,12 @@ async function reportActiveTab(force = false) {
   if (!force && key === lastReported) return;
   let media = null;
   try { media = await probeTab(tab.id); } catch (e) { media = null; }   // the tab is reported either way
+  const track = media ? await audioTrack(tab) : null;
   const r = await fling("/v1/tab", {
     url: tab.url, title: tab.title || "", browser: browserName(),
     media: media ? {
       time: media.time, duration: media.duration, paused: media.paused, ended: media.ended, src: media.src || "",
+      ...(track ? { audio_track: track } : {}),
     } : null,
   });
   if (r.ok) lastReported = key;
@@ -421,6 +423,39 @@ async function probeTab(tabId) {
   return best;
 }
 
+// YouTube: the audio track picked in the page's player (a dub), when it is not the video's default
+// one — the TV starts with the default unless told. The player's object belongs to the page, so
+// this runs in the page's own world (MAIN), not in the extension's isolated one; it only reads.
+// Must be self-contained.
+function probeAudioTrack() {
+  try {
+    const p = document.getElementById("movie_player");
+    const track = p && typeof p.getAudioTrack === "function" ? p.getAudioTrack() : null;
+    const lang = track && typeof track.getLanguageInfo === "function" ? track.getLanguageInfo() : null;
+    if (!lang) return null;
+    const id = typeof lang.getId === "function" ? lang.getId() : lang.id;
+    const isDefault = typeof lang.getIsDefault === "function" ? lang.getIsDefault() : lang.isDefault;
+    const data = typeof p.getVideoData === "function" ? p.getVideoData() : null;
+    const video = data && data.video_id;
+    if (isDefault !== false || typeof id !== "string" || !id || id === "und" || typeof video !== "string") return null;
+    return { id: id.slice(0, 40), video: video.slice(0, 20) };
+  } catch (e) {
+    return null;
+  }
+}
+
+async function audioTrack(tab) {
+  if (!ytVideo(tab.url)) return null;
+  try {
+    const r = await withTimeout(api.scripting.executeScript({
+      target: { tabId: tab.id }, func: probeAudioTrack, world: "MAIN",
+    }), 1000);
+    return (r && r[0] && r[0].result) || null;
+  } catch (e) {
+    return null;                         // no access to the page, or a browser without the MAIN world
+  }
+}
+
 function resumePoint(m) {
   if (!m || m.ended || !m.duration) return null;
   if (m.time < 5 || m.duration - m.time < 10) return null;
@@ -511,6 +546,7 @@ async function castTab(tab, mode = "auto") {
   const r = await sendCast({
     url: tab.url, title: (media && media.title) || tab.title || "",
     start, media_src: media && media.src ? media.src : "",
+    audio_track: await audioTrack(tab),
   });
   if (r && r.ok && !r.error) {
     remember(tab.url, tab.title, tab.incognito);
