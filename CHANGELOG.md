@@ -10,6 +10,9 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Added (desktop)
+- PC: Settings → Panel layout → "Keys" (Tonal, Filled, Outline, No fill) and "Shape" (Round, Rounded, Square) for the remote's keys; a pressed key shrinks a little when Windows animations are on.
+
 ## [0.10.6] - 2026-12-02
 
 ### Fixed

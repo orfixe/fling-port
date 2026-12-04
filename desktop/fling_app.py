@@ -35,7 +35,7 @@ from PyQt6.QtCore import (QObject, Qt, QTimer, QRect, QRectF, QPoint, QPointF, Q
                           QSequentialAnimationGroup,
                           pyqtSignal)
 from PyQt6.QtGui import (QAction, QColor, QFont, QIcon, QLinearGradient, QPainter,
-                         QPainterPath, QPen, QPixmap, QKeySequence, QShortcut,
+                         QPainterPath, QPen, QPixmap, QPolygonF, QKeySequence, QShortcut,
                          QCursor, QGuiApplication, QKeyEvent)
 from PyQt6.QtNetwork import (QLocalServer, QLocalSocket, QNetworkAccessManager,
                              QNetworkRequest)
@@ -3700,6 +3700,8 @@ class Theme:
         # tonal roles from the accent (fling_themes.tonal): keys, chips, sliders like on the phone
         for k, v in fling_themes.tonal(self.accent.name(), self.bg.name(), self.dark).items():
             setattr(self, k, QColor(v))
+        lk = LY.look(conf)
+        self.key_style, self.key_shape = lk["keys_style"], lk["keys_shape"]
 
     def fg_a(self, a):
         c = QColor(self.fg); c.setAlphaF(a); return c
@@ -4810,10 +4812,60 @@ class Artwork(QWidget):
                    Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, "LIVE")
 
 
+def _lerp(a: QColor, b: QColor, t: float) -> QColor:
+    """Theme.mix with the alpha too (an outline key's clear fill → its hover fill)."""
+    f = lambda x, y: x + (y - x) * t
+    return QColor.fromRgbF(f(a.redF(), b.redF()), f(a.greenF(), b.greenF()), f(a.blueF(), b.blueF()),
+                           f(a.alphaF(), b.alphaF()))
+
+
+_SQUIRCLE: dict = {}
+
+
+def key_path(r: QRectF) -> QPainterPath:
+    """The key's outline in T.key_shape: round (a circle, a capsule when wide), squircle, square."""
+    w, h = r.width(), r.height()
+    m = min(w, h)
+    path = QPainterPath()
+    shape = T.key_shape
+    if shape == "squircle" and abs(w - h) < 1:
+        pts = _SQUIRCLE.get(round(m * 4))
+        if pts is None:
+            pts = _SQUIRCLE[round(m * 4)] = []
+            for i in range(72):                  # |x|^4 + |y|^4 = 1
+                a = i * math.pi / 36
+                c, s_ = math.cos(a), math.sin(a)
+                pts.append(QPointF(math.copysign(abs(c) ** .5, c) * m / 2, math.copysign(abs(s_) ** .5, s_) * m / 2))
+        path.addPolygon(QPolygonF(pts))
+        path.closeSubpath()
+        path.translate(r.center())
+    elif shape == "squircle":
+        path.addRoundedRect(r, m * .34, m * .34)
+    elif shape == "square":
+        path.addRoundedRect(r, m * .14, m * .14)
+    else:
+        path.addRoundedRect(r, m / 2, m / 2)
+    return path
+
+
+def paint_key(p: QPainter, w: QWidget, bg: QColor, line: QColor | None, prs: float = 0.0):
+    """A key's body in T.key_shape; `prs` (0..1) shrinks it a little while pressed."""
+    r = QRectF(w.rect())
+    if prs > 0 and motion():
+        k = 1 - 0.06 * prs
+        p.translate(r.center()); p.scale(k, k); p.translate(-r.center())
+    if line is not None and line.alpha() > 0:
+        r = r.adjusted(.75, .75, -.75, -.75)
+    path = key_path(r)
+    p.setPen(QPen(line, 1.5) if line is not None and line.alpha() > 0 else Qt.PenStyle.NoPen)
+    p.setBrush(bg if bg.alpha() > 0 else Qt.BrushStyle.NoBrush)
+    p.drawPath(path)
+
+
 class KeyButton(QPushButton):
-    """Round d-pad / power key: a tonal circle (the accent's soft tone), the accent itself
-    while pressed, like the phone app. Painted here, no style sheet: forty of them made the
-    panel slower to open.
+    """D-pad / power key in the chosen look (T.key_style, T.key_shape; a tonal circle by
+    default), the accent itself while pressed, like the phone app. Painted here, no style
+    sheet: forty of them made the panel slower to open.
 
     `repeat=True` holds like a real remote (auto-fire while pressed) — used for
     the arrow keys so laptop hold-to-scroll through TV menus works.
@@ -4854,13 +4906,33 @@ class KeyButton(QPushButton):
         else:
             self.setIconSize(QSize(int(size * .5), int(size * .5)))
 
-    def colors(self) -> tuple[QColor, QColor]:
-        """(background, text) for the key's state right now."""
+    def colors(self) -> tuple[QColor, QColor, QColor | None]:
+        """(fill, text, outline) for the key's state right now, in T.key_style."""
+        st, acc = T.key_style, self.accented
+        clear = QColor(0, 0, 0, 0)
+        line = None
+        if st == "filled":
+            bg, fg = T.primary, T.on_primary
+            hv, down = Theme.mix(bg, fg, 0.12), Theme.mix(bg, fg, 0.28)
+        elif st in ("outline", "ghost"):
+            bg, fg = clear, (T.primary if acc else T.fg)
+            hv, down = T.fg_a(0.08), T.primary
+            if st == "outline":
+                line = T.primary if acc else T.outline
+        else:
+            bg, fg = (T.primary_container, T.on_primary_container) if acc else (T.tonal, T.on_tonal)
+            hv, down = (Theme.mix(bg, fg, 0.10) if acc else T.tonal_hover), T.primary
+        on_down = T.on_primary
         if self.isDown() or self.isChecked():
-            return T.primary, T.on_primary
-        bg, fg = (T.primary_container, T.on_primary_container) if self.accented else (T.tonal, T.on_tonal)
-        return self._tint.colors(bg, fg, Theme.mix(bg, fg, 0.10) if self.accented else T.tonal_hover,
-                                 self.isEnabled())
+            return down, on_down, None
+        t = self._tint
+        if t.hov > 0 and self.isEnabled():
+            bg = _lerp(bg, hv, t.hov)
+        if t.prs > 0:
+            bg, fg = _lerp(bg, down, t.prs), _lerp(fg, on_down, t.prs)
+            if line is not None:
+                line = _lerp(line, clear, t.prs)
+        return bg, fg, line
 
     def setDown(self, down):
         super().setDown(down)
@@ -4871,10 +4943,8 @@ class KeyButton(QPushButton):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         if not self.isEnabled():
             p.setOpacity(0.45)
-        bg, fg = self.colors()
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(bg)
-        p.drawEllipse(QRectF(self.rect()))
+        bg, fg, line = self.colors()
+        paint_key(p, self, bg, line, self._tint.prs)
         ic = self.icon()
         if not ic.isNull():
             sz = self.iconSize()
@@ -4897,10 +4967,16 @@ class PowerKey(KeyButton):
 
     def colors(self):
         if self.isDown():
-            return self.RED, QColor("white")
+            return self.RED, QColor("white"), None
+        st, hov = T.key_style, self.underMouse()
+        if st == "filled":
+            return (Theme.mix(self.RED, QColor("white"), 0.12) if hov else self.RED), QColor("white"), None
         bg = QColor(self.RED)
-        bg.setAlphaF(0.26 if self.underMouse() else 0.16)
-        return bg, self.RED
+        if st == "tonal":
+            bg.setAlphaF(0.26 if hov else 0.16)
+        else:
+            bg.setAlphaF(0.12 if hov else 0.0)
+        return bg, self.RED, (self.RED if st == "outline" else None)
 
     def enterEvent(self, e):
         self.update(); super().enterEvent(e)
@@ -4929,11 +5005,8 @@ class WideKey(KeyButton):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         if not self.isEnabled():
             p.setOpacity(0.45)
-        bg, fg = self.colors()
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(bg)
-        r = self.height() / 2
-        p.drawRoundedRect(QRectF(self.rect()), r, r)
+        bg, fg, line = self.colors()
+        paint_key(p, self, bg, line, self._tint.prs)
         p.setFont(self.font())
         sz = self.iconSize()
         tw = p.fontMetrics().horizontalAdvance(self.text())
@@ -5013,9 +5086,16 @@ class DPadRing(QWidget):
     def paintEvent(self, e):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(T.surface1)
-        p.drawEllipse(QRectF(0, 0, self.width(), self.height()))
+        st = T.key_style
+        if st == "ghost":
+            return
+        r = QRectF(self.rect())
+        if st == "outline":
+            p.setPen(QPen(T.outline, 1.5)); p.setBrush(Qt.BrushStyle.NoBrush)
+            r = r.adjusted(.75, .75, -.75, -.75)
+        else:
+            p.setPen(Qt.PenStyle.NoPen); p.setBrush(T.surface1)
+        p.drawPath(key_path(r))
 
 
 def build_dpad(key):

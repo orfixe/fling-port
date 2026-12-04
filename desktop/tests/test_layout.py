@@ -82,6 +82,17 @@ class LayoutTest(unittest.TestCase):
         for block in (*LY.BLOCKS, *LY.FIXED):
             self.assertIn((LY.BLOCKS.get(block) or LY.FIXED[block])[0], ru)
 
+    def test_key_look(self):
+        self.assertEqual(LY.look({}), {"keys_style": "tonal", "keys_shape": "round"})
+        self.assertEqual(LY.look(None), {"keys_style": "tonal", "keys_shape": "round"})
+        self.assertEqual(LY.look({"keys_style": "outline", "keys_shape": "squircle"}),
+                         {"keys_style": "outline", "keys_shape": "squircle"})
+        self.assertEqual(LY.look({"keys_style": "neon", "keys_shape": 3}),
+                         {"keys_style": "tonal", "keys_shape": "round"})
+        c = {"keys_style": "ghost", "keys_shape": "square"}
+        LY.store_look(c, {"keys_style": "tonal", "keys_shape": "square"})
+        self.assertEqual(c, {"keys_shape": "square"})
+
 
 if __name__ == "__main__":
     unittest.main()
