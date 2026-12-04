@@ -10,6 +10,12 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Fixed
+- PC: the cover of what plays on the TV sometimes never appeared (an empty card with a triangle) when the network dropped the first request; it is asked for again now, and a cover seen once shows at once the next time.
+
+### Changed
+- PC: the card of what plays on the TV shows the whole 16:9 cover instead of a narrow strip of it; a new cover fades in over the previous one, the progress bar glides, and "Link YouTube" stands under the keys instead of between the title and the bar.
+
 ## [0.10.6] - 2026-12-02
 
 ### Fixed

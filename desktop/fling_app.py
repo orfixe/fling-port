@@ -4897,6 +4897,12 @@ class Artwork(QWidget):
                 p.setOpacity(mix)
                 self._draw(p, self.pix, r)
                 p.setOpacity(1.0)
+        if self.pix is not None or back is not None:
+            # a soft shade under the LIVE mark and the refresh key: they stay readable on a bright cover
+            for y0, y1, a in ((r.bottom(), r.bottom() - 64, 120), (r.top(), r.top() + 48, 70)):
+                g = QLinearGradient(QPointF(0, y0), QPointF(0, y1))
+                g.setColorAt(0, QColor(0, 0, 0, a)); g.setColorAt(1, QColor(0, 0, 0, 0))
+                p.fillRect(QRectF(r.left(), min(y0, y1), r.width(), abs(y1 - y0)), g)
         if getattr(self, "dim", False) and self.pix:
             p.fillRect(r, QColor(0, 0, 0, 110))
         if self.on_click is not None and self.click_ok():

@@ -120,6 +120,7 @@ def child(lang: str, shots: list[str]):
         tva.box_volume = lambda: {"level": 15, "max": 15, "muted": False}
     if os.environ.get("FLING_SHOT_CASTING") == "1":  # a video plays on the TV (YouTube)
         type(state).panel = property(lambda self: "casting")
+        state.refresh = lambda *a, **k: None       # the demo TV answers nothing: keep the staged video
         state.status = {"state": "PLAYING", "app": "YouTube", "title": "Big Buck Bunny 60fps 4K",
                         "subtitle": "Blender · YouTube", "elapsed": 154.0, "duration": 634.0,
                         "content_id": os.environ.get("FLING_SHOT_VID", "aqz-KE-bpKQ")}
