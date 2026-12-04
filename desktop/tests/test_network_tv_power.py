@@ -19,7 +19,7 @@ import fling_gateway as GW  # noqa: E402
 import fling_nettv as NT  # noqa: E402
 import fling_remote as R  # noqa: E402
 import fling_samsung as SV  # noqa: E402
-from test_nettv import HAVE_QT, _serve  # noqa: E402
+from test_nettv import HAVE_QT, _serve, setUpModule, tearDownModule  # noqa: E402,F401  (the TV ports lead to stand-ins)
 
 SAMSUNG = {"kind": "samsung", "ip": "192.0.2.30", "name": "TV", "mac": "aa:bb:cc:dd:ee:01"}
 LG = {"kind": "webos", "ip": "192.0.2.31", "name": "LG"}
