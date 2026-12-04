@@ -19,6 +19,7 @@ The first part of the file is the text of the protocols with no Qt in it
 """
 from __future__ import annotations
 
+import html
 import json
 import queue
 import re
@@ -48,10 +49,7 @@ def status_text(kind: str, state: str) -> str:
 
 def _tag(xml: str, name: str) -> str:
     m = re.search(rf"<{re.escape(name)}(?:\s[^>]*)?>([^<]*)</{re.escape(name)}>", xml or "")
-    if not m:
-        return ""
-    return (m[1].strip().replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", '"')
-            .replace("&apos;", "'").replace("&amp;", "&"))
+    return html.unescape(m[1].strip()) if m else ""
 
 
 def _esc(s: str) -> str:
@@ -229,8 +227,11 @@ def roku_info(xml: str) -> dict | None:
         return None
     name = _tag(xml, "user-device-name") or _tag(xml, "friendly-device-name") or _tag(xml, "default-device-name") or "Roku"
     model = _tag(xml, "friendly-model-name") or f"{_tag(xml, 'vendor-name')} {_tag(xml, 'model-name')}".strip()
-    mac = _tag(xml, "ethernet-mac") if _tag(xml, "supports-ethernet") == "true" else ""
-    return {"name": name, "model": f"Roku {model}".strip(), "mac": (mac or _tag(xml, "wifi-mac")).lower()}
+    net = _tag(xml, "network-type").lower()             # the adapter in use wakes, not the other one
+    wired = net == "ethernet" or (not net and _tag(xml, "supports-ethernet") == "true")
+    mac = _tag(xml, "ethernet-mac") if wired else _tag(xml, "wifi-mac")
+    return {"name": name, "model": f"Roku {model}".strip(),
+            "mac": (mac or _tag(xml, "wifi-mac") or _tag(xml, "ethernet-mac")).lower()}
 
 
 def roku_apps(xml: str) -> list[tuple[str, str]]:
