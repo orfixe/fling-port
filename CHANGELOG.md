@@ -17,6 +17,8 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ### Changed
 - PC: the card of what plays on the TV shows the whole 16:9 cover instead of a narrow strip of it; a new cover fades in over the previous one, the progress bar glides, and "Link YouTube" stands under the keys instead of between the title and the bar.
+### Fixed
+- Browser extension and PC: a YouTube video sent from a tab where another audio track (a dub) is picked now plays with that track on the TV; it always started with the video's original one. The extension reads the track from the page's player and Flingport asks the TV's YouTube app for it once the video starts (Chromecast / Google TV).
 
 ## [0.10.6] - 2026-12-02
 

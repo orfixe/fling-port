@@ -220,6 +220,18 @@ def youtube_id(raw: str) -> str | None:
         return seg[1]
     return (parse_qs(u.query).get("v") or [None])[0]
 
+
+def yt_audio_track(raw, url: str) -> str | None:
+    """The audio track picked in a YouTube tab, as the extension reports it ({"id": "ru.3",
+    "video": <the player's video id>}; only a track that is not the video's default one) →
+    its id, or None when it is not about the video being cast."""
+    if not isinstance(raw, dict):
+        return None
+    tid, vid = raw.get("id"), raw.get("video")
+    if not isinstance(tid, str) or not re.fullmatch(r"[A-Za-z0-9_.\-]{1,40}", tid) or tid == "und":
+        return None
+    return tid if vid and vid == youtube_id(url) else None
+
 def host_of(raw: str | None) -> str:
     if not raw:
         return "—"
@@ -516,8 +528,63 @@ class CastLink:
             "app": cs.display_name,
         }
 
+    def youtube_screen(self, ip: str) -> str | None:
+        """The screen id of the YouTube app on the TV: what the YouTube Lounge API addresses.
+        None unless YouTube is the Cast app that runs (asking another one would launch YouTube)."""
+        from pychromecast.config import APP_YOUTUBE
+        from pychromecast.controllers.youtube import YouTubeController
+        self.info(ip)
+        with self.lock:
+            cc = self.cc if ip == self.ip else None
+        if cc is None or getattr(cc.status, "app_id", None) != APP_YOUTUBE:
+            return None
+        yt = YouTubeController()
+        cc.register_handler(yt)
+        try:
+            yt.update_screen_id()
+            return yt._screen_id
+        finally:
+            cc.unregister_handler(yt)
+
 
 CAST = CastLink()
+
+
+def yt_lounge_command(screen_id: str, command: str, params: dict, timeout: float = 10):
+    """One command to the YouTube app on the TV over the YouTube Lounge API, the way casttube
+    (what catt casts YouTube with) sends setPlaylist / addVideo: a bind of its own, then
+    req0__sc=<command> and req0_<name>=<value>."""
+    from casttube.YouTubeSession import BIND_URL, LOUNGE_ID_HEADER
+    from pychromecast.controllers.youtube import TimeoutYouTubeSession
+    s = TimeoutYouTubeSession(screen_id, timeout)
+    s._start_session()
+    data = s._format_session_params({"__sc": command, "count": 1, **{"_" + k: v for k, v in params.items()}})
+    s._do_post(BIND_URL, data=data, headers={LOUNGE_ID_HEADER: s._lounge_token}, session_request=True,
+               params={"SID": s._sid, "gsessionid": s._gsession_id, "RID": s._rid, "VER": 8, "CVER": 1})
+
+
+def yt_send_audio_track(ip: str, vid: str, track: str, wait: float = 15.0) -> bool:
+    """Ask the YouTube app on the TV for the audio track picked in the browser tab (a dub):
+    setPlaylist carries none, so the TV starts with the video's default one. The command
+    (YouTube's own remote sends the same: setAudioTrack, videoId + audioTrackId) names the
+    video, so it goes out once the TV reports that video, or after `wait` seconds.
+    False: no Cast connection in this process, or YouTube is not what runs on the TV."""
+    if not CAST.available:
+        return False
+    end = time.monotonic() + wait
+    while time.monotonic() < end:
+        try:
+            if CAST.info(ip).get("content_id") == vid:
+                time.sleep(2)                     # the TV's player gets the video's tracks
+                break
+        except Exception:
+            pass
+        time.sleep(1)
+    screen = CAST.youtube_screen(ip)
+    if not screen:
+        return False
+    yt_lounge_command(screen, "setAudioTrack", {"videoId": vid, "audioTrackId": track})
+    return True
 
 _OEMBED: dict = {}
 
@@ -2419,7 +2486,7 @@ class State(QObject):
             QTimer.singleShot(400, lambda: self.refresh(with_tab=False))
         self.bg(lambda: catt_run(["-d", ip, *args], timeout=timeout), done)
 
-    def cast(self, url, notify=False, start=None, title=None):
+    def cast(self, url, notify=False, start=None, title=None, audio_track=None):
         if M.is_unc(url):     # never touch \\host\share: Windows would hand it the login hash (NTLM)
             self._set(last_error=M.UNC_ERROR)
             return
@@ -2456,13 +2523,32 @@ class State(QObject):
             opts += ["-t", str(int(start))]
         if title and kind == "direct":
             opts += ["-l", title[:200]]
+        ip, yid = self.ip, youtube_id(url) if kind == "youtube" and audio_track else None
         def after():
             self.cast_in_flight = False
             if not self.last_error:
                 self.media.url_started(url, title)
+                if yid:                               # the dub picked in the tab, not the default track
+                    self._yt_audio(ip, yid, audio_track)
             if notify:
                 notify_send(self.last_error or f"На ТВ: {url[:100]}")
         self._catt(["cast", *opts, url], timeout=120, after=after)
+
+    def _yt_audio(self, ip, vid, track):
+        def done(sent, e):
+            if e:
+                print("youtube audio track:", repr(e), flush=True)
+            elif not sent:
+                self._yt_audio_linked(vid, track, 8)
+        self.bg(lambda: yt_send_audio_track(ip, vid, track), done)
+
+    def _yt_audio_linked(self, vid, track, tries):
+        """No Cast connection in this process (catt in its own environment): the YouTube app
+        linked by TV code takes the command, once it says it plays this video."""
+        if self.yt.get("video_id") == vid:
+            self.lounge.command("_command", "setAudioTrack", {"videoId": vid, "audioTrackId": track})
+        elif tries > 0 and self.lounge.is_linked:
+            QTimer.singleShot(2000, lambda: self._yt_audio_linked(vid, track, tries - 1))
 
     def cast_tab(self, notify=False):
         def done(tab, e):
@@ -2478,7 +2564,8 @@ class State(QObject):
                 url = m["src"]                         # the page's own stream, for sites yt-dlp can't crack
             if m.get("time") and m.get("duration") and m["duration"] - m["time"] > 10:
                 start = m["time"]
-            self.cast(url, notify, start=start, title=tab.get("title"))
+            self.cast(url, notify, start=start, title=tab.get("title"),
+                      audio_track=yt_audio_track(m.get("audio_track"), url))
         self.bg(lambda: current_tab(self.browser_tab), done)
 
     def cast_clipboard(self, notify=False):
@@ -10599,7 +10686,8 @@ def bridge_handler(state: "State", panel: "Panel"):
             state.last_error = None
             state.cast(url, notify=not panel.isVisible(),
                        start=float(start) if ok_start else None,
-                       title=str(body.get("title") or "")[:300] or None)
+                       title=str(body.get("title") or "")[:300] or None,
+                       audio_track=yt_audio_track(body.get("audio_track"), url))
         elif a == "play_pause":
             state.toggle_play()
         elif a == "seek":
