@@ -783,24 +783,30 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     /** Only a changed text: setting it again restarts a running (marquee) line. */
     private static void setIfNew(TextView t, String s) { if (!s.contentEquals(t.getText())) t.setText(s); }
 
-    /** One volume line: a name, the slider, the number. */
-    private View volSliderRow(TextView label, Ui.Slider s, TextView num) {
+    /** One volume block: the device's name over its slider, the number at the end. */
+    private View volSliderRow(TextView label, Ui.Slider s, TextView num, boolean mute) {
+        LinearLayout col = ui.col();
+        col.setPadding(ui.dp(6), ui.dp(4), ui.dp(6), 0);
+        label.setSingleLine(true);                                  // the device's own name, whole width; too long: "…"
+        label.setEllipsize(TextUtils.TruncateAt.END);
+        col.addView(label, Ui.lp(-1, ViewGroup.LayoutParams.WRAP_CONTENT));
         LinearLayout r = ui.row();
-        r.setPadding(ui.dp(6), 0, ui.dp(6), 0);
-        label.setSingleLine(true);                                  // the device's own name; too long: it runs
-        label.setEllipsize(TextUtils.TruncateAt.MARQUEE);
-        label.setMarqueeRepeatLimit(-1);
-        label.setHorizontalFadingEdgeEnabled(true);
-        label.setSelected(true);
-        r.addView(label, Ui.lp(ui.dp(104), ViewGroup.LayoutParams.WRAP_CONTENT));
-        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, ui.dp(32), 1f);
-        sp.setMargins(ui.dp(8), 0, ui.dp(8), 0);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        col.addView(r, Ui.lp(-1, ViewGroup.LayoutParams.WRAP_CONTENT));
+        if (mute) {                                                 // the main line replaces the − 🔇 + keys: it keeps mute
+            View m = ui.key("spk_slash", null, 44, false, v -> { v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP); tvKey(Atv.MUTE); });
+            m.setContentDescription(L.t("Без звука"));
+            volHold(m, Atv.MUTE);
+            r.addView(m, ui.margins(Ui.lp(ui.dp(44), ui.dp(44)), 0, 0, 10, 0));
+        }
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, ui.dp(40), 1f);
+        sp.setMargins(0, 0, ui.dp(8), 0);
         r.addView(s, sp);
         num.setFontFeatureSettings("tnum");
         num.setMinWidth(ui.dp(26));
         num.setGravity(Gravity.END);
         r.addView(num);
-        return r;
+        return col;
     }
 
     /** The TV behind the box to `target` (0-100): a key at a time, reading the level back
@@ -1625,6 +1631,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(this);
             hs.setHorizontalScrollBarEnabled(false);
             hs.setOverScrollMode(View.OVER_SCROLL_NEVER);
+            hs.setHorizontalFadingEdgeEnabled(true);           // the next tile fades out at the edge, not cut off
+            hs.setFadingEdgeLength(ui.dp(28));
             r = ui.row();
             hs.addView(r, new FrameLayout.LayoutParams(-2, -2));
             appGrid.addView(hs, Ui.lp(-1, -2));
@@ -1670,7 +1678,14 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 cellView = c;
             }
             if (strip) {
-                LinearLayout.LayoutParams p = Ui.lp(stripW, -2);
+                // in the strip a tile is as wide as its name (a fixed share of the screen cut "YouTube" to "YouT…")
+                if (i < list.size()) {
+                    TextView c = chips.get(chips.size() - 1);
+                    c.setMinWidth(Math.max(stripW, ui.dp(96)));
+                    c.setMaxWidth(ui.dp(180));
+                    c.setPadding(c.getPaddingLeft(), 0, ui.dp(14), 0);
+                } else ((TextView) cellView).setMinWidth(ui.dp(56));
+                LinearLayout.LayoutParams p = Ui.lp(-2, -2);
                 p.setMargins(i == 0 ? 0 : ui.dp(6), 0, 0, 0);
                 r.addView(cellView, p);
                 continue;
@@ -2953,8 +2968,9 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     /** The volume keys sit beside the d-pad when the volume block comes right after the pad block
      *  and both are shown; moved elsewhere, the volume is a row of its own again. */
     private boolean volSide() {
-        if (prefs.getBoolean("analog_pad", false) || lay.hides("pad") || lay.hides("volume")) return false;
-        return lay.order.indexOf("volume") == lay.order.indexOf("pad") + 1;
+        // The rocker beside the ring pushed the arrows off centre and made a third volume control next to
+        // the sliders: the ring stays in the middle, the volume is one line under it (keys or one slider).
+        return false;
     }
 
     /** Half of the volume rocker. */
@@ -3773,7 +3789,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         tvVolLabel = ui.text("", 13, ui.fgA(0.6f), false);
         tvVolSlider = ui.new Slider();
         tvVolNum = ui.text("", 12, ui.fgA(0.45f), false);
-        tvVolRow = volSliderRow(tvVolLabel, tvVolSlider, tvVolNum);
+        tvVolRow = volSliderRow(tvVolLabel, tvVolSlider, tvVolNum, true);
         tvVolSlider.listener = (v, user) -> {
             if (!user) return;
             tvVolNum.setText(String.valueOf(v));
@@ -3785,7 +3801,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         boxVolSlider = ui.new Slider();
         boxVolNum = ui.text("", 12, ui.fgA(0.45f), false);
         boxVolLabel = ui.text("", 13, ui.fgA(0.6f), false);
-        boxVolRow = volSliderRow(boxVolLabel, boxVolSlider, boxVolNum);
+        boxVolRow = volSliderRow(boxVolLabel, boxVolSlider, boxVolNum, false);
         boxVolSlider.listener = (v, user) -> {
             if (!user) return;
             boxVolNum.setText(tvVolMax > 0 ? String.valueOf(Math.round(v * tvVolMax / 100f)) : "");
@@ -4417,9 +4433,9 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 }
                 labels.add(L.t("Очистить кэш приложений"));
                 acts.add(() -> clearTvCache(h, info.get("disk_free")));
-                labels.add(L.t("Настройки ТВ"));
+                labels.add(L.t("Настройки"));
                 acts.add(() -> tvShell(h, "am start -a android.settings.SETTINGS", null));
-                labels.add(L.t("Перезагрузить ТВ"));
+                labels.add(L.t("Перезагрузить"));
                 acts.add(() -> ui.ask(this, L.t("Перезагрузить ТВ?"), L.t("Телевизор выключится и включится снова — около минуты."), null,
                         new String[]{L.t("Перезагрузить"), L.t("Отмена")},
                         new Runnable[]{() -> tvShell(h, "reboot", L.t("ТВ перезагружается…")), null}));
@@ -4427,7 +4443,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                     labels.add(agentCode == 0 ? L.t("Поставить Fling Agent") : L.t("Обновить Fling Agent"));
                     acts.add(() -> installAgent(h));
                 }
-                labels.add(L.t("Приложения ТВ"));
+                labels.add(L.t("Приложения"));
                 acts.add(() -> {
                     try { startActivity(new Intent().setClassName(this, "app.fling.AppsActivity").putExtra("host", h).putExtra("port", 5555)); }
                     catch (Exception e) { showError(e.getMessage()); }
@@ -4737,7 +4753,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 boolean known = tva.known(tvb);
                 tvVolRow.setVisibility(known ? View.VISIBLE : View.GONE);
                 if (known && behindWant < 0) { tvVolSlider.set(tva.level); tvVolNum.setText(String.valueOf(tva.level)); }
-                boxVolRow.setVisibility(boxVol ? View.VISIBLE : View.GONE);
+                // the box's own level only matters when it isn't at full: then it holds the TV's sound down
+                boxVolRow.setVisibility(boxVol && (boxPct < 100 || volPending >= 0) ? View.VISIBLE : View.GONE);
                 if (boxVol && volPending < 0) { boxVolSlider.set(boxPct); boxVolNum.setText(String.valueOf(tvVol)); }
             } else {
                 setIfNew(tvVolLabel, deviceName(host));
@@ -4745,6 +4762,9 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 tvVolRow.setVisibility(boxVol ? View.VISIBLE : View.GONE);
                 if (boxVol && volPending < 0) { tvVolSlider.set(boxPct); tvVolNum.setText(String.valueOf(linkVol >= 0 ? linkVol : tvVol)); }
             }
+            // one volume control at a time: a slider when the level is known (it has its own mute), else the keys
+            boolean slid = !lay.hides("sliders") && tvVolRow.getVisibility() == View.VISIBLE;
+            if (slid && !editLayout) volKeysRow.setVisibility(View.GONE);
             ((TextView) hwHint).setText(tvb == null ? L.t("Кнопки громкости телефона тоже управляют ТВ")
                     : L.t("Кнопки громкости телефона меняют громкость телевизора") + (tva.fresh(tvb) && tva.muted
                         ? " · " + L.t("без звука") : ""));
