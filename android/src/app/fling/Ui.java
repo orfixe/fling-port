@@ -972,43 +972,204 @@ final class Ui {
 
     interface OnValue { void onValue(int v, boolean fromUser); }
 
+    /** A thick Material 3 (Expressive) slider, like the Android 15/16 volume panel: a 16 dp track
+     *  in a 48 dp touch area, the active part in the accent, the rest tonal with a stop dot at its
+     *  end; the thumb is an upright bar with a gap cut into the track on both sides (it narrows
+     *  while held) and a bubble over it shows the value while it is dragged. A tick of vibration
+     *  every 5 and at the ends; TalkBack and the d-pad move it by 5. */
     final class Slider extends View {
         int value = 50;
         boolean dragging;
         OnValue listener;
+        /** The bubble's and TalkBack's text for a value (default: the number itself). */
+        java.util.function.IntFunction<String> format;
+
+        private static final int STEP = 5;
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF r = new RectF();
+        private final Path path = new Path();
+        private final float[] radii = new float[8];
+        private float press;                                // 0 at rest → 1 held: the thumb narrows, the bubble shows
+        private android.animation.ValueAnimator anim;
+        private final Bubble bubble = new Bubble();
+        private boolean bubbleOn;
 
         Slider() {
             super(ctx);
-            setLayoutParams(new LinearLayout.LayoutParams(0, dp(32), 1f));
+            setLayoutParams(new LinearLayout.LayoutParams(0, dp(48), 1f));
+            tp.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            tp.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 13, ctx.getResources().getDisplayMetrics()));
+            tp.setFontFeatureSettings("tnum");
+            tp.setTextAlign(Paint.Align.CENTER);
+            setFocusable(true);
+            setDefaultFocusHighlightEnabled(false);              // its own ring round the thumb instead
+            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
+            state();
         }
 
-        void set(int v) { if (!dragging) { value = v; invalidate(); } }
+        void set(int v) { if (!dragging) { value = v; state(); invalidate(); } }
+
+        private String label(int v) { return format != null ? format.apply(v) : String.valueOf(v); }
+
+        private void state() {
+            if (android.os.Build.VERSION.SDK_INT >= 30)
+                setStateDescription(format != null ? format.apply(value) : value + "%");
+        }
+
+        /** Never shorter than the 48 dp touch target, whatever height the row gives it. */
+        @Override protected void onMeasure(int ws, int hs) {
+            super.onMeasure(ws, hs);
+            if (getMeasuredHeight() < dp(48)) setMeasuredDimension(getMeasuredWidth(), dp(48));
+        }
+
+        // geometry: the thumb's centre runs from the track's start to its end
+        private float half() { return dp(2); }
+        private float left() { return getPaddingLeft(); }
+        private float right() { return getWidth() - getPaddingRight(); }
+        private float xOf(int v) { float h = half(); return left() + h + (right() - left() - 2 * h) * v / 100f; }
+        private int valueAt(float x) {
+            float h = half(), w = right() - left() - 2 * h;
+            return Math.round(Math.max(0, Math.min(1, (x - left() - h) / w)) * 100);
+        }
+
+        private void seg(Canvas c, float a, float b, float cy, float th, boolean roundLeft, boolean roundRight) {
+            if (b - a < dp(1)) return;
+            float full = Math.min(th / 2, (b - a) / 2), inner = Math.min(dp(2), (b - a) / 2);
+            float rl = roundLeft ? full : inner, rr = roundRight ? full : inner;
+            radii[0] = radii[1] = radii[6] = radii[7] = rl;   // top-left, bottom-left
+            radii[2] = radii[3] = radii[4] = radii[5] = rr;   // top-right, bottom-right
+            r.set(a, cy - th / 2, b, cy + th / 2);
+            path.reset();
+            path.addRoundRect(r, radii, Path.Direction.CW);
+            c.drawPath(path, p);
+        }
 
         @Override protected void onDraw(Canvas c) {
-            float k = dp(18), w = getWidth() - k, y = getHeight() / 2f, th = dp(4);
-            float x = k / 2 + w * value / 100f;
-            p.setShadowLayer(0, 0, 0, 0);
-            p.setColor(fgA(0.15f));
-            c.drawRoundRect(new RectF(k / 2, y - th / 2, k / 2 + w, y + th / 2), th / 2, th / 2, p);
-            p.setColor(fgA(0.85f));
-            c.drawRoundRect(new RectF(k / 2, y - th / 2, x, y + th / 2), th / 2, th / 2, p);
-            p.setColor(0x33000000);
-            c.drawCircle(x, y + dp(0.8f), k / 2, p);
-            p.setColor(Color.WHITE);
-            c.drawCircle(x, y, k / 2 - dp(0.5f), p);
+            float cy = getHeight() / 2f, th = dp(16), gap = dp(6), h = half();
+            float x = xOf(value), L = left(), R = right();
+            float barH = Math.min(dp(44), getHeight() - dp(4));
+            int alpha = isEnabled() ? 255 : 97;
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(accent);
+            p.setAlpha(alpha);
+            seg(c, L, x - h - gap, cy, th, true, false);                    // active
+            p.setColor(tonal);
+            p.setAlpha(alpha);
+            float ia = x + h + gap;
+            seg(c, ia, R, cy, th, false, true);                             // inactive
+            if (R - ia > th) {                                              // the stop dot at the end
+                p.setColor(accent);
+                p.setAlpha(alpha);
+                c.drawCircle(R - th / 2, cy, dp(2), p);
+            }
+            float bw = dp(4) - dp(1.5f) * press;                           // the thumb: narrower while held
+            p.setColor(accent);
+            p.setAlpha(alpha);
+            r.set(x - bw / 2, cy - barH / 2, x + bw / 2, cy + barH / 2);
+            c.drawRoundRect(r, bw / 2, bw / 2, p);
+            if (isFocused()) {                                              // d-pad focus: a ring round the thumb
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(dp(2));
+                p.setColor(fg);
+                r.set(x - bw / 2 - dp(4), cy - barH / 2 - dp(2), x + bw / 2 + dp(4), cy + barH / 2 + dp(2));
+                c.drawRoundRect(r, dp(5), dp(5), p);
+                p.setStyle(Paint.Style.FILL);
+            }
+            if (bubbleOn) placeBubble();
         }
+
+        // ---- the value bubble: drawn in the window's overlay, so no parent clips it
+
+        private final class Bubble extends Drawable {
+            final RectF b = new RectF();
+            float ax, ay;                                   // the thumb's top centre, in the root's coordinates
+            @Override public void draw(Canvas c) {
+                if (press <= 0.01f) return;
+                String s = label(value);
+                float w = Math.max(dp(40), tp.measureText(s) + dp(20)), hh = dp(30);
+                float rw = getRootView().getWidth();
+                float cx = Math.max(w / 2 + dp(4), Math.min(rw - w / 2 - dp(4), ax));
+                float lift = dp(6) * press;
+                b.set(cx - w / 2, ay - dp(6) - hh + (dp(6) - lift), cx + w / 2, ay - dp(6) + (dp(6) - lift));
+                int a = Math.round(255 * press);
+                bp.setColor(dark ? 0xFFE6E1E5 : 0xFF313033);
+                bp.setAlpha(a);
+                c.drawRoundRect(b, hh / 2, hh / 2, bp);
+                tp.setColor(dark ? 0xFF313033 : 0xFFF4EFF4);
+                tp.setAlpha(a);
+                c.drawText(s, b.centerX(), b.centerY() - (tp.descent() + tp.ascent()) / 2, tp);
+            }
+            final Paint bp = new Paint(Paint.ANTI_ALIAS_FLAG);
+            @Override public void setAlpha(int a) { }
+            @Override public void setColorFilter(ColorFilter f) { }
+            @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+        }
+
+        private final int[] loc = new int[2], rootLoc = new int[2];
+
+        private void placeBubble() {
+            View root = getRootView();
+            getLocationInWindow(loc);
+            root.getLocationInWindow(rootLoc);
+            float barH = Math.min(dp(44), getHeight() - dp(4));
+            bubble.ax = loc[0] - rootLoc[0] + xOf(value);
+            bubble.ay = loc[1] - rootLoc[1] + getHeight() / 2f - barH / 2;
+            bubble.setBounds(0, 0, root.getWidth(), root.getHeight());
+            bubble.invalidateSelf();
+        }
+
+        private void showBubble(boolean on) {
+            if (on && !bubbleOn && isAttachedToWindow()) {
+                getRootView().getOverlay().add(bubble);
+                bubbleOn = true;
+                placeBubble();
+            }
+            animatePress(on ? 1 : 0);
+        }
+
+        private void hideBubbleNow() {
+            if (bubbleOn) { getRootView().getOverlay().remove(bubble); bubbleOn = false; }
+        }
+
+        private void animatePress(float to) {
+            if (anim != null) anim.cancel();
+            anim = android.animation.ValueAnimator.ofFloat(press, to);
+            anim.setDuration(100);
+            anim.addUpdateListener(a -> {
+                press = (float) a.getAnimatedValue();
+                invalidate();
+                if (bubbleOn) placeBubble();
+                if (press <= 0f && to == 0) hideBubbleNow();
+            });
+            anim.start();
+        }
+
+        @Override protected void onDetachedFromWindow() {
+            if (anim != null) anim.cancel();
+            press = 0;
+            hideBubbleNow();
+            super.onDetachedFromWindow();
+        }
+
+        @Override protected void onFocusChanged(boolean f, int dir, android.graphics.Rect prev) {
+            super.onFocusChanged(f, dir, prev);
+            invalidate();
+        }
+
+        // ---- touch
 
         private float downX, downY;
         private boolean pending;                           // touched; not yet clear: a drag, a scroll or a tap
 
         /** As the system SeekBar in a scrolling page: the touch itself takes nothing. A finger that
          *  goes sideways first drags the slider; one that goes up or down scrolls the page (the
-         *  page takes the touch over); a tap sets the value where it lands. Inside a row that
-         *  scrolls sideways the slider takes the touch at once, as before (both would move). */
+         *  page takes the touch over). A tap moves the value one step (5) toward the finger, never
+         *  more (a stray tap must not blast the volume); on the thumb itself it does nothing. Inside
+         *  a row that scrolls sideways the slider takes the touch at once, as before (both would move). */
         @Override public boolean onTouchEvent(MotionEvent e) {
-            float k = dp(18);
-            int v = Math.round(Math.max(0, Math.min(1, (e.getX() - k / 2) / (getWidth() - k))) * 100);
+            if (!isEnabled()) return false;
+            int v = valueAt(e.getX());
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     downX = e.getX();
@@ -1017,6 +1178,7 @@ final class Ui {
                     if (!pending) {
                         dragging = true;
                         getParent().requestDisallowInterceptTouchEvent(true);
+                        showBubble(true);
                         apply(v);
                     }
                     return true;
@@ -1029,14 +1191,17 @@ final class Ui {
                         if (dy > dx) return true;                // up or down: the page takes it (CANCEL follows)
                         dragging = true;
                         getParent().requestDisallowInterceptTouchEvent(true);
+                        showBubble(true);
                     }
                     if (dragging) apply(v);
                     return true;
                 case MotionEvent.ACTION_UP:
-                    if (pending) apply(v);                       // a tap
+                    if (pending && Math.abs(e.getX() - xOf(value)) > dp(24))   // a tap away from the thumb: one step
+                        apply(stepped(e.getX() > xOf(value) ? 1 : -1));
                     // fallthrough
                 case MotionEvent.ACTION_CANCEL:
                     pending = false;
+                    if (dragging) showBubble(false);
                     dragging = false;
                     getParent().requestDisallowInterceptTouchEvent(false);
                     return true;
@@ -1044,9 +1209,21 @@ final class Ui {
             return false;
         }
 
+        /** The next multiple of 5 up or down (37 → 40 or 35). */
+        private int stepped(int dir) {
+            int n = dir > 0 ? (value / STEP + 1) * STEP : ((value + STEP - 1) / STEP - 1) * STEP;
+            return Math.max(0, Math.min(100, n));
+        }
+
         private void apply(int v) {
             if (v == value) return;
+            int old = value;
             value = v;
+            if (v / STEP != old / STEP || v == 0 || v == 100) {      // a tick per step of 5 and at the ends
+                setHapticFeedbackEnabled(haptics);
+                performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+            }
+            state();
             invalidate();
             if (listener != null) listener.onValue(v, true);
         }
@@ -1054,6 +1231,47 @@ final class Ui {
         private boolean inSidewaysScroll() {
             for (android.view.ViewParent p = getParent(); p != null; p = p.getParent())
                 if (p instanceof android.widget.HorizontalScrollView) return true;
+            return false;
+        }
+
+        // ---- the d-pad and TalkBack: steps of 5
+
+        @Override public boolean onKeyDown(int code, android.view.KeyEvent e) {
+            if (isEnabled() && (code == android.view.KeyEvent.KEYCODE_DPAD_LEFT || code == android.view.KeyEvent.KEYCODE_DPAD_RIGHT)) {
+                boolean up = (code == android.view.KeyEvent.KEYCODE_DPAD_RIGHT) != (getLayoutDirection() == LAYOUT_DIRECTION_RTL);
+                int n = stepped(up ? 1 : -1);
+                if (n != value) apply(n);
+                return true;
+            }
+            return super.onKeyDown(code, e);
+        }
+
+        @Override public void onInitializeAccessibilityNodeInfo(android.view.accessibility.AccessibilityNodeInfo info) {
+            super.onInitializeAccessibilityNodeInfo(info);
+            info.setClassName("android.widget.SeekBar");
+            info.setRangeInfo(android.view.accessibility.AccessibilityNodeInfo.RangeInfo.obtain(
+                    android.view.accessibility.AccessibilityNodeInfo.RangeInfo.RANGE_TYPE_INT, 0, 100, value));
+            if (!isEnabled()) return;
+            if (value > 0) info.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD);
+            if (value < 100) info.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD);
+            info.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS);
+        }
+
+        @Override public boolean performAccessibilityAction(int action, android.os.Bundle args) {
+            if (super.performAccessibilityAction(action, args)) return true;
+            if (!isEnabled()) return false;
+            if (action == android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
+                    || action == android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) {
+                int n = stepped(action == android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD ? 1 : -1);
+                if (n == value) return false;
+                apply(n);
+                return true;
+            }
+            if (action == android.R.id.accessibilityActionSetProgress && args != null) {
+                float f = args.getFloat(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, value);
+                apply(Math.max(0, Math.min(100, Math.round(f))));
+                return true;
+            }
             return false;
         }
     }
