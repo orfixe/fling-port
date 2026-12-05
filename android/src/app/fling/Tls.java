@@ -131,6 +131,27 @@ final class Tls {
     static RSAPublicKey clientPublic() { return (RSAPublicKey) cert.getPublicKey(); }
 
     static SSLSocket connect(String host, int port, boolean withClientCert, int timeoutMs) throws Exception {
+        return connect(host, port, withClientCert, timeoutMs, true);
+    }
+
+    /** Pairing: the TV's certificate is proven by the code typed from its screen, not by the old pin
+     *  (a reset TV has a new one). learn() keeps it once the pairing is done. */
+    static SSLSocket connectUnpinned(String host, int port, boolean withClientCert, int timeoutMs) throws Exception {
+        return connect(host, port, withClientCert, timeoutMs, false);
+    }
+
+    /** The certificate a finished pairing proved: pinned from now on. */
+    static synchronized void learn(String host, int port, X509Certificate c) {
+        try {
+            byte[] d = java.security.MessageDigest.getInstance("SHA-256").digest(c.getEncoded());
+            StringBuilder b = new StringBuilder();
+            for (byte x : d) b.append(String.format(Locale.ROOT, "%02x", x));
+            PINS.setProperty(host + ":" + port, b.toString());
+            savePins();
+        } catch (Exception ignored) {}
+    }
+
+    private static SSLSocket connect(String host, int port, boolean withClientCert, int timeoutMs, boolean pin) throws Exception {
         SSLContext ctx = SSLContext.getInstance("TLS");
         KeyManagerFactory kmf = null;
         if (withClientCert) {
@@ -149,7 +170,7 @@ final class Tls {
                     throws java.security.cert.CertificateException {
                 if (c == null || c.length == 0)
                     throw new java.security.cert.CertificateException("the TV sent no certificate");
-                if (port != CAST_PORT) checkPin(host, port, c[0]);  // Cast: CastAuth checks the device
+                if (pin && port != CAST_PORT) checkPin(host, port, c[0]);  // Cast: CastAuth checks the device
             }
             public X509Certificate[] getAcceptedIssuers() { return new X509Certificate[0]; }
         }};

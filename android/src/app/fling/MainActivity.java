@@ -249,6 +249,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private View prevKey, nextKey, seekBack, seekFwd, gap1, gap2, hwHint;
     private Ui.Row sleepRow;
     private TextView notice, subtitleHeader;            // notice: the message line at the bottom
+    private LinearLayout noticeBar, noticeActs;         // the line and its repair buttons on the right
     private LinearLayout nowCard, linkCard, tvCard;
     private Ui.Artwork nowArt, linkArt;
     private Ui.RefreshButton nowRefresh, linkRefresh;
@@ -306,7 +307,9 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private LinearLayout recentBox;
     private LinearLayout setupBox, pinBox, ctlBox, startingBox;
     private EditText pinEdit, typeEdit;
-    private TextView pinOk, pinFail, tvNow;
+    private TextView pinOk, pinFail, tvNow, reconnKey;
+    /** Since when the link has been "connecting" (elapsedRealtime), 0: it isn't. */
+    private long connectingSince;
     private final List<TextView> chips = new ArrayList<>();
     private View dpadBox, padBox;
     private MouseView mouseBox;
@@ -410,6 +413,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         }
         { float sv = sensOf(prefs.getInt("pointer_sens", SENS_DEFAULT)); Ui.padSens = sv; MouseGestures.sens = sv; }   // Settings: touchpad and mouse speed
         TvRemoteService.foregroundAtv = atv;                          // the notification's keys go through this session
+        atv.foreground(true);                                         // a dropped remote comes back by itself
+        adbAutoAsked = false;                                         // back on screen: a lost debugging permission is asked for once
         maybeSetup();
         TvRemoteService.hide(this);                                   // no remote in the shade any more: only the app
         if (prefs.getBoolean("keepOn", false)) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -450,6 +455,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         if (blocked) return;
         resumed = false;
         if (TvRemoteService.foregroundAtv == atv) TvRemoteService.foregroundAtv = null;
+        atv.foreground(false);
         main.removeCallbacks(poll);
         main.removeCallbacks(tick);
         main.removeCallbacks(probe);
@@ -529,7 +535,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                     pathMs = m;
                     if (m >= 0) {
                         probeDelay = PROBE_OK;
-                        if (!was) { connectDevice(); adbNext = 0; atv.adopt(h); }   // back: reconnect now
+                        if (!was) { connectDevice(); adbNext = 0; adbAutoAsked = false; atv.adopt(h); }   // back: reconnect now
                     } else probeDelay = Math.min(PROBE_MAX, Math.max(PROBE_MIN, probeDelay == PROBE_OK ? PROBE_MIN : probeDelay * 2));
                     sync();
                     main.postDelayed(probe, probeDelay);
@@ -558,12 +564,29 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         } catch (Exception ignored) { netCb = null; }
     }
 
+    private static final int LINK_UP = 0, LINK_CONNECTING = 1, LINK_OFFLINE = 2;
+
+    /** One state for the dot, the title and the bar: up (a paired Android TV: its remote session
+     *  on 6466, not just ADB on 5555), connecting, or offline. */
+    private int linkState() {
+        if (host == null) return LINK_CONNECTING;
+        if (demo || ir.handles(host)) return LINK_UP;
+        if (Boolean.FALSE.equals(reachable)) return LINK_OFFLINE;
+        TvLink k = own();
+        if (k != null) return samState.equals("ready") ? LINK_UP
+                : samState.equals("error") || samState.equals("offline") || samState.equals("denied") ? LINK_OFFLINE : LINK_CONNECTING;
+        if (atv.paired(host)) return atv.up(host) ? LINK_UP : LINK_CONNECTING;
+        return reachable == null ? LINK_CONNECTING : LINK_UP;
+    }
+
     /** The connection in words, for a tap on the TV's name and for screen readers; on screen it
-     *  is only the dot: green — the TV answers, red — it doesn't, grey — checking. */
+     *  is only the dot: green — connected, red — the TV doesn't answer, grey — connecting. */
     private String pathLabel() {
         if (ir.handles(host)) return L.t("ИК");
         if (reachable == null) return L.t("Проверяю связь с ТВ…");
         if (!reachable) return offlineCause();
+        if (linkState() == LINK_CONNECTING) return L.t("Подключаюсь…");
+        if (linkState() == LINK_OFFLINE) return L.t("ТВ не отвечает");
         if (viaTailnet) return pathMs > 0 ? L.f("Связь с ТВ через Tailscale · %d мс", pathMs) : L.t("Связь с ТВ через Tailscale");
         return L.t("Связь с ТВ есть");
     }
@@ -575,10 +598,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         if (host == null) { showError(L.t("Устройство не выбрано")); return; }
         if (noAdbHere()) return;
         if (!demo && !"ok".equals(Adb.lastState)) {
-            showError("unauthorized".equals(Adb.lastState) || "asking".equals(Adb.lastState)
-                    ? L.t("Подтвердите на ТВ «Разрешить отладку» и нажмите LIVE ещё раз.")
-                    : L.t("Для LIVE нужна отладка: Настройки → «Первые шаги»."));
-            adb.promptNow(host); adbNext = 0; pollAdb();               // the person is looking: ask the TV now
+            needAdb(L.t("Для LIVE нужна отладка на ТВ."));                // the person is looking: ask the TV now
             return;
         }
         try {
@@ -592,8 +612,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         if (host == null) { showError(L.t("Устройство не выбрано")); return; }
         if (noAdbHere()) return;
         if (!demo && !"ok".equals(Adb.lastState)) {
-            showError(L.t("Геймпад работает через отладку по Wi‑Fi — Настройки → «Первые шаги»."));
-            adbNext = 0; pollAdb();
+            needAdb(L.t("Геймпад работает через отладку по Wi‑Fi."));
             return;
         }
         try {
@@ -699,6 +718,13 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 else { adbSame = 0; adbLast = seen; }
                 if ("ok".equals(Adb.lastState) && !h.equals(prefs.getString("adb_ok", null)))
                     prefs.edit().putString("adb_ok", h).apply();          // the next start opens the fast channel at once
+                // debugging worked on this TV before and now it is refused: ask once by itself
+                if ("unauthorized".equals(Adb.lastState) && h.equals(prefs.getString("adb_ok", null))
+                        && !adbAutoAsked && resumed && askUntil == 0 && setupDlg == null && !demo) {
+                    adbAutoAsked = true;
+                    Diag.log("adb", "worked before, refused now: asking the TV again");
+                    askTvAccess(L.t("ТВ снова спрашивает разрешение на отладку."));
+                }
                 if (res != null || !"ok".equals(Adb.lastState)) adbSt = res;
                 if (front != null && !front.equals(tvApp)) {
                     tvApp = front;
@@ -749,10 +775,16 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             if ("volume".equals(state)) { if (link == own()) sync(); return; }
             if (!"info".equals(state)) samState = state;
             if (message != null && !message.isEmpty()) {
+                final String h = host;
+                Object[] again = fix(L.t("Спросить ещё раз"), () -> { if (h == null) return; samState = ""; link.ask(h); sync(); });
                 if (state.equals("waiting") || state.equals("info")) say(message);
-                else if (!state.equals("offline")) showError(message);    // offline: the status line says it
+                else if (state.equals("denied")) showError(message, again);
+                else if (state.equals("error"))                          // the TV asked nothing or dropped the link
+                    showBgError(message, message.equals(L.t("ТВ не ответил на запрос разрешения.")) ? again
+                            : fix(L.t("Переподключить"), () -> { if (h != null) link.connect(h); }));
+                // offline: the status line says it
             }
-            if (state.equals("ready")) hideNotice.run();
+            if (state.equals("ready") && (linkError(lastNotice) || !noticeUser)) hideNotice.run();
             sync();
         });
     }
@@ -963,6 +995,12 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         });
     }
 
+    /** The remote's own reconnect was refused (no key pressed): shown, but not over a real error. */
+    @Override public void onTrouble(String message) {
+        if (demo) return;
+        main.post(() -> showBgError(precise(human(message))));
+    }
+
     private static boolean linkDown(String m) {
         return L.t("Не удалось связаться с ТВ. Он включён и в той же сети Wi‑Fi или Tailscale?").equals(m)
                 || L.t("ТВ не отвечает.").equals(m);
@@ -1036,6 +1074,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             pairState = state;
             pairMsg = message == null ? "" : message;
             if (state.equals("idle") && paired()) { pinEdit.setText(""); hideNotice.run(); }
+            if (state.equals("pin") && !pairMsg.isEmpty() && pinEdit != null) { pinEdit.requestFocus(); pinEdit.selectAll(); }   // a wrong code: typed over at once
             sync();
         });
     }
@@ -1089,10 +1128,10 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 });
             } catch (Exception e) {
                 String st = Adb.lastState;
-                main.post(() -> showError("unauthorized".equals(st)
-                        ? L.t("Снимок экрана: подтвердите на ТВ «Разрешить отладку».")
-                        : "closed".equals(st) ? L.t("Для снимка нужна отладка: Настройки → «Первые шаги».")
-                        : L.t("Снимок экрана не получился: ") + e.getMessage()));
+                main.post(() -> {
+                    if ("unauthorized".equals(st) || "closed".equals(st)) needAdb(L.t("Для снимка нужна отладка на ТВ."));
+                    else showError(L.t("Снимок экрана не получился: ") + e.getMessage(), fix(L.t("Повторить"), this::tvScreenshot));
+                });
             }
         });
     }
@@ -1125,46 +1164,234 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     // showError() for a failed action (red, stays longer). Tap to dismiss. The TV being off or away
     // is not a message: the status line under the title shows it (onOffline).
 
-    private void say(String m) { notice(m, false); }
+    private void say(String m) { notice(m, false, null, false); }
 
-    private void showError(String m) {
+    private void showError(String m) { showError(m, fixFor(m)); }
+
+    /** An error with its repair: the bar's buttons {label, action, label, action…}; null: none. */
+    private void showError(String m, Object[] fix) {
         if (m == null || demo) { hideNotice.run(); return; }        // the demo TV: no network, no errors
         if (DevicePicker.error(m)) return;                // the chooser is open: say it there
-        notice(m, true);
+        notice(m, true, fix, false);
+    }
+
+    /** Not from a tap (a link that dropped by itself): never over an error the person caused. */
+    private void showBgError(String m) { showBgError(m, fixFor(m)); }
+
+    private void showBgError(String m, Object[] fix) {
+        if (m == null || demo) return;
+        if (userErrorUp()) { Diag.log("ui", "background error kept quiet: " + m); return; }
+        notice(m, true, fix, true);
+    }
+
+    private static Object[] fix(String label, Runnable r) { return new Object[]{label, r}; }
+    private static Object[] fix(String l1, Runnable r1, String l2, Runnable r2) { return new Object[]{l1, r1, l2, r2}; }
+
+    /** Errors about the link to the TV: "Переподключить" repairs them, and a link that is up again hides them. */
+    private static final String[] LINK_ERRORS = {
+            "Нет соединения с ТВ", "ТВ не отвечает.", "Не удалось связаться с ТВ. Он включён и в той же сети Wi‑Fi или Tailscale?",
+            "Связь с ТВ прервалась — подключаюсь снова.", "ТВ не ответил вовремя — подключаюсь снова.",
+            "ТВ не принял подключение. Он включён?", "Соединение с ТВ потеряно.", "ТВ не отвечает", "ТВ не отвечает: выключен или спит.",
+            "ТВ не отвечает через Tailscale.", "ТВ не принимает пульт."};
+
+    private static boolean linkError(String m) {
+        if (m == null) return false;
+        for (String x : LINK_ERRORS) if (L.t(x).equals(m)) return true;
+        return false;
+    }
+
+    /** The repair for an error, by its words: the bar's button. null: there is nothing to press. */
+    private Object[] fixFor(String m) {
+        if (m == null) return null;
+        if (m.equals(L.t("Устройство не выбрано")) || m.equals(L.t("Телевизор ещё не найден.")))
+            return fix(L.t("Выбрать ТВ"), this::openPicker);
+        if (host == null || demo) return null;
+        if (m.equals(L.t("ТВ не принимает пульт.")))
+            return fix(L.t("Повторить"), this::reconnect, L.t("Связать заново"), this::pairAgain);
+        if (m.equals(L.t("Телевизор больше не доверяет этому телефону — свяжите его с ТВ заново.")))
+            return fix(L.t("Связать заново"), this::pairAgain);
+        if (m.equals(L.t("Телефон не подключён к Wi‑Fi.")) || m.equals(L.t("Телефон и ТВ в разных сетях Wi‑Fi.")))
+            return fix("Wi‑Fi", this::openWifi);
+        if (m.equals(L.t("ТВ не отвечает: выключен или спит.")) || m.equals(L.t("ТВ не отвечает через Tailscale.")))
+            return fix(L.t("Повторить"), this::reconnect);
+        if (linkError(m)) return fix(L.t("Переподключить"), this::reconnect);
+        return null;
+    }
+
+    /** "Переподключить": the remote and Cast again from the start, the TV checked at once. */
+    private void reconnect() {
+        if (host == null) { openPicker(); return; }
+        if (ir.handles(host)) return;
+        atv.reconnect(host);
+        if (links.of(host) == null) cast.connect(host);
+        adbNext = 0; pollAdb();
+        probeDelay = PROBE_MIN; main.removeCallbacks(probe); main.post(probe);
+        connectingSince = SystemClock.elapsedRealtime();            // the button comes back only after 5 s more
+        sync();
+    }
+
+    /** "Связать заново": a new code on the TV, typed here; the old pairing counts until it works. */
+    private void pairAgain() {
+        if (host == null) { openPicker(); return; }
+        TvLink k = own();
+        if (k != null) { samState = ""; k.ask(host); sync(); return; }
+        atv.startPairing(host);
+        if (scroll != null && tvCard != null) scroll.post(() -> scroll.smoothScrollTo(0, Math.max(0, tvCard.getTop() - ui.dp(12))));
+    }
+
+    /** The phone's Wi‑Fi: the quick panel (Android 10+), else the Wi‑Fi settings. */
+    private void openWifi() {
+        try {
+            startActivity(new Intent(Build.VERSION.SDK_INT >= 29 ? android.provider.Settings.Panel.ACTION_WIFI : android.provider.Settings.ACTION_WIFI_SETTINGS));
+        } catch (Exception e) {
+            try { startActivity(new Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)); } catch (Exception ignored) {}
+        }
+    }
+
+    /** The repair when debugging is missing: ask the TV again, right here. Only when debugging is
+     *  off in the TV's own menus (nothing to ask) also the way there, First steps at that step. */
+    private Object[] adbFix() {
+        String st = Adb.lastState;
+        Runnable ask = () -> askTvAccess(null);
+        if ("closed".equals(st) || "unpaired".equals(st))
+            return fix(L.t("Спросить на ТВ"), ask, L.t("Как включить"), () -> { if (setupDlg == null) showSetup(SETUP_ADB); });
+        return fix(L.t("Спросить на ТВ"), ask);
+    }
+
+    /** A feature needs debugging: ask the TV for it at once (the bar counts down), unless it is
+     *  off in the TV's menus — then the error with its buttons. */
+    private void needAdb(String why) {
+        String st = Adb.lastState;
+        if (host == null) { showError(L.t("Устройство не выбрано")); return; }
+        if ("closed".equals(st) || "unpaired".equals(st)) showError(why, adbFix());
+        else askTvAccess(why);
+    }
+
+    private static final long ASK_MS = 90_000;                      // as long as Adb waits for the answer
+    private long askUntil;
+    private String askWhy;
+    private boolean askSawPrompt, adbAutoAsked;
+
+    /** "Allow debugging?" on the TV now; the bar says so with a countdown, and offers the same
+     *  button again if nobody answered or it was refused. */
+    private void askTvAccess(String why) {
+        final String h = host;
+        if (h == null || demo) return;
+        askWhy = why;
+        askUntil = SystemClock.elapsedRealtime() + ASK_MS;
+        askSawPrompt = false;
+        adb.promptNow(h);
+        Adb.lastState = "?";
+        adbNext = 0; pollAdb();
+        main.removeCallbacks(askTick);
+        notice(askLine(ASK_MS), false, fix(L.t("Спросить ещё раз"), () -> askTvAccess(why)), false);
+        main.postDelayed(askTick, 1000);
+    }
+
+    private String askLine(long left) {
+        long sec = Math.max(0, left / 1000);
+        String l = L.t("На ТВ: «Разрешить отладку?» → «Всегда разрешать» → «Разрешить».")
+                + String.format(Locale.ROOT, "  %d:%02d", sec / 60, sec % 60);
+        return askWhy == null ? l : askWhy + "\n" + l;
+    }
+
+    private final Runnable askTick = new Runnable() {
+        @Override public void run() {
+            if (destroyed || askUntil == 0) return;
+            long left = askUntil - SystemClock.elapsedRealtime();
+            String st = Adb.lastState;
+            if ("asking".equals(st)) askSawPrompt = true;
+            if (adbOk()) {
+                askUntil = 0;
+                say(L.t("Отладка разрешена."));
+                sync();
+                return;
+            }
+            boolean refused = "unauthorized".equals(st) && !adbBusy           // answered "no", or the window closed
+                    && (askSawPrompt || ASK_MS - left > 5000);
+            if (left <= 0 || refused || "closed".equals(st) || "unpaired".equals(st)) {
+                askUntil = 0;
+                showError("closed".equals(st) || "unpaired".equals(st) ? L.t("Отладка на ТВ выключена.")
+                        : L.t("ТВ не ответил на запрос отладки."), adbFix());
+                return;
+            }
+            if (!adbBusy && !askSawPrompt) { adbNext = 0; pollAdb(); }   // until the TV shows it; then one poll waits for the answer
+            if (noticeBar != null && noticeBar.getVisibility() == View.VISIBLE) {
+                notice.setText(askLine(left));
+                main.removeCallbacks(hideNotice);
+                main.postDelayed(hideNotice, left + 1500);
+            }
+            main.postDelayed(this, 1000);
+        }
+    };
+
+    /** The microphone: asked again, or (refused for good) the app's page in the phone's settings. */
+    private Object[] micFix() {
+        boolean again = shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO);
+        return fix(L.t("Разрешить"), () -> {
+            if (again) { requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC); return; }
+            try {
+                startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
+            } catch (Exception ignored) {}
+        });
     }
 
     private String lastNotice;
     private long lastNoticeAt;
+    /** The bar shows an error from the person's own action (until it hides). */
+    private boolean noticeUser;
 
-    private void notice(String m, boolean err) {
+    private boolean userErrorUp() { return noticeUser && noticeBar != null && noticeBar.getVisibility() == View.VISIBLE; }
+
+    private void notice(String m, boolean err, Object[] acts, boolean bg) {
         // the same words again and again (a TV that keeps dropping the link): once in 15 s
         long now = SystemClock.elapsedRealtime();
-        if (err && m != null && m.equals(lastNotice) && now - lastNoticeAt < 15000) return;
+        if (err && m != null && m.equals(lastNotice) && now - lastNoticeAt < 15000
+                && noticeBar != null && noticeBar.getVisibility() == View.VISIBLE) return;
         if (m != null && !m.isEmpty()) Diag.log("ui", (err ? "error: " : "say: ") + m);
         if (m != null) { lastNotice = m; lastNoticeAt = now; }
         if (notice == null || destroyed || m == null || m.isEmpty()) return;
         main.removeCallbacks(hideNotice);
+        noticeUser = err && !bg;
         notice.setText(m);
-        // a snackbar that stands out on any page: an error solid red with white words and "!",
-        // anything else the inverse of the theme (dark on a light page, light on a dark one)
-        int bgc = err ? (ui.dark ? 0xFFD32F2F : 0xFFB3261E) : (ui.dark ? 0xFFE6E1E5 : 0xFF2F3036);
-        int fgc = err ? 0xFFFFFFFF : (ui.dark ? 0xFF1C1B1F : 0xFFF4F3F8);
-        notice.setBackground(ui.round(bgc, 14));
+        // a snackbar that stands out on any page: an error in the theme's error container with
+        // "!", anything else the inverse of the theme (dark on a light page, light on a dark one)
+        int bgc = err ? (ui.dark ? 0xFF8C1D18 : 0xFFF9DEDC) : (ui.dark ? 0xFFE6E1E5 : 0xFF2F3036);
+        int fgc = err ? (ui.dark ? 0xFFF9DEDC : 0xFF410E0B) : (ui.dark ? 0xFF1C1B1F : 0xFFF4F3F8);
+        noticeBar.setBackground(ui.round(bgc, 14));
         notice.setTextColor(fgc);
         notice.setTypeface(android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, err ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL));
         notice.setCompoundDrawablesRelativeWithIntrinsicBounds(err ? alertBadge(fgc, bgc) : null, null, null, null);
         notice.setContentDescription((err ? L.t("Ошибка") + ": " : "") + m);
-        if (notice.getVisibility() != View.VISIBLE) {
-            notice.setVisibility(View.VISIBLE);
-            notice.setAlpha(0f);
-            notice.setTranslationY(ui.dp(24));
+        // the repair, on the right: a tap hides the bar and does it
+        noticeActs.removeAllViews();
+        int n = acts == null ? 0 : acts.length / 2;
+        for (int i = 0; i < n; i++) {
+            final Runnable r = (Runnable) acts[2 * i + 1];
+            TextView b = ui.text((String) acts[2 * i], 14, err ? fgc : (ui.dark ? 0xFF6750A4 : 0xFFD0BCFF), true);
+            b.setAllCaps(false);
+            b.setGravity(Gravity.CENTER);
+            b.setMinHeight(ui.dp(40));
+            b.setPadding(ui.dp(10), ui.dp(6), ui.dp(10), ui.dp(6));
+            b.setBackground(ui.rippleRound(Ui.alpha(fgc, 0.14f), 10));
+            b.setOnClickListener(v -> { main.removeCallbacks(hideNotice); hideNotice.run(); r.run(); });
+            noticeActs.addView(b, ui.margins(Ui.lp(-2, -2), i == 0 ? 6 : 4, 0, 0, 0));
         }
-        notice.animate().alpha(1f).translationY(0).setDuration(180).start();
+        noticeActs.setVisibility(n > 0 ? View.VISIBLE : View.GONE);
+        if (noticeBar.getVisibility() != View.VISIBLE) {
+            noticeBar.setVisibility(View.VISIBLE);
+            noticeBar.setAlpha(0f);
+            noticeBar.setTranslationY(ui.dp(24));
+        }
+        noticeBar.animate().alpha(1f).translationY(0).setDuration(180).start();
         notice.announceForAccessibility(notice.getContentDescription());
-        // long enough to read: errors longer than confirmations
-        long ms = Math.min(12000, (err ? 5000 : 2500) + 45L * m.length());
+        // long enough to read: errors longer than confirmations, longer still with a repair to press
+        long ms = n > 0 ? 12000 : Math.min(12000, (err ? 5000 : 2500) + 45L * m.length());
         main.postDelayed(hideNotice, ms);
     }
+
+    /** A progress line with a button ("Подключаюсь…" [Переподключить]). */
+    private void say(String m, String label, Runnable r) { notice(m, false, fix(label, r), false); }
 
     /** A round "!" for an error snackbar: the snackbar's text colour, the mark cut in its colour. */
     private android.graphics.drawable.Drawable alertBadge(int ring, int mark) {
@@ -1185,9 +1412,10 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     }
 
     private final Runnable hideNotice = () -> {
-        if (notice == null || notice.getVisibility() != View.VISIBLE) return;
-        notice.animate().alpha(0f).translationY(ui.dp(24)).setDuration(160)
-                .withEndAction(() -> notice.setVisibility(View.GONE)).start();
+        noticeUser = false;
+        if (noticeBar == null || noticeBar.getVisibility() != View.VISIBLE) return;
+        noticeBar.animate().alpha(0f).translationY(ui.dp(24)).setDuration(160)
+                .withEndAction(() -> noticeBar.setVisibility(View.GONE)).start();
     };
 
     // ================================================================ intents / links
@@ -1848,13 +2076,13 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                     if (ok) { adbNext = 0; main.postDelayed(this::pollAdb, 1500); return; }   // the tile lights up when it's in front
                     if (paired() && ownLink) atv.launch(h, link);          // ADB couldn't: the remote may still
                     else if ("ok".equals(Adb.lastState)) showError(L.f("%s не установлено на ТВ.", name));
-                    else showError(L.f("Чтобы открыть %s, нужна отладка: Настройки → «Первые шаги».", name));
+                    else needAdb(L.f("Чтобы открыть %s, нужна отладка на ТВ.", name));
                 });
             });
             return;
         }
         if (paired() && ownLink) { atv.launch(h, link); return; }
-        showError(L.f("Чтобы открыть %s, нужна отладка: Настройки → «Первые шаги».", name));
+        needAdb(L.f("Чтобы открыть %s, нужна отладка на ТВ.", name));
     }
 
     /** Opens a validated package's launcher activity (Leanback first, then a phone-style one). */
@@ -1875,12 +2103,12 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         if (mine != null) {                                          // the TV lists its own apps (LG): no ADB
             List<String> ids = new ArrayList<>();
             for (String[] a : mine) ids.add(a[2]);
-            if (ids.isEmpty()) { showError(L.t("Не удалось получить список приложений с ТВ.")); k.connect(h); return; }
+            if (ids.isEmpty()) { showError(L.t("Не удалось получить список приложений с ТВ."), fix(L.t("Повторить"), () -> pickTvApp(idx))); k.connect(h); return; }
             appChoices(idx, ids);
             return;
         }
         if (!demo && !"ok".equals(Adb.lastState)) {
-            showError(L.t("Для списка приложений нужна отладка: Настройки → «Первые шаги»."));
+            needAdb(L.t("Для списка приложений нужна отладка на ТВ."));
             return;
         }
         say(L.t("Загружаю приложения с ТВ…"));
@@ -1901,7 +2129,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             main.post(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 hideNotice.run();
-                if (found.isEmpty()) { showError(L.t("Не удалось получить список приложений с ТВ.")); return; }
+                if (found.isEmpty()) { showError(L.t("Не удалось получить список приложений с ТВ."), fix(L.t("Повторить"), () -> pickTvApp(idx))); return; }
                 appChoices(idx, found);
             });
         });
@@ -2447,7 +2675,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     @Override public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
         if (blocked || req == REQ_NOTIFY) return;   // without it the playback controls just stay hidden
         if (req == REQ_MIC && res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) dictation().start();
-        else if (req == REQ_MIC) showError(L.t("Без доступа к микрофону голосовой ввод не работает."));
+        else if (req == REQ_MIC) showError(L.t("Без доступа к микрофону голосовой ввод не работает."), micFix());
     }
 
     private Dictation dictation() {
@@ -3379,16 +3607,24 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         });
         FrameLayout frame = new FrameLayout(this);
         frame.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
+        noticeBar = ui.row();
+        noticeBar.setGravity(Gravity.CENTER_VERTICAL);
+        noticeBar.setPadding(ui.dp(14), ui.dp(6), ui.dp(8), ui.dp(6));
+        noticeBar.setMinimumHeight(ui.dp(48));
+        noticeBar.setElevation(ui.dp(10));                          // a clear shadow: it floats above the page
+        noticeBar.setVisibility(View.GONE);
+        noticeBar.setOnClickListener(v -> hideNotice.run());
         notice = ui.text("", 14, ui.fg, false);
         notice.setLineSpacing(0, 1.15f);
         notice.setCompoundDrawablePadding(ui.dp(10));
         notice.setGravity(Gravity.CENTER_VERTICAL);
-        notice.setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(12));
-        notice.setElevation(ui.dp(10));                             // a clear shadow: it floats above the page
-        notice.setVisibility(View.GONE);
-        notice.setOnClickListener(v -> hideNotice.run());
+        notice.setPadding(0, ui.dp(6), 0, ui.dp(6));
+        noticeBar.addView(notice, Ui.lpW(1));
+        noticeActs = ui.row();
+        noticeActs.setGravity(Gravity.CENTER_VERTICAL);
+        noticeBar.addView(noticeActs);
         FrameLayout.LayoutParams np = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        frame.addView(notice, np);
+        frame.addView(noticeBar, np);
         setContentView(frame);
         frame.setOnApplyWindowInsetsListener((v, ins) -> {
             int top, bottom, left, right;
@@ -3403,7 +3639,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             int side = ui.dp(14);
             np.setMargins(left + side, 0, right + side, bottom + ui.dp(14));
             np.width = getResources().getConfiguration().screenWidthDp > 520 ? ui.dp(480) : -1;   // tablets: the column's width
-            notice.setLayoutParams(np);
+            noticeBar.setLayoutParams(np);
             return Build.VERSION.SDK_INT >= 30 ? WindowInsets.CONSUMED : ins.consumeSystemWindowInsets();
         });
 
@@ -3673,8 +3909,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         LinearLayout pr = ui.row();
         pr.setPadding(0, ui.dp(10), 0, 0);
         pinEdit = ui.field("A1B2C3", true);
-        pinEdit.setFilters(new InputFilter[]{new InputFilter.AllCaps(), new InputFilter.LengthFilter(6)});
-        pinEdit.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        pinEdit.setFilters(new InputFilter[]{PIN_CHARS, new InputFilter.LengthFilter(6)});
+        pinEdit.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         pinEdit.setLetterSpacing(0.3f);
         pinEdit.setTextSize(20);
         pinEdit.setImeOptions(EditorInfo.IME_ACTION_DONE);
@@ -3682,7 +3918,11 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         pinEdit.addTextChangedListener(new android.text.TextWatcher() {
             public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
             public void onTextChanged(CharSequence s, int a, int b, int c) {}
-            public void afterTextChanged(android.text.Editable s) { if (s.length() == 6 && pairState.equals("pin")) submitPin(); sync(); }
+            public void afterTextChanged(android.text.Editable s) {
+                if (pairState.equals("pin")) pairMsg = "";                    // typing again: the old "doesn't match" goes
+                if (s.length() == 6 && pairState.equals("pin")) submitPin();
+                sync();
+            }
         });
         pr.addView(pinEdit, Ui.lpW(1));
         pinOk = ui.text(L.t("Связать"), 15, ui.accent, true);
@@ -3721,6 +3961,12 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         tvNow = ui.text("", 17, ui.fg, true);
         tvNow.setPadding(0, ui.dp(4), 0, 0);
         hv.addView(tvNow);
+        reconnKey = ui.text(L.t("Переподключить"), 14, ui.accent, true);    // "Подключаюсь…" for over 5 s
+        reconnKey.setPadding(ui.dp(10), ui.dp(8), ui.dp(10), ui.dp(8));
+        reconnKey.setBackground(ui.rippleRound(ui.accA(0.12f), 10));
+        reconnKey.setVisibility(View.GONE);
+        reconnKey.setOnClickListener(v -> reconnect());
+        hv.addView(reconnKey, ui.margins(Ui.lp(-2, -2), -10, 4, 0, 0));
         hv.setOnLongClickListener(v -> { setEditLayout(true); return true; });   // a long press: arrange the remote
         hdr.addView(hv, Ui.lpW(1));
         final int hk = narrow() ? 36 : 40;                           // four keys beside the name on a small screen
@@ -3775,8 +4021,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             padMode = idx;
             prefs.edit().putInt("padMode", idx).apply();
             if (idx == 2 && host != null && !adbOk() && !noAdbHere()) {
-                showError(L.t("Мышь работает через отладку по Wi‑Fi — Настройки → «Первые шаги»."));
-                adbNext = 0; pollAdb();
+                needAdb(L.t("Мышь работает через отладку по Wi‑Fi."));
             }
             sync();
         }), Ui.lp(ui.dp(Math.min(300, getResources().getConfiguration().screenWidthDp - 92)), -2));
@@ -3941,6 +4186,19 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     private String hhmm(long t) { return android.text.format.DateFormat.getTimeFormat(this).format(new java.util.Date(t)); }
 
+    /** The pairing code: 0–9 and A–F, upper case; an O is a 0 (they look alike on the TV). */
+    static final InputFilter PIN_CHARS = (src, start, end, dst, dStart, dEnd) -> {
+        StringBuilder b = new StringBuilder();
+        boolean same = true;
+        for (int i = start; i < end; i++) {
+            char c = Character.toUpperCase(src.charAt(i));
+            if (c == 'O') c = '0';
+            if (c >= '0' && c <= '9' || c >= 'A' && c <= 'F') b.append(c);
+            if (c != src.charAt(i) || !(c >= '0' && c <= '9' || c >= 'A' && c <= 'F')) same = false;
+        }
+        return same ? null : b.toString();
+    };
+
     private void submitPin() {
         String code = pinEdit.getText().toString().trim().toUpperCase(Locale.ROOT);
         if (code.length() == 6 && pairState.equals("pin")) atv.finishPairing(code);
@@ -3962,8 +4220,20 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         if (prefs.getBoolean("setup_shown", false) || setupDlg != null || welcomeShowing) return;
         main.postDelayed(() -> {                                      // re-checked when it fires: the welcome may be up
             if (isFinishing() || isDestroyed() || welcomeShowing || setupDlg != null || prefs.getBoolean("setup_shown", false)) return;
-            showSetup();
+            showSetup(-1);
         }, 900);
+    }
+
+    private static final int SETUP_TV = 0, SETUP_PAIR = 1, SETUP_ADB = 2, SETUP_DONE = 3;
+
+    /** Where First steps start: the first step this TV hasn't done; no TV yet, or all done, the TV list. */
+    private int firstUnfinished() {
+        if (host == null || ir.handles(host)) return SETUP_TV;
+        TvLink k = own();
+        if (k != null) return k.asks() && !k.allowed(host) ? SETUP_PAIR : SETUP_TV;   // Samsung: its own remote, nothing to set up
+        if (!paired()) return SETUP_PAIR;
+        if (!adbOk()) return SETUP_ADB;
+        return SETUP_TV;
     }
 
     /** The helper ran on the TV: there are app icons from it. */
@@ -4068,9 +4338,11 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     /** "First steps", full screen: the TV → the remote (a code on the TV) → debugging (the TV's
      *  menus shown as a short animation; then the 3 KB helper installs itself) → done. Each step
      *  moves on by itself once done; while waiting, a spinner and one line say for what. */
-    private void showSetup() {
-        final int TV = 0, PAIR = 1, ADB = 2, DONE = 3;
-        final int[] step = {TV};
+    /** start: the step to open at (SETUP_*), -1: the first one this TV hasn't done. */
+    private void showSetup(int start) {
+        final int TV = SETUP_TV, PAIR = SETUP_PAIR, ADB = SETUP_ADB, DONE = SETUP_DONE;
+        final int[] step = {start >= 0 ? start : firstUnfinished()};
+        if (host == null) step[0] = TV;
         final int[] shown = {-1};                                   // the step the field was last set up for
         final long[] askedAt = {0};                                 // "Check" pressed (elapsedRealtime), 0: not waiting
         final long[] helperAt = {0};                                // debugging works: the helper was asked for then
@@ -4186,6 +4458,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             public void onTextChanged(CharSequence s, int a, int b, int c) {}
             public void afterTextChanged(android.text.Editable s) {
                 String c = s.toString().replaceAll("\\s", "");
+                if (step[0] == PAIR && pairState.equals("pin") && !pairMsg.isEmpty()) { pairMsg = ""; render[0].run(); }
                 if (c.length() != 6) return;
                 if (step[0] == PAIR && pairState.equals("pin")) atv.finishPairing(c);
                 else if (step[0] == ADB && adbPairMsg == null) main1.performClick();
@@ -4198,8 +4471,9 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 askedAt[0] = 0;
                 code.setText("");
                 code.setInputType(s == ADB ? InputType.TYPE_CLASS_NUMBER
-                        : InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-                code.setFilters(new InputFilter[]{new InputFilter.LengthFilter(6)});
+                        : InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+                code.setFilters(s == ADB ? new InputFilter[]{new InputFilter.LengthFilter(6)}
+                        : new InputFilter[]{PIN_CHARS, new InputFilter.LengthFilter(6)});
                 if (s == ADB && howto.getDrawable() == null) howto.setImageDrawable(howtoAnim(this));
                 scroll.scrollTo(0, 0);
             }
@@ -4252,6 +4526,11 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                     if (pairState.equals("starting")) { wait = L.t("Жду код на ТВ…"); busy = true; }
                     else if (pairState.equals("verifying")) { wait = L.t("Проверяю код…"); busy = true; }
                     else if (pairState.equals("failed")) err = pairMsg.isEmpty() ? L.t("Не получилось. Попробуйте ещё раз.") : pairMsg;
+                    else if (pin && !pairMsg.isEmpty()) {           // a wrong code: the same code on the TV still holds
+                        err = pairMsg;
+                        if (!pairMsg.equals(code.getTag())) { code.setTag(pairMsg); code.requestFocus(); code.selectAll(); }
+                    }
+                    if (pin && pairMsg.isEmpty()) code.setTag(null);
                     main1.setText(pin ? L.t("Связать") : pairState.equals("failed") ? L.t("Ещё раз") : L.t("Показать код на ТВ"));
                     main1.setOnClickListener(v -> {
                         if (host == null) { step[0] = TV; render[0].run(); return; }
@@ -4395,7 +4674,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 main.postDelayed(this, 1000);
             }
         };
-        render[0].run();                                            // always from the TV list: step 1
+        render[0].run();                                            // the TV list, or straight at the unfinished step
         d.setCancelable(false);                                     // a Back swipe must not lose the steps: ✕ closes
         d.setOnDismissListener(x -> {
             main.removeCallbacks(setupTick);
@@ -4405,8 +4684,10 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         setupDlg = d;
         d.show();
         setupTick.run();
-        tvPicked = false;
-        openPicker();                                               // the TVs first, on top; then the steps
+        if (step[0] == TV) {
+            tvPicked = false;
+            openPicker();                                           // the TVs first, on top; then the steps
+        }
     }
 
     // ================================================================ the TV itself (the helper's "info")
@@ -4438,14 +4719,14 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         if (h == null) { showError(L.t("Устройство не выбрано")); return; }
         if (noAdbHere()) return;
         if (!adbOk()) {
-            showError(L.t("Сведения о ТВ и действия с ним работают через отладку по Wi‑Fi — Настройки → «Первые шаги»."));
+            needAdb(L.t("Сведения о ТВ и действия с ним работают через отладку по Wi‑Fi."));
             return;
         }
         say(L.t("Спрашиваю ТВ…"));
         bg(() -> {
             Map<String, String> m;
             try { m = TvIcons.info(this, adb, h); }
-            catch (Exception e) { main.post(() -> { hideNotice.run(); showError(L.t("ТВ не ответил: ") + e.getMessage()); }); return; }
+            catch (Exception e) { main.post(() -> { hideNotice.run(); showError(L.t("ТВ не ответил: ") + e.getMessage(), fix(L.t("Повторить"), this::showTvInfo)); }); return; }
             final Map<String, String> info = m;
             final String agent = agentStatus(h);
             int code = TvAgent.VERSION_CODE;
@@ -4522,7 +4803,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             try {
                 sh(h, cmd);
                 if (done != null) main.post(() -> toast(done));
-            } catch (Exception e) { main.post(() -> showError(L.t("ТВ не ответил: ") + e.getMessage())); }
+            } catch (Exception e) { main.post(() -> showError(L.t("ТВ не ответил: ") + e.getMessage(), fix(L.t("Повторить"), () -> tvShell(h, cmd, done)))); }
         });
     }
 
@@ -4625,6 +4906,22 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     private boolean adbWasOk;
 
+    /** "Подключаюсь…" for over 5 s: "Переподключить" beside it. Up again: a link error on the bar goes. */
+    private void syncConnecting() {
+        int ls = linkState();
+        long now = SystemClock.elapsedRealtime();
+        boolean remote = host != null && !ir.handles(host) && (atv.paired(host) || own() != null);
+        if (ls == LINK_CONNECTING && remote && resumed) {
+            if (connectingSince == 0) connectingSince = now;
+            long left = connectingSince + 5000 - now;
+            if (left > 0) { main.removeCallbacks(syncLater); main.postDelayed(syncLater, left + 50); }
+        } else connectingSince = 0;
+        reconnKey.setVisibility(connectingSince > 0 && now - connectingSince >= 5000 ? View.VISIBLE : View.GONE);
+        if (ls == LINK_UP && linkError(lastNotice) && noticeBar != null && noticeBar.getVisibility() == View.VISIBLE) hideNotice.run();
+    }
+
+    private final Runnable syncLater = this::sync;
+
     private void sync() {
         if (root == null || destroyed) return;
         if (adbOk() != adbWasOk) {                                  // ADB came (or went): the tiles may ask about icons
@@ -4640,7 +4937,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             pathChip.setContentDescription(null);
         } else {
             pathChip.setText(nz(devName, host));
-            int dot = reachable == null ? ui.fgA(0.3f) : reachable ? ui.green : ui.red;
+            int ls = linkState();
+            int dot = ls == LINK_UP ? ui.green : ls == LINK_OFFLINE ? ui.red : ui.fgA(0.3f);
             android.graphics.drawable.GradientDrawable d = ui.oval(dot);
             d.setSize(ui.dp(10), ui.dp(10));
             pathChip.setCompoundDrawablesRelativeWithIntrinsicBounds(d, null, null, null);
@@ -4768,7 +5066,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         samBox.setVisibility(own() != null ? View.VISIBLE : View.GONE);
         for (View v : samOnly) v.setVisibility(isSamsung() ? View.VISIBLE : View.GONE);
         pinFail.setText(pairMsg);
-        pinFail.setVisibility(pairState.equals("failed") && !pairMsg.isEmpty() ? View.VISIBLE : View.GONE);
+        pinFail.setVisibility((pairState.equals("failed") || pin) && !pairMsg.isEmpty() ? View.VISIBLE : View.GONE);
         if (paired || adbOk()) {                                  // ADB alone shows the remote too: same state
             TvLink ownK = own();
             String now = ownK != null
@@ -4777,8 +5075,11 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                        : samState.equals("denied") ? L.t("ТВ не разрешил подключение")
                        : samState.equals("error") || samState.equals("offline") ? L.t("ТВ не отвечает") : L.t("Подключаюсь…"))
                     : tvApp != null && HIDDEN.contains(tvApp) ? L.t("Главный экран")
-                    : tvApp != null ? L.f("Сейчас: %s", appName(tvApp)) : Boolean.FALSE.equals(tvOn) ? L.t("ТВ выключен") : tvOn == null ? (Boolean.FALSE.equals(reachable) ? offlineCause() : L.t("Подключаюсь…")) : L.t("Главный экран");
+                    : linkState() == LINK_OFFLINE ? offlineCause()
+                    : linkState() == LINK_CONNECTING ? L.t("Подключаюсь…")
+                    : tvApp != null ? L.f("Сейчас: %s", appName(tvApp)) : Boolean.FALSE.equals(tvOn) ? L.t("ТВ выключен") : L.t("Главный экран");
             tvNow.setText(now);
+            syncConnecting();
             for (TextView c : chips) ui.setChipActive(c, c.getTag().equals(tvApp));
             int pm = lay.hides("modes") && !editLayout ? 0 : padMode;   // no mode switch on screen: the keys
             dpadBox.setVisibility(pm == 0 ? View.VISIBLE : View.GONE);
