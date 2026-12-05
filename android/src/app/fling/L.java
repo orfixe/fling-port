@@ -373,6 +373,8 @@ final class L {
         e("Очистить кэш приложений", "Clear the apps' cache");
         e("Настройки ТВ", "TV settings");
         e("Перезагрузить ТВ", "Restart the TV");
+        e("Скрыть громкость приставки", "Hide the box's volume");
+        e("Громкость %s: %s из %s", "%s volume: %s of %s");
         e("Перезагрузить ТВ?", "Restart the TV?");
         // the TV's apps (AppsActivity)
         e("Приложения ТВ", "TV apps");

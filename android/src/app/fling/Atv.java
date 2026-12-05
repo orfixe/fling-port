@@ -373,9 +373,13 @@ final class Atv {
             if (started != null) started.countDown();
         }
         Proto.R ime = m.msg(20);
+        Proto.R tf = ime == null ? null : ime.msg(2);        // RemoteImeKeyInject.text_field_status.counter_field
+        if (tf != null) { Long f = tf.varint(1); if (f != null && f != 0) imeField = f; }
         if (ime != null) {
             Proto.R app = ime.msg(1);
             if (app != null) {
+                Long ac = app.varint(1);                          // RemoteAppInfo.counter: the TV's IME counter for edits
+                if (ac != null && ac != 0) imeCounter = ac;
                 String pkg = app.str(12);
                 l.onApp(pkg == null || pkg.isEmpty() ? null : pkg);
             }
@@ -383,8 +387,16 @@ final class Atv {
         Proto.R batch = m.msg(21);
         if (batch != null) {
             Long a = batch.varint(1), b = batch.varint(2);
-            imeCounter = a == null ? 0 : a;
-            imeField = b == null ? 0 : b;
+            if (a != null && a > imeCounter) imeCounter = a;
+            if (b != null && b > imeField) imeField = b;
+        }
+        // a text field opened on the TV (RemoteImeShowRequest.remote_text_field_status.counter_field):
+        // edits must carry its number, else the TV drops them ("the input field has changed from 1 to 24")
+        Proto.R show = m.msg(22);
+        Proto.R field = show == null ? null : show.msg(2);
+        if (field != null) {
+            Long f = field.varint(1);
+            if (f != null) imeField = f;
         }
     }
 

@@ -142,6 +142,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private Ui.Slider tvVolSlider, boxVolSlider;                  // the remote's volume: the TV, the box behind it
     private TextView tvVolLabel, boxVolLabel, tvVolNum, boxVolNum;
     private View tvVolRow, boxVolRow;
+    private TextView boxVolLink;                                       // "orfx.tv volume: 15 of 15" under the TV's slider: opens the box's
+    private boolean boxVolOpen;
     private int behindWant = -1, behindSteps;                       // walking the TV behind the box to a level
     private TvAudio tva;                                           // the TV behind a box (HDMI-CEC): its own volume
     private FastKeys fast;                                         // keys over one open debugging channel
@@ -914,12 +916,12 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private boolean typeClearing;
     private final Runnable typeFlush = () -> { if (typeEdit != null) liveType(typeEdit.getText().toString()); };
 
-    /** The phone's field changed: the TV follows. The network remote sets the TV's field to exactly
-     *  this text (any alphabet); over ADB only, Del for each removed character, then the new ones. */
+    /** The phone's field changed: the TV follows, letter by letter. */
     private void liveType(String now) {
         final String h = host;
         if (h == null || now.equals(typedSent)) return;
-        if (atv.paired(h) || own() != null) { atv.textLive(h, now); typedSent = now; return; }
+        // only the change goes: a TV adds what it is sent to its field (sending the whole field each
+        // time made "c", "ca", "cat" into "ccacat"), so Del for each removed character, then the new ones
         int p = 0, max = Math.min(now.length(), typedSent.length());
         while (p < max && now.charAt(p) == typedSent.charAt(p)) p++;
         if (p > 0 && Character.isHighSurrogate(now.charAt(p - 1))) p--;
@@ -2451,16 +2453,23 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private Dictation dictation() {
         if (dictation == null) dictation = new Dictation(this, new Dictation.Listener() {
             @Override public void onState(boolean on) { voice = on; sync(); }
-            @Override public void onPartial(String text) {
+            @Override public void onPartial(String text) {          // shown on the phone only: the TV gets the final text
+                typeClearing = true;
                 typeEdit.setText(text);
                 typeEdit.setSelection(text.length());
+                typeClearing = false;
             }
             @Override public void onText(String text) {
+                typeClearing = true;
                 typeEdit.setText("");
+                typeClearing = false;
+                typedSent = "";
                 typeOnTv(text);
             }
             @Override public void onError(String message) {
+                typeClearing = true;
                 typeEdit.setText("");
+                typeClearing = false;
                 showError(message);
             }
         });
@@ -3829,6 +3838,11 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             volPending = v; main.removeCallbacks(sendVolume); main.postDelayed(sendVolume, 180);
         };
         sb.body.addView(boxVolRow);
+        boxVolLink = ui.text("", 13, ui.accent, false);              // the box's own level, a tap away
+        boxVolLink.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10));
+        boxVolLink.setOnClickListener(v -> { boxVolOpen = !boxVolOpen; sync(); });
+        boxVolLink.setVisibility(View.GONE);
+        sb.body.addView(boxVolLink, Ui.lp(-1, -2));
         TextView hw = ui.text(L.t("Кнопки громкости телефона тоже управляют ТВ"), 12, ui.fgA(0.35f), false);
         hw.setGravity(Gravity.CENTER);
         hwHint = hw;
@@ -4789,11 +4803,16 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 tvVolRow.setVisibility(known ? View.VISIBLE : View.GONE);
                 if (known && behindWant < 0) { tvVolSlider.set(tva.level); tvVolNum.setText(String.valueOf(tva.level)); }
                 // the box's own level only matters when it isn't at full: then it holds the TV's sound down
-                boxVolRow.setVisibility(boxVol && (boxPct < 100 || volPending >= 0) ? View.VISIBLE : View.GONE);
+                boolean boxShown = boxVol && (boxPct < 100 || volPending >= 0 || boxVolOpen);
+                boxVolRow.setVisibility(boxShown ? View.VISIBLE : View.GONE);
+                boxVolLink.setVisibility(boxVol && (boxPct >= 100 || boxVolOpen) ? View.VISIBLE : View.GONE);
+                setIfNew(boxVolLink, boxVolOpen ? L.t("Скрыть громкость приставки") + " ▴"
+                        : L.f("Громкость %s: %s из %s", deviceName(host), String.valueOf(tvVol), String.valueOf(tvVolMax)) + " ▾");
                 if (boxVol && volPending < 0) { boxVolSlider.set(boxPct); boxVolNum.setText(String.valueOf(tvVol)); }
             } else {
                 setIfNew(tvVolLabel, deviceName(host));
                 boxVolRow.setVisibility(View.GONE);
+                boxVolLink.setVisibility(View.GONE);
                 tvVolRow.setVisibility(boxVol ? View.VISIBLE : View.GONE);
                 if (boxVol && volPending < 0) { tvVolSlider.set(boxPct); tvVolNum.setText(String.valueOf(linkVol >= 0 ? linkVol : tvVol)); }
             }
@@ -4829,7 +4848,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         irPad.setVisibility(on ? View.VISIBLE : View.GONE);
         if (!on) return;
         irPad.bind(host);
-        for (View v : new View[]{startingBox, pinBox, setupBox, pinFail, samBox, nowCard, padBox, mouseBox, tvVolRow, boxVolRow, listening})
+        for (View v : new View[]{startingBox, pinBox, setupBox, pinFail, samBox, nowCard, padBox, mouseBox, tvVolRow, boxVolRow, boxVolLink, listening})
             v.setVisibility(View.GONE);
         ctlBox.setVisibility(View.VISIBLE);
         dpadBox.setVisibility(View.VISIBLE);
