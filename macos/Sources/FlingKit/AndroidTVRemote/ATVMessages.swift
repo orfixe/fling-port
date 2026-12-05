@@ -293,6 +293,8 @@ enum ATVRemoteMessage {
         /// when a text field is focused; text entry must echo them back.
         var imeCounter: UInt64?
         var imeFieldCounter: UInt64?
+        var imeBatchCounter: UInt64?
+        var imeBatchFieldCounter: UInt64?
         /// RemoteVoiceBegin.session_id — the TV's answer to KEYCODE_SEARCH,
         /// authorizing an audio stream.
         var voiceBeginSessionId: UInt64?
@@ -314,15 +316,22 @@ enum ATVRemoteMessage {
         if let start = try reader.message(Field.remoteStart) {
             msg.started = (start.varint(1) ?? 0) != 0
         }
-        if let imeKey = try reader.message(Field.remoteImeKeyInject),
-           let appInfo = try imeKey.message(1) {
-            // Raw package, "" included, so callers can tell "app closed"
-            // (empty) from "no report" (field absent).
-            msg.currentApp = try appInfo.string(12) ?? ""
+        if let imeKey = try reader.message(Field.remoteImeKeyInject) {
+            if let appInfo = try imeKey.message(1) {
+                // Raw package, "" included, so callers can tell "app closed"
+                // (empty) from "no report" (field absent).
+                msg.currentApp = try appInfo.string(12) ?? ""
+                // RemoteAppInfo.counter: the TV's IME counter. Edits without it are dropped
+                // ("Ignoring edit, the input field has changed from 1 to 37" in the TV's log).
+                if let c = appInfo.varint(1), c != 0 { msg.imeCounter = c }
+            }
+            // text_field_status.counter_field: the focused field's number, needed with it
+            if let field = try imeKey.message(2), let f = field.varint(1), f != 0 { msg.imeFieldCounter = f }
         }
         if let batch = try reader.message(Field.remoteImeBatchEdit) {
-            msg.imeCounter = batch.varint(1) ?? 0
-            msg.imeFieldCounter = batch.varint(2) ?? 0
+            // the TV's own echo carries 1/1 here: only a larger number replaces what came above
+            msg.imeBatchCounter = batch.varint(1) ?? 0
+            msg.imeBatchFieldCounter = batch.varint(2) ?? 0
         }
         if let voice = try reader.message(Field.remoteVoiceBegin) {
             msg.voiceBeginSessionId = voice.varint(1) ?? 0

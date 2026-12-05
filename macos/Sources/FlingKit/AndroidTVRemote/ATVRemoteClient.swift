@@ -337,6 +337,8 @@ public actor ATVRemoteClient {
             }
         }
         if let counter = message.imeCounter { imeCounter = counter }
+        if let c = message.imeBatchCounter, c > imeCounter { imeCounter = c }
+        if let f = message.imeBatchFieldCounter, f > imeFieldCounter { imeFieldCounter = f }
         if let v = message.volume { emit(.volumeChanged(level: v.level, max: v.max, muted: v.muted)) }
         if let fieldCounter = message.imeFieldCounter { imeFieldCounter = fieldCounter }
         if let sessionId = message.voiceBeginSessionId, let cont = voiceBeginContinuation {
