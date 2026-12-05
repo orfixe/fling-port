@@ -909,6 +909,27 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     /** Text to the TV's focused field: the open channel (plain ASCII), else the paired remote
      *  (any text), else `input text` over ADB (plain ASCII). One way per text. */
+    /** What the TV's field holds from the phone's type field, for letter-by-letter typing. */
+    private String typedSent = "";
+    private boolean typeClearing;
+    private final Runnable typeFlush = () -> { if (typeEdit != null) liveType(typeEdit.getText().toString()); };
+
+    /** The phone's field changed: the TV follows. The network remote sets the TV's field to exactly
+     *  this text (any alphabet); over ADB only, Del for each removed character, then the new ones. */
+    private void liveType(String now) {
+        final String h = host;
+        if (h == null || now.equals(typedSent)) return;
+        if (atv.paired(h) || own() != null) { atv.textLive(h, now); typedSent = now; return; }
+        int p = 0, max = Math.min(now.length(), typedSent.length());
+        while (p < max && now.charAt(p) == typedSent.charAt(p)) p++;
+        if (p > 0 && Character.isHighSurrogate(now.charAt(p - 1))) p--;
+        int del = typedSent.codePointCount(p, typedSent.length());
+        for (int i = 0; i < del; i++) tvKey(android.view.KeyEvent.KEYCODE_DEL);   // Atv codes are Android key codes
+        String add = now.substring(p);
+        if (!add.isEmpty()) typeOnTv(add);
+        typedSent = now;
+    }
+
     private void typeOnTv(String t) {
         final String h = host;
         if (h == null) return;
@@ -3820,11 +3841,25 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         LinearLayout ty = ui.row();
         ty.setPadding(ui.dp(10), ui.dp(8), ui.dp(10), ui.dp(4));
         typeEdit = ui.field(L.t("Напечатать на ТВ"), false);
-        typeEdit.setImeOptions(EditorInfo.IME_ACTION_SEND);
+        // typing goes to the TV letter by letter as it happens; the keyboard's action key is the TV's Enter
+        typeEdit.setImeOptions(EditorInfo.IME_ACTION_GO);
+        typeEdit.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) {}
+            @Override public void afterTextChanged(android.text.Editable s) {
+                if (typeClearing) return;
+                main.removeCallbacks(typeFlush);
+                main.postDelayed(typeFlush, 90);                      // a burst (Gboard rewriting a word) goes as one change
+            }
+        });
         typeEdit.setOnEditorActionListener((v, a, e) -> {
-            String t = typeEdit.getText().toString();
+            main.removeCallbacks(typeFlush);
+            liveType(typeEdit.getText().toString());
+            tvKey(Atv.ENTER);
+            typeClearing = true;                                     // the TV keeps its text; only the phone's field empties
             typeEdit.setText("");
-            if (!t.isEmpty()) typeOnTv(t);
+            typeClearing = false;
+            typedSent = "";
             return true;
         });
         ty.addView(typeEdit, Ui.lpW(1));
