@@ -143,7 +143,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private TextView tvVolLabel, boxVolLabel, tvVolNum, boxVolNum;
     private View tvVolRow, boxVolRow;
     private TextView boxVolLink;                                       // "orfx.tv volume: 15 of 15" under the TV's slider: opens the box's
-    private boolean boxVolOpen;
+    private Boolean boxVolOpen;                                       // the person opened/closed it; null: shown only when below full
     private int behindWant = -1, behindSteps;                       // walking the TV behind the box to a level
     private TvAudio tva;                                           // the TV behind a box (HDMI-CEC): its own volume
     private FastKeys fast;                                         // keys over one open debugging channel
@@ -4085,7 +4085,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         sb.body.addView(boxVolRow);
         boxVolLink = ui.text("", 13, ui.accent, false);              // the box's own level, a tap away
         boxVolLink.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10));
-        boxVolLink.setOnClickListener(v -> { boxVolOpen = !boxVolOpen; sync(); });
+        boxVolLink.setOnClickListener(v -> { boxVolOpen = boxVolRow.getVisibility() != View.VISIBLE; sync(); });
         boxVolLink.setVisibility(View.GONE);
         sb.body.addView(boxVolLink, Ui.lp(-1, -2));
         TextView hw = ui.text(L.t("Кнопки громкости телефона тоже управляют ТВ"), 12, ui.fgA(0.35f), false);
@@ -5104,10 +5104,10 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 tvVolRow.setVisibility(known ? View.VISIBLE : View.GONE);
                 if (known && behindWant < 0) { tvVolSlider.set(tva.level); tvVolNum.setText(String.valueOf(tva.level)); }
                 // the box's own level only matters when it isn't at full: then it holds the TV's sound down
-                boolean boxShown = boxVol && (boxPct < 100 || volPending >= 0 || boxVolOpen);
+                boolean boxShown = boxVol && (boxVolOpen != null ? boxVolOpen : boxPct < 100 || volPending >= 0);
                 boxVolRow.setVisibility(boxShown ? View.VISIBLE : View.GONE);
-                boxVolLink.setVisibility(boxVol && (boxPct >= 100 || boxVolOpen) ? View.VISIBLE : View.GONE);
-                setIfNew(boxVolLink, boxVolOpen ? L.t("Скрыть громкость приставки") + " ▴"
+                boxVolLink.setVisibility(boxVol ? View.VISIBLE : View.GONE);
+                setIfNew(boxVolLink, boxShown ? L.t("Скрыть громкость приставки") + " ▴"
                         : L.f("Громкость %s: %s из %s", deviceName(host), String.valueOf(tvVol), String.valueOf(tvVolMax)) + " ▾");
                 if (boxVol && volPending < 0) { boxVolSlider.set(boxPct); boxVolNum.setText(String.valueOf(tvVol)); }
             } else {
