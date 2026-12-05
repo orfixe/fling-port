@@ -164,17 +164,16 @@ final class L {
         e("Перетащите плитку, чтобы переставить", "Drag a tile to move it");
         e("По умолчанию", "Default");
         e("Загружаю приложения с ТВ…", "Loading the TV's apps…");
-        e("Для списка приложений нужна отладка: Настройки → «Первые шаги».", "The app list needs debugging: Settings → First steps.");
+        e("Для списка приложений нужна отладка на ТВ.", "The app list needs debugging on the TV.");
         e("Не удалось получить список приложений с ТВ.", "Couldn't get the TV's app list.");
         e("Все приложения с ТВ уже на плитках.", "All the TV's apps are already on tiles.");
         e("ТВ ещё не прислал свои приложения", "The TV hasn't sent its apps yet");
         e("%s не установлено на ТВ.", "%s isn't installed on the TV.");
-        e("Чтобы открыть %s, нужна отладка: Настройки → «Первые шаги».", "Opening %s needs debugging: Settings → First steps.");
+        e("Чтобы открыть %s, нужна отладка на ТВ.", "Opening %s needs debugging on the TV.");
         e("Снимок сохранён в «Скриншоты»", "Saved to Screenshots");
         e("Не удалось сохранить снимок", "Couldn't save the screenshot");
         e("Снимок чёрный: видео защищено от снимков (DRM у YouTube/Netflix). Меню и главный экран ТВ снимаются нормально.", "The screenshot is black: the video is protected (DRM in YouTube/Netflix). Menus and the home screen capture fine.");
-        e("Снимок экрана: подтвердите на ТВ «Разрешить отладку».", "Screenshot: accept “Allow debugging” on the TV.");
-        e("Для снимка нужна отладка: Настройки → «Первые шаги».", "A screenshot needs debugging: Settings → First steps.");
+        e("Для снимка нужна отладка на ТВ.", "A screenshot needs debugging on the TV.");
         e("Снимок экрана не получился: ", "Screenshot failed: ");
         e("%s на ТВ", "%s on the TV");
         e("ТВ не сообщает, что сейчас играет — показываю только приложение.", "The TV doesn't report what's playing — showing the app only.");
@@ -357,7 +356,7 @@ final class L {
         e("Первые шаги", "First steps");
         e("Тема", "Theme");
         e("О телевизоре", "About the TV");
-        e("Сведения о ТВ и действия с ним работают через отладку по Wi‑Fi — Настройки → «Первые шаги».", "TV details and actions work over Wireless debugging — Settings → First steps.");
+        e("Сведения о ТВ и действия с ним работают через отладку по Wi‑Fi.", "TV details and actions work over Wireless debugging.");
         e("Спрашиваю ТВ…", "Asking the TV…");
         e("ТВ не ответил: ", "The TV didn't answer: ");
         e("Модель", "Model");
@@ -506,13 +505,13 @@ final class L {
         e("Отклик кнопок пульта и геймпада.", "Remote and gamepad keys vibrate when pressed.");
         e("Вибрация", "Vibration");
         e("Подключаю геймпад…", "Connecting the gamepad…");
-        e("Геймпад работает через отладку по Wi‑Fi — Настройки → «Первые шаги».", "The gamepad works over Wi‑Fi debugging — Settings → \"First steps\".");
+        e("Геймпад работает через отладку по Wi‑Fi.", "The gamepad works over Wi‑Fi debugging.");
         e("Геймпад", "Gamepad");
         e("Мышь", "Mouse");
         e("ЛКМ", "Left");
         e("ПКМ", "Right");
         e("Подключаю мышь…", "Connecting the mouse…");
-        e("Мышь работает через отладку по Wi‑Fi — Настройки → «Первые шаги».", "The mouse works over Wi‑Fi debugging — Settings → \"First steps\".");
+        e("Мышь работает через отладку по Wi‑Fi.", "The mouse works over Wi‑Fi debugging.");
         e("Нужна отладка по Wi‑Fi", "Needs Wi‑Fi debugging");
         e("Ведите пальцем — курсор, касание — клик", "Slide to move, tap to click");
         e("Два пальца — прокрутка и «Назад»", "Two fingers: scroll and Back");
@@ -641,7 +640,20 @@ final class L {
         // LIVE: scrcpy session (Scrcpy)
         e("Файл scrcpy-server не совпал с контрольной суммой, поэтому он не запущен.", "The scrcpy-server file didn't match its checksum, so it wasn't started.");
         e("Подтвердите на ТВ «Разрешить отладку» и нажмите LIVE ещё раз.", "Accept “Allow debugging” on the TV, then tap LIVE again.");
-        e("Для LIVE нужна отладка: Настройки → «Первые шаги».", "LIVE needs debugging: Settings → First steps.");
+        e("Для LIVE нужна отладка на ТВ.", "LIVE needs debugging on the TV.");
+        // an error's repair, on the bar beside it
+        e("Выбрать ТВ", "Choose TV");
+        e("ТВ не принимает пульт.", "The TV doesn't accept the remote.");
+        e("Связать заново", "Pair again");
+        e("Переподключить", "Reconnect");
+        e("Спросить на ТВ", "Ask on the TV");
+        e("Включить отладку", "Turn on debugging");
+        e("Разрешить", "Allow");
+        e("Как включить", "How to turn it on");
+        e("Отладка разрешена.", "Debugging allowed.");
+        e("Отладка на ТВ выключена.", "Debugging is off on the TV.");
+        e("ТВ не ответил на запрос отладки.", "The TV didn't answer the debugging request.");
+        e("ТВ снова спрашивает разрешение на отладку.", "Asking the TV for debugging permission again.");
         e("ТВ отключил видео.", "The TV turned the video off.");
         e("ТВ не смог настроить видео.", "The TV couldn't set up the video.");
         e("ТВ не запустил scrcpy: %s", "The TV didn't start scrcpy: %s");

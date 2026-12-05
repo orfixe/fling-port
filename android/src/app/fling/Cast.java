@@ -211,6 +211,28 @@ final class Cast {
         });
     }
 
+    private volatile boolean quietDown;
+    private volatile long quietNext;
+
+    /** The status poll nobody pressed for: a failure is only logged (once a run) and kept in the
+     *  state, never shown — the remote may work fine meanwhile, and an error the person caused
+     *  must not be covered by it. */
+    private void quiet(Body b) {
+        if (quietDown && !connected && SystemClock.elapsedRealtime() < quietNext) return;   // failing: every 15 s, not 1.5
+        io.execute(() -> {
+            try {
+                ensure(host);
+                b.run();
+                quietDown = false;
+            } catch (Exception e) {
+                markDown();
+                if (!quietDown) Diag.log("cast", "status poll: " + message(e));
+                quietDown = true;
+                quietNext = SystemClock.elapsedRealtime() + 15000;
+            }
+        });
+    }
+
     private void readLoop(SSLSocket s) {
         try {
             DataInputStream in = new DataInputStream(s.getInputStream());
@@ -407,7 +429,7 @@ final class Cast {
     // ------------------------------------------------------------ commands
 
     void refresh() {
-        command(() -> {
+        quiet(() -> {
             sendNow(RECEIVER, NS_RECV, req("GET_STATUS"));
             if (transportId != null) sendNow(transportId, NS_MEDIA, req("GET_STATUS"));
         });
