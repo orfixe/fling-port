@@ -286,6 +286,7 @@ public class SettingsActivity extends Activity {
             Ui.Slider s = ui.new Slider();
             int v0 = prefs.getInt("pointer_sens", MainActivity.SENS_DEFAULT);
             num.setText(String.format(java.util.Locale.ROOT, "%.1f×", MainActivity.sensOf(v0)));
+            s.format = v -> String.format(java.util.Locale.ROOT, "%.1f×", MainActivity.sensOf(v));
             s.set(v0);
             s.listener = (v, user) -> {
                 num.setText(String.format(java.util.Locale.ROOT, "%.1f×", MainActivity.sensOf(v)));

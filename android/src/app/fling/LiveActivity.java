@@ -729,6 +729,7 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         col.addView(speedName);
         final Ui.Slider sp = ui.new Slider();
         sp.set(Math.round((mouse.speed - 0.5f) / 2f * 100));
+        sp.format = v -> String.format(java.util.Locale.ROOT, "%.1f×", 0.5f + v * 2f / 100);
         Runnable say = () -> speedName.setText(L.f("Скорость курсора: %s×", String.format(java.util.Locale.ROOT, "%.1f", 0.5f + sp.value * 2f / 100)));
         say.run();
         sp.listener = (v, user) -> {
