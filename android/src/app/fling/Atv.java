@@ -44,6 +44,8 @@ final class Atv {
         /** A background (re)connect was refused (not a key press): shown, but never over an error
          *  the person caused. */
         default void onTrouble(String message) { onError(message); }
+        /** The TV said its own volume (RemoteSetVolumeLevel): see volume(). */
+        default void onVolume() {}
     }
 
     static final int POWER = 26, HOME = 3, BACK = 4, UP = 19, DOWN = 20, LEFT = 21, RIGHT = 22, OK = 23,
@@ -297,6 +299,12 @@ final class Atv {
         });
     }
 
+    /** {level, max, muted 1/0} the TV said last over this session (its own volume, whatever the
+     *  sound goes to), or null. */
+    int[] volume(String host) { int[] v = vol; return v != null && connected && host != null && host.equals(this.host) ? v : null; }
+
+    private volatile int[] vol;
+
     /** The remote session to this TV is up (the TV has said whether it is on). */
     boolean up(String host) { return connected && isOn != null && host != null && host.equals(this.host); }
 
@@ -395,6 +403,7 @@ final class Atv {
         disconnectNow();
         Tls.ensureIdentity(ctx);
         this.host = host;
+        vol = null;                                          // the last TV's level isn't this one's
         sock = Tls.connect(host, 6466, true, 8000);
         out = new BufferedOutputStream(sock.getOutputStream());
         final CountDownLatch st = started = new CountDownLatch(1);
@@ -453,6 +462,7 @@ final class Atv {
             boolean mine = s == quit;
             if (s == sock || mine && sock == null) {         // not over a newer session's state
                 connected = false;
+                vol = null;
                 isOn = null;
                 l.onPower(null);
                 l.onApp(null);
@@ -499,6 +509,15 @@ final class Atv {
             isOn = v != null && v != 0;
             l.onPower(isOn);
             if (started != null) started.countDown();
+        }
+        // RemoteSetVolumeLevel: player_model 3, volume_max 6, volume_level 7, volume_muted 8
+        Proto.R sv = m.msg(50);
+        if (sv != null) {
+            Long mx = sv.varint(6), lv = sv.varint(7), mu = sv.varint(8);
+            if (mx != null && mx > 0 && mx <= 1000) {
+                vol = new int[]{(int) Math.max(0, Math.min(mx, lv == null ? 0 : lv)), (int) (long) mx, mu != null && mu != 0 ? 1 : 0};
+                l.onVolume();
+            }
         }
         Proto.R ime = m.msg(20);
         Proto.R tf = ime == null ? null : ime.msg(2);        // RemoteImeKeyInject.text_field_status.counter_field

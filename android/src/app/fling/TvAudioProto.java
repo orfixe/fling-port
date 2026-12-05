@@ -36,6 +36,125 @@ final class TvAudioProto {
         return null;
     }
 
+    /** What a box's `dumpsys hdmi_control` says about its HDMI-CEC bus (as desktop/fling_tvaudio.py
+     *  and fling_cec.py read it). Only the lines of CEC_GREP are needed. */
+    static final class Cec {
+        /** The device's own CEC type: 4 a box (playback), 0 a TV; -1 not said. */
+        int type = -1;
+        /** A TV at address 0: its vendor id (null: it gave none) and the name it gives itself ("" none). */
+        boolean tv;
+        Integer tvVendor;
+        String tvName = "";
+        /** An AV receiver / soundbar at address 5, its name and vendor, and whether the sound
+         *  goes through it (mSystemAudioActivated). */
+        boolean avr, avrActive;
+        String avrName = "";
+        Integer avrVendor;
+        /** The box passes its volume keys on over HDMI-CEC (then its own level stays fixed at the
+         *  top): true, false, or null when it doesn't say. */
+        Boolean forwards;
+    }
+
+    /** The `dumpsys hdmi_control` lines Cec needs (read-only on the box). */
+    static final String CEC_GREP = "dumpsys hdmi_control | grep -E 'logical_address|mSystemAudioActivated|volume_control_enabled|"
+            + "mHdmiCecVolumeControlEnabled|hdmi_cec_enabled|mHdmiControlEnabled|getCecLocalDeviceTypes|mIsCecAvailable'";
+
+    private static final Pattern NAME = Pattern.compile("display_name: (.*?)(?:\\s+\\w+: |$)");
+    private static final Pattern VENDOR = Pattern.compile("vendor_id: (0x[0-9a-fA-F]+|\\d+)");
+    private static final Pattern TYPE = Pattern.compile("getCecLocalDeviceTypes: (\\d+)"), DTYPE = Pattern.compile("mDeviceType: (\\d+)"),
+            SAM = Pattern.compile("mSystemAudioActivated: (\\w+)"),
+            VOL = Pattern.compile("volume_control_enabled \\(int\\): (\\d)"), VOL_OLD = Pattern.compile("mHdmiCecVolumeControlEnabled[:=] ?(\\w+)"),
+            ON = Pattern.compile("hdmi_cec_enabled \\(int\\): (\\d)"), ON_OLD = Pattern.compile("mHdmiControlEnabled[:=] ?(\\w+)");
+
+    static Cec cec(String dumpsys) {
+        Cec c = new Cec();
+        if (dumpsys == null) return c;
+        Boolean vol = null, on = null;
+        for (String line : dumpsys.split("\r?\n")) {
+            Matcher m;
+            if ((m = TYPE.matcher(line)).find()) c.type = Integer.parseInt(m.group(1));
+            else if (c.type < 0 && (m = DTYPE.matcher(line)).find()) c.type = Integer.parseInt(m.group(1));
+            if (line.contains("logical_address: 0x00 ")) {
+                c.tv = true;
+                if (c.tvVendor == null) c.tvVendor = vendorOf(line);
+                if (c.tvName.isEmpty()) c.tvName = nameOf(line);
+            } else if (line.contains("logical_address: 0x05 ")) {
+                c.avr = true;
+                c.avrVendor = vendorOf(line);
+                c.avrName = nameOf(line);
+            }
+            if ((m = SAM.matcher(line)).find()) c.avrActive = m.group(1).equalsIgnoreCase("true");
+            // Android 12+: "volume_control_enabled (int): 1 (default: 1)"; older: mHdmiCecVolumeControlEnabled
+            if ((m = VOL.matcher(line)).find()) vol = m.group(1).equals("1");
+            else if (vol == null && (m = VOL_OLD.matcher(line)).find()) vol = isOn(m.group(1));
+            if ((m = ON.matcher(line)).find()) on = m.group(1).equals("1");
+            else if (on == null && (m = ON_OLD.matcher(line)).find()) on = isOn(m.group(1));
+            if (line.contains("mIsCecAvailable: false")) on = false;
+        }
+        c.avrActive &= c.avr;
+        // the setting stays "1" with HDMI-CEC itself off: nothing is passed on then
+        c.forwards = Boolean.FALSE.equals(on) ? Boolean.FALSE : vol;
+        return c;
+    }
+
+    private static boolean isOn(String v) { return v.equals("1") || v.equalsIgnoreCase("true"); }
+
+    private static Integer vendorOf(String line) {
+        Matcher m = VENDOR.matcher(line);
+        if (!m.find()) return null;
+        String v = m.group(1);
+        try {
+            int n = v.toLowerCase(Locale.ROOT).startsWith("0x") ? Integer.parseInt(v.substring(2), 16) : Integer.parseInt(v);
+            return n > 0 && n < 0xFFFFFF ? n : null;              // 0 / 0xFFFFFF: it gave none
+        } catch (NumberFormatException e) { return null; }
+    }
+
+    /** The name a device gives itself over CEC (its OSD name), cleaned; "" none. */
+    private static String nameOf(String line) {
+        Matcher m = NAME.matcher(line);
+        if (!m.find()) return "";
+        String s = m.group(1).replaceAll("[^\\p{L}\\p{N} .+()\\-]", "").trim();
+        return s.length() > 40 ? s.substring(0, 40) : s;
+    }
+
+    /** A CEC name that says only what the device is ("TV", "AVR"): no name to show. */
+    static boolean plainName(String n) {
+        return n == null || n.trim().isEmpty() || n.trim().matches("(?i)(tv|avr|audio( system)?|soundbar|receiver|hdmi)");
+    }
+
+    /** A receiver's or soundbar's maker (its CEC vendor id, libCEC's list) as a word its UPnP
+     *  description names, or null. */
+    static String avrBrand(Integer vendor) {
+        if (vendor == null) return null;
+        switch (vendor) {
+            case 0x00A0DE: return "yamaha";
+            case 0x0005CD: return "denon";
+            case 0x000678: return "marantz";
+            case 0x0009B0: return "onkyo";
+            case 0x00E036: return "pioneer";
+            case 0x9C645E: case 0x001950: return "harman";
+            default: return kind(vendor);
+        }
+    }
+
+    /** A maker of receivers only: its brand alone picks the receiver among the renderers. */
+    static boolean audioOnly(String brand) {
+        return brand != null && brand.matches("yamaha|denon|marantz|onkyo|pioneer|harman");
+    }
+
+    /** A renderer (its manufacturer, name, model) is the receiver that calls itself `osd` over CEC,
+     *  of maker `brand`: the maker, and for a maker of TVs too (a TV is a renderer as well) the
+     *  CEC name inside its name or model. */
+    static boolean isAvr(String brand, String osd, String... texts) {
+        if (!ofBrand(brand, texts)) return false;
+        if (audioOnly(brand)) return true;
+        if (plainName(osd)) return false;
+        String o = osd.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "");
+        if (o.length() < 3) return false;
+        for (String t : texts) if (t != null && t.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "").contains(o)) return true;
+        return false;
+    }
+
     /** The maker as a short word ("samsung", "lg", …), or null: a maker Flingport has no way to. */
     static String kind(int vendor) {
         switch (vendor) {
@@ -75,7 +194,7 @@ final class TvAudioProto {
         return null;
     }
 
-    /** {manufacturer, friendlyName, the RenderingControl control URL} from a device description
+    /** {manufacturer, friendlyName, the RenderingControl control URL, modelName} from a device description
      *  fetched from `location`; null when it has no RenderingControl. */
     static String[] renderer(String xml, String location) {
         if (xml == null) return null;
@@ -92,7 +211,8 @@ final class TvAudioProto {
             String base = WebOsProto.xml(xml, "URLBase");
             URL u = new URL(new URL(base.startsWith("http://") ? base : location), ctl);
             if (!"http".equals(u.getProtocol())) return null;
-            return new String[]{WebOsProto.xml(xml, "manufacturer"), WebOsProto.xml(xml, "friendlyName"), u.toString()};
+            return new String[]{WebOsProto.xml(xml, "manufacturer"), WebOsProto.xml(xml, "friendlyName"), u.toString(),
+                    WebOsProto.xml(xml, "modelName")};
         } catch (Exception e) {
             return null;
         }

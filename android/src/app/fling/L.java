@@ -374,6 +374,14 @@ final class L {
         e("Перезагрузить ТВ", "Restart the TV");
         e("Скрыть громкость приставки", "Hide the box's volume");
         e("Громкость %s: %s из %s", "%s volume: %s of %s");
+        e("Скрыть громкость других устройств", "Hide the other devices' volume");
+        e("Телевизор %s", "%s TV");
+        e("Звуковая система", "Audio system");
+        e("Звуковая система %s", "%s audio system");
+        e("Кнопки громкости телефона меняют громкость: %s", "The phone's volume keys change the volume of: %s");
+        e("Громкость: %s", "Volume: %s");
+        e("Звук идёт через «%s». Его громкость Flingport меняет, когда приставка передаёт громкость по HDMI-CEC.",
+                "The sound goes through %s. Flingport changes its volume when the box passes the volume on over HDMI-CEC.");
         e("Перезагрузить ТВ?", "Restart the TV?");
         // the TV's apps (AppsActivity)
         e("Приложения ТВ", "TV apps");
