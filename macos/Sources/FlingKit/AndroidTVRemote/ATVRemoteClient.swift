@@ -336,11 +336,10 @@ public actor ATVRemoteClient {
                 emit(.appChanged(app))
             }
         }
-        if let counter = message.imeCounter { imeCounter = counter }
-        if let c = message.imeBatchCounter, c > imeCounter { imeCounter = c }
-        if let f = message.imeBatchFieldCounter, f > imeFieldCounter { imeFieldCounter = f }
+        // the TV's current counters replace ours; a batch-edit echo (1/1 on Google TV) only raises them
+        if let counter = message.imeCounter, message.imeFromKeyInject || counter > imeCounter { imeCounter = counter }
         if let v = message.volume { emit(.volumeChanged(level: v.level, max: v.max, muted: v.muted)) }
-        if let fieldCounter = message.imeFieldCounter { imeFieldCounter = fieldCounter }
+        if let fieldCounter = message.imeFieldCounter, message.imeFromKeyInject || fieldCounter > imeFieldCounter { imeFieldCounter = fieldCounter }
         if let sessionId = message.voiceBeginSessionId, let cont = voiceBeginContinuation {
             voiceBeginContinuation = nil
             voiceTimeoutTask?.cancel()

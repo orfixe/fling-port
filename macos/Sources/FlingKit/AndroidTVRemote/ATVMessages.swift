@@ -293,8 +293,9 @@ enum ATVRemoteMessage {
         /// when a text field is focused; text entry must echo them back.
         var imeCounter: UInt64?
         var imeFieldCounter: UInt64?
-        var imeBatchCounter: UInt64?
-        var imeBatchFieldCounter: UInt64?
+        /// The counters above came from RemoteImeKeyInject (the TV's current ones) rather than
+        /// from a batch-edit echo, which carries 1/1 on Google TV and must not lower them.
+        var imeFromKeyInject = false
         /// RemoteVoiceBegin.session_id — the TV's answer to KEYCODE_SEARCH,
         /// authorizing an audio stream.
         var voiceBeginSessionId: UInt64?
@@ -323,15 +324,14 @@ enum ATVRemoteMessage {
                 msg.currentApp = try appInfo.string(12) ?? ""
                 // RemoteAppInfo.counter: the TV's IME counter. Edits without it are dropped
                 // ("Ignoring edit, the input field has changed from 1 to 37" in the TV's log).
-                if let c = appInfo.varint(1), c != 0 { msg.imeCounter = c }
+                if let c = appInfo.varint(1), c != 0 { msg.imeCounter = c; msg.imeFromKeyInject = true }
             }
             // text_field_status.counter_field: the focused field's number, needed with it
-            if let field = try imeKey.message(2), let f = field.varint(1), f != 0 { msg.imeFieldCounter = f }
+            if let field = try imeKey.message(2), let f = field.varint(1), f != 0 { msg.imeFieldCounter = f; msg.imeFromKeyInject = true }
         }
         if let batch = try reader.message(Field.remoteImeBatchEdit) {
-            // the TV's own echo carries 1/1 here: only a larger number replaces what came above
-            msg.imeBatchCounter = batch.varint(1) ?? 0
-            msg.imeBatchFieldCounter = batch.varint(2) ?? 0
+            if msg.imeCounter == nil { msg.imeCounter = batch.varint(1) ?? 0 }
+            if msg.imeFieldCounter == nil { msg.imeFieldCounter = batch.varint(2) ?? 0 }
         }
         if let voice = try reader.message(Field.remoteVoiceBegin) {
             msg.voiceBeginSessionId = voice.varint(1) ?? 0
