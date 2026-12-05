@@ -10,8 +10,27 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+## [0.10.8] - 2026-12-05
+
+### Added
+- Android: an error now offers its fix in place, as a button in the error line: "Ask on the TV" (asks the TV for debugging access again, with a countdown), "Retry", "Reconnect", "Pair again", "Choose TV", "Wi-Fi", "Allow" (microphone). Nothing sends you to Settings → "First steps" any more; only a TV whose debugging is switched off gets "How to switch it on", which opens the setup right at that step. When debugging worked before and the TV stops allowing it, Flingport asks the TV once by itself.
+- Android: "First steps" open at the first unfinished step for the current TV, not at the TV list.
+- Android: under the TV's volume slider, "<box> volume: 15 of 15" opens the box's own slider; it opens by itself only while the box is below its top, and stays as you open or close it.
+
 ### Changed
+- Android remote: the arrows ring sits in the middle; the volume rocker beside it is gone. One volume control at a time: a slider with mute when the level is known, else − 🔇 + keys.
+- Android: the volume slider looks like the system's: a thick bar in the theme's colour with a thin handle, the value above the finger while dragging, a tick on every 5 %. A tap far from the handle moves it one step, not to the finger (no more jumps to 100). TalkBack and the D-pad can change it.
+- Android: typing in "Type on TV" goes to the TV letter by letter as you type, and a deleted letter is deleted on the TV; the keyboard's action key is the TV's Enter.
+- Android: app tiles in the strip are as wide as their names ("YouT…" before) and the next one fades out at the edge; the volume line names its device above the slider instead of a running marquee; the TV info (⋯) buttons no longer repeat "TV".
+- Android: after the TV drops the remote (it slept, its remote service restarted) Flingport connects again by itself (1, 2, 4 … 30 s); keys pressed meanwhile wait up to 2 s instead of erroring; after 5 s of "Connecting…" a "Reconnect" button shows. The dot, the title and the error line now say the same thing.
+- Android: the pairing code field takes only 0–9 and A–F (O becomes 0); a wrong code keeps the same code valid on the TV to fix the typo.
 - Android: one main volume control for any set of devices, the one that really sets the loudness: an Android TV itself; the TV behind a box (over its network remote, or its keys over HDMI-CEC when the box passes them on); an AV receiver or soundbar the sound goes through (CEC System Audio; a slider when it answers as a UPnP renderer, else its keys). The phone's volume keys go to the same device; the box and the TV stay a tap away under it, the box's line opening by itself only below its top. What the box's HDMI-CEC says is read from the box (the TV's and the receiver's names and makers, whether the box passes its volume keys on: then no box slider), as on the PC. Without ADB, an Android TV's own level comes from the remote session. Not tried with a real receiver yet.
+
+### Fixed
+- Android and macOS: text typed for an Android TV / Google TV over its network remote was dropped by the TV (it ignores edits without its current text-field number); it arrives now. Checked on a real Google TV box from Android; the macOS build only through CI.
+- Android: the box's volume line could not be hidden while the box was below its top.
+- Android: the background Chromecast check no longer shows "Couldn't reach the TV" every few seconds while the remote works, and no longer covers an error you caused.
+- Android: a TV that answered the remote slowly (waking up, restarting its remote service) no longer makes Flingport forget the pairing; it is forgotten only after the TV keeps rejecting the certificate for over a minute. Cancelling a pairing keeps the old one.
 
 ## [0.10.7] - 2026-12-04
 
