@@ -10,6 +10,9 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Changed
+- Android: one main volume control for any set of devices, the one that really sets the loudness: an Android TV itself; the TV behind a box (over its network remote, or its keys over HDMI-CEC when the box passes them on); an AV receiver or soundbar the sound goes through (CEC System Audio; a slider when it answers as a UPnP renderer, else its keys). The phone's volume keys go to the same device; the box and the TV stay a tap away under it, the box's line opening by itself only below its top. What the box's HDMI-CEC says is read from the box (the TV's and the receiver's names and makers, whether the box passes its volume keys on: then no box slider), as on the PC. Without ADB, an Android TV's own level comes from the remote session. Not tried with a real receiver yet.
+
 ## [0.10.7] - 2026-12-04
 
 ### Added

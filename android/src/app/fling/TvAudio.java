@@ -42,6 +42,10 @@ import java.util.regex.Pattern;
  *    Panasonic — Viera's RenderingControl and its keys; a Roku TV of that maker — its volume
  *    keys only (it says no level); anyone else (Sony, …) — the plain UPnP RenderingControl
  *    the TV answers a MediaRenderer search with.
+ *  An AV receiver or soundbar on the box's CEC (address 5; the sound goes through it when
+ *  mSystemAudioActivated) is looked for the same way among the UPnP renderers by its maker, and
+ *  whether the box passes its own volume keys on over HDMI-CEC is read from the box (then its own
+ *  level stays at the top). AudioChain picks which of them the volume goes to.
  *  Nothing but the volume is ever sent there, and nothing on the box is changed. */
 final class TvAudio {
     static final int SAMSUNG_CEC_VENDOR = TvAudioProto.SAMSUNG;
@@ -58,14 +62,14 @@ final class TvAudio {
     private final TvLinks links;
     private final Samsung sam;
     private final Map<String, Found> found = new ConcurrentHashMap<>();      // box → its TV
+    private final Map<String, Found> avrs = new ConcurrentHashMap<>();       // box → its receiver / soundbar on the network
+    private final Map<String, Long> avrTriedAt = new ConcurrentHashMap<>();
+    private final Map<String, TvAudioProto.Cec> cecs = new ConcurrentHashMap<>();   // box → what its HDMI-CEC says
     private final Map<String, Long> triedAt = new ConcurrentHashMap<>();     // box → when it was looked for
     private final Map<String, int[]> scale = new ConcurrentHashMap<>();      // Philips: host → its own min, max
     private final ExecutorService io = Executors.newSingleThreadExecutor();  // keys, in order
-    /** The TV's level 0–100 and mute, as last read; -1: unknown. */
-    volatile int level = -1;
-    volatile boolean muted;
-    volatile long readAt;
-    private volatile String levelOf;
+    /** host → {level 0–100, mute 1/0, when read (elapsedRealtime)}: the TV's and the receiver's. */
+    private final Map<String, long[]> levels = new ConcurrentHashMap<>();
 
     TvAudio(Context c, TvLinks links) {
         this.ctx = c.getApplicationContext();
@@ -83,34 +87,61 @@ final class TvAudio {
 
     /** Some box Flingport saw says over CEC that its TV is one Flingport can drive (the setting matters only then). */
     static boolean seenBox(Context c) {
-        for (Object v : c.getSharedPreferences("tvaudio", Context.MODE_PRIVATE).getAll().values())
+        for (Object v : c.getSharedPreferences("tvaudio", Context.MODE_PRIVATE).getAll().values()) {
             if (v instanceof Integer && TvAudioProto.kind((Integer) v) != null) return true;
+            if (v instanceof String && TvAudioProto.avrBrand(TvAudioProto.cec((String) v).avrVendor) != null) return true;   // a receiver on the network
+        }
         return false;
     }
 
-    /** Over ADB, once per box (slow: off the main thread). Read-only: nothing on the box changes. */
+    /** Over ADB (slow: off the main thread), read-only: nothing on the box changes. The TV's maker
+     *  is remembered; the receiver and the box's CEC volume forwarding can change (a soundbar
+     *  switched on, the box's own Settings), so they are read again every minute. */
     void probe(Adb adb, String box) {
-        if (box == null || knowsVendor(box)) return;
-        // no TV on CEC, or the box didn't answer: asked again in 10 minutes, not on every 3 s tick
-        // (an `adb shell` each time, and a log line each time)
-        Long at = probedAt.get(box);
-        long now = SystemClock.elapsedRealtime();
-        if (at != null && now - at < PROBE_AGAIN_MS) return;
-        probedAt.put(box, now);
+        if (!wantsProbe(box)) return;
+        probedAt.put(box, SystemClock.elapsedRealtime());
         try {
-            Integer v = tvVendor(adb.shell(box, "dumpsys hdmi_control | grep -m4 logical_address"));
-            Diag.log("tvaudio", "cec " + box + ": TV vendor " + v + " (" + (v == null ? null : TvAudioProto.kind(v)) + ")");
-            if (v != null) prefs.edit().putInt("cec_" + box, v).apply();
+            String out = adb.shell(box, TvAudioProto.CEC_GREP);
+            TvAudioProto.Cec c = TvAudioProto.cec(out);
+            Integer v = c.tvVendor;
+            if (!knowsVendor(box) || c.avr != cec(box).avr || c.avrActive != cec(box).avrActive || !java.util.Objects.equals(c.forwards, cec(box).forwards))
+                Diag.log("tvaudio", "cec " + box + ": type " + c.type + ", TV vendor " + v + " (" + (v == null ? null : TvAudioProto.kind(v)) + ")"
+                        + (c.avr ? ", receiver " + c.avrVendor + (c.avrActive ? " (sound through it)" : "") : "") + ", forwards " + c.forwards);
+            if (v == null && !c.avr && c.type < 0) return;                 // no answer: asked again in 10 minutes
+            cecs.put(box, c);
+            SharedPreferences.Editor e = prefs.edit().putString("cecx_" + box, out.length() > 4000 ? out.substring(0, 4000) : out);
+            if (v != null) e.putInt("cec_" + box, v);
+            e.apply();
         } catch (Exception e) { Diag.log("tvaudio", "cec " + box + ": " + e); }
     }
 
-    private static final long PROBE_AGAIN_MS = 10 * 60_000;
+    /** It's time to read the box's CEC again: every minute once it answered, else every 10 minutes
+     *  (an `adb shell` each time, and a log line each time). */
+    boolean wantsProbe(String box) {
+        if (box == null) return false;
+        Long at = probedAt.get(box);
+        return at == null || SystemClock.elapsedRealtime() - at > (cecs.containsKey(box) ? CEC_AGAIN_MS : PROBE_AGAIN_MS);
+    }
+
+    /** What the box's HDMI-CEC said last (remembered over restarts); empty when nothing yet. */
+    TvAudioProto.Cec cec(String box) {
+        if (box == null) return new TvAudioProto.Cec();
+        TvAudioProto.Cec c = cecs.get(box);
+        if (c == null) {
+            String t = prefs.getString("cecx_" + box, null);
+            c = TvAudioProto.cec(t);
+            if (t != null) cecs.put(box, c);
+        }
+        return c;
+    }
+
+    private static final long PROBE_AGAIN_MS = 10 * 60_000, CEC_AGAIN_MS = 60_000;
     private final Map<String, Long> probedAt = new java.util.concurrent.ConcurrentHashMap<>();
 
     /** The TV the box `box` is plugged into, or null (then the box's own volume is used). Quick:
      *  a maker other than Samsung is looked for by find(). */
     String tv(String box, boolean enabled) {
-        if (!enabled || box == null || links.of(box) != null) return null;
+        if (!enabled || box == null || links.of(box) != null || cec(box).type == 0) return null;   // type 0: a TV itself
         int vendor = prefs.getInt("cec_" + box, -1);
         if (vendor == SAMSUNG_CEC_VENDOR) {
             // the Samsung TVs Flingport was allowed on; none: the only one it knows (it asks "Allow?" once)
@@ -129,7 +160,7 @@ final class TvAudio {
 
     /** The box's TV is of a maker other than Samsung and hasn't been looked for in the last minute. */
     boolean needsFind(String box, boolean enabled) {
-        if (!enabled || box == null || links.of(box) != null || found.containsKey(box)) return false;
+        if (!enabled || box == null || links.of(box) != null || found.containsKey(box) || cec(box).type == 0) return false;
         String k = kindOf(box);
         if (k == null || k.equals("samsung")) return false;
         Long t = triedAt.get(box);
@@ -147,7 +178,7 @@ final class TvAudio {
         else if (kind.equals("philips")) c = of(links.philips, "philips", null, box);
         else if (kind.equals("panasonic")) c = of(links.viera, "viera", null, box);
         if (c.isEmpty()) c = of(links.roku, "roku", kind, box);              // a Roku TV of that maker
-        if (c.isEmpty()) c = renderers(kind, box);
+        if (c.isEmpty()) c = renderers(box, null, r -> TvAudioProto.ofBrand(kind, r[0], r[1]));
         Diag.log("tvaudio", "behind " + box + " (" + kind + "): " + c.size() + (c.size() == 1 ? " " + c.get(0).via + " " + c.get(0).host : ""));
         if (c.size() == 1) found.put(box, c.get(0));
     }
@@ -165,14 +196,43 @@ final class TvAudio {
         return ok.isEmpty() ? all : ok;
     }
 
-    /** The media renderers of that maker that answer an SSDP search, with a RenderingControl. */
-    private List<Found> renderers(String kind, String box) {
+    /** The box's receiver or soundbar (CEC address 5) when it answers on the network too: its
+     *  maker's UPnP renderer, not the box's TV (slow: off the main thread). Exactly one, or none. */
+    void findAvr(String box) {
+        TvAudioProto.Cec c = cec(box);
+        String brand = TvAudioProto.avrBrand(c.avrVendor);
+        if (!c.avr || brand == null) return;
+        avrTriedAt.put(box, SystemClock.elapsedRealtime());
+        String tv = tv(box, true);
+        List<Found> r = renderers(box, tv, x -> TvAudioProto.isAvr(brand, c.avrName, x[0], x[1], x[3]));
+        Diag.log("tvaudio", "receiver behind " + box + " (" + brand + "): " + r.size());
+        if (r.size() == 1) avrs.put(box, r.get(0));
+    }
+
+    /** A receiver to look for on the network, not looked for in the last 10 minutes. */
+    boolean needsFindAvr(String box) {
+        if (box == null || avrs.containsKey(box)) return false;
+        TvAudioProto.Cec c = cec(box);
+        if (!c.avr || TvAudioProto.avrBrand(c.avrVendor) == null) return false;
+        Long t = avrTriedAt.get(box);
+        return t == null || SystemClock.elapsedRealtime() - t > 10 * 60_000;
+    }
+
+    /** The box's receiver / soundbar on the network (its address), or null: over HDMI-CEC only. */
+    String avr(String box) {
+        Found f = box == null ? null : avrs.get(box);
+        return f == null || !cec(box).avr ? null : f.host;
+    }
+
+    /** The media renderers that answer an SSDP search, with a RenderingControl, `fits` their
+     *  {manufacturer, name, control URL, model}; not the box and not `skip`. */
+    private List<Found> renderers(String box, String skip, java.util.function.Predicate<String[]> fits) {
         List<Found> out = new ArrayList<>();
         for (Map.Entry<String, String> e : ssdp(2500).entrySet()) {
-            if (e.getKey().equals(box) || out.size() > 1) continue;
+            if (e.getKey().equals(box) || e.getKey().equals(skip) || out.size() > 1) continue;
             try {
                 String[] r = TvAudioProto.renderer(NetTv.http("GET", e.getValue(), null, null, null, 2000), e.getValue());
-                if (r == null || !TvAudioProto.ofBrand(kind, r[0], r[1])) continue;
+                if (r == null || !fits.test(r)) continue;
                 if (!e.getKey().equals(new URL(r[2]).getHost())) continue;   // a control URL elsewhere: not this TV's
                 boolean dup = false;
                 for (Found f : out) if (f.host.equals(e.getKey())) dup = true;
@@ -219,6 +279,7 @@ final class TvAudio {
     private Found foundAt(String tv) {
         if (tv == null) return null;
         for (Found f : found.values()) if (f.host.equals(tv)) return f;
+        for (Found f : avrs.values()) if (f.host.equals(tv)) return f;
         return null;
     }
 
@@ -282,10 +343,7 @@ final class TvAudio {
                     return false;
             }
             if (lv < 0) return false;
-            level = Math.max(0, Math.min(100, lv));
-            muted = mu == 1;
-            levelOf = tv;
-            readAt = SystemClock.elapsedRealtime();
+            levels.put(tv, new long[]{Math.max(0, Math.min(100, lv)), mu == 1 ? 1 : 0, SystemClock.elapsedRealtime()});
             return true;
         } catch (Exception e) {
             return false;
@@ -293,11 +351,23 @@ final class TvAudio {
     }
 
     /** Some level of `tv` is known (maybe a little old): its volume line stays on screen. */
-    boolean known(String tv) { return tv != null && tv.equals(levelOf) && level >= 0; }
+    boolean known(String tv) { return tv != null && levels.containsKey(tv); }
 
     /** A fresh level of `tv` is known (read in the last 12 s). */
     boolean fresh(String tv) {
-        return tv != null && tv.equals(levelOf) && level >= 0 && SystemClock.elapsedRealtime() - readAt < 12000;
+        long[] l = tv == null ? null : levels.get(tv);
+        return l != null && SystemClock.elapsedRealtime() - l[2] < 12000;
+    }
+
+    /** The level 0–100 of `tv` as last read or set, -1 unknown. */
+    int level(String tv) {
+        long[] l = tv == null ? null : levels.get(tv);
+        return l == null ? -1 : (int) l[0];
+    }
+
+    boolean muted(String tv) {
+        long[] l = tv == null ? null : levels.get(tv);
+        return l != null && l[1] == 1;
     }
 
     /** Sets the TV's level at once: no key-by-key walk. False when it refused or can't (slow). */
@@ -323,9 +393,8 @@ final class TvAudio {
                 default:
                     return false;
             }
-            level = v;
-            levelOf = tv;
-            readAt = SystemClock.elapsedRealtime();
+            long[] was = levels.get(tv);
+            levels.put(tv, new long[]{v, was == null ? 0 : was[1], SystemClock.elapsedRealtime()});
             return true;
         } catch (Exception e) {
             Diag.log("tvaudio", "set volume: " + e.getMessage());
@@ -354,7 +423,7 @@ final class TvAudio {
                     case "upnp":                               // no keys: one step of the level, or the mute turned over
                         if (code == Atv.MUTE) upnp(f, TvAudioProto.setMute(TvAudioProto.muteOf(upnp(f, TvAudioProto.getMute())) != 1));
                         else {
-                            int now = fresh(tv) ? level : NetTvProto.volumeOf(upnp(f, NetTvProto.getVolume()));
+                            int now = fresh(tv) ? level(tv) : NetTvProto.volumeOf(upnp(f, NetTvProto.getVolume()));
                             int to = TvAudioProto.stepped(now, code);
                             if (to >= 0 && to != now) set(tv, to);
                         }

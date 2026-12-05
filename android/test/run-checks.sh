@@ -21,6 +21,7 @@ run() {   # run <class> <sources…>
 
 S=src/app/fling
 {
+    run AudioChainCheck $S/AudioChain.java test/AudioChainCheck.java
     run CastAuthCheck  $S/CastAuth.java $S/Proto.java test/jvm/L.java test/CastAuthCheck.java
     run CustomKeysCheck $S/CustomKeys.java $S/SamsungProto.java $S/WebOsProto.java test/CustomKeysCheck.java
     run IrCheck        $S/IrProto.java test/IrCheck.java
@@ -33,4 +34,4 @@ S=src/app/fling
 } | tee "$out/result.txt"
 
 awk '/^CHECKS/ { n++; total += $3; if ($4 != "0") bad++ }
-     END { printf "android checks: %d programs, %d checks, %d with failures\n", n, total, bad; exit (n == 9 && bad == 0) ? 0 : 1 }' "$out/result.txt"
+     END { printf "android checks: %d programs, %d checks, %d with failures\n", n, total, bad; exit (n == 10 && bad == 0) ? 0 : 1 }' "$out/result.txt"

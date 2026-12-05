@@ -19,6 +19,7 @@ public final class TvAudioCheck {
     public static void main(String[] a) {
         vendors();
         dumpsys();
+        cec();
         upnp();
         requests();
         System.out.println(failures == 0 ? "TvAudioCheck: all " + checks + " checks passed" : "TvAudioCheck: " + failures + " of " + checks + " FAILED");
@@ -66,6 +67,59 @@ public final class TvAudioCheck {
         String mibox = "    mDeviceInfo: CEC: logical_address: 0x04 device_type: 4 cec_version: 5 vendor_id: 1877008 display_name: Mi TV Stick 4K power_status: 0 physical_address: 0x1000 port_id: 0\n"
                 + "    CEC: logical_address: 0x00 device_type: 0 cec_version: 5 vendor_id: 240 display_name: TV power_status: 0 physical_address: 0x0000 port_id: -1\n";
         eq("a real box on a Samsung", TvAudioProto.kind(TvAudioProto.tvVendor(mibox)), "samsung");
+    }
+
+    /** The whole CEC picture of a box: its type, the TV, a receiver, the forwarding (Android 14
+     *  lines as a real box prints them; Android 11 ones as the global-setting era did). */
+    private static void cec() {
+        String a14 = "device type from getCecLocalDeviceTypes: 4\n"
+                + "  mSystemAudioActivated: false\n"
+                + "  mHdmiCecVolumeControlEnabled: 0\n"
+                + "  hdmi_cec_enabled (int): 1 (default: 1) [modifiable]\n"
+                + "  volume_control_enabled (int): 0 (default: 1) [modifiable]\n"
+                + "    mDeviceInfo: CEC: logical_address: 0x04 device_type: 4 cec_version: 5 vendor_id: 1877008 display_name: Demo Box power_status: 0 physical_address: 0x1000 port_id: 0\n"
+                + "    CEC: logical_address: 0x00 device_type: 0 cec_version: 5 vendor_id: 240 display_name: TV power_status: 0 physical_address: 0x0000 port_id: -1\n";
+        TvAudioProto.Cec c = TvAudioProto.cec(a14);
+        eq("box type", c.type, 4);
+        check("tv there", c.tv);
+        eq("tv vendor", c.tvVendor, 240);
+        eq("tv name", c.tvName, "TV");
+        check("plain tv name", TvAudioProto.plainName(c.tvName));
+        check("no receiver", !c.avr && !c.avrActive);
+        eq("no forwarding", c.forwards, Boolean.FALSE);
+        TvAudioProto.Cec on = TvAudioProto.cec(a14.replace("volume_control_enabled (int): 0", "volume_control_enabled (int): 1"));
+        eq("forwarding", on.forwards, Boolean.TRUE);
+        TvAudioProto.Cec off = TvAudioProto.cec(a14.replace("volume_control_enabled (int): 0", "volume_control_enabled (int): 1")
+                .replace("hdmi_cec_enabled (int): 1", "hdmi_cec_enabled (int): 0"));
+        eq("forwarding, CEC off", off.forwards, Boolean.FALSE);
+        String avr = a14.replace("mSystemAudioActivated: false", "mSystemAudioActivated: true")
+                + "    CEC: logical_address: 0x05 device_type: 5 cec_version: 5 vendor_id: 0xA0DE display_name: RX-Demo power_status: 0 physical_address: 0x1000 port_id: -1\n";
+        c = TvAudioProto.cec(avr);
+        check("receiver", c.avr && c.avrActive);
+        eq("receiver name", c.avrName, "RX-Demo");
+        eq("receiver vendor", c.avrVendor, 0x00A0DE);
+        eq("receiver brand", TvAudioProto.avrBrand(c.avrVendor), "yamaha");
+        check("system audio without a receiver line", !TvAudioProto.cec(a14.replace("mSystemAudioActivated: false", "mSystemAudioActivated: true")).avrActive);
+        String a11 = "mDeviceType: 4\n mHdmiControlEnabled: true\n mHdmiCecVolumeControlEnabled: true\n"
+                + "  CEC: logical_address: 0x00 device_type: 0 vendor_id: 57489 display_name: Demo OLED\n";
+        c = TvAudioProto.cec(a11);
+        eq("old type", c.type, 4);
+        eq("old forwarding", c.forwards, Boolean.TRUE);
+        eq("old tv name", c.tvName, "Demo OLED");
+        eq("old lg", TvAudioProto.kind(c.tvVendor), "lg");
+        eq("no cec at all", TvAudioProto.cec("mIsCecAvailable: false\n volume_control_enabled (int): 1").forwards, Boolean.FALSE);
+        eq("silent box", TvAudioProto.cec("").forwards, null);
+        eq("an Android TV itself", TvAudioProto.cec("device type from getCecLocalDeviceTypes: 0\n").type, 0);
+        eq("no vendor 0", TvAudioProto.cec("CEC: logical_address: 0x00 device_type: 0 vendor_id: 0 display_name: TV").tvVendor, null);
+
+        // which UPnP renderer is the receiver: a receivers-only maker by its brand; a maker of TVs
+        // too also by the receiver's CEC name, so the TV (a renderer as well) is never taken
+        check("yamaha by brand", TvAudioProto.isAvr("yamaha", "", "Yamaha Corporation", "Living Room", "RX-V6A"));
+        check("not yamaha", !TvAudioProto.isAvr("yamaha", "", "Denon", "Living Room", "AVR"));
+        check("samsung bar by its name", TvAudioProto.isAvr("samsung", "HW-Q900", "Samsung Electronics", "[AV] Samsung Soundbar", "HW-Q900A"));
+        check("samsung tv isn't the bar", !TvAudioProto.isAvr("samsung", "HW-Q900", "Samsung Electronics", "[TV] Samsung Q80", "QE55Q80"));
+        check("plain name never matches", !TvAudioProto.isAvr("lg", "AVR", "LG Electronics", "LG Soundbar", "AVR"));
+        eq("unknown receiver maker", TvAudioProto.avrBrand(0x123456), null);
     }
 
     private static void upnp() {

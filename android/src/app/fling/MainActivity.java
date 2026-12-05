@@ -139,11 +139,18 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private List<Discovery.Device> lastFound = new ArrayList<>();   // the latest mDNS list (Samsung TVs are merged in)
     private Samsung sam;                                          // Samsung only: mirroring, DLNA keys, the TV behind a box
     private TvLinks links;                                        // TVs with a remote of their own (Samsung, LG webOS)
-    private Ui.Slider tvVolSlider, boxVolSlider;                  // the remote's volume: the TV, the box behind it
-    private TextView tvVolLabel, boxVolLabel, tvVolNum, boxVolNum;
-    private View tvVolRow, boxVolRow;
-    private TextView boxVolLink;                                       // "orfx.tv volume: 15 of 15" under the TV's slider: opens the box's
-    private Boolean boxVolOpen;                                       // the person opened/closed it; null: shown only when below full
+    private Ui.Slider tvVolSlider;                                // the main volume (AudioChain): the device that sets the loudness
+    private TextView tvVolLabel, tvVolNum;
+    private View tvVolRow;
+    private AudioChain.Hop mainHop;                               // what tvVolRow shows
+    // the others (the box, the TV under a receiver), under the main one
+    private final View[] volRows = new View[2];
+    private final Ui.Slider[] volSliders = new Ui.Slider[2];
+    private final TextView[] volLabels = new TextView[2], volNums = new TextView[2];
+    private final AudioChain.Hop[] volHops = new AudioChain.Hop[2];
+    private AudioChain.Facts chainFacts;                          // what the last chain() was made of
+    private TextView boxVolLink;                                       // "Box volume: 15 of 15 ▾" under the main slider: opens the others
+    private Boolean boxVolOpen;                                       // the person opened/closed it; null: by AudioChain.autoOpen()
     private int behindWant = -1, behindSteps;                       // walking the TV behind the box to a level
     private TvAudio tva;                                           // the TV behind a box (HDMI-CEC): its own volume
     private FastKeys fast;                                         // keys over one open debugging channel
@@ -796,6 +803,97 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     private long behindNext;
 
+    /** The devices the sound goes through and the one that sets its loudness (AudioChain), from
+     *  what is known now: the device's own level, the box's HDMI-CEC (TvAudio), the TV and the
+     *  receiver found on the network. Quick: nothing is asked here. */
+    private AudioChain chain() {
+        final String h = host;
+        AudioChain.Facts f = new AudioChain.Facts();
+        f.selfName = deviceName(h);
+        TvLink k = own();
+        if (k != null) {                                             // a network TV itself (LG, Samsung, …)
+            f.direct = true;
+            f.selfLevel = k.volume(h);
+            f.selfMax = 100;
+            chainFacts = f;
+            return AudioChain.decide(f);
+        }
+        int[] av = atv.volume(h);                                    // the remote session's, when there's no ADB
+        if (tvVolMax > 0 && tvVol >= 0) { f.selfLevel = tvVol; f.selfMax = tvVolMax; }
+        else if (av != null) { f.selfLevel = av[0]; f.selfMax = av[1]; }
+        TvAudioProto.Cec c = tva.cec(h);
+        boolean on = prefs.getBoolean("tv_behind", true);
+        f.selfIsTv = c.type == 0;
+        // a box that passes its volume keys on over HDMI-CEC keeps its own level at the top; the
+        // box says so (desktop's cec_forwarding), else the old sign: keys went out, the level stayed
+        f.selfFixed = !f.selfIsTv && (c.forwards != null ? c.forwards : volFixed(h));
+        String tv = on ? behind() : null;
+        f.tv = tv != null || c.tv;
+        f.tvHost = tv;
+        f.tvLevel = tv != null && tva.known(tv) ? tva.level(tv) : -1;
+        f.tvName = tvName(tv, c);
+        f.avr = c.avr;
+        f.avrActive = c.avrActive;
+        f.avrName = avrName(c);
+        String ar = on ? tva.avr(h) : null;
+        f.avrHost = ar;
+        f.avrLevel = ar != null && tva.known(ar) ? tva.level(ar) : -1;
+        chainFacts = f;
+        return AudioChain.decide(f);
+    }
+
+    /** The TV's name: its network name, else what it calls itself over HDMI-CEC, else its maker. */
+    private String tvName(String tv, TvAudioProto.Cec c) {
+        if (tv != null) {
+            String n = deviceName(tv);
+            if (!n.equals(tv)) return n;
+            if (tva.name(tv) != null) return plainName(tva.name(tv));
+        }
+        if (!TvAudioProto.plainName(c.tvName)) return c.tvName;
+        String b = brand(c.tvVendor == null ? null : TvAudioProto.kind(c.tvVendor));
+        return b == null ? L.t("Телевизор") : L.f("Телевизор %s", b);
+    }
+
+    /** The receiver's / soundbar's name over HDMI-CEC, else its maker. */
+    private String avrName(TvAudioProto.Cec c) {
+        if (!TvAudioProto.plainName(c.avrName)) return c.avrName;
+        String b = brand(TvAudioProto.avrBrand(c.avrVendor));
+        return b == null ? L.t("Звуковая система") : L.f("Звуковая система %s", b);
+    }
+
+    private static String brand(String w) {
+        if (w == null || w.isEmpty()) return null;
+        return w.equals("lg") ? "LG" : w.equals("harman") ? "Harman Kardon" : Character.toUpperCase(w.charAt(0)) + w.substring(1);
+    }
+
+    /** The main volume's own network remote (the TV, the receiver behind a box), or null: the
+     *  keys go to the device on screen (it may pass them on over HDMI-CEC). */
+    private String volNet() {
+        if (host == null || own() != null || ir.handles(host)) return null;
+        AudioChain.Hop m = chain().main;
+        return m != null && m.via == AudioChain.VIA_NET ? m.host : null;
+    }
+
+    /** `h` is a device of the chain reached over the network: its level may be walked. */
+    private boolean netHop(String h) {
+        if (h == null || own() != null) return false;
+        for (AudioChain.Hop o : chain().hops) if (o.via == AudioChain.VIA_NET && h.equals(o.host)) return true;
+        return false;
+    }
+
+    /** A slider (0–100) of the chain moved: to that device. */
+    private void setLevel(AudioChain.Hop hop, int pct) {
+        if (hop.via == AudioChain.VIA_NET) { walkBehind(hop.host, pct); return; }   // at once, else key by key
+        volPending = pct;
+        main.removeCallbacks(sendVolume);
+        main.postDelayed(sendVolume, 180);
+    }
+
+    /** A slider of this hop is being moved or walked: not set from an older level. */
+    private boolean moving(AudioChain.Hop hop) {
+        return hop.via == AudioChain.VIA_NET ? behindSetting || behindWant >= 0 : volPending >= 0 || atvWalking;
+    }
+
     /** Slider 0–100 → 0.5×…2× (50 = 1×). */
     static final int SENS_DEFAULT = 30;
 
@@ -875,7 +973,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private void walkKeys(String tv, int target) {
         boolean idle = behindWant < 0;
         behindWant = target;
-        behindSteps = 2 * Math.abs(target - Math.max(0, tva.level)) + 6;
+        behindSteps = 2 * Math.abs(target - Math.max(0, tva.level(tv))) + 6;
         if (idle) stepBehind(tv);
     }
 
@@ -885,34 +983,38 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             boolean ok = tva.read(tv);
             main.post(() -> {
                 if (behindWant < 0) return;
-                if (!ok || tva.level == behindWant || --behindSteps <= 0 || !tv.equals(behind())) {
+                if (!ok || tva.level(tv) == behindWant || --behindSteps <= 0 || !netHop(tv)) {
                     behindWant = -1;
                     sync();
                     return;
                 }
                 // a key at a time, only on an open link: keys held while it reopens would all
                 // land at once and overshoot
-                if (tva.ready(tv)) tva.key(tv, behindWant > tva.level ? Atv.VOL_UP : Atv.VOL_DOWN);
+                if (tva.ready(tv)) tva.key(tv, behindWant > tva.level(tv) ? Atv.VOL_UP : Atv.VOL_DOWN);
                 else tva.keep(tv);
                 main.postDelayed(() -> stepBehind(tv), 300);
             });
         });
     }
 
-    /** Every 3 s: the box's TV vendor over CEC (once), then that TV's level; keeps its remote open. */
+    /** Every 3 s: the box's HDMI-CEC (read again every minute: a receiver switched on, the box's
+     *  forwarding changed), the TV and the receiver found on the network for it and their levels;
+     *  keeps the TV's remote open. */
     private void pollBehind() {
         final String box = host;
         long now = SystemClock.elapsedRealtime();
         if (box == null || now < behindNext || links.of(box) != null || ir.handles(box)) return;
         behindNext = now + 3000;
-        final boolean probe = adbOk() && !tva.knowsVendor(box);
+        final boolean probe = adbOk() && tva.wantsProbe(box);
         final boolean on = prefs.getBoolean("tv_behind", true);
-        if (!probe && behind() == null && !tva.needsFind(box, on)) return;
+        if (!probe && behind() == null && tva.avr(box) == null && !tva.needsFind(box, on) && !(on && tva.needsFindAvr(box))) return;
         bg(() -> {
             if (probe) tva.probe(adb, box);
             if (tva.needsFind(box, on)) tva.find(box);              // another maker's TV: which one, once
-            String tv = behind();
+            if (on && tva.needsFindAvr(box)) tva.findAvr(box);      // the receiver, when it answers on the network
+            String tv = behind(), ar = on ? tva.avr(box) : null;
             boolean up = tv != null && tva.read(tv);
+            if (ar != null) tva.read(ar);
             main.post(() -> {
                 // the TV's remote stays open while this screen shows: ready for the first key
                 // (Samsung reopens it itself, and asks "Allow?" again only without a token)
@@ -929,8 +1031,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         if (h == null) return;
         if (ir.handles(h)) { ir.key(h, code); return; }            // an IR TV: the phone's emitter
         if (code == Atv.VOL_UP || code == Atv.VOL_DOWN || code == Atv.MUTE) {
-            String tv = behind();                                   // a box on a TV: the TV's own volume
-            if (tv != null) { tva.key(tv, code); behindNext = 0; main.postDelayed(this::pollBehind, 450); return; }
+            String to = volNet();                                   // the TV / receiver behind a box: its own volume
+            if (to != null) { tva.key(to, code); behindNext = 0; main.postDelayed(this::pollBehind, 450); return; }
         }
         if (adbSame > 0) { adbSame = 0; adbNext = Math.min(adbNext, SystemClock.elapsedRealtime() + 1500); }   // it may change what's on
         if (fast.tap(h, code)) return;                              // the open debugging channel: fastest
@@ -2634,9 +2736,40 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         TvLink k = own();
         if (k != null && k.volume(host) >= 0) k.setVolume(host, volPending);   // the TV's own remote knows its volume (LG)
         else if (adbOk() && !isSamsung()) setTvVolume(volPending);             // the TV's volume, whatever plays
+        else if (atv.volume(host) != null) walkAtv(volPending);               // no ADB: the remote session tells the level
         else { cast.setVolume(volPending); st = cast.status(); }
         volPending = -1;
     };
+
+    private boolean atvWalking;
+    private volatile int atvWant = -1;
+
+    /** The device's own level (0–100 of its scale) with no ADB: its volume keys over the remote
+     *  session, a few at a time, reading back the level it tells (RemoteSetVolumeLevel). */
+    private void walkAtv(int pct) {
+        final String h = host;
+        atvWant = pct;
+        if (atvWalking || h == null) return;
+        atvWalking = true;
+        bg(() -> {
+            int last = -1, stuck = 0;
+            try {
+                for (int round = 0; round < 80 && stuck < 4 && h.equals(host); round++) {
+                    int[] v = atv.volume(h);
+                    if (v == null) break;
+                    int want = Math.round(atvWant * v[1] / 100f);
+                    if (v[0] == want) break;
+                    stuck = v[0] == last ? stuck + 1 : 0;          // keys that change nothing: stop
+                    last = v[0];
+                    atv.key(h, want > v[0] ? Atv.VOL_UP : Atv.VOL_DOWN);
+                    Thread.sleep(300);                               // the TV drops keys sent faster
+                }
+            } catch (InterruptedException ignored) {}
+            main.post(() -> { atvWalking = false; sync(); });
+        });
+    }
+
+    @Override public void onVolume() { main.post(this::sync); }
 
     @Override public boolean onKeyDown(int code, KeyEvent e) {
         if (blocked) return super.onKeyDown(code, e);
@@ -2646,7 +2779,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         }
         if ((code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN) && host != null && volKeys()) {
             boolean up = code == KeyEvent.KEYCODE_VOLUME_UP;
-            if (paired() || adbOk() || behind() != null) tvKey(up ? Atv.VOL_UP : Atv.VOL_DOWN);
+            if (paired() || adbOk() || volNet() != null) tvKey(up ? Atv.VOL_UP : Atv.VOL_DOWN);
             else if (st != null && st.volume >= 0) {
                 int v = Math.max(0, Math.min(100, (volPending >= 0 ? volPending : st.volume) + (up ? 5 : -5)));
                 volPending = v;
@@ -2664,7 +2797,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         if (blocked) return super.onKeyUp(code, e);
         if ((code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN) && ir.handles(host) && volKeys()) { ir.up(); return true; }
         if ((code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN) && host != null && volKeys()
-                && (paired() || adbOk() || behind() != null || (st != null && st.volume >= 0))) return true;
+                && (paired() || adbOk() || volNet() != null || (st != null && st.volume >= 0))) return true;
         return super.onKeyUp(code, e);
     }
 
@@ -2867,8 +3000,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             case "t": typeOnTv(k.value); break;
             case "v": {
                 int v = Integer.parseInt(k.value);
-                String tv = behind();
-                if (tv != null) walkBehind(tv, v);                    // the TV behind the box: there at once
+                AudioChain.Hop m = host == null ? null : chain().main;
+                if (m != null && m.via == AudioChain.VIA_NET) walkBehind(m.host, v);   // the TV / receiver behind the box: there at once
                 else { volPending = v; main.removeCallbacks(sendVolume); main.post(sendVolume); }
                 break;
             }
@@ -3091,7 +3224,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         if (h == null) return;
         boolean vol = code == Atv.VOL_UP || code == Atv.VOL_DOWN || code == Atv.MUTE;
         heldKey = code;
-        heldByTv = own() == null && atv.paired(h) && !(vol && behind() != null);
+        heldByTv = own() == null && atv.paired(h) && !(vol && volNet() != null);
         if (heldByTv) { atv.hold(h, code, true); return; }
         tvKey(code);
         if (code != Atv.OK && code != Atv.HOME && code != Atv.BACK && code != Atv.MUTE) main.postDelayed(heldRepeat, 420);
@@ -4060,32 +4193,37 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         block("custom", L.t("Свои кнопки")).body.addView(customGrid);
         buildCustom();
         Block sb = block("sliders", L.t("Ползунки громкости"));
-        // the volume as sliders (like the PC panel): the TV, and under it the box when they differ
+        // the volume as sliders (like the PC panel): the device that sets the loudness (AudioChain),
+        // and under it the others (the box, the TV under a receiver) a tap away
         tvVolLabel = ui.text("", 13, ui.fgA(0.6f), false);
         tvVolSlider = ui.new Slider();
         tvVolNum = ui.text("", 12, ui.fgA(0.45f), false);
         tvVolRow = volSliderRow(tvVolLabel, tvVolSlider, tvVolNum, true);
         tvVolSlider.listener = (v, user) -> {
-            if (!user) return;
-            tvVolNum.setText(String.valueOf(v));
-            String tv = behind();
-            if (tv != null) walkBehind(tv, v);                       // the TV behind the box: at once, else key by key
-            else { volPending = v; main.removeCallbacks(sendVolume); main.postDelayed(sendVolume, 180); }
+            AudioChain.Hop hp = mainHop;
+            if (!user || hp == null) return;
+            tvVolNum.setText(String.valueOf(Math.round(v * hp.max / 100f)));
+            setLevel(hp, v);
         };
         sb.body.addView(tvVolRow, ui.margins(Ui.lp(-1, -2), 0, 10, 0, 0));
-        boxVolSlider = ui.new Slider();
-        boxVolNum = ui.text("", 12, ui.fgA(0.45f), false);
-        boxVolLabel = ui.text("", 13, ui.fgA(0.6f), false);
-        boxVolRow = volSliderRow(boxVolLabel, boxVolSlider, boxVolNum, false);
-        boxVolSlider.listener = (v, user) -> {
-            if (!user) return;
-            boxVolNum.setText(tvVolMax > 0 ? String.valueOf(Math.round(v * tvVolMax / 100f)) : "");
-            volPending = v; main.removeCallbacks(sendVolume); main.postDelayed(sendVolume, 180);
-        };
-        sb.body.addView(boxVolRow);
-        boxVolLink = ui.text("", 13, ui.accent, false);              // the box's own level, a tap away
+        for (int i = 0; i < volRows.length; i++) {
+            final int n = i;
+            volLabels[i] = ui.text("", 13, ui.fgA(0.6f), false);
+            volSliders[i] = ui.new Slider();
+            volNums[i] = ui.text("", 12, ui.fgA(0.45f), false);
+            volRows[i] = volSliderRow(volLabels[i], volSliders[i], volNums[i], false);
+            volSliders[i].listener = (v, user) -> {
+                AudioChain.Hop hp = volHops[n];
+                if (!user || hp == null) return;
+                volNums[n].setText(String.valueOf(Math.round(v * hp.max / 100f)));
+                setLevel(hp, v);
+            };
+            volRows[i].setVisibility(View.GONE);
+            sb.body.addView(volRows[i]);
+        }
+        boxVolLink = ui.text("", 13, ui.accent, false);              // the others' levels, a tap away
         boxVolLink.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10));
-        boxVolLink.setOnClickListener(v -> { boxVolOpen = boxVolRow.getVisibility() != View.VISIBLE; sync(); });
+        boxVolLink.setOnClickListener(v -> { boxVolOpen = volRows[0].getVisibility() != View.VISIBLE; sync(); });
         boxVolLink.setVisibility(View.GONE);
         sb.body.addView(boxVolLink, Ui.lp(-1, -2));
         TextView hw = ui.text(L.t("Кнопки громкости телефона тоже управляют ТВ"), 12, ui.fgA(0.35f), false);
@@ -5090,41 +5228,45 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             micIcon.setImageDrawable(new Ui.Glyph(voice ? "mic_fill" : "mic", voice ? ui.red : ui.onTonal, 1.3f));
             micKey.setBackground(ui.rippleOval(voice ? Ui.alpha(ui.red, 0.15f) : ui.tonal));
             listening.setVisibility(voice ? View.VISIBLE : View.GONE);
-            String tvb = behind();                                     // the volume goes to the TV behind the box
-            boolean boxVol = tvVolMax > 0 && tvVol >= 0 && !isSamsung() && !volFixed(host);   // the last known level: the line doesn't come and go
-            int boxPct = boxVol ? Math.round(tvVol * 100f / tvVolMax) : -1;
-            int linkVol = ownK == null ? -1 : ownK.volume(host);            // the TV's own remote says it (LG)
-            if (linkVol >= 0 && tvb == null) { boxVol = true; boxPct = linkVol; }
-            if (tvb != null) {
-                String tn = deviceName(tvb);
-                if (tn.equals(tvb) && tva.name(tvb) != null) tn = plainName(tva.name(tvb));
-                setIfNew(tvVolLabel, tn);
-                setIfNew(boxVolLabel, deviceName(host));
-                boolean known = tva.known(tvb);
-                tvVolRow.setVisibility(known ? View.VISIBLE : View.GONE);
-                if (known && behindWant < 0) { tvVolSlider.set(tva.level); tvVolNum.setText(String.valueOf(tva.level)); }
-                // the box's own level only matters when it isn't at full: then it holds the TV's sound down
-                boolean boxShown = boxVol && (boxVolOpen != null ? boxVolOpen : boxPct < 100 || volPending >= 0);
-                boxVolRow.setVisibility(boxShown ? View.VISIBLE : View.GONE);
-                boxVolLink.setVisibility(boxVol ? View.VISIBLE : View.GONE);
-                setIfNew(boxVolLink, boxShown ? L.t("Скрыть громкость приставки") + " ▴"
-                        : L.f("Громкость %s: %s из %s", deviceName(host), String.valueOf(tvVol), String.valueOf(tvVolMax)) + " ▾");
-                if (boxVol && volPending < 0) { boxVolSlider.set(boxPct); boxVolNum.setText(String.valueOf(tvVol)); }
-            } else {
-                setIfNew(tvVolLabel, deviceName(host));
-                boxVolRow.setVisibility(View.GONE);
-                boxVolLink.setVisibility(View.GONE);
-                tvVolRow.setVisibility(boxVol ? View.VISIBLE : View.GONE);
-                if (boxVol && volPending < 0) { tvVolSlider.set(boxPct); tvVolNum.setText(String.valueOf(linkVol >= 0 ? linkVol : tvVol)); }
+            // one main volume: the device that sets the loudness (AudioChain) — a slider when its
+            // level is known (it has its own mute), else the − 🔇 + keys
+            AudioChain ch = chain();
+            AudioChain.Hop m = mainHop = ch.main;
+            setIfNew(tvVolLabel, m.name);
+            tvVolRow.setVisibility(m.known() ? View.VISIBLE : View.GONE);
+            if (m.known() && !moving(m)) { tvVolSlider.set(m.pct()); tvVolNum.setText(String.valueOf(m.level)); }
+            // the others a tap away; they open by themselves only when a box below its top holds the
+            // sound down, and the person's open / close wins
+            List<AudioChain.Hop> more = ch.others();
+            boolean open = !more.isEmpty() && (boxVolOpen != null ? boxVolOpen : ch.autoOpen() || volPending >= 0);
+            StringBuilder line = new StringBuilder();
+            for (int i = 0; i < volRows.length; i++) {
+                AudioChain.Hop o = i < more.size() ? more.get(i) : null;
+                volHops[i] = o;
+                volRows[i].setVisibility(o != null && open ? View.VISIBLE : View.GONE);
+                if (o == null) continue;
+                setIfNew(volLabels[i], o.name);
+                if (!moving(o)) { volSliders[i].set(o.pct()); volNums[i].setText(String.valueOf(o.level)); }
+                line.append(line.length() == 0 ? "" : " · ").append(L.f("Громкость %s: %s из %s", o.name, String.valueOf(o.level), String.valueOf(o.max)));
             }
-            // one volume control at a time: a slider when the level is known (it has its own mute), else the keys
+            boxVolLink.setVisibility(more.isEmpty() ? View.GONE : View.VISIBLE);
+            if (!more.isEmpty())
+                setIfNew(boxVolLink, open ? (more.size() == 1 && more.get(0).kind == AudioChain.BOX ? L.t("Скрыть громкость приставки")
+                        : L.t("Скрыть громкость других устройств")) + " ▴" : line + " ▾");
             boolean slid = !lay.hides("sliders") && tvVolRow.getVisibility() == View.VISIBLE;
             if (slid && !editLayout) volKeysRow.setVisibility(View.GONE);
-            ((TextView) hwHint).setText(tvb == null ? L.t("Кнопки громкости телефона тоже управляют ТВ")
-                    : L.t("Кнопки громкости телефона меняют громкость телевизора") + (tva.fresh(tvb) && tva.muted
-                        ? " · " + L.t("без звука") : ""));
-            ((TextView) hwHint).setTextColor(tvb == null ? ui.fgA(0.35f) : ui.accent);
-            hwHint.setVisibility(volKeys() || tvb != null ? View.VISIBLE : View.GONE);
+            // what the phone's keys (and − / +) drive, when it isn't the device on screen itself
+            boolean itself = m.kind == AudioChain.SELF || own() != null;
+            AudioChain.Facts cf = chainFacts;
+            boolean avrAway = cf != null && cf.avr && cf.avrActive && m.kind != AudioChain.AVR;   // over HDMI-CEC only, and the box doesn't pass keys on
+            String hint;
+            if (avrAway) hint = L.f("Звук идёт через «%s». Его громкость Flingport меняет, когда приставка передаёт громкость по HDMI-CEC.", cf.avrName);
+            else if (itself) hint = L.t("Кнопки громкости телефона тоже управляют ТВ");
+            else hint = (volKeys() ? L.f("Кнопки громкости телефона меняют громкость: %s", m.name) : L.f("Громкость: %s", m.name))
+                    + (m.via == AudioChain.VIA_NET && tva.fresh(m.host) && tva.muted(m.host) ? " · " + L.t("без звука") : "");
+            ((TextView) hwHint).setText(hint);
+            ((TextView) hwHint).setTextColor(itself && !avrAway ? ui.fgA(0.35f) : ui.accent);
+            hwHint.setVisibility(volKeys() || !itself || avrAway ? View.VISIBLE : View.GONE);
             long sleepAt = SleepTimer.endsAt(this);
             sleepRow.trailing.setText(sleepAt > 0 ? L.f("в %s", hhmm(sleepAt)) : L.t("выкл."));
             sleepRow.trailing.setTextColor(sleepAt > 0 ? ui.accent : ui.fgA(0.35f));
@@ -5149,7 +5291,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         irPad.setVisibility(on ? View.VISIBLE : View.GONE);
         if (!on) return;
         irPad.bind(host);
-        for (View v : new View[]{startingBox, pinBox, setupBox, pinFail, samBox, nowCard, padBox, mouseBox, tvVolRow, boxVolRow, boxVolLink, listening})
+        for (View v : new View[]{startingBox, pinBox, setupBox, pinFail, samBox, nowCard, padBox, mouseBox, tvVolRow, volRows[0], volRows[1], boxVolLink, listening})
             v.setVisibility(View.GONE);
         ctlBox.setVisibility(View.VISIBLE);
         dpadBox.setVisibility(View.VISIBLE);
